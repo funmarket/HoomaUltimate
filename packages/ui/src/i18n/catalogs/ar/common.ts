@@ -49,7 +49,7 @@ const common: CommonCatalog = {
       platform: "المنصة",
     },
     items: {
-      coachControlRoomTitle: "لوحة المدرّب",
+      coachControlRoomTitle: "لوحة المدرّبTeams",
       coachControlRoom: "إدارة فرقك",
       whistleBoardTitle: "لوحة صفارة",
       whistleBoard: "محادثاتك النشطة",

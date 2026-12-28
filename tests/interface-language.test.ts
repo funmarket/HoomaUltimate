@@ -70,6 +70,27 @@ for (const namespace of ["common", "home"]) {
           // Longer names are listed first, so "HOOMA NOW" is checked before "HOOMA".
           const count = (value: string) => value.split(name).length - 1;
           if (count(source) > 0) {
+            // The owner's Arabic menu puts the Teams brand once in the title, not the subtitle.
+            if (
+              language === "ar" &&
+              namespace === "common" &&
+              key === "account.items.coachControlRoom" &&
+              name === "Teams"
+            ) {
+              assert.equal(lines.get("account.items.coachControlRoomTitle"), "لوحة المدرّبTeams");
+              assert.equal(text, "إدارة فرقك");
+              continue;
+            }
+            // The owner explicitly localized Whistle in this Arabic menu title.
+            if (
+              language === "ar" &&
+              namespace === "common" &&
+              key === "account.items.whistleBoardTitle" &&
+              name === "Whistle"
+            ) {
+              assert.equal(text, "لوحة صفارة");
+              continue;
+            }
             assert.ok(
               count(text) >= count(source),
               `${language} ${namespace}:${key} must keep "${name}" as written`,
