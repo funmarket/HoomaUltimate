@@ -14,76 +14,63 @@
   overflow-y: auto;
   background: #140e09;
   color: #f7e3c4;
+  font-size: 16px;
   text-align: center;
 }
 
-.arena-age-gate[open] {
-  display: flex;
-  flex-direction: column;
-}
-
-/* The picture takes the height the question and its answers leave, however large the phone's text. */
-.arena-age-gate__art {
-  flex: 1 1 0;
-  min-block-size: 180px;
-  max-block-size: calc(min(100vw, 430px) * 1.33);
-  container-type: size;
-}
-
-.arena-age-gate__hero {
-  display: block;
-  inline-size: min(100cqw, 430px, 100cqh * 0.752);
-  block-size: auto;
+/*
+ * One column holds the picture and the answers, so they are always one width. On a short phone it
+ * narrows to leave the words their height, counted in em so it follows the phone's text size.
+ */
+.arena-age-gate__column {
+  display: grid;
+  gap: 0.625em;
+  inline-size: min(100% - 40px, 400px, (100dvh - 15em) * 0.752);
   margin-inline: auto;
+  padding-block-end: 1em;
+}
+
+.arena-age-gate__column img {
+  inline-size: 100%;
+  block-size: auto;
   /* Its edges melt into the night around it. */
   mask-image:
-    linear-gradient(to right, transparent, #000 5% 95%, transparent),
+    linear-gradient(to right, transparent, #000 3% 97%, transparent),
     linear-gradient(to bottom, #000 96%, transparent);
   mask-composite: intersect;
 }
 
-.arena-age-gate__ask {
-  flex: none;
-  box-sizing: border-box;
-  inline-size: 100%;
-  display: grid;
-  gap: 12px;
-  max-inline-size: 430px;
-  margin-inline: auto;
-  padding: 4px 18px 20px;
-}
-
-.arena-age-gate__ask h2 {
+.arena-age-gate__column h2 {
   margin: 0;
   color: #f2c57c;
   font-family: inherit;
-  font-size: 30px;
+  font-size: 1.5em;
   font-weight: 800;
-  line-height: 36px;
+  line-height: 1.25;
 }
 
-.arena-age-gate__ask p {
-  margin: 0 0 12px;
-  font-size: 15px;
-  line-height: 20px;
+.arena-age-gate__column p {
+  margin: 0;
+  font-size: 0.8125em;
+  line-height: 1.4;
 }
 
-.arena-age-gate__ask button {
-  min-block-size: 64px;
+.arena-age-gate__column button {
+  min-block-size: 48px;
   border: 2px solid #c87e20;
-  border-radius: 16px;
+  border-radius: 12px;
   font: inherit;
-  font-size: 26px;
+  font-size: 1.0625em;
   font-weight: 800;
   cursor: pointer;
 }
 
-.arena-age-gate__ask .arena-age-gate__yes {
+.arena-age-gate__column .arena-age-gate__yes {
   background: linear-gradient(#ffd98a, #e8a53f 55%, #c87e20);
   color: #140b03;
 }
 
-.arena-age-gate__ask .arena-age-gate__no {
+.arena-age-gate__column .arena-age-gate__no {
   background: #271f17;
   color: #f7e3c4;
 }
