@@ -1034,3 +1034,12 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 - **Context:** photos prove little, admins should not judge athletes, and a running count made the vote follow itself.
 - **Decision:** the sender chooses who decides. Live: the crowd votes, the split stays hidden until voting closes, and the result is final. Otherwise one athlete writes the score and the other confirms it. A score they do not agree on can only be settled live. Not showing up loses; silence, refusing to settle, and fewer than three votes are no result. A crowd win counts in Ranks.
 - **Consequences:** one additive migration (`20261229000000_arena_who_decides`). `ArenaChallenge` has one winner however it was decided. The admin dispute tool and the photo upload are gone; earlier photos stay in storage until the Product Owner decides about them. The API is released first, then the Worker, then the web app: an earlier API or Worker writing a result between the migration and its own release would leave out the winner.
+
+## ADR-103 — Arena challenges may have no opponent, and an athlete may be live alone
+
+**Date:** 27 December 2026. **Status:** accepted by the Product Owner.
+
+- **Context:** athletes could only challenge somebody already in Arena, only from a fixed list, and could be live only against somebody.
+- **Decision:** a challenge can be posted for anyone or sent to a friend as a link; athletes can name their own; football, basketball, handball, padel and badminton are added and tennis is scored by points; an athlete can be live alone, with no vote and no result. A post without an opponent is its own record and becomes a challenge only when both exist.
+- **Consequences:** one additive migration (`20261230000000_arena_open_and_solo`), which also adds `HANDBALL` and two notification types. Release the API first, then the Worker, then the web app.
+

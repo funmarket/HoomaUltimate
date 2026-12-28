@@ -1114,6 +1114,9 @@ apps/api modules/arena
   -> ArenaChallengeStream     one per athlete per challenge
   -> ArenaChallengeVote       one per member per challenge
   -> ArenaStreamReport        one per member per stream
+  -> ArenaChallengeReport     one per member per challenge's own name
+  -> ArenaOpenChallenge / Taker / Report   no opponent yet
+  -> ArenaSoloLive / Circle / Report       one athlete live
 apps/worker  -> removes replaced Passport pictures, ends live votes, no-shows and unanswered scores, writes live notices
 packages/frontend/src/arena -> arena-path.ts writes every /arena address
 ```
@@ -1131,6 +1134,9 @@ packages/frontend/src/arena -> arena-path.ts writes every /arena address
 - `ArenaResultService` owns how two athletes settle a challenge themselves. A score is one `ArenaChallengeResultProposal` revision for both athletes; the other confirms or refuses that exact revision. A refusal moves the challenge to `DISPUTED`, or ends it without a result when either athlete is under 18. `settleAt` and `settleByUserId` hold a proposed live time; accepting it makes the challenge `CROWD`, `PUBLIC` and `ACCEPTED`. `resultDueAt` is when silence ends it. Only the Worker ends a challenge by time, each one behind its row lock (`apps/worker/src/arena/arena-due.ts`).
 - The photo columns of earlier results (`proofObjectKey`) are no longer read or written.
 - `ArenaChallengeResultProposal` stores one score per athlete in the measure of the rule set: a count, seconds, or 1 for the winner of a match. The columns keep their first names, `challengerRepetitions` and `challengedRepetitions`; the code calls them scores. How two athletes stand against each other counts their completed challenges with a result, over every rule set.
+- `ArenaChallenge.title` is the name athletes gave their own challenge (`OWN_*` rule sets). `hiddenAt` is set once `ARENA_REPORTS_TO_HIDE` members report it; it then leaves every public read.
+- `ArenaOpenService` owns `ArenaOpenChallenge`, its takers and reports. Agreeing on an opponent closes the post and writes exactly one `ArenaChallenge` behind the post's row lock. A `LINK` post's random id is all a friend needs; no public read lists it or returns a place. A new taker writes an `arena.open.notification.requested` outbox event for the Worker.
+- `ArenaSoloService` owns `ArenaSoloLive`, its Jam Cypher circle and its reports. It stores a provider and video or channel name, never video. It writes no vote, result or rank, and counts as live for three hours at most.
 - Tournament facts remain read-only and Tournament-owned.
 - Public sporting participant presentation must use an Identity-owned read that enforces visibility server-side. `IdentityService.publicProfile()` currently looks up by username and returns presentation data without applying a profile-wide visibility preference, so it is not sufficient authorization for Arena discovery or opponent presentation.
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ArenaOwnOpenChallenges } from "@hooma/contracts/arena-open";
 import { useHoomaFrontend } from "../../context";
 import { createArenaOpenApi } from "../arena-open-api";
+import type { MyChallengeList } from "../challenges/use-my-challenges";
 
 const NONE: ArenaOwnOpenChallenges = { posted: [], takenIds: [] };
 
@@ -31,6 +32,6 @@ export function useMyOpen(userId: string | null) {
   return { ...own, error, retry: () => setAttempt((value) => value + 1) };
 }
 
-export type BattlesContext = import("../challenges/use-my-challenges").MyChallengeList & {
+export type BattlesContext = MyChallengeList & {
   readonly open: ReturnType<typeof useMyOpen>;
 };
