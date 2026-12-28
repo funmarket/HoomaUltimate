@@ -126,7 +126,10 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font: 800 1.45rem / 1.15 var(--now-title);
+  font-family: var(--now-title);
+  font-size: var(--hooma-ui-page-title);
+  font-weight: 700;
+  line-height: 1.15;
   color: var(--hooma-palette-text-strong);
   text-transform: uppercase;
 }
@@ -151,7 +154,7 @@
 
 .community-now__copy-status {
   grid-column: 1 / -1;
-  font-size: 0.875rem;
+  font-size: var(--hooma-ui-meta);
 }
 
 .community-now__copy-status:not(:empty) {
@@ -218,7 +221,10 @@
 }
 
 .community-now__links .hooma-touch-action--primary {
-  font: 700 1.1rem / 1.2 var(--now-title);
+  font-family: var(--now-title);
+  font-size: var(--hooma-ui-card-title);
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .community-now__card:is(
@@ -234,7 +240,10 @@
   border: 1px solid var(--hooma-palette-outline);
   background: var(--hooma-palette-raised);
   color: var(--hooma-palette-text);
-  font: 700 1.1rem / 1.2 var(--now-title);
+  font-family: var(--now-title);
+  font-size: var(--hooma-ui-card-title);
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .community-now__schedule {
@@ -255,21 +264,24 @@
 .community-now__clock time,
 .community-now__place,
 .community-now__details h3 {
-  font: 800 1.35rem / 1.15 var(--now-title);
+  font-family: var(--now-title);
+  font-size: var(--hooma-ui-section-title);
+  font-weight: 700;
+  line-height: 1.15;
   color: var(--hooma-palette-text-strong);
 }
 
 .community-now__date strong {
-  font-size: 1.6rem;
+  font-size: var(--hooma-ui-page-title);
 }
 
 .community-now__clock time {
-  font-size: 2.15rem;
+  font-size: calc(var(--hooma-ui-page-title) * 1.4);
   unicode-bidi: isolate;
 }
 
 .community-now__card[data-kind="PLAY_MATCH"] .community-now__schedule time {
-  font-size: 2.5rem;
+  font-size: calc(var(--hooma-ui-page-title) * 1.6);
 }
 
 .community-now__linked-slot {
@@ -285,7 +297,7 @@
 
 .community-now__schedule span {
   font-weight: 700;
-  font-size: 0.875rem;
+  font-size: var(--hooma-ui-meta);
   text-transform: uppercase;
 }
 

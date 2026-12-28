@@ -46,9 +46,9 @@
   place-items: center;
   background: #0a0b0b;
   color: var(--hooma-on-artwork);
-  font:
-    800 13px Georgia,
-    serif;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: var(--hooma-ui-meta);
+  font-weight: 700;
 }
 
 .hooma-member-identity > div {
@@ -84,8 +84,8 @@
   color: var(--hooma-palette-text);
   padding: 7px 10px;
   font: inherit;
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   cursor: pointer;
 }
 

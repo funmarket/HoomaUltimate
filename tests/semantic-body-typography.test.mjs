@@ -92,7 +92,7 @@ test("body correction preserves captions, metadata and compact retry/navigation 
       ".hooma-now__live",
       "font-size",
     ).get("font-size"),
-    "12px",
+    "var(--hooma-ui-eyebrow)",
   );
   assert.equal(declarations(discovery, ".hooma-now__state--error button").get("font"), "inherit");
   assert.equal(declarations(discovery, ".hooma-now__state").has("font-size"), false);

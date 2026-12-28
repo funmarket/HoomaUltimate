@@ -44,7 +44,7 @@
     "Segoe UI",
     roboto,
     sans-serif;
-  font-size: 16px;
+  font-size: var(--hooma-ui-body);
 }
 
 /* The owner's dark reference, on the default dark appearance. */

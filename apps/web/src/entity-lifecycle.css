@@ -19,7 +19,7 @@
   background: transparent;
   color: #ffb4aa;
   padding: 10px 16px;
-  font-weight: 850;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -71,7 +71,7 @@
 
 .admin-entity-row span {
   color: #bfb59a;
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
 }
 
 .profile-responsibility-row {

@@ -20,8 +20,8 @@
 .hooma-now__eyebrow {
   margin: 0 0 5px;
   color: var(--hooma-palette-accent);
-  font-size: 13px;
-  font-weight: 900;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
@@ -30,9 +30,9 @@
   margin: 0;
   color: var(--hooma-palette-text);
   font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(28px, 8vw, 42px);
-  line-height: 0.98;
-  letter-spacing: -0.05em;
+  font-size: var(--hooma-ui-page-title);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
 .hooma-now__intro {
@@ -108,8 +108,8 @@
   min-width: 0;
   overflow: hidden;
   color: var(--hooma-palette-muted);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   letter-spacing: 0.11em;
   text-overflow: ellipsis;
   text-transform: uppercase;
@@ -125,8 +125,8 @@
   border: 1px solid color-mix(in srgb, var(--now-accent) 48%, transparent);
   border-radius: 999px;
   color: var(--now-accent);
-  font-size: 11px;
-  font-weight: 900;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   letter-spacing: 0.08em;
 }
 
@@ -146,15 +146,15 @@
 .hooma-now-card__title {
   margin: 0;
   color: var(--hooma-palette-text);
-  font-size: clamp(18px, 4.8vw, 23px);
-  line-height: 1.05;
-  letter-spacing: -0.025em;
+  font-size: var(--hooma-ui-section-title);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
 .hooma-now-card__summary {
   margin: 6px 0 0;
   color: var(--hooma-palette-muted);
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
   line-height: 1.35;
 }
 
@@ -164,7 +164,7 @@
   gap: 6px 12px;
   margin-top: 12px;
   color: var(--hooma-palette-muted);
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
 }
 
 .hooma-now-card__meta span::before,
@@ -180,15 +180,15 @@
   gap: 6px 12px;
   margin-top: 10px;
   color: var(--hooma-palette-muted);
-  font-size: 12px;
+  font-size: var(--hooma-ui-eyebrow);
 }
 
 .hooma-now-card__cta {
   display: inline-flex;
   margin-top: 13px;
   color: var(--now-accent);
-  font-size: 13px;
-  font-weight: 800;
+  font-size: var(--hooma-ui-meta);
+  font-weight: 700;
   letter-spacing: 0.02em;
 }
 
@@ -233,14 +233,14 @@ p.hooma-now__state,
   background: transparent;
   color: var(--hooma-palette-text);
   font: inherit;
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
 }
 
 .hooma-now__refresh-warning {
   margin: 12px 0 0;
   color: var(--app-warning);
-  font-size: 12px;
+  font-size: var(--hooma-ui-eyebrow);
   text-align: center;
 }
 

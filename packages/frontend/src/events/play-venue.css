@@ -69,7 +69,7 @@
 
 .play-venue__pitch > small {
   color: var(--play-muted);
-  font-size: 13.5px;
+  font-size: var(--hooma-ui-meta);
 }
 
 .play-venue__pitch[aria-pressed="true"] {

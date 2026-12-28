@@ -15,14 +15,18 @@
 }
 
 .referee-appointment h2 {
-  font: 700 1.375rem / 1.15
-    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  font-size: var(--hooma-ui-section-title);
+  font-weight: 700;
+  line-height: 1.15;
 }
 
 .referee-appointment__title {
   margin: 0;
-  font: 700 1.75rem / 1.15
-    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  font-size: var(--hooma-ui-page-title);
+  font-weight: 700;
+  line-height: 1.15;
 }
 
 .referee-appointment__note {
@@ -37,7 +41,7 @@
 }
 
 .referee-appointment__official > strong {
-  font-size: 1.0625rem;
+  font-size: var(--hooma-ui-card-title);
   overflow-wrap: anywhere;
 }
 
@@ -45,7 +49,7 @@
   padding: 5px 12px;
   border-radius: 999px;
   background: var(--hooma-palette-raised);
-  font-size: 0.8125rem;
+  font-size: var(--hooma-ui-meta);
   font-weight: 700;
 }
 
@@ -63,7 +67,7 @@
   overflow: hidden;
   border-radius: 50%;
   background: var(--hooma-palette-raised);
-  font-size: 0.875rem;
+  font-size: var(--hooma-ui-meta);
   font-weight: 700;
 }
 
@@ -87,8 +91,10 @@
 
 .referee-appointment__listed > span {
   color: var(--hooma-palette-text-strong);
-  font: 700 0.9375rem / 1.3
-    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  font-size: var(--hooma-ui-body);
+  font-weight: 700;
+  line-height: 1.3;
 }
 
 /* Four rows, then the list scrolls. */
@@ -154,7 +160,7 @@
 
 .referee-appointment__name > bdi {
   color: var(--hooma-palette-muted);
-  font-size: 0.8125rem;
+  font-size: var(--hooma-ui-meta);
 }
 
 .referee-appointment__change > summary {

@@ -67,14 +67,14 @@
 }
 
 .page-banner__control span {
-  font-size: 1.5rem;
+  font-size: var(--hooma-ui-page-title);
   line-height: 1;
 }
 
 .page-banner__position {
   min-width: 3.5rem;
   text-align: center;
-  font-size: 0.75rem;
+  font-size: var(--hooma-ui-eyebrow);
   font-weight: 700;
   line-height: 1;
 }

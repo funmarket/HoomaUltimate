@@ -8,7 +8,10 @@ test("Play games use the approved sporting title and distinct attendance text ro
   const css = read("packages/frontend/src/events/play.css");
   const card = read("packages/ui/src/play/PickupMatchCard.tsx");
   assert.match(css, /\.pickup-match-card-top strong\s*\{[^}]*Saira Semi Condensed/);
-  assert.match(css, /\.pickup-match-card-meta__count\s*\{[^}]*font-size: 17px/);
+  assert.match(
+    css,
+    /\.pickup-match-card-meta__count\s*\{[^}]*font-size: var\(--hooma-ui-card-title\)/,
+  );
   assert.match(css, /\.pickup-match-card-meta__capacity\s*\{[^}]*hooma-palette-text/);
   assert.match(card, /props\.goingCount == null \? null/);
   assert.doesNotMatch(card, /style=\{\{ fontSize: "16px" \}\}/);

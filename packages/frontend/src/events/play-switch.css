@@ -5,9 +5,9 @@
   gap: 12px;
   min-block-size: 44px;
   margin-block: -4px;
-  font-size: 16.5px;
+  font-size: var(--hooma-ui-body);
   font-weight: 600;
-  line-height: 20px;
+  line-height: 1.25;
   cursor: pointer;
 }
 
@@ -19,7 +19,7 @@
   display: block;
   margin-block-start: 3px;
   color: var(--play-muted);
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
   font-weight: 400;
 }
 

@@ -17,7 +17,7 @@
 .play-referee-select__paths > .play-option:nth-child(n + 4) {
   flex: 0 0 38%;
   padding-inline: 6px;
-  font-size: 15px;
+  font-size: var(--hooma-ui-meta);
 }
 
 .play-referee-select__paths > .play-option:nth-child(4) {
@@ -59,6 +59,6 @@
 @media (max-width: 379px) {
   .play-referee-select__paths > .play-option:nth-child(n) {
     padding-inline: 4px;
-    font-size: 14px;
+    font-size: var(--hooma-ui-meta);
   }
 }
