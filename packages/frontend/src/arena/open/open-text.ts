@@ -3,7 +3,7 @@ import { shortName } from "../athlete-name";
 import { agreedText, whenText } from "../challenges/arena-challenge-text";
 
 /** Who stands on the other side of the poster until somebody does. */
-export const NOBODY = { displayName: "You?", nickname: "You?", photoUrl: null };
+export const NOBODY = { displayName: "You?", nickname: "You?", photoUrl: null, mark: "?" };
 
 export const openNote = ({ startsAt, decidedBy }: ArenaOpenChallenge) =>
   startsAt

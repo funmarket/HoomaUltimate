@@ -8,6 +8,8 @@ type Athlete = {
   readonly displayName: string;
   readonly nickname: string | null;
   readonly photoUrl: string | null;
+  /** Drawn in the corner instead of an initial. */
+  readonly mark?: string;
 };
 
 const CONFETTI = [
@@ -213,7 +215,7 @@ function Corner({
         <>
           <circle cx={cx} cy="558" r="248" fill="#0b1a4a" />
           <text x={cx} y="650" fontSize="260" fill="#fff">
-            {shortName(athlete).slice(0, 1).toUpperCase()}
+            {athlete.mark ?? shortName(athlete).slice(0, 1).toUpperCase()}
           </text>
         </>
       )}

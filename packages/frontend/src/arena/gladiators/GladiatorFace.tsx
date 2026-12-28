@@ -1,6 +1,8 @@
 import type { ArenaAthlete } from "@hooma/contracts/arena";
 import { athleteName } from "../athlete-name";
 import { useArenaPicture } from "../use-arena-picture";
+// The round face is drawn wherever an athlete is listed, so its shape travels with it.
+import "./gladiator-card.css";
 
 /** An athlete's picture, or the first letter of their name. */
 export function GladiatorFace({
