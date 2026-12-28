@@ -598,12 +598,7 @@ test("in Arabic, menu titles, Passport label and Settings headings contain no La
       onPlatformControlRoom: () => undefined,
     });
     const titles = sections.flatMap((section) => section.items.map((item) => item.title));
-    assert.deepEqual(titles, [
-      "لوحة المدرّب",
-      "لوحة صفارة",
-      "الإعدادات والأمان",
-      "إدارة المنصّة",
-    ]);
+    assert.deepEqual(titles, ["لوحة المدرّب", "لوحة صفارة", "الإعدادات والأمان", "إدارة المنصّة"]);
     for (const title of titles) {
       assertNoNonBrandLatin(title, "Account menu item title");
     }
