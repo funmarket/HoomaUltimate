@@ -26,23 +26,23 @@ export const TRANSLATED_SURFACES = [
     description: "Profile and Passport, web sign-up and Telegram account activation",
   },
   { id: "notifications-whistle", description: "Notification inbox and My Whistle Board interface" },
-  { id: "account-menu", description: "Avatar menu, including Language" },
+  {
+    id: "account-menu",
+    description: "Avatar menu (including visitors), bottom navigation bar and Settings",
+  },
 ] as const;
 
 /**
- * Product names BOSS owns. They stay exactly as written in every language unless BOSS approves a
- * localized name; a regression test enforces this for every catalog.
+ * Product and brand names BOSS owns. They stay exactly as written in every language unless BOSS
+ * approves a localized name; a regression test enforces this for every catalog.
  */
 export const UNTRANSLATED_NAMES = [
   "HOOMA NOW",
-  "HOOMA Passport",
   "HOOMA",
+  "Whistle",
   "Teams",
   "Pitch",
   "Places",
   "Ride",
   "Requests",
-  "Coach Control Room",
-  "My Whistle Board",
-  "Platform Control Room",
 ] as const;

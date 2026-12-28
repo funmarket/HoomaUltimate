@@ -123,8 +123,8 @@ test("the theme button lists HOOMA's themes and switches between them", async ()
   const chosen: string[] = [];
   const { view, rtl } = await openArena(me, "/arena", respond, undefined, {
     choices: [
-      { value: "system", label: "System theme", description: "Black" },
-      { value: "light", label: "Light", description: "White surfaces" },
+      { value: "system", label: "System theme" },
+      { value: "light", label: "Light" },
     ],
     current: () => chosen.at(-1) ?? "system",
     choose: (value) => void chosen.push(value),
@@ -133,6 +133,18 @@ test("the theme button lists HOOMA's themes and switches between them", async ()
   const themes = rtl.within(await view.findByRole("dialog", { name: "Theme" }));
   const checked = () => themes.getAllByRole("radio").map((one) => one.getAttribute("aria-checked"));
   assert.deepEqual(checked(), ["true", "false"]);
+  // The same controls as Settings: the theme's name only, with no line under it and no box around it.
+  assert.deepEqual(
+    themes.getAllByRole("radio").map((one) => [one.textContent, one.className]),
+    [
+      ["System theme✓", "hooma-settings-option"],
+      ["Light", "hooma-settings-option"],
+    ],
+  );
+  const i18n = await import("@hooma/ui");
+  await rtl.act(() => i18n.changeInterfaceLanguage("ar", { explicit: false }));
+  assert.ok(themes.getByRole("radio", { name: "فاتح" }));
+  await rtl.act(() => i18n.changeInterfaceLanguage("en", { explicit: false }));
   rtl.fireEvent.click(themes.getByRole("radio", { name: /^Light/ }));
   assert.deepEqual([chosen, checked()], [["light"], ["false", "true"]]);
   rtl.fireEvent.click(themes.getByRole("button", { name: "Close" }));

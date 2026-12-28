@@ -26,12 +26,21 @@ const common: CommonCatalog = {
   playSharedMatches: "Partite condivise",
   playSharedMatchesError: "Impossibile caricare le partite condivise.",
   goBack: "Indietro",
+  nav: {
+    primary: "Navigazione principale",
+    home: "Home",
+    play: "Gioca",
+    arena: "Arena",
+    athletes: "Atleti",
+    watch: "Guarda",
+  },
   account: {
     menuLabel: "Account HOOMA",
     loading: "Caricamento account",
     open: "Profilo e account",
     guest: "Accedi o crea un account",
     home: "Home di HOOMA",
+    passport: "HOOMA Passport",
     signOut: "Esci",
     signOutFailed: "Non siamo riusciti a confermare l’uscita. Riprova.",
     sections: {
@@ -40,11 +49,83 @@ const common: CommonCatalog = {
       platform: "Piattaforma",
     },
     items: {
+      coachControlRoomTitle: "Coach Control Room",
       coachControlRoom: "Gestisci i tuoi Teams",
+      whistleBoardTitle: "My Whistle Board",
       whistleBoard: "Le tue conversazioni attive",
       settingsTitle: "Impostazioni e sicurezza",
       settings: "Account, accesso e aspetto",
+      platformControlRoomTitle: "Platform Control Room",
       platformControlRoom: "Operazioni, sicurezza e amministrazione",
+    },
+  },
+  settings: {
+    appearance: {
+      eyebrow: "ASPETTO",
+      heading: "Impostazioni",
+      ariaLabel: "Aspetto",
+      choices: {
+        system: {
+          label: "Tema di sistema",
+        },
+        light: {
+          label: "Chiaro",
+        },
+        "evolve-green": {
+          label: "Verde EVOLVE",
+        },
+        "pillars-dark": {
+          label: "Ardesia scuro",
+        },
+        "carbon-dark": {
+          label: "Carbonio scuro",
+        },
+        graphite: {
+          label: "Grafite",
+        },
+      },
+    },
+    security: {
+      eyebrow: "ACCESSO E SICUREZZA",
+      heading: "Metodi di accesso",
+      intro:
+        "Web e Telegram possono accedere allo stesso account HOOMA. Il collegamento è facoltativo e non crea né unisce mai account per nome utente.",
+      loading: "Caricamento account…",
+      webConnected: "Accesso Web: connesso come {{username}}",
+      webNotAdded: "Accesso Web: non aggiunto",
+      telegramStatus: "Telegram: {{status}}",
+      connected: "Connesso",
+      notConnected: "Non connesso",
+      addWebHeading: "Aggiungi accesso Web",
+      loginUsername: "Nome utente di accesso",
+      password: "Password",
+      emailOptional: "Email (facoltativa)",
+      adding: "Aggiunta…",
+      addWebAction: "Aggiungi accesso Web",
+      webAdded: "Accesso Web aggiunto a questo account HOOMA.",
+      addWebError: "Impossibile aggiungere l’accesso Web",
+      connectTelegramHeading: "Collega Telegram",
+      connectTelegramIntro:
+        "Crea qui un codice temporaneo, poi apri le Impostazioni HOOMA in Telegram e inserisci il nome utente Web e il codice mostrati qui sotto.",
+      creating: "Creazione…",
+      createLinkCode: "Crea codice di collegamento Telegram",
+      createLinkCodeError: "Impossibile creare il codice di collegamento Telegram",
+      linkCodeLogin: "Accesso Web: {{username}}",
+      linkCodeValue: "Codice: {{code}}",
+      linkCodeExpires: "Scade: {{time}}",
+      claimHeading: "Collega questo account Telegram",
+      claimIntro:
+        "Inserisci il nome utente Web e il codice di collegamento creati dalle Impostazioni Web di HOOMA.",
+      webLoginUsername: "Nome utente accesso Web",
+      linkCode: "Codice di collegamento",
+      connecting: "Collegamento…",
+      connectTelegramAction: "Collega Telegram",
+      telegramLinkedRefreshError:
+        "Telegram è stato collegato, ma non è stato possibile aggiornare l’account",
+      telegramConnected: "Telegram collegato al tuo account HOOMA esistente.",
+      connectTelegramError: "Impossibile collegare Telegram",
+      signIn: "Accedi",
+      signInPrompt: "per gestire i tuoi metodi di accesso.",
     },
   },
   language: {
