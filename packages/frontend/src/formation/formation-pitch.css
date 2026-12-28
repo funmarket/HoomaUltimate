@@ -21,7 +21,10 @@
   gap: 6px;
   min-inline-size: 0;
   color: var(--hooma-palette-muted);
-  font: 700 14px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-size: var(--hooma-ui-meta);
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .formation-settings__field :is(input, select, strong) {
@@ -35,7 +38,10 @@
   border-radius: 10px;
   background: var(--hooma-field-fill);
   color: var(--hooma-field-ink);
-  font: 700 17px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-size: var(--hooma-ui-card-title);
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 /* The match size is fixed by the game, so it reads as a value and not as a control. */
@@ -54,7 +60,10 @@
   gap: 12px;
   min-block-size: 48px;
   color: var(--hooma-palette-text);
-  font: 700 17px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-size: var(--hooma-ui-card-title);
+  font-weight: 700;
+  line-height: 1.2;
   cursor: pointer;
 }
 
@@ -392,8 +401,8 @@
   color: #fff;
   background: #06100a;
   box-shadow: 0 8px 16px rgba(0, 0, 0, 0.54);
-  font-size: 0.78rem;
-  font-weight: 950;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
 }
 
 /* Out of flow, so a tall photo cannot stretch the marker over the badge and name. */
@@ -421,8 +430,8 @@
   color: var(--formation-accent);
   background: #06100a;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
-  font-size: 0.58rem;
-  font-weight: 950;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   line-height: 1.15;
 }
 
@@ -434,8 +443,8 @@
   color: #f8f7f2;
   background: rgba(2, 7, 4, 0.8);
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.38);
-  font-size: 0.64rem;
-  font-weight: 850;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   line-height: 1.1;
   text-overflow: ellipsis;
   text-shadow: 0 1px 2px #000;
@@ -450,8 +459,8 @@
   border-radius: 8px;
   color: var(--hooma-field-ink);
   background: var(--hooma-field-fill);
-  font-size: 0.64rem;
-  font-weight: 750;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
 }
 
 /* The player on the Team pitch is the list itself: one control, as large as the photo and name. */
@@ -494,12 +503,12 @@
 
 .formation-bench__header strong {
   color: var(--hooma-palette-text);
-  font-size: 0.9rem;
+  font-size: var(--hooma-ui-meta);
 }
 
 .formation-bench__header span {
   color: var(--hooma-palette-muted);
-  font-size: 0.75rem;
+  font-size: var(--hooma-ui-eyebrow);
 }
 
 .formation-bench__players {
@@ -536,16 +545,16 @@
   border-radius: 50%;
   background: #09110c;
   box-shadow: 0 5px 12px rgba(0, 0, 0, 0.45);
-  font-size: 0.7rem;
-  font-weight: 900;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   color: var(--hooma-on-artwork);
 }
 
 .formation-bench-player > span:last-child {
   width: 100%;
   overflow: hidden;
-  font-size: 0.65rem;
-  font-weight: 800;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -554,7 +563,7 @@
 .formation-bench__hint {
   margin: 0;
   color: var(--hooma-palette-muted);
-  font-size: 0.72rem;
+  font-size: var(--hooma-ui-eyebrow);
   line-height: 1.45;
 }
 
@@ -574,7 +583,6 @@
 
   .formation-slot__select {
     width: 74px;
-    font-size: 0.6rem;
   }
 }
 
@@ -600,13 +608,11 @@
 
   .formation-slot__name {
     max-width: 74px;
-    font-size: 0.57rem;
   }
 
   .formation-slot__select {
     width: 69px;
     min-height: 24px;
-    font-size: 0.56rem;
   }
 }
 
@@ -626,7 +632,10 @@
   max-inline-size: calc(100% - 2px);
   padding: 2px 4px;
   border-radius: 8px;
-  font: 700 12px/1.15 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
+  line-height: 1.15;
 }
 
 .formation-pitch--artwork .formation-slot__name bdi {

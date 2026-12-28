@@ -122,9 +122,9 @@
   margin: 0;
   color: var(--play-text);
   font: inherit;
-  font-size: 24px;
+  font-size: var(--hooma-ui-page-title);
   font-weight: 600;
-  line-height: 30px;
+  line-height: 1.25;
   letter-spacing: -0.015em;
 }
 
@@ -158,7 +158,7 @@
   background: var(--play-accent);
   color: var(--play-on-accent);
   font: inherit;
-  font-size: 17px;
+  font-size: var(--hooma-ui-card-title);
   font-weight: 500;
   cursor: pointer;
 }
@@ -177,14 +177,14 @@
   background: transparent;
   color: var(--play-accent);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--hooma-ui-meta);
   cursor: pointer;
 }
 
 .play-steps__notice {
   margin-block: 0;
   color: var(--play-muted);
-  font-size: 13.5px;
+  font-size: var(--hooma-ui-meta);
   text-align: center;
 }
 
@@ -199,8 +199,8 @@
   border-radius: 999px;
   background: var(--play-note);
   color: var(--play-text);
-  font-size: 14.5px;
-  line-height: 19px;
+  font-size: var(--hooma-ui-meta);
+  line-height: 1.3;
   text-align: center;
 }
 
@@ -233,6 +233,6 @@
 @media (max-width: 359px) {
   .play-steps__foot > .play-summary {
     padding-inline: 8px;
-    font-size: 13px;
+    font-size: var(--hooma-ui-eyebrow);
   }
 }

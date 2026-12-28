@@ -36,8 +36,8 @@
 .referee-board-card__title h2 {
   margin: 0;
   font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
-  font-size: 1.25rem;
-  font-weight: 800;
+  font-size: var(--hooma-ui-section-title);
+  font-weight: 700;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -74,8 +74,8 @@
   border: 1px solid var(--rb-accent);
   border-radius: 999px;
   color: var(--rb-accent);
-  font-size: 0.75rem;
-  font-weight: 800;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   letter-spacing: 0.02em;
 }
 
@@ -105,8 +105,8 @@
 
 .referee-board-card__phase {
   color: var(--rb-accent);
-  font-size: 0.8rem;
-  font-weight: 800;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   letter-spacing: 0.12em;
 }
 
@@ -136,13 +136,13 @@
   display: grid;
   place-items: center;
   background: rgba(255, 255, 255, 0.12);
-  font-weight: 800;
-  font-size: 1.4rem;
+  font-weight: 700;
+  font-size: var(--hooma-ui-section-title);
 }
 
 .referee-board-card__team-name {
   font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
-  font-size: 0.9rem;
+  font-size: var(--hooma-ui-meta);
   font-weight: 700;
   text-align: center;
   overflow-wrap: anywhere;
@@ -150,8 +150,8 @@
 
 .referee-board-card__score {
   font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
-  font-size: clamp(36px, 10vw, 42px);
-  font-weight: 800;
+  font-size: calc(var(--hooma-ui-page-title) * 1.6);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -164,8 +164,8 @@
   border: 2px solid var(--rb-accent);
   border-radius: 999px;
   color: var(--rb-accent);
-  font-size: clamp(24px, 6vw, 28px);
-  font-weight: 800;
+  font-size: calc(var(--hooma-ui-page-title) * 1.15);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -187,14 +187,14 @@
 }
 
 .referee-board-card__stoppage-copy span {
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
   overflow-wrap: anywhere;
   opacity: 0.75;
 }
 
 .referee-board-card__stoppage-time {
   color: var(--rb-amber);
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -207,7 +207,7 @@
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--rb-line);
   border-radius: 0.7rem;
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
 }
 
 .referee-board-card__stoppage-reason label {
@@ -239,7 +239,7 @@
   background: transparent;
   color: var(--rb-accent);
   font: inherit;
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -265,7 +265,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -290,7 +290,7 @@
 
 .referee-board-card__timeline h3 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--hooma-ui-card-title);
 }
 
 .referee-board-card__timeline > ol {
@@ -329,7 +329,7 @@
 
 .referee-board-card__event-copy span,
 .referee-board-card__empty {
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
   opacity: 0.8;
   overflow-wrap: anywhere;
 }
@@ -348,7 +348,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-weight: 800;
+  font-weight: 700;
   text-align: center;
   cursor: pointer;
 }
@@ -356,7 +356,7 @@
 .referee-board-card__footer {
   padding-top: 6px;
   text-align: center;
-  font-size: 0.7rem;
+  font-size: var(--hooma-ui-eyebrow);
   letter-spacing: 0.14em;
   opacity: 0.6;
 }
@@ -365,7 +365,7 @@
   .referee-board-card__event {
     min-height: 76px;
     padding: 6px 2px;
-    font-size: 0.85rem;
+    font-size: var(--hooma-ui-meta);
   }
   .referee-board-card__stoppage {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -388,7 +388,7 @@
   display: grid;
   gap: 6px;
   margin: 0;
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
 }
 .referee-board-card__timing div {
   display: grid;
@@ -404,7 +404,7 @@
 .referee-board-card__minimum {
   display: inline-block;
   margin-inline-start: 0.5ch;
-  font-size: 0.65em;
+  font-size: var(--hooma-ui-meta);
   font-weight: 700;
   color: var(--rb-amber);
 }
@@ -446,7 +446,7 @@
   min-inline-size: 3ch;
   text-align: center;
   font-variant-numeric: tabular-nums;
-  font-weight: 800;
+  font-weight: 700;
 }
 .referee-board-card__period-actions > button {
   inline-size: 100%;
@@ -464,7 +464,7 @@
 
 .referee-board-card__on-field {
   color: #e4ece7;
-  font-size: 0.75rem;
+  font-size: var(--hooma-ui-eyebrow);
   text-align: center;
   overflow-wrap: anywhere;
 }

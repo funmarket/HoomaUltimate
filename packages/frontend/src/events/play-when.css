@@ -37,7 +37,7 @@
   border: 1px solid var(--play-line);
   border-radius: 8px;
   background: var(--play-card);
-  font-size: 23px;
+  font-size: var(--hooma-ui-page-title);
 }
 
 .play-wheel::before {
@@ -99,7 +99,7 @@ p.play-when__end {
   border-radius: 8px;
   background: var(--play-note);
   color: var(--play-muted);
-  font-size: 15px;
+  font-size: var(--hooma-ui-meta);
 }
 
 @media (max-height: 830px) {

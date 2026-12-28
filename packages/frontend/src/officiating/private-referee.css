@@ -76,8 +76,8 @@
 }
 .private-referee__score {
   margin: 0;
-  font-size: clamp(2rem, 8vw, 3rem);
-  font-weight: 800;
+  font-size: calc(var(--hooma-ui-page-title) * 1.6);
+  font-weight: 700;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -153,11 +153,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
-}
-
-.private-referee__gate-actions > a {
-  display: inline-flex;
-  align-items: center;
 }
 
 .private-referee__gate-actions > a {

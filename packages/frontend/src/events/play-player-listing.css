@@ -7,8 +7,8 @@
   border-radius: 999px;
   background: var(--hooma-palette-surface);
   color: var(--hooma-palette-text);
-  font-size: 14px;
-  font-weight: 800;
+  font-size: var(--hooma-ui-meta);
+  font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -42,13 +42,13 @@
 }
 
 .play-player-editor__heading strong {
-  font-size: 17px;
+  font-size: var(--hooma-ui-card-title);
   line-height: 1.2;
 }
 
 .play-player-editor__heading > span:last-child {
   color: var(--hooma-on-artwork);
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
   line-height: 1.45;
   opacity: 0.86;
 }
@@ -65,8 +65,8 @@
   background: rgba(4, 6, 4, 0.6);
   color: var(--hooma-on-artwork);
   font: inherit;
-  font-size: 15px;
-  font-weight: 800;
+  font-size: var(--hooma-ui-body);
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -97,8 +97,8 @@
   justify-content: center;
   border-radius: 999px;
   font: inherit;
-  font-size: 14px;
-  font-weight: 800;
+  font-size: var(--hooma-ui-meta);
+  font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -157,7 +157,7 @@
 .play-list-title {
   margin: 8px 0 0;
   color: var(--app-text-strong, #f4f1ea);
-  font-size: 1.15rem;
+  font-size: var(--hooma-ui-section-title);
 }
 
 .play-player-card,
@@ -231,8 +231,8 @@ button.play-player-card__profile-link {
   border-radius: 50%;
   background: rgba(4, 6, 4, 0.7);
   box-shadow: 0 0 0 3px rgba(4, 6, 4, 0.45);
-  font-size: 30px;
-  font-weight: 800;
+  font-size: calc(var(--hooma-ui-page-title) * 1.25);
+  font-weight: 700;
 }
 
 .play-player-card__portrait img {
@@ -251,7 +251,7 @@ button.play-player-card__profile-link {
   border-radius: 50%;
   background: var(--hooma-palette-raised);
   color: var(--hooma-palette-text);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .play-sheet__avatar img {
@@ -275,13 +275,13 @@ button.play-player-card__profile-link {
 }
 
 .play-player-card__identity strong {
-  font-size: 20px;
+  font-size: var(--hooma-ui-section-title);
   line-height: 1.15;
 }
 
 .play-player-card__identity small {
   color: var(--play-card-blue);
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
 }
 
 .play-player-card__meta {
@@ -304,8 +304,8 @@ button.play-player-card__profile-link {
   border-radius: 999px;
   background: rgba(4, 6, 4, 0.55);
   color: var(--play-card-green);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   text-shadow: none;
 }
 
@@ -336,7 +336,7 @@ button.play-player-card__profile-link {
   gap: 6px 14px;
   padding-top: 8px;
   border-top: 1px solid rgba(247, 247, 247, 0.22);
-  font-size: 12px;
+  font-size: var(--hooma-ui-eyebrow);
 }
 
 .play-player-card__attendance,
@@ -365,8 +365,8 @@ button.play-player-card__profile-link {
   background: rgba(4, 6, 4, 0.6);
   color: var(--hooma-on-artwork);
   font: inherit;
-  font-size: 14px;
-  font-weight: 800;
+  font-size: var(--hooma-ui-meta);
+  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -421,8 +421,8 @@ button.play-player-card__profile-link {
 .play-intent__label {
   min-width: 0;
   color: var(--play-intent-accent);
-  font-size: 15px;
-  font-weight: 800;
+  font-size: var(--hooma-ui-body);
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
@@ -437,8 +437,8 @@ button.play-player-card__profile-link {
   background: rgba(4, 6, 4, 0.6);
   color: var(--hooma-on-artwork);
   font: inherit;
-  font-size: 22px;
-  font-weight: 800;
+  font-size: var(--hooma-ui-section-title);
+  font-weight: 700;
   line-height: 1;
   cursor: pointer;
 }
@@ -561,7 +561,7 @@ button.play-player-card__profile-link {
 
 .play-sheet__choice span {
   color: var(--app-text-secondary, #c8c3b8);
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
 }
 
 .play-sheet__choice.is-selected {
@@ -587,12 +587,12 @@ button.play-player-card__profile-link {
 .play-mine-heading {
   margin: 8px 0 0;
   color: var(--app-gold, #e8c36a);
-  font-size: 0.95rem;
+  font-size: var(--hooma-ui-body);
 }
 
 .play-mine-empty {
   color: var(--app-text-secondary, #c8c3b8);
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
 }
 
 .play-mine .team-offers-panel,

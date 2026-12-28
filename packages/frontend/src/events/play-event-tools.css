@@ -21,7 +21,10 @@
   border-radius: 10px;
   background: var(--hooma-palette-raised);
   color: var(--hooma-palette-text);
-  font: 700 16px/1.15 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-size: var(--hooma-ui-body);
+  font-weight: 700;
+  line-height: 1.15;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -37,7 +40,10 @@
 .play-match-action small {
   display: block;
   color: var(--hooma-palette-muted);
-  font: 400 13px/1.35 var(--font-ui, "Source Sans 3", sans-serif);
+  font-family: var(--font-ui, "Source Sans 3", sans-serif);
+  font-size: var(--hooma-ui-meta);
+  font-weight: 400;
+  line-height: 1.35;
 }
 
 .play-match-action--wide,
@@ -72,7 +78,7 @@
 .play-actions__note {
   margin: 0;
   color: var(--hooma-palette-muted);
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
 }
 
 /* Its buttons join the surrounding grid of actions. */
@@ -84,7 +90,7 @@
 .play-attendance p {
   margin: 0;
   color: var(--hooma-palette-muted);
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
   line-height: 1.4;
 }
 
@@ -106,7 +112,7 @@
   background: var(--hooma-field-fill);
   color: var(--hooma-field-ink);
   font: inherit;
-  font-size: 16px;
+  font-size: max(1rem, 16px);
 }
 
 .play-share__community {
@@ -153,7 +159,7 @@
 
 .play-attendance li > span:nth-child(2) {
   color: var(--hooma-palette-muted);
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
 }
 
 .play-attendance button {
@@ -163,7 +169,10 @@
   border-radius: 10px;
   background: var(--hooma-palette-raised);
   color: var(--hooma-palette-text);
-  font: 700 15px/1.1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-size: var(--hooma-ui-body);
+  font-weight: 700;
+  line-height: 1.1;
   cursor: pointer;
 }
 
@@ -227,7 +236,10 @@
 
 .play-chat__messages strong {
   color: var(--hooma-palette-info);
-  font: 700 15px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-size: var(--hooma-ui-meta);
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .play-chat__messages li[data-mine] strong {
@@ -238,7 +250,7 @@
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--hooma-palette-text);
-  font-size: 16px;
+  font-size: var(--hooma-ui-body);
   line-height: 1.4;
   white-space: pre-wrap;
 }
@@ -256,7 +268,10 @@
   border-radius: 10px;
   background: var(--hooma-palette-accent);
   color: var(--hooma-palette-on-primary);
-  font: 800 16px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-size: var(--hooma-ui-body);
+  font-weight: 700;
+  line-height: 1;
   text-transform: uppercase;
   cursor: pointer;
 }
@@ -270,7 +285,7 @@
 .play-chat__help {
   margin: 0;
   color: var(--hooma-palette-muted);
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
 }
 
 :is(

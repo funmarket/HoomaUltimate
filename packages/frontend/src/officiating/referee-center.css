@@ -23,12 +23,12 @@
 }
 
 .referee-center__title {
-  font-size: 1.75rem;
+  font-size: var(--hooma-ui-page-title);
 }
 
 .referee-center :is(h2, h3),
 .referee-center__past > summary {
-  font-size: 1.25rem;
+  font-size: var(--hooma-ui-section-title);
 }
 
 .referee-center__nav {
@@ -74,13 +74,15 @@
 
 .referee-center__counts dt {
   color: var(--hooma-palette-muted);
-  font-size: 0.875rem;
+  font-size: var(--hooma-ui-meta);
 }
 
 .referee-center__counts dd {
   margin: 0;
-  font: 700 2.25rem / 1
-    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  font-size: calc(var(--hooma-ui-page-title) * 1.45);
+  font-weight: 700;
+  line-height: 1;
 }
 
 .referee-center__month {
@@ -130,7 +132,7 @@
 
 .referee-center__request-top > small {
   color: var(--hooma-palette-muted);
-  font-size: 0.8125rem;
+  font-size: var(--hooma-ui-meta);
   font-weight: 700;
 }
 
@@ -189,8 +191,10 @@
 }
 
 .referee-center__hire-recipient > strong {
-  font: 700 1.5rem / 1.15
-    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  font-size: var(--hooma-ui-page-title);
+  font-weight: 700;
+  line-height: 1.15;
 }
 
 .referee-center__choice {
@@ -222,5 +226,5 @@
 
 .referee-center__game > small {
   color: var(--hooma-palette-muted);
-  font-size: 0.8125rem;
+  font-size: var(--hooma-ui-meta);
 }
