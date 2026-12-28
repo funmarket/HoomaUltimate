@@ -19,13 +19,13 @@
 }
 
 /*
- * One column holds the picture and the answers, so they are always one width. On a short phone it
- * narrows to leave the words their height, counted in em so it follows the phone's text size.
+ * One column holds the picture and the answers, so they are always one width: the phone's own,
+ * whatever its text size. Only a screen too short for the picture at that width narrows it.
  */
 .arena-age-gate__column {
   display: grid;
   gap: 0.625em;
-  inline-size: min(100% - 40px, 400px, (100dvh - 15em) * 0.752);
+  inline-size: min(100% - 40px, 430px, (100dvh - 230px) * 0.752);
   margin-inline: auto;
   padding-block-end: 1em;
 }
