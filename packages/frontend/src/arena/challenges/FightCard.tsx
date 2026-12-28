@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import type { ArenaPublicChallenge } from "@hooma/contracts/arena";
 import type { ArenaLiveList } from "@hooma/contracts/arena-live";
@@ -20,10 +20,17 @@ type LiveNow = ArenaLiveList["items"][number];
 
 const isToday = (time: string) => new Date(time).toDateString() === new Date().toDateString();
 
-/** What there is to watch: who is live, then the challenges to come. */
+const PARTS = [
+  ["open", "Open"],
+  ["tonight", "Tonight's events"],
+  ["coming", "Coming up"],
+] as const;
+
+/** The fight card, one part at a time: challenges to take, tonight's events, what is coming. */
 export function FightCard() {
   const { transport } = useHoomaFrontend();
   const { open } = useOutletContext<BattlesContext>();
+  const [part, setPart] = useState<(typeof PARTS)[number][0]>("open");
   const live = useMemo(() => createArenaLiveApi(transport), [transport]);
   const api = useMemo(() => createArenaPublicApi(transport), [transport]);
   const onNow = usePublicList<LiveNow>(
@@ -54,60 +61,69 @@ export function FightCard() {
   const rest = coming.filter((one) => one !== tonight);
   return (
     <>
-      <section aria-label="Tonight's main event">
-        <header className="arena-head arena-canvas">
-          <h2>Tonight's main event</h2>
-        </header>
-        {running.map((one) => (
-          <article
-            key={one.id}
-            aria-label={`${shortName(one.challenger)} against ${shortName(one.challenged)}`}
-          >
-            <ChallengePoster left={one.challenger} right={one.challenged} label={agreedText(one)} />
-            <div className="arena-actions">
-              <Link className="arena-cta" to={arenaPath.live(one.id)}>
-                WATCH LIVE
-              </Link>
-              <ShareChallenge challenge={{ ...one, live: true, over: false }} />
-            </div>
-          </article>
+      <div className="arena-parts arena-canvas" role="group" aria-label="Challenges">
+        {PARTS.map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={part === id} onClick={() => setPart(id)}>
+            {label}
+          </button>
         ))}
-        {tonight ? (
-          <PosterCard challenge={tonight}>
-            <div className="arena-actions">
-              <Link className="arena-quiet" to={arenaPath.live(tonight.id)}>
-                Where to watch
-              </Link>
-              <ShareChallenge challenge={{ ...tonight, live: true, over: false }} />
-            </div>
-          </PosterCard>
-        ) : null}
-        <PublicListFoot
-          list={onNow}
-          what="who is live"
-          empty={running.length || tonight ? null : "Nobody goes live tonight yet."}
-        />
-      </section>
-      <OpenChallenges takenIds={open.takenIds} />
-      <section aria-label="Coming up">
-        <header className="arena-head arena-canvas">
-          <h2>Coming up</h2>
-        </header>
-        {rest.map((one) => (
-          <PosterCard key={one.id} challenge={one}>
-            <div className="arena-actions">
-              <ShareChallenge
-                challenge={{ ...one, live: one.decidedBy === "CROWD", over: false }}
+      </div>
+      {part === "open" ? <OpenChallenges takenIds={open.takenIds} /> : null}
+      {part === "tonight" ? (
+        <section aria-label="Tonight's events">
+          {running.map((one) => (
+            <article
+              key={one.id}
+              aria-label={`${shortName(one.challenger)} against ${shortName(one.challenged)}`}
+            >
+              <ChallengePoster
+                left={one.challenger}
+                right={one.challenged}
+                label={agreedText(one)}
               />
-            </div>
-          </PosterCard>
-        ))}
-        <PublicListFoot
-          list={agreed}
-          what="challenges"
-          empty={rest.length ? null : "No other public challenge is planned."}
-        />
-      </section>
+              <div className="arena-actions">
+                <Link className="arena-cta" to={arenaPath.live(one.id)}>
+                  WATCH LIVE
+                </Link>
+                <ShareChallenge challenge={{ ...one, live: true, over: false }} />
+              </div>
+            </article>
+          ))}
+          {tonight ? (
+            <PosterCard challenge={tonight}>
+              <div className="arena-actions">
+                <Link className="arena-quiet" to={arenaPath.live(tonight.id)}>
+                  Where to watch
+                </Link>
+                <ShareChallenge challenge={{ ...tonight, live: true, over: false }} />
+              </div>
+            </PosterCard>
+          ) : null}
+          <PublicListFoot
+            list={onNow}
+            what="who is live"
+            empty={running.length || tonight ? null : "Nobody goes live tonight yet."}
+          />
+        </section>
+      ) : null}
+      {part === "coming" ? (
+        <section aria-label="Coming up">
+          {rest.map((one) => (
+            <PosterCard key={one.id} challenge={one}>
+              <div className="arena-actions">
+                <ShareChallenge
+                  challenge={{ ...one, live: one.decidedBy === "CROWD", over: false }}
+                />
+              </div>
+            </PosterCard>
+          ))}
+          <PublicListFoot
+            list={agreed}
+            what="challenges"
+            empty={rest.length ? null : "No other public challenge is planned."}
+          />
+        </section>
+      ) : null}
     </>
   );
 }

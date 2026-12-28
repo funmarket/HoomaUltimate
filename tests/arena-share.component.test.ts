@@ -79,6 +79,11 @@ async function open(
 const answer = (items: unknown[]) => ({ items, nextCursor: null });
 
 /** Where the share sheet's WhatsApp link leads. */
+/** The fight card shows one part at a time. */
+async function show({ view, rtl }: Awaited<ReturnType<typeof open>>, part: string) {
+  rtl.fireEvent.click(await view.findByRole("button", { name: part }));
+}
+
 async function sharedPath(page: Awaited<ReturnType<typeof open>>, name = "Share", region?: string) {
   const { view, rtl } = page;
   const within = region ? rtl.within(await view.findByRole("region", { name: region })) : view;
@@ -101,6 +106,7 @@ for (const [where, item, path] of [
       over ? "/arena/challenges/results" : "/arena/challenges",
       (url) => (url.includes(`state=${item.state}`) ? answer([item]) : undefined),
     );
+    if (!over) await show(page, "Coming up");
     assert.ok((await sharedPath(page)).endsWith(path));
     page.rtl.cleanup();
   });
@@ -111,7 +117,8 @@ test("who is live on the fight card is shared with their live page", async () =>
       ? { items: [{ ...card("on", "eve", "flo"), voting: true }] }
       : undefined,
   );
-  assert.ok((await sharedPath(page, "Share", "Tonight's main event")).endsWith("/arena/live/on"));
+  await show(page, "Tonight's events");
+  assert.ok((await sharedPath(page, "Share", "Tonight's events")).endsWith("/arena/live/on"));
   page.rtl.cleanup();
 });
 

@@ -27,9 +27,6 @@ export function OpenChallenges({ takenIds }: { readonly takenIds: readonly strin
   const shown = list.items ?? [];
   return (
     <section aria-label="Open challenges">
-      <header className="arena-head arena-canvas">
-        <h2>Open challenges</h2>
-      </header>
       {shown.map((post) => (
         <Post key={post.id} post={post} taken={takenIds.includes(post.id)} />
       ))}
