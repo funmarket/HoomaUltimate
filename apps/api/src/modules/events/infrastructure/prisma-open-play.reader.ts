@@ -106,3 +106,51 @@ export async function readOpenPlayCalendar(
     truncated: rows.length > OPEN_PLAY_CALENDAR_LIMIT,
   };
 }
+
+/** Adds each game's map point: its pitch's coordinates, else the point stored on the game. */
+export async function withMapLocations<T extends { items: { id: string }[] }>(
+  db: PrismaClient,
+  page: T,
+) {
+  const events = await db.event.findMany({
+    where: { id: { in: page.items.map(({ id }) => id) } },
+    select: {
+      id: true,
+      place: { select: { latitude: true, longitude: true } },
+      playDetails: {
+        select: { venueLatitude: true, venueLongitude: true, venuePinApproximate: true },
+      },
+    },
+  });
+  const byId = new Map(
+    events.map(({ id, place, playDetails }) => {
+      if (place?.latitude != null && place.longitude != null)
+        return [
+          id,
+          {
+            latitude: Number(place.latitude),
+            longitude: Number(place.longitude),
+            approximate: false,
+          },
+        ];
+      const { venueLatitude, venueLongitude, venuePinApproximate } = playDetails ?? {};
+      return [
+        id,
+        venueLatitude != null && venueLongitude != null
+          ? {
+              latitude: venueLatitude,
+              longitude: venueLongitude,
+              approximate: Boolean(venuePinApproximate),
+            }
+          : undefined,
+      ];
+    }),
+  );
+  return {
+    ...page,
+    items: page.items.map((item) => {
+      const mapLocation = byId.get(item.id);
+      return mapLocation ? { ...item, mapLocation } : item;
+    }),
+  };
+}

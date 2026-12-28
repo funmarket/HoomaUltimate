@@ -53,6 +53,7 @@ export type OpenPlayMatchQuery = {
   community?: string;
   from?: string;
   to?: string;
+  location?: boolean;
   organiser?: boolean;
 };
 
@@ -65,6 +66,7 @@ function openMatchesQuery(query: OpenPlayMatchQuery): string {
   if (query.from) params.set("from", query.from);
   if (query.to) params.set("to", query.to);
   if (query.organiser) params.set("organiser", "1");
+  if (query.location) params.set("location", "1");
   return params.toString();
 }
 

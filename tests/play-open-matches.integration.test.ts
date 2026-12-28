@@ -132,6 +132,7 @@ test("Open Matches are account-only and independent from Community privacy", asy
       body: JSON.stringify({
         communityId: community.id,
         type: "PLAY",
+        address: "1 Test Street, Tunis",
         title: "Need players tonight",
         startsAt,
         timezone: "Africa/Tunis",
@@ -163,6 +164,7 @@ test("Open Matches are account-only and independent from Community privacy", asy
       body: JSON.stringify({
         communityId: publicCommunity.id,
         type: "PLAY",
+        address: "1 Test Street, Tunis",
         title: "Public community pickup",
         startsAt: new Date(Date.now() + 90 * 60_000).toISOString(),
         timezone: "Africa/Tunis",
@@ -417,6 +419,7 @@ test("Open Matches filter by size, HOOMA and time, with an opt-in organiser and 
       post("events", {
         communityId: null,
         type: "PLAY",
+        address: "1 Test Street, Tunis",
         title,
         startsAt: new Date(Date.now() + hours * hour).toISOString(),
         timezone: "Africa/Tunis",

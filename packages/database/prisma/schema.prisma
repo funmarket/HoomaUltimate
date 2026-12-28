@@ -1357,6 +1357,7 @@ model PlayEventDetails {
   venueCountryCode String? @db.VarChar(2)
   venueLatitude Float?
   venueLongitude Float?
+  venuePinApproximate Boolean @default(false)
   pitchSurface PlayPitchSurface?
   displayFrequency PlayDisplayFrequency?
   pitchContribution Json?

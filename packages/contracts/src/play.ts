@@ -53,5 +53,6 @@ export const openPlayFilterSchema = z.object({
   from: z.string().datetime().optional(),
   to: z.string().datetime().optional(),
   organiser: z.literal("1").optional(),
+  location: z.literal("1").optional(),
 });
 export type OpenPlayFilterInput = z.infer<typeof openPlayFilterSchema>;

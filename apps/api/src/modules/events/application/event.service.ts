@@ -1,3 +1,4 @@
+import type { MatchLocator } from "./match-location.js";
 import { attendanceSummary } from "./attendance-reliability.js";
 import {
   FOOTBALL_FORMAT_PLAYER_COUNTS,
@@ -68,6 +69,7 @@ export class EventService {
     private readonly pitch?: ApprovedPitchReader,
     private readonly drivingRoutes?: RoutingProvider,
     private readonly pitchBookings?: EventPitchBookingReader,
+    private readonly locate?: MatchLocator,
   ) {}
 
   listPlayShareTargets(userId: string) {
@@ -378,6 +380,7 @@ export class EventService {
   async create(userId: string, input: EventCreateInput) {
     if (input.type === "PLAY") {
       this.requireFutureStart(input.startsAt);
+      this.requireVenue(input.placeId, input.address);
       await this.requirePlayCommunity(userId, input.communityId);
       if (input.placeId) {
         if (!this.pitch) {
@@ -411,6 +414,15 @@ export class EventService {
         "Paid RSVP will be enabled by the Payments slice",
       );
     }
+    // The organiser's own pin wins; otherwise the address is looked up, outside any transaction.
+    const location =
+      input.type === "PLAY" && !input.play?.venuePin
+        ? await this.locate?.({
+            address: input.address ?? null,
+            placeId: input.placeId ?? null,
+            communityId: input.communityId ?? null,
+          })
+        : null;
     try {
       if (input.repeatWeeks > 0) {
         const startsAt = new Date(input.startsAt);
@@ -419,9 +431,10 @@ export class EventService {
           userId,
           input,
           weeklyOccurrences(startsAt, endsAt, input.timezone, input.repeatWeeks),
+          location,
         );
       }
-      return await this.repository.create(userId, input);
+      return await this.repository.create(userId, input, location);
     } catch (error) {
       if (input.pitchBookingId && hasErrorCode(error, "P2002")) {
         throw new EventError(
@@ -445,6 +458,19 @@ export class EventService {
     }
     await this.requirePlayCommunity(userId, scope.communityId);
     if (scope.pitchBookingId) await this.getPlayableBooking(userId, scope.pitchBookingId);
+  }
+
+  /** Every Play game says where it is: a HOOMA Pitch or an address. */
+  private requireVenue(placeId: string | null | undefined, address: string | null | undefined) {
+    if (!placeId && !address?.trim())
+      throw new EventError("PLACE_REQUIRED", "Choose a HOOMA Pitch or add an address");
+  }
+
+  private async pinIfMissing(eventId: string) {
+    if (!this.locate) return;
+    const game = await this.repository.unpinnedMatch(eventId);
+    const location = game && (await this.locate(game));
+    if (location) await this.repository.setMatchLocation(eventId, location);
   }
 
   /** A Play game cannot be published or moved to a kickoff that has already passed. */
@@ -511,8 +537,12 @@ export class EventService {
         "Only a verified owner of this Place can manage Cultural events",
       );
     }
+    if (access.type === "PLAY" && input.address !== undefined)
+      this.requireVenue(access.placeId, input.address);
     try {
-      return await this.repository.update(eventId, input);
+      const updated = await this.repository.update(eventId, input);
+      if (access.type === "PLAY") await this.pinIfMissing(eventId);
+      return updated;
     } catch (error) {
       if (error instanceof Error && error.message === "EVENT_NOT_EDITABLE")
         throw new EventError("EVENT_NOT_EDITABLE", "Only published events can be edited");

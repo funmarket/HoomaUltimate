@@ -234,6 +234,13 @@ export type PlayMatchCreator = {
   readonly photoUrl: string | null;
 };
 
+/** Where a public game sits on the map; approximate means its area or city, not the pitch. */
+export type PlayMapLocation = {
+  readonly latitude: number;
+  readonly longitude: number;
+  readonly approximate: boolean;
+};
+
 export type OpenPlayCalendar = {
   readonly items: ReadonlyArray<{
     readonly startsAt: string;
@@ -244,6 +251,8 @@ export type OpenPlayCalendar = {
 };
 
 export type PublicEvent = {
+  /** Present only on the open-matches list when asked for with `location=1`, for games that have a point. */
+  readonly mapLocation?: PlayMapLocation | undefined;
   /** Present only on the open-matches list when asked for with `organiser=1`. */
   readonly organiser?: PlayMatchCreator | undefined;
   /** Present only on the authorized Play match detail, never on public shares. */

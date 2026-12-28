@@ -24,6 +24,7 @@ function queryFor(filters: MatchFilters): OpenPlayMatchQuery {
     limit: 50,
     availableOnly: !filters.showFull,
     organiser: true,
+    location: true,
     ...(filters.format ? { format: filters.format } : {}),
     ...(filters.community ? { community: filters.community } : {}),
     ...(filters.day ? dayRange(filters.day) : {}),

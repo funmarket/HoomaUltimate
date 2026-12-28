@@ -374,6 +374,12 @@
   text-transform: uppercase;
 }
 
+.play-map-toggle {
+  align-self: flex-end;
+  min-height: 44px;
+  white-space: nowrap;
+  cursor: pointer;
+}
 .play-record {
   min-height: 48px;
   display: flex;

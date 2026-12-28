@@ -186,6 +186,7 @@ import { PrismaRequestRepository } from "../modules/requests/infrastructure/pris
 import { MediaProcessingRequestImageProcessor } from "../modules/requests/infrastructure/media-processing-request-image-processor.js";
 import { HelpTaxonomyService } from "../modules/help-taxonomy/application/help-taxonomy.service.js";
 import { PrismaHelpTaxonomyRepository } from "../modules/help-taxonomy/infrastructure/prisma-help-taxonomy.repository.js";
+import { createMatchLocator } from "../modules/events/application/match-location.js";
 import { OpenStreetMapLocationProvider } from "../modules/geolocation/infrastructure/openstreetmap-location.provider.js";
 import { WhistleService } from "../modules/whistle/application/whistle.service.js";
 import { WhistleBoardService } from "../modules/whistle/application/whistle-board.service.js";
@@ -566,6 +567,11 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     mediaStorageScope ?? null,
     new TeamIdentityImageProcessor(),
   );
+  const locationProvider = new OpenStreetMapLocationProvider({
+    baseUrl: config.RIDE_NOMINATIM_BASE_URL,
+    userAgent: `HOOMA Ride (${config.WEB_ORIGIN})`,
+    redis,
+  });
   const eventRepository = new PrismaEventRepository(database, appointRefereeOnPlayCreation);
   const eventService = new EventService(
     eventRepository,
@@ -574,6 +580,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     approvedPitchReader,
     drivingRoutingProvider,
     new PitchBookingPlayReader(new PrismaPitchBookingPlayRepository(database)),
+    createMatchLocator(locationProvider, placeService, communityService),
   );
   const eventShareService = new EventShareService(
     new PrismaEventShareRepository(database),
@@ -724,11 +731,6 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     mediaStorageScope ?? null,
   );
   const helpTaxonomyService = new HelpTaxonomyService(helpTaxonomyRepository);
-  const locationProvider = new OpenStreetMapLocationProvider({
-    baseUrl: config.RIDE_NOMINATIM_BASE_URL,
-    userAgent: `HOOMA Ride (${config.WEB_ORIGIN})`,
-    redis,
-  });
   const phoneVerificationService = new PhoneVerificationService(
     new PrismaPhoneRepository(database),
     config.WHATSAPP_VERIFY_NUMBER &&

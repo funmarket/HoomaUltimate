@@ -31,6 +31,7 @@ import {
 } from "./play-api";
 import { PlayPlayerCard, type PlayIntention } from "./PlayPlayerCard";
 import { formatName } from "./play-format";
+import { PlayMatchMap } from "./PlayMatchMap";
 import { PlayMine } from "./PlayMine";
 import { playAgainHref } from "./play-event-prefill";
 import { PlayRequestsPane } from "./PlayRequestsPane";
@@ -85,6 +86,7 @@ export function PlayPage({
   const [activeView, setActiveView] = useState<PlayView>("games");
   const [peopleView, setPeopleView] = useState<"players" | "referees">("players");
   const [organiser, setOrganiser] = useState<PublicEvent["organiser"]>();
+  const [showMap, setShowMap] = useState(false);
   const [listings, setListings] = useState<PublicPlayPlayerListing[]>([]);
   const [me, setMe] = useState<MeResponse | null>(null);
   const [myListing, setMyListing] = useState<MyPlayPlayerListing | null>(null);
@@ -491,6 +493,43 @@ export function PlayPage({
     />
   );
 
+  const matchCard = (event: PublicEvent) => (
+    <PickupMatchCard
+      key={event.id}
+      title={event.title}
+      description={event.description}
+      dateLabel={formatDate(event.startsAt, language)}
+      when={whenLabel(event.startsAt, language, t("today"), t("tomorrow"))}
+      {...(PersonOverlay && event.organiser
+        ? {
+            organiser: {
+              label: t("organisedBy"),
+              name: event.organiser.displayName,
+              avatar: (
+                <UserAvatar
+                  src={resolveCanonicalUserPhotoUrl(event.organiser.photoUrl, transport.baseUrl)}
+                  displayName={event.organiser.displayName}
+                />
+              ),
+              onOpen: () => setOrganiser(event.organiser),
+            },
+          }
+        : {})}
+      venueName={event.place?.name || event.venueName || event.address}
+      communityName={event.community?.name ?? t("hoomaMatch")}
+      goingCount={event._count.rsvps}
+      capacity={event.capacity}
+      format={event.playDetails ? formatName(event.playDetails.format) : null}
+      href={`/events/${event.id}`}
+      labels={{
+        pickup: t("pickupMatch"),
+        essentials: t("matchEssentials"),
+        going: t("going"),
+        open: t("matchPage"),
+      }}
+    />
+  );
+
   return (
     <section className="play-page">
       {banner}
@@ -582,6 +621,13 @@ export function PlayPage({
                 <p className="eyebrow">{t("games")}</p>
                 <h2 id="open-matches-title">{t("pickupGames")}</h2>
               </div>
+              <button
+                type="button"
+                className="play-view-tab is-active play-map-toggle"
+                onClick={() => setShowMap((shown) => !shown)}
+              >
+                {t(showMap ? "showList" : "showMap")}
+              </button>
             </div>
             <OpenMatchFilters filters={filters} calendar={calendar} onChange={setFilters} />
             {eventsLoading ? <div className="play-state panel">{t("loadingGames")}</div> : null}
@@ -592,47 +638,11 @@ export function PlayPage({
             ) : null}
             {!eventsError && (visibleEvents.length || eventsNextCursor) ? (
               <>
-                <div className="play-match-list">
-                  {visibleEvents.map((event) => (
-                    <PickupMatchCard
-                      key={event.id}
-                      title={event.title}
-                      description={event.description}
-                      dateLabel={formatDate(event.startsAt, language)}
-                      when={whenLabel(event.startsAt, language, t("today"), t("tomorrow"))}
-                      {...(PersonOverlay && event.organiser
-                        ? {
-                            organiser: {
-                              label: t("organisedBy"),
-                              name: event.organiser.displayName,
-                              avatar: (
-                                <UserAvatar
-                                  src={resolveCanonicalUserPhotoUrl(
-                                    event.organiser.photoUrl,
-                                    transport.baseUrl,
-                                  )}
-                                  displayName={event.organiser.displayName}
-                                />
-                              ),
-                              onOpen: () => setOrganiser(event.organiser),
-                            },
-                          }
-                        : {})}
-                      venueName={event.place?.name || event.venueName || event.address}
-                      communityName={event.community?.name ?? t("hoomaMatch")}
-                      goingCount={event._count.rsvps}
-                      capacity={event.capacity}
-                      format={event.playDetails ? formatName(event.playDetails.format) : null}
-                      href={`/events/${event.id}`}
-                      labels={{
-                        pickup: t("pickupMatch"),
-                        essentials: t("matchEssentials"),
-                        going: t("going"),
-                        open: t("matchPage"),
-                      }}
-                    />
-                  ))}
-                </div>
+                {showMap ? (
+                  <PlayMatchMap matches={visibleEvents} renderMatch={matchCard} />
+                ) : (
+                  <div className="play-match-list">{visibleEvents.map(matchCard)}</div>
+                )}
                 {eventsNextCursor ? (
                   <button
                     className="play-action play-action--secondary play-load-more"

@@ -71,6 +71,7 @@ export class PlayService {
       ...(filters.format ? { format: filters.format } : {}),
       ...(filters.community ? { communityId: filters.community } : {}),
       ...(filters.organiser ? { organiser: true } : {}),
+      ...(filters.location ? { located: true } : {}),
     });
   }
 

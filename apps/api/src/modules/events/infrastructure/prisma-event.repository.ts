@@ -3,7 +3,9 @@ import {
   openPlayFilterWhere,
   readMatchOrganisers,
   readOpenPlayCalendar,
+  withMapLocations,
 } from "./prisma-open-play.reader.js";
+import type { MatchLocation } from "../application/match-location.js";
 import { readWatchCulturalDetails } from "./prisma-watch-cultural-details.js";
 import { occupiedPlayRsvpStatuses, openPlayCapacitySql } from "@hooma/database";
 import {
@@ -493,7 +495,8 @@ export class PrismaEventRepository implements EventRepository {
   }
 
   async listOpenPlay(input: EventOpenPlayListInput) {
-    const page = await this.openPlayPage(input);
+    const listed = await this.openPlayPage(input);
+    const page = input.located ? await withMapLocations(this.db, listed) : listed;
     if (!input.organiser) return page;
     const organisers = await readMatchOrganisers(
       this.db,
@@ -570,9 +573,33 @@ export class PrismaEventRepository implements EventRepository {
     });
   }
 
+  async unpinnedMatch(eventId: string) {
+    const row = await this.db.playEventDetails.findFirst({
+      where: { eventId, venueLatitude: null },
+      select: { event: { select: { address: true, placeId: true, communityId: true } } },
+    });
+    return row?.event ?? null;
+  }
+
+  async setMatchLocation(eventId: string, location: MatchLocation) {
+    await this.db.playEventDetails.update({
+      where: { eventId },
+      data: {
+        venueLatitude: location.latitude,
+        venueLongitude: location.longitude,
+        venuePinApproximate: location.approximate,
+      },
+    });
+  }
+
   async manualVenuePin(eventId: string) {
     const row = await this.db.playEventDetails.findUnique({
-      where: { eventId, event: { placeId: null, pitchBookingId: null } },
+      // An approximate point is for the map only: never edited, never navigated to.
+      where: {
+        eventId,
+        venuePinApproximate: false,
+        event: { placeId: null, pitchBookingId: null },
+      },
       select: { venueLatitude: true, venueLongitude: true },
     });
     if (row?.venueLatitude == null || row.venueLongitude == null) return null;
@@ -854,33 +881,44 @@ export class PrismaEventRepository implements EventRepository {
     });
   }
 
-  async create(userId: string, input: EventCreateInput) {
-    return this.db.$transaction((tx) => this.createGame(tx, userId, input));
+  async create(userId: string, input: EventCreateInput, location?: MatchLocation | null) {
+    return this.db.$transaction((tx) => this.createGame(tx, userId, input, location));
   }
 
   async createWeekly(
     userId: string,
     input: EventCreateInput,
     later: ReadonlyArray<{ startsAt: Date; endsAt: Date | null }>,
+    location?: MatchLocation | null,
   ) {
     return this.db.$transaction(async (tx) => {
-      const first = await this.createGame(tx, userId, input);
+      const first = await this.createGame(tx, userId, input, location);
       for (const occurrence of later) {
-        await this.createGame(tx, userId, {
-          ...input,
-          // The selected referee is invited to the first game only.
-          ...(input.play && {
-            play: { ...input.play, refereeUsername: undefined, refereeSelf: undefined },
-          }),
-          startsAt: occurrence.startsAt.toISOString(),
-          endsAt: occurrence.endsAt?.toISOString() ?? null,
-        });
+        await this.createGame(
+          tx,
+          userId,
+          {
+            ...input,
+            // The selected referee is invited to the first game only.
+            ...(input.play && {
+              play: { ...input.play, refereeUsername: undefined, refereeSelf: undefined },
+            }),
+            startsAt: occurrence.startsAt.toISOString(),
+            endsAt: occurrence.endsAt?.toISOString() ?? null,
+          },
+          location,
+        );
       }
       return first;
     });
   }
 
-  private async createGame(tx: Prisma.TransactionClient, userId: string, input: EventCreateInput) {
+  private async createGame(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    input: EventCreateInput,
+    location?: MatchLocation | null,
+  ) {
     const audience = input.type === "PLAY" ? input.play?.audience : undefined;
     if (audience && audience.kind !== "EVERYONE") {
       await requirePlayShareMembership(tx, userId, audience);
@@ -941,8 +979,9 @@ export class PrismaEventRepository implements EventRepository {
             pitchType: input.play.pitchType ?? "OTHER",
             displayFrequency: input.play.displayFrequency ?? null,
             venueCountryCode: input.play.venueCountryCode ?? null,
-            venueLatitude: input.play.venuePin?.latitude ?? null,
-            venueLongitude: input.play.venuePin?.longitude ?? null,
+            venueLatitude: input.play.venuePin?.latitude ?? location?.latitude ?? null,
+            venueLongitude: input.play.venuePin?.longitude ?? location?.longitude ?? null,
+            venuePinApproximate: !input.play.venuePin && (location?.approximate ?? false),
             ...(audience?.kind === "HOOMA" && { shareHoomaId: audience.targetId }),
             ...(audience?.kind === "ATHLETES" && { shareAthletesId: audience.targetId }),
             ...(input.play.shareToHomeNow && { homeNowShared: true }),
@@ -1068,6 +1107,7 @@ export class PrismaEventRepository implements EventRepository {
             data: {
               venueLatitude: pin ? pin.latitude : null,
               venueLongitude: pin ? pin.longitude : null,
+              venuePinApproximate: false,
             },
           });
       }
