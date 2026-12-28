@@ -14,27 +14,34 @@ import { OpenPoster } from "./OpenPoster";
 import { TakeAnswer } from "./TakeAnswer";
 import { useTake } from "./use-take";
 
-/** The posts anyone may take, on the fight card. */
-export function OpenChallenges({ takenIds }: { readonly takenIds: readonly string[] }) {
+/** The posts anyone may take, read once for the fight card. */
+export function useOpenList() {
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createArenaOpenApi(transport), [transport]);
-  const list = usePublicList<ArenaOpenChallenge>(
+  return usePublicList<ArenaOpenChallenge>(
     useCallback(
       (cursor: string | undefined, signal: AbortSignal) => api.list(cursor, signal),
       [api],
     ),
   );
+}
+
+export function OpenChallenges({
+  list,
+  takenIds,
+  empty,
+}: {
+  readonly list: ReturnType<typeof useOpenList>;
+  readonly takenIds: readonly string[];
+  readonly empty: string | null;
+}) {
   const shown = list.items ?? [];
   return (
     <section aria-label="Open challenges">
       {shown.map((post) => (
         <Post key={post.id} post={post} taken={takenIds.includes(post.id)} />
       ))}
-      <PublicListFoot
-        list={list}
-        what="open challenges"
-        empty={shown.length ? null : "Nobody is looking for an opponent right now."}
-      />
+      <PublicListFoot list={list} what="open challenges" empty={shown.length ? null : empty} />
     </section>
   );
 }

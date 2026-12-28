@@ -91,14 +91,14 @@ test("the fight card is one menu: open, tonight's events, coming up", async () =
       .within(menu)
       .getAllByRole("button")
       .map((one) => one.textContent),
-    ["Open", "Tonight's events", "Coming up"],
+    ["All", "Open", "Tonight's events", "Coming up"],
   );
-  assert.equal(part("Open").getAttribute("aria-pressed"), "true");
-  assert.ok(
-    view.queryByRole("region", { name: "Tonight's events" }) === null,
-    "one part at a time",
-  );
+  assert.equal(part("All").getAttribute("aria-pressed"), "true");
+  await view.findByRole("region", { name: "Tonight's events" });
+  view.getByRole("region", { name: "Open challenges" });
+  view.getByRole("region", { name: "Coming up" });
   rtl.fireEvent.click(part("Tonight's events"));
+  assert.ok(view.queryByRole("region", { name: "Coming up" }) === null, "one part at a time");
   const main = await view.findByRole("region", { name: "Tonight's events" });
   const watch = await rtl.within(main).findByRole("link", { name: "WATCH LIVE" });
   assert.equal(watch.getAttribute("href"), "/arena/live/on");
@@ -110,6 +110,15 @@ test("the fight card is one menu: open, tonight's events, coming up", async () =
     false,
     "nothing private is asked of a guest",
   );
+  rtl.cleanup();
+});
+
+test("All says once that the card is empty", async () => {
+  const { view, rtl } = await open(null, "/arena/challenges", (url) =>
+    url.endsWith("/public/v1/arena/live") ? { items: [] } : answer([]),
+  );
+  await view.findByText("Nothing on the fight card yet.");
+  assert.ok(view.queryByText(/Nobody/) === null, "no line for each empty part");
   rtl.cleanup();
 });
 
@@ -130,7 +139,10 @@ test("Mine counts what waits for you, and a failed public list leaves it working
     if (url.includes("/public/")) throw new Error("offline");
     return undefined;
   });
-  // The open challenges, tonight's events and what is coming each say so in their own part.
+  // The open challenges, tonight's events and what is coming each say so.
+  await rtl.waitFor(() =>
+    assert.equal(view.getAllByRole("button", { name: "Try again" }).length, 3),
+  );
   for (const part of ["Open", "Tonight's events", "Coming up"]) {
     rtl.fireEvent.click(await view.findByRole("button", { name: part }));
     await view.findByRole("button", { name: "Try again" });
