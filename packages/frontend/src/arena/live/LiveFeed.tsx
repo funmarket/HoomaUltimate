@@ -11,10 +11,13 @@ export function LiveFeed({
   side,
   name,
   report,
+  reason = "Say so when it isn't this challenge, or doesn't belong on HOOMA. Three reports hide it.",
 }: {
   readonly stream: ArenaStreamLink;
   readonly side: ArenaSide | "BOTH";
   readonly name: string;
+  /** What a report is for. */
+  readonly reason?: string;
   /** Null for a guest and for the two athletes. */
   readonly report: (() => Promise<unknown>) | null;
 }) {
@@ -49,9 +52,7 @@ export function LiveFeed({
       <StreamPlayer link={stream} who={name} />
       {asking ? (
         <ArenaSheet title="Report this video" onClose={() => setAsking(false)}>
-          <p className="arena-note">
-            Say so when it isn't this challenge, or doesn't belong on HOOMA. Three reports hide it.
-          </p>
+          <p className="arena-note">{reason}</p>
           {error ? (
             <p className="arena-note" role="alert">
               {error}

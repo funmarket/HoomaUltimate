@@ -35,6 +35,8 @@ const answering = (one: () => unknown, own: (url: string, init?: RequestInit) =>
   return (url: string, init?: RequestInit) => {
     if (url.endsWith("/public/v1/arena/live")) return { items: [] };
     if (url.includes("/public/v1/arena/open")) return { items: [], nextCursor: null };
+    if (url.endsWith("/public/v1/arena/solo")) return { items: [] };
+    if (url.endsWith("/arena/solo")) return { live: null };
     if (url.endsWith("/arena/open")) return { posted: [], takenIds: [] };
     if (url.includes("/public/")) return one();
     if (url.endsWith("/arena/challenges")) return { items: [], nextCursor: null };

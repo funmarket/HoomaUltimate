@@ -53,13 +53,15 @@ export function ShareSheet({
             {name}
           </a>
         ))}
-        <button
-          type="button"
-          className="arena-quiet"
-          onClick={() => attempt(() => savePicture(card.current!), "Picture saved.")}
-        >
-          Save picture
-        </button>
+        {what.noPicture ? null : (
+          <button
+            type="button"
+            className="arena-quiet"
+            onClick={() => attempt(() => savePicture(card.current!), "Picture saved.")}
+          >
+            Save picture
+          </button>
+        )}
         <button
           type="button"
           className="arena-quiet"
@@ -73,7 +75,15 @@ export function ShareSheet({
           type="button"
           className="arena-cta"
           data-tone="blue"
-          onClick={() => attempt(() => sharePicture(card.current!, what.message, url), "")}
+          onClick={() =>
+            attempt(
+              () =>
+                what.noPicture
+                  ? navigator.share({ text: what.message, url })
+                  : sharePicture(card.current!, what.message, url),
+              "",
+            )
+          }
         >
           MORE APPS
         </button>

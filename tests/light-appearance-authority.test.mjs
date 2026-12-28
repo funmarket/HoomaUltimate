@@ -578,6 +578,8 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     // A live challenge keeps the approved pink and blue sides, and a dark video, in every theme.
     // The third of the approved Gladiator card's four colour bars is cyan, not a dark surface.
     "gladiator-full-card.css: .gcard__bars > i:nth-child(3)",
+    // The lit green "Open to Whistle" dot is the same in both themes, not a surface.
+    "gladiator-full-card.css: .gcard__pill > i",
     "live-event.css: .live-player",
     "live-event.css: .live-locked",
     'live-event.css: .live-support__one[data-role="CHALLENGED"]',

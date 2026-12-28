@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, NavLink, useLocation, useParams } from "react-router-dom";
 import type { ArenaLiveList } from "@hooma/contracts/arena-live";
 import { useHoomaFrontend } from "../../context";
 import "../arena-parts.css";
@@ -13,11 +13,38 @@ import { PersonButton } from "../PersonButton";
 import { usePublicList } from "../use-public-list";
 import { createArenaLiveApi } from "./arena-live-api";
 import { LiveEvent } from "./LiveEvent";
+import { TrainingLives } from "../solo/TrainingLives";
 
 type LiveNow = ArenaLiveList["items"][number];
 
-/** Live: the challenge in the address, or the first one running, then the others. */
+const FILTERS = [
+  ["All", arenaPath.live()],
+  ["Battles", arenaPath.liveBattles()],
+  ["Training", arenaPath.liveTraining()],
+] as const;
+
+/** Live: challenges between two athletes, and athletes live on their own. */
 export function LiveSection({ me }: { readonly me: MeResponse | null }) {
+  const { pathname } = useLocation();
+  const training = pathname.startsWith(arenaPath.liveTraining());
+  const battles = pathname === arenaPath.liveBattles();
+  return (
+    <>
+      <nav className="arena-chips" aria-label="What is live">
+        {FILTERS.map(([label, to]) => (
+          <NavLink key={to} end={label !== "Training"} to={to}>
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+      {training ? null : <LiveBattles me={me} />}
+      {battles ? null : <TrainingLives />}
+    </>
+  );
+}
+
+/** The challenge in the address, or the first one running, then the others. */
+function LiveBattles({ me }: { readonly me: MeResponse | null }) {
   const { challengeId } = useParams();
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createArenaLiveApi(transport), [transport]);

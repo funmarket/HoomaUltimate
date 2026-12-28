@@ -52,6 +52,12 @@ const TrainingSection = lazyWithReload(() =>
 const LiveSection = lazyWithReload(() =>
   import("./live/LiveSection").then((module) => ({ default: module.LiveSection })),
 );
+const SoloLiveSheet = lazyWithReload(() =>
+  import("./solo/SoloLiveSheet").then((module) => ({ default: module.SoloLiveSheet })),
+);
+const TrainLive = lazyWithReload(() =>
+  import("./solo/TrainLive").then((module) => ({ default: module.TrainLive })),
+);
 const AthletePassportPage = lazyWithReload(() =>
   import("./passport/AthletePassportPage").then((module) => ({
     default: module.AthletePassportPage,
@@ -113,6 +119,7 @@ export function ArenaPage({
                 signInHref={accountLoading ? null : authenticationHref(arenaPath.training())}
                 accountError={accountError}
               />
+              {accountLoading ? null : <TrainLive />}
             </div>
           }
         />
@@ -146,6 +153,17 @@ export function ArenaPage({
             <Route path="challenges/:challengeId" element={mine} />
             <Route path="live" element={live} />
             <Route path="live/:challengeId" element={live} />
+            <Route path="live/battles" element={live} />
+            <Route path="live/training" element={live} />
+            <Route
+              path="live/training/:liveId"
+              element={
+                <>
+                  {live}
+                  <SoloLiveSheet />
+                </>
+              }
+            />
             <Route path="catalogue" element={<CatalogueSection />} />
           </Route>
           <Route path="catalogue/:challenge" element={<ChallengeTypeRoute me={me} />} />

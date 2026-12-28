@@ -55,6 +55,8 @@ export type Shared = {
   readonly message: string;
   /** Where it opens in HOOMA. */
   readonly path: string;
+  /** Set when the card is words only, so there is nothing to save. */
+  readonly noPicture?: boolean;
   /** The picture, drawn on the sheet and saved from there. */
   readonly card: ReactNode;
 };
