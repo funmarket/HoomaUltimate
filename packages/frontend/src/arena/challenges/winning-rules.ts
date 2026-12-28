@@ -53,6 +53,10 @@ const USUAL: Partial<Record<ArenaRuleSet, readonly string[]>> = {
     "A knockout, a submission or a stoppage wins.",
     "Otherwise whoever fought better over the rounds. It can be a draw.",
   ],
+  ESPORTS_MATCH_V1: [
+    "The higher score wins: goals, rounds, maps or points, as the game counts them.",
+    "Agree on the platform and the match settings before you start.",
+  ],
   DANCE_BATTLE_V1: [
     "Dancers take turns in every round.",
     "The better dancer over the rounds wins: style, timing and originality.",

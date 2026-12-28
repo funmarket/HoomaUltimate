@@ -232,7 +232,7 @@ type ArenaTerms = z.infer<z.ZodObject<typeof arenaTermsFields>>;
 
 /** What must fit together in those terms. */
 export function checkArenaTerms(terms: ArenaTerms, context: z.RefinementCtx) {
-  const { amounts, own } = arenaRules(terms.ruleSet);
+  const { amounts, own, asksGame } = arenaRules(terms.ruleSet);
   const live = terms.decidedBy === "CROWD";
   const refuse = (field: keyof ArenaTerms, message: string) =>
     context.addIssue({ code: "custom", path: [field], message });
@@ -242,8 +242,16 @@ export function checkArenaTerms(terms: ArenaTerms, context: z.RefinementCtx) {
     ? terms.amount !== null && amounts.includes(terms.amount)
     : terms.amount === null;
   if (!fits) refuse("amount", "Choose one of the offered distances or rounds");
-  if (own !== (terms.title !== null))
-    refuse("title", own ? "Name your challenge" : "Only your own challenge has a name");
+  // The title is what the athletes named: their own challenge, or the game they play.
+  if ((own || asksGame) !== (terms.title !== null))
+    refuse(
+      "title",
+      own
+        ? "Name your challenge"
+        : asksGame
+          ? "Name the game"
+          : "Only your own challenge has a name",
+    );
   if (terms.winRule !== null && terms.ruleSet !== "OWN_BEST_V1")
     refuse("winRule", "Your own way to win is for a challenge where the winner is picked");
 }

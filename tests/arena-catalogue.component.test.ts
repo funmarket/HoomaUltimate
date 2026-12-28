@@ -160,8 +160,8 @@ test("Mine counts what waits for you, and a failed public list leaves it working
 
 test("a challenge has its own page, and Back returns to the catalogue", async () => {
   const { view, rtl, asked, path, back } = await open(me, "/arena/catalogue");
-  const list = await view.findByRole("region", { name: "15 types" });
-  assert.equal(rtl.within(list).getAllByRole("link").length, 15);
+  const list = await view.findByRole("region", { name: "16 types" });
+  assert.equal(rtl.within(list).getAllByRole("link").length, 16);
   assert.deepEqual(
     rtl
       .within(list)
@@ -193,7 +193,7 @@ test("a challenge has its own page, and Back returns to the catalogue", async ()
   rtl.fireEvent.click(rtl.within(sheet).getByRole("button", { name: "Close" }));
 
   back();
-  await view.findByRole("region", { name: "15 types" });
+  await view.findByRole("region", { name: "16 types" });
   assert.equal(path(), "/arena/catalogue");
   rtl.cleanup();
 });

@@ -15,6 +15,7 @@ enum ArenaChallengeRuleSet {
   HANDBALL_MATCH_V1
   PADEL_MATCH_V1
   BADMINTON_MATCH_V1
+  ESPORTS_MATCH_V1
   OWN_HIGHEST_V1
   OWN_FASTEST_V1
   OWN_LONGEST_V1
@@ -41,6 +42,7 @@ enum ArenaChallengeDecider {
 enum ArenaStreamProvider {
   YOUTUBE
   TWITCH
+  KICK
 }
 
 enum ArenaChallengeVisibility {

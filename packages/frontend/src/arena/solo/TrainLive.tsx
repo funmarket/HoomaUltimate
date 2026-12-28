@@ -32,7 +32,7 @@ export function TrainLive() {
       ) : (
         <div className="solo-invite">
           <h3>Share your live</h3>
-          <p>Train, teach or give advice. Paste your YouTube or Twitch link.</p>
+          <p>Train, teach or give advice. Paste your YouTube, Twitch or Kick link.</p>
           <GoSoloButton returnTo={arenaPath.training()} />
         </div>
       )}

@@ -13,6 +13,8 @@ type ArenaRules = {
   readonly counted: "goals" | "points" | null;
   /** The athletes name it themselves. */
   readonly own: boolean;
+  /** The athletes say which video game they play. */
+  readonly asksGame: boolean;
   /** Kept for the results made under it; a newer version is offered in its place. */
   readonly retired: boolean;
 };
@@ -28,6 +30,7 @@ const rules = (
   amounts: [],
   counted: null,
   own: false,
+  asksGame: false,
   retired: false,
   ...more,
 });
@@ -56,6 +59,7 @@ export const ARENA_RULE_SETS = {
   HANDBALL_MATCH_V1: rules("HANDBALL", "REPS", points),
   PADEL_MATCH_V1: rules("PADEL", "REPS", points),
   BADMINTON_MATCH_V1: rules("BADMINTON", "REPS", points),
+  ESPORTS_MATCH_V1: rules("ESPORTS", "REPS", { asksGame: true }),
   OWN_HIGHEST_V1: rules("OTHER", "REPS", own),
   OWN_FASTEST_V1: rules("OTHER", "TIME", own),
   OWN_LONGEST_V1: rules("OTHER", "LONGEST", own),

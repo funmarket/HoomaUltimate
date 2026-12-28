@@ -54,11 +54,28 @@ const WORDS: Record<ChallengeType, Words> = {
   HANDBALL_MATCH_V1: scored("Handball"),
   PADEL_MATCH_V1: scored("Padel"),
   BADMINTON_MATCH_V1: scored("Badminton"),
+  ESPORTS_MATCH_V1: scored("Esports", "Higher score wins"),
   OWN_HIGHEST_V1: own("Highest score"),
   OWN_FASTEST_V1: own("Fastest time"),
   OWN_LONGEST_V1: own("Longest time"),
   OWN_BEST_V1: own("Best one wins"),
 };
+
+/** Offered while typing; any other game can be written. */
+export const VIDEO_GAMES: readonly string[] = [
+  "EA Sports FC",
+  "eFootball",
+  "Call of Duty",
+  "Fortnite",
+  "Free Fire",
+  "PUBG Mobile",
+  "Valorant",
+  "Counter-Strike 2",
+  "League of Legends",
+  "Rocket League",
+  "NBA 2K",
+  "Tekken 8",
+];
 
 /** Everything a new challenge can be, the athletes' own first. */
 export const CHALLENGE_TYPES: readonly ChallengeType[] = [

@@ -36,7 +36,7 @@ export const streamLinkInvalid = () =>
   new ArenaChallengeError(
     400,
     "ARENA_STREAM_LINK_INVALID",
-    "Paste a YouTube video link or a Twitch channel link.",
+    "Paste a YouTube video link, or a Twitch or Kick channel link.",
   );
 
 export const liveIsForAdults = () =>

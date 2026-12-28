@@ -2,9 +2,10 @@ import { useState } from "react";
 import type { ArenaStreamLink } from "@hooma/contracts/arena-live";
 
 function address({ provider, ref }: ArenaStreamLink) {
-  return provider === "YOUTUBE"
-    ? `https://www.youtube-nocookie.com/embed/${ref}?autoplay=1&playsinline=1`
-    : `https://player.twitch.tv/?channel=${ref}&parent=${window.location.hostname}&autoplay=true`;
+  if (provider === "YOUTUBE")
+    return `https://www.youtube-nocookie.com/embed/${ref}?autoplay=1&playsinline=1`;
+  if (provider === "KICK") return `https://player.kick.com/${ref}?autoplay=true`;
+  return `https://player.twitch.tv/?channel=${ref}&parent=${window.location.hostname}&autoplay=true`;
 }
 
 /**

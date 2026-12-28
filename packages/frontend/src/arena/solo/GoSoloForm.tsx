@@ -81,7 +81,7 @@ export function GoSoloForm({
             required
             autoComplete="off"
             maxLength={300}
-            placeholder="YouTube or Twitch link"
+            placeholder="YouTube, Twitch or Kick link"
           />
         </label>
         <p className="play-hint">
