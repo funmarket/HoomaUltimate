@@ -75,7 +75,8 @@ export function MatchPinsMap({
         [Math.min(...longitudes), Math.min(...latitudes)],
         [Math.max(...longitudes), Math.max(...latitudes)],
       ],
-      { padding: 55, maxZoom: 14, duration: 0 },
+      // Room above a point for the enlarged pin and its count.
+      { padding: { top: 80, right: 60, bottom: 30, left: 45 }, maxZoom: 14, duration: 0 },
     );
   }, [map, spots]);
 
