@@ -392,3 +392,59 @@ export function CheckCircleIcon(props: IconProps) {
     </SvgIcon>
   );
 }
+
+export function GladiatorsIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="9" cy="7" r="4" />
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />
+      </g>
+    </SvgIcon>
+  );
+}
+
+export function SwordsIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m14.5 17.5-11.5-11.5V3h3l11.5 11.5M13 19l6-6M16 16l4 4M9.5 17.5 21 6V3h-3L6.5 14.5M11 19l-6-6M8 16l-4 4" />
+      </g>
+    </SvgIcon>
+  );
+}
+
+export function TrophyIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.7V17c0 3-3 1.5-3 5M14 14.7V17c0 3 3 1.5 3 5M18 2H6v7a6 6 0 0 0 12 0Z" />
+      </g>
+    </SvgIcon>
+  );
+}
+
+export function DumbbellIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="5.5" y="5" width="3.5" height="14" rx="1.5" />
+        <rect x="15" y="5" width="3.5" height="14" rx="1.5" />
+        <path d="M5.5 8H4a1.5 1.5 0 0 0-1.5 1.5v5A1.5 1.5 0 0 0 4 16h1.5M18.5 8H20a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 20 16h-1.5M9 12h6M1 12h1.5M21.5 12H23" />
+      </g>
+    </SvgIcon>
+  );
+}
+
+export function PaletteIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <g stroke="currentColor" strokeWidth="2">
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="8" cy="10" r="1" />
+        <circle cx="12" cy="7.5" r="1" />
+        <circle cx="16" cy="10" r="1" />
+      </g>
+    </SvgIcon>
+  );
+}

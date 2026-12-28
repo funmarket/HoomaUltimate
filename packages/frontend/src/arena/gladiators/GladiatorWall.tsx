@@ -1,35 +1,37 @@
 import { useCallback, useMemo, type ReactNode } from "react";
-import type { ArenaAthlete, ArenaRuleSet } from "@hooma/contracts/arena";
+import type { MeResponse } from "@hooma/contracts";
+import type { ArenaAthlete } from "@hooma/contracts/arena";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import { useHoomaFrontend } from "../../context";
-import { arenaPath } from "../arena-path";
+import { useArena } from "../arena-context";
 import { createArenaPublicApi } from "../arena-public-api";
-import type { ArenaFormStart } from "../challenges/ArenaForm";
+import type { ChallengeType } from "../challenges/arena-challenge-text";
 import { PublicListFoot } from "../PublicListFoot";
-import { useAthleteActions, type ArenaVisit } from "../use-athlete-actions";
 import { usePublicList } from "../use-public-list";
 import { GladiatorCard } from "./GladiatorCard";
 
-/** The cards of the athletes who chose to be shown, with Challenge and Whistle on each. */
+/** The cards of the athletes who chose to be shown, with Duel and Whistle on each. */
 export function GladiatorWall({
+  me,
   sport,
-  mySports,
-  ruleSet,
+  name = "",
+  type,
   address,
   empty,
   above,
   first,
   below,
-  ...visit
-}: ArenaVisit & {
+}: {
+  readonly me: MeResponse | null;
   readonly sport: AthletesSport | null;
-  /** Null until known. Challenges in these sports are offered first. */
-  readonly mySports: readonly AthletesSport[] | null;
-  readonly ruleSet?: ArenaRuleSet;
+  /** Part of the name looked for. */
+  readonly name?: string;
+  /** The challenge the page is about. */
+  readonly type?: ChallengeType;
   /** Where a guest returns after signing in. */
   readonly address: string;
   readonly empty: string;
-  readonly above?: (begin: (start: ArenaFormStart) => void) => ReactNode;
+  readonly above?: ReactNode;
   /** The member's own card. */
   readonly first?: ReactNode;
   readonly below?: ReactNode;
@@ -37,39 +39,34 @@ export function GladiatorWall({
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createArenaPublicApi(transport), [transport]);
   const load = useCallback(
-    (cursor: string | undefined, signal: AbortSignal) => api.athletes({ sport, cursor }, signal),
-    [api, sport],
+    (cursor: string | undefined, signal: AbortSignal) =>
+      api.athletes({ sport, q: name, cursor }, signal),
+    [api, sport, name],
   );
   const list = usePublicList<ArenaAthlete>(load);
-  const { actionsFor, begin, layer } = useAthleteActions({
-    ...visit,
-    address,
-    known: list.items,
-    mySports,
-    sport,
-    ruleSet,
-  });
-  const others =
-    list.items?.filter((one) => one.username !== visit.me?.presentation.username) ?? [];
+  const { actionsFor, openCard } = useArena();
+  const choice = { address, type };
+  const others = list.items?.filter((one) => one.username !== me?.presentation.username) ?? [];
   return (
     <>
-      {layer}
-      {above?.(begin)}
+      {above}
       {first || others.length ? (
-        <ul className="gladiator-wall">
+        <ul className="gladiator-wall gladiator-tones" aria-label="Gladiators">
           {first ? <li>{first}</li> : null}
           {others.map((athlete) => (
             <li key={athlete.username}>
               <GladiatorCard
                 athlete={athlete}
-                passportHref={arenaPath.athlete(athlete.username)}
-                actions={actionsFor(athlete)}
+                actions={actionsFor(athlete, choice)}
+                onOpen={() => openCard(athlete, choice)}
               />
             </li>
           ))}
         </ul>
       ) : null}
-      <PublicListFoot list={list} what="athletes" empty={others.length ? null : empty} />
+      <div className="gladiator-wall__foot">
+        <PublicListFoot list={list} what="athletes" empty={others.length ? null : empty} />
+      </div>
       {below}
     </>
   );

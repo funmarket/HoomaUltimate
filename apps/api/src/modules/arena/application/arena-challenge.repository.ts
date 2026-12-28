@@ -3,10 +3,12 @@ import type {
   ArenaChallengeRuleSet,
   ArenaChallengeStatus,
   ArenaChallengeVisibility,
+  ArenaDecider,
   ArenaResultProposalStatus,
   ArenaResultResolution,
   ArenaRivalrySummary,
 } from "@hooma/contracts/arena";
+import type { ArenaTally } from "@hooma/contracts/arena-vote";
 
 export type ArenaChallengeProposalRecord = {
   id: string;
@@ -15,9 +17,7 @@ export type ArenaChallengeProposalRecord = {
   challengerScore: number;
   challengedScore: number;
   status: ArenaResultProposalStatus;
-  respondedByUserId: string | null;
   createdAt: Date;
-  respondedAt: Date | null;
 };
 
 export type ArenaChallengeRecord = {
@@ -25,23 +25,30 @@ export type ArenaChallengeRecord = {
   sport: AthletesSport;
   ruleSet: ArenaChallengeRuleSet;
   amount: number | null;
-  startsAt: Date | null;
+  title: string | null;
+  winRule: string | null;
+  rules: string[];
+  startsAt: Date;
   place: string | null;
   challengerUserId: string;
   challengedUserId: string;
   status: ArenaChallengeStatus;
   visibility: ArenaChallengeVisibility;
+  decidedBy: ArenaDecider;
   challengerNickname: string | null;
   challengedNickname: string | null;
   challengerEnrolled: boolean;
   challengedEnrolled: boolean;
+  challengerCardOpen: boolean;
+  challengedCardOpen: boolean;
   expiresAt: Date;
   respondedAt: Date | null;
   cancelledAt: Date | null;
   resultDueAt: Date | null;
-  voteClosesAt: Date | null;
-  voteSettledAt: Date | null;
-  crowdWinnerUserId: string | null;
+  settle: { startsAt: Date; proposedByUserId: string } | null;
+  streams: { userId: string; liveAt: Date | null; finishedAt: Date | null }[];
+  winnerUserId: string | null;
+  tally: ArenaTally | null;
   resolution: ArenaResultResolution | null;
   createdAt: Date;
   resultProposals: ArenaChallengeProposalRecord[];
@@ -60,8 +67,12 @@ export interface ArenaChallengeRepository {
     sport: AthletesSport;
     ruleSet: ArenaChallengeRuleSet;
     amount: number | null;
+    title: string | null;
+    winRule: string | null;
+    rules: string[];
     visibility: ArenaChallengeVisibility;
-    startsAt: Date | null;
+    decidedBy: ArenaDecider;
+    startsAt: Date;
     place: string | null;
     now: Date;
     expiresAt: Date;
@@ -70,7 +81,7 @@ export interface ArenaChallengeRepository {
   counterPending(input: {
     challengeId: string;
     actorUserId: string;
-    startsAt: Date | null;
+    startsAt: Date;
     place: string | null;
     now: Date;
     expiresAt: Date;
@@ -82,11 +93,12 @@ export interface ArenaChallengeRepository {
   ): Promise<ArenaChallengePageRecord>;
   listHomeChallenges(userId: string, now: Date): Promise<ArenaChallengeRecord[]>;
   getForUser(challengeId: string, userId: string, now: Date): Promise<ArenaChallengeRecord | null>;
+  /** Every decided meeting of the pair, and the best scores in this same challenge. */
   getRivalrySummary(
     challengeId: string,
     userId: string,
     lowerWins: boolean,
-  ): Promise<ArenaRivalrySummary | null>;
+  ): Promise<ArenaRivalrySummary>;
   transitionPending(input: {
     challengeId: string;
     actorUserId: string;
@@ -95,6 +107,11 @@ export interface ArenaChallengeRepository {
     visibility: ArenaChallengeVisibility;
     now: Date;
   }): Promise<ArenaChallengeRecord | null>;
-  /** One way, by either athlete, at any time. */
+  /**
+   * One report per member of a public challenge its athletes named; enough of them take it off
+   * the public pages. False when it is not one, or the member plays in it.
+   */
+  report(challengeId: string, reporterUserId: string, now: Date): Promise<boolean>;
+  /** One way, by either athlete, but not while the crowd is still to decide it. */
   makePrivate(challengeId: string, actorUserId: string): Promise<ArenaChallengeRecord | null>;
 }

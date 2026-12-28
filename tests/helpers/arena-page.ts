@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { MeResponse } from "@hooma/contracts";
+import type { ArenaAppearance } from "../../packages/frontend/src/arena/ArenaThemeButton";
 import { openFlowDom } from "./flow-dom";
 
 /** Arena as the app mounts it: at one address, inside the router, with the app's own not-found page. */
@@ -13,11 +14,16 @@ export async function openArena(
     onClose: () => void;
     tone?: "passport";
   }>,
+  appearance?: ArenaAppearance,
+  /** What this phone answered to the age question before; null has never been asked. */
+  age: "16+" | "under" | null = "16+",
 ) {
   const { React, rtl } = await openFlowDom(respond);
   window.history.replaceState(null, "", address);
   for (const key of ["location", "history", "localStorage"] as const)
     Object.defineProperty(globalThis, key, { value: window[key], configurable: true });
+  if (age) window.localStorage.setItem("hooma.arena.age", age);
+  else window.localStorage.removeItem("hooma.arena.age");
   window.scrollTo = () => undefined;
   window.Element.prototype.scrollIntoView = () => undefined;
   const { Link, Route, Routes, useLocation, useNavigate } = await import("react-router-dom");
@@ -54,6 +60,7 @@ export async function openArena(
             accountLoading: false,
             accountError: "",
             Whistle,
+            appearance,
             notFound: React.createElement("p", null, "Page not found"),
           }),
         }),

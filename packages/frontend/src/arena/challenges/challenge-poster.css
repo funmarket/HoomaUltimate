@@ -1,0 +1,49 @@
+.challenge-poster {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  margin-block-start: 10px;
+  border-radius: 18px;
+  /* The artwork reads left to right in every language. */
+  direction: ltr;
+}
+
+.challenge-poster text {
+  font-family: Poppins, var(--font-ui), sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke-linejoin: round;
+}
+
+/* The crowd's split: the first athlete's share grows from the left. */
+.crowd-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  block-size: 44px;
+  margin-block-start: 12px;
+  padding-inline: 16px;
+  overflow: hidden;
+  border: 1.5px solid color-mix(in srgb, var(--hooma-palette-outline) 45%, transparent);
+  border-radius: 30px;
+  background: var(--app-people-blue);
+  color: var(--hooma-palette-on-primary);
+  font: italic 700 22px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  direction: ltr;
+}
+
+.crowd-bar > i {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: var(--app-danger);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+}
+
+.crowd-bar > b {
+  position: relative;
+}

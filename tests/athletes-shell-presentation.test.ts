@@ -14,19 +14,73 @@ const athletesCss = readFileSync("packages/frontend/src/athletes/athletes.css", 
 const athletesTabs = readFileSync("packages/frontend/src/athletes/AthletesHubTabs.tsx", "utf8");
 const bannerCss = readFileSync("packages/frontend/src/page-banner/page-banner.css", "utf8");
 
-test("ordinary shell pages stay STANDARD while the Athletes hub explicitly selects MEDIA_FIRST", () => {
-  assert.equal(shellPresentationForPath("/"), SHELL_PRESENTATION.STANDARD);
-  assert.equal(shellPresentationForPath("/play"), SHELL_PRESENTATION.STANDARD);
+test("banner-first directory routes select MEDIA_FIRST, ordinary details and forms stay STANDARD", () => {
+  for (const path of [
+    "/",
+    "/telegram",
+    "/play",
+    "/watch",
+    "/hooma",
+    "/athletes",
+    "/teams",
+    "/pitch",
+    "/places",
+    "/requests",
+    "/requests/fundme",
+    "/requests/donations",
+    "/athletes/gear-up",
+    "/arena",
+    "/arena/challenges",
+    "/arena/catalogue",
+    "/arena/training",
+    "/arena/ranks",
+    "/arena/challenges/challenge-1",
+    "/arena/catalogue/push-ups",
+    "/arena/training/session-1",
+  ]) {
+    assert.equal(shellPresentationForPath(path), SHELL_PRESENTATION.MEDIA_FIRST, path);
+    if (path !== "/")
+      assert.equal(shellPresentationForPath(path + "/"), SHELL_PRESENTATION.MEDIA_FIRST, path);
+  }
+  for (const path of [
+    "/events/new",
+    "/events/event-1",
+    "/pitch/new",
+    "/pitch/place-1",
+    "/places/place-1",
+    "/requests/new",
+    "/requests/request-1",
+    "/requests/fundme/fundraiser-1",
+    "/requests/donations/donation-1",
+    "/teams/new",
+    "/teams/team-1",
+    "/athletes/gear-up/add-store",
+    "/arena/live/challenge-1",
+    "/arena/unknown",
+    "/settings",
+  ])
+    assert.equal(shellPresentationForPath(path), SHELL_PRESENTATION.STANDARD, path);
   assert.equal(shellPresentationForPath("/athletes/new"), SHELL_PRESENTATION.STANDARD);
   assert.equal(shellPresentationForPath("/athletes/community-1"), SHELL_PRESENTATION.STANDARD);
   assert.equal(shellPresentationForPath("/athletes"), SHELL_PRESENTATION.MEDIA_FIRST);
   assert.equal(shellPresentationForPath("/athletes/"), SHELL_PRESENTATION.MEDIA_FIRST);
 
+  assert.equal(
+    shellPresentationForPath("/arena/athletes/athlete-1"),
+    SHELL_PRESENTATION.CHROME_FREE,
+  );
+
   assert.match(shell, /shellPresentationForPath\(location\.pathname\)/);
   assert.match(shell, /foundation-shell--\$\{shellPresentation\}/);
   assert.match(shellCss, /\.foundation-shell\s*\{[\s\S]*?gap:\s*32px/);
-  assert.match(shellCss, /\.foundation-shell--media-first\s*\{[\s\S]*?row-gap:\s*0/);
-  assert.match(shellCss, /\.foundation-shell--media-first\s*\{[\s\S]*?align-content:\s*start/);
+  assert.match(
+    shellCss,
+    /\.foundation-shell--media-first:has\(> \.hooma-topbar \+ \.shell-content\)\s*\{[\s\S]*?row-gap:\s*0/,
+  );
+  assert.match(
+    shellCss,
+    /\.foundation-shell--media-first:has\(> \.hooma-topbar \+ \.shell-content\)\s*\{[\s\S]*?align-content:\s*start/,
+  );
   assert.doesNotMatch(shellCss, /pathname|data-path|\[href[*^$|~]?=/);
 });
 

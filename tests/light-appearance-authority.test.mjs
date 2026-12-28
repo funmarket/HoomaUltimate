@@ -573,9 +573,18 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "directory.css: .athlete-row",
     "directory.css: .athlete-row__photo",
     "directory.css: .athlete-row__open",
-    "gladiator-card.css: .gladiator-card",
-    "gladiator-card.css: .gladiator-card__photo",
-    "gladiator-card.css: .gladiator-card__action",
+    // The owner's age screen keeps the night and gold of its artwork in every theme.
+    "arena-age-gate.css: .arena-age-gate",
+    // DUEL is a white mark carved into dark metal in every theme.
+    "gladiator-card.css: .gladiator-card__duel",
+    // A live challenge keeps the approved pink and blue sides, and a dark video, in every theme.
+    // The third of the approved Gladiator card's four colour bars is cyan, not a dark surface.
+    "gladiator-full-card.css: .gcard__bars > i:nth-child(3)",
+    // The lit green "Open to Whistle" dot is the same in both themes, not a surface.
+    "gladiator-full-card.css: .gcard__pill > i",
+    "live-event.css: .live-player",
+    "live-event.css: .live-locked",
+    'live-event.css: .live-support__one[data-role="CHALLENGED"]',
     "passport.css: .passport",
     "passport.css: .passport__notice",
     "passport.css: .passport__photo",
@@ -586,7 +595,6 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "passport-parts.css: .passport__cover > i",
     "passport-foot.css: .passport__foot",
     // The Athlete Passport is near black and red in both themes, with the windows it opens.
-    "passport-foot.css: .passport-card-window::backdrop",
     "passport-parts.css: .passport__tabs",
     "passport-parts.css: .passport__facts > div",
     "passport-parts.css: .passport__card > :is(h2, .passport__edit)",

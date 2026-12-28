@@ -1,9 +1,6 @@
-import { Prisma, type PrismaClient } from "@hooma/database";
+import type { PrismaClient } from "@hooma/database";
 import type { ArenaVoteRepository } from "../application/arena-vote.repository.js";
-
-/** Votes, the count and the clock all wait their turn on the challenge row. */
-export const lockArenaChallenge = (tx: Prisma.TransactionClient, id: string) =>
-  tx.$queryRaw(Prisma.sql`SELECT "id" FROM "ArenaChallenge" WHERE "id" = ${id} FOR UPDATE`);
+import { lockArenaChallenge } from "./arena-challenge-writes.js";
 
 export class PrismaArenaVoteRepository implements ArenaVoteRepository {
   constructor(private readonly database: PrismaClient) {}

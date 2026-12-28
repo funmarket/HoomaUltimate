@@ -154,9 +154,9 @@ const inbox = {
   detailArenaChallengeDeclined: "Your sporting challenge was declined.",
   detailArenaChallengeCancelled: "A pending sporting challenge was cancelled.",
   detailArenaChallengeExpired: "A pending sporting challenge expired.",
-  detailArenaResultProposed: "A participant submitted a result for your challenge.",
-  detailArenaResultConfirmed: "The proposed sporting result was confirmed.",
-  detailArenaResultDisputed: "The proposed sporting result was disputed and remains unresolved.",
+  detailArenaResultProposed: "The other athlete added the score. Is it right?",
+  detailArenaResultConfirmed: "The result of your challenge is confirmed.",
+  detailArenaResultDisputed: "You two don't agree on the score. Settle it live.",
   detailTeamMembershipRemoved: "A Team manager ended your membership.",
   detailPitchSlotAvailable:
     "A time you watched may be available. Check the current venue schedule.",

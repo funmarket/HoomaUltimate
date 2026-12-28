@@ -5,15 +5,14 @@ import { useHoomaFrontend } from "../../context";
 import { HoomaApiError } from "../../http";
 import { arenaPath } from "../arena-path";
 import { athleteName } from "../athlete-name";
-import { useAthleteActions, type ArenaVisit, type AthleteAction } from "../use-athlete-actions";
-import { useArenaEnrollment } from "../use-arena-enrollment";
+import { useArena, type AthleteAction } from "../arena-context";
 import { createArenaPassportApi } from "./arena-passport-api";
 import { PassportFrame, PassportMessage } from "./PassportFrame";
 import { PassportGladiatorCard } from "./PassportGladiatorCard";
 import { PassportParts } from "./PassportParts";
 
 /** Another athlete's Passport, with the way to write to them and to their Gladiator card. */
-export function PublicPassport({ username, ...visit }: ArenaVisit & { readonly username: string }) {
+export function PublicPassport({ username }: { readonly username: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createArenaPassportApi(transport), [transport]);
   const [passport, setPassport] = useState<ArenaPassport | null>(null);
@@ -21,14 +20,7 @@ export function PublicPassport({ username, ...visit }: ArenaVisit & { readonly u
     null,
   );
   const [attempt, setAttempt] = useState(0);
-  const mine = useArenaEnrollment(visit.me?.id ?? null);
-  const { actionsFor, layer } = useAthleteActions({
-    ...visit,
-    address: arenaPath.athlete(username),
-    known: passport && [passport.card ?? passport],
-    mySports: mine.enrollment?.sports ?? (mine.error ? [] : null),
-    whistleTone: "passport",
-  });
+  const { actionsFor } = useArena();
 
   useEffect(() => {
     const abort = new AbortController();
@@ -65,20 +57,20 @@ export function PublicPassport({ username, ...visit }: ArenaVisit & { readonly u
     );
 
   // Challenges go by what the athlete plays in Arena, which is what their card holds.
-  const actions = actionsFor(passport.card ?? passport);
+  const actions = actionsFor(passport.card ?? passport, {
+    address: arenaPath.athlete(username),
+    tone: "passport",
+  });
   const name = athleteName(passport);
   return (
     <>
-      {layer}
       <PassportFrame
         passport={passport}
         share
         foot={
           <>
             {actions.whistle ? <WhistleButton {...actions.whistle} to={name} /> : null}
-            {passport.card ? (
-              <PassportGladiatorCard athlete={passport.card} actions={actions} />
-            ) : null}
+            {passport.card ? <PassportGladiatorCard athlete={passport.card} /> : null}
           </>
         }
       >

@@ -1,0 +1,102 @@
+.challenge-facts,
+.challenge-rivals {
+  margin: 10px 0 0;
+  padding: 12px;
+  border: 1.5px solid color-mix(in srgb, var(--hooma-palette-outline) 45%, transparent);
+  border-radius: 20px;
+  background: var(--hooma-palette-surface);
+}
+
+.challenge-facts {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+}
+
+.challenge-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.challenge-facts dt {
+  flex: none;
+  color: var(--hooma-palette-muted);
+}
+
+.challenge-facts dd {
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  text-align: end;
+}
+
+.challenge-ask {
+  margin: 14px 4px 0;
+  color: inherit;
+  font: italic 700 20px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.challenge-scores {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: end;
+  margin-block-start: 12px;
+  color: var(--hooma-palette-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.challenge-scores output {
+  display: grid;
+  place-items: center;
+  block-size: 56px;
+  margin-block-start: 6px;
+  border: 1.5px solid color-mix(in srgb, var(--hooma-palette-outline) 45%, transparent);
+  border-radius: 16px;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+  font: italic 700 26px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.challenge-scores > span {
+  padding-block-end: 18px;
+  font: italic 700 18px/1.1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.challenge-say {
+  display: flex;
+  justify-content: center;
+  margin-block-start: 12px;
+}
+
+.challenge-say > .arena-say {
+  --hooma-g-body-size: 37px;
+  font-size: 18px;
+}
+
+.challenge-rivals {
+  display: grid;
+  grid-template-columns: 44px auto 44px;
+  justify-content: center;
+  align-items: center;
+  gap: 0 14px;
+}
+
+.challenge-rivals > .gladiator-card__face {
+  --tone: var(--app-danger);
+  inline-size: 44px;
+  block-size: 44px;
+  font-size: 20px;
+}
+
+.challenge-rivals > strong {
+  font: italic 700 30px/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  direction: ltr;
+}
+
+.challenge-rivals > p {
+  grid-column: 1 / -1;
+}

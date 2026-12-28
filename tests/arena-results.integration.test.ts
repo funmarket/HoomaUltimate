@@ -1,169 +1,215 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
-import test from "node:test";
-import { loadApiConfig } from "@hooma/config";
-import { getDatabaseClient } from "@hooma/database";
-import { createApp } from "../apps/api/src/bootstrap/app.js";
-import { createContainer } from "../apps/api/src/bootstrap/container.js";
-import { memoryStorage as storage, resultPhoto, sendReport } from "./arena-report.fixture.js";
-import { settleOverdueArenaResults } from "../apps/worker/src/arena/arena-challenge-expiry.js";
+import test, { after, before } from "node:test";
+import type { ArenaChallenge } from "@hooma/contracts/arena";
+import { endSilentArenaChallenges } from "../apps/worker/src/arena/arena-silence.js";
+import { createArenaChallengeNotificationHandler } from "../apps/worker/src/notifications/arena-challenge-notification.js";
+import { startArena, type Athlete } from "./helpers/arena-api.js";
 
-const config = loadApiConfig({
-  ...process.env,
-  NODE_ENV: "test",
-  WEB_ORIGIN: "http://localhost:5173",
-  TELEGRAM_ORIGIN: "http://localhost:5174",
-  TELEGRAM_BOT_TOKEN: "integration-test-token",
-  MEDIA_STORAGE_SCOPE: "staging",
+/** Every challenge has an exact time: two days from now unless a test says otherwise. */
+const later = new Date(Date.now() + 2 * 86_400_000).toISOString();
+
+let arena: Awaited<ReturnType<typeof startArena>>;
+let ana: Athlete;
+let ben: Athlete;
+before(async () => {
+  arena = await startArena();
+  [ana, ben] = await Promise.all([arena.athlete("ana"), arena.athlete("ben")]);
 });
-const db = getDatabaseClient();
-test("both athletes report with a photo, a lone report counts in time, an admin settles disputes", async () => {
-  const photo = await resultPhoto();
-  const server = createApp(config, createContainer(config, { objectStorage: storage })).listen(
-    0,
-    "127.0.0.1",
+after(() => arena.close());
+
+const challenges = "/v1/arena/challenges";
+const soon = (hours = 24) => new Date(Date.now() + hours * 3_600_000).toISOString();
+const act = (who: Athlete, id: string, action: string, body?: unknown) =>
+  arena.read<ArenaChallenge>(who, `${challenges}/${id}/${action}`, "POST", body);
+const status = async (who: Athlete, id: string, action: string, body?: unknown) =>
+  (await arena.call(who, `${challenges}/${id}/${action}`, "POST", body)).status;
+const see = (who: Athlete, id: string) => arena.read<ArenaChallenge>(who, `${challenges}/${id}`);
+const score = (challengerScore: number, challengedScore: number) => ({
+  challengerScore,
+  challengedScore,
+});
+const passed = (id: string) =>
+  arena.db.arenaChallenge.update({ where: { id }, data: { resultDueAt: new Date(0) } });
+const noticesOf = async (id: string, type: string) =>
+  (
+    await arena.db.outboxEvent.findMany({
+      where: { aggregateId: id, payload: { path: ["type"], equals: type } },
+    })
+  ).map(({ payload }) => (payload as { recipientUserId: string }).recipientUserId);
+
+async function accepted(input: object = {}) {
+  const { id } = await arena.read<ArenaChallenge>(ana, challenges, "POST", {
+    username: ben.username,
+    over16: true,
+    ruleSet: "PULL_UPS_V1",
+    amount: null,
+    startsAt: later,
+    place: null,
+    ...input,
+  });
+  await act(ben, id, "accept", { visibility: "PUBLIC" });
+  // A score is taken only once the start has come; a live one still waits for its time.
+  if (!("decidedBy" in input))
+    await arena.db.arenaChallenge.update({ where: { id }, data: { startsAt: new Date() } });
+  return id;
+}
+/** A score Ben refused. */
+async function refused(input: object = {}) {
+  const id = await accepted(input);
+  await act(ana, id, "results", score(9, 4));
+  const { status: now } = await act(ben, id, "results/answer", { revision: 1, correct: false });
+  assert.equal(now, "DISPUTED");
+  return id;
+}
+
+test("one athlete writes the score and the other confirms exactly that one", async () => {
+  const id = await accepted();
+  assert.equal(await status(ana, id, "results", score(-1, 2)), 400);
+  const waiting = await act(ana, id, "results", score(14, 17));
+  assert.equal(waiting.status, "RESULT_PENDING");
+  assert.ok(waiting.resultDueAt);
+  assert.deepEqual(await noticesOf(id, "ARENA_RESULT_PROPOSED"), [ben.userId]);
+  assert.equal(await status(ben, id, "results", score(1, 2)), 409, "Ben answers, not rewrites");
+  assert.equal(await status(ana, id, "results/answer", { revision: 1, correct: true }), 409);
+
+  const corrected = await act(ana, id, "results", score(17, 14));
+  assert.equal(corrected.resultDueAt, waiting.resultDueAt, "a correction does not restart time");
+  assert.equal(await status(ben, id, "results/answer", { revision: 1, correct: true }), 409);
+
+  const both = await Promise.all([
+    status(ben, id, "results/answer", { revision: 2, correct: true }),
+    status(ben, id, "results/answer", { revision: 2, correct: false }),
+  ]);
+  assert.deepEqual(both.sort(), [200, 409], "answered once");
+  const over = await see(ana, id);
+  assert.ok(["COMPLETED", "DISPUTED"].includes(over.status));
+});
+
+test("a confirmed score names the winner by the challenge's own rule", async () => {
+  const id = await accepted({ over16: true, ruleSet: "RUN_V1", amount: 1000 });
+  await act(ana, id, "results", score(300, 280));
+  const over = await act(ben, id, "results/answer", { revision: 1, correct: true });
+  assert.partialDeepStrictEqual(over, {
+    status: "COMPLETED",
+    resolution: "MATCHED_REPORTS",
+    winner: "CHALLENGED",
+    resultDueAt: null,
+    tally: null,
+  });
+  assert.equal(await status(ana, id, "results", score(200, 280)), 409, "over is over");
+
+  const draw = await accepted({ over16: true, ruleSet: "DANCE_BATTLE_V1", amount: 2 });
+  await act(ben, draw, "results", score(0, 0));
+  const tie = await act(ana, draw, "results/answer", { revision: 1, correct: true });
+  assert.deepEqual([tie.sport, tie.status, tie.winner], ["DANCE", "COMPLETED", null]);
+});
+
+test("no answer in a day is no result, and nobody's record changes", async () => {
+  const decided = await accepted();
+  await act(ana, decided, "results", score(9, 4));
+  await act(ben, decided, "results/answer", { revision: 1, correct: true });
+  const record = () => arena.read<object>(ana, `${challenges}/${decided}/rivalry`);
+  const before = await record();
+  const id = await accepted();
+  await act(ana, id, "results", score(9, 4));
+  await endSilentArenaChallenges(arena.db);
+  assert.equal((await see(ana, id)).status, "RESULT_PENDING");
+  await passed(id);
+  await endSilentArenaChallenges(arena.db);
+  assert.partialDeepStrictEqual(await see(ana, id), {
+    status: "COMPLETED",
+    resolution: "NO_RESULT",
+    winner: null,
+  });
+  assert.deepEqual(await record(), before);
+  assert.deepEqual(
+    (await noticesOf(id, "ARENA_NO_RESULT")).sort(),
+    [ana.userId, ben.userId].sort(),
   );
-  const suffix = randomUUID().slice(0, 8);
-  const usernames = [`res_a_${suffix}`, `res_b_${suffix}`, `res_admin_${suffix}`];
-  try {
-    await new Promise<void>((resolve) => server.once("listening", resolve));
-    const address = server.address();
-    assert.ok(address && typeof address === "object");
-    const base = `http://127.0.0.1:${address.port}`;
-    const origin = { origin: config.WEB_ORIGIN };
-    async function register(username: string) {
-      const response = await fetch(`${base}/api/public/v1/auth/register`, {
-        method: "POST",
-        headers: { ...origin, "content-type": "application/json" },
-        body: JSON.stringify({
-          loginUsername: username,
-          password: "correct horse battery staple",
-          displayUsername: username,
-          displayName: `Gladiator ${username}`,
-        }),
-      });
-      assert.equal(response.status, 201, await response.clone().text());
-      return response.headers.get("set-cookie")!.split(";")[0]!;
-    }
-    const [alice, bob, admin] = (await Promise.all(usernames.map(register))) as [
-      string,
-      string,
-      string,
-    ];
-    const call = (cookie: string, path: string, method = "GET", body?: unknown) =>
-      fetch(`${base}/api/v1${path}`, {
-        method,
-        headers: { ...origin, "content-type": "application/json", cookie },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
-    const report = (cookie: string, id: string, one: number, other: number, image = photo) =>
-      sendReport(
-        `${base}/api/v1/arena/challenges/${id}/results`,
-        { ...origin, cookie },
-        { challengerScore: one, challengedScore: other },
-        image,
-      );
-    for (const cookie of [alice, bob])
-      assert.equal(
-        (
-          await call(cookie, "/arena/enrollment", "PUT", {
-            privateConsent: true,
-            nickname: null,
-            sports: ["GYM_FITNESS"],
-          })
-        ).status,
-        200,
-      );
-    async function accepted() {
-      const created = await call(alice, "/arena/challenges", "POST", {
-        ruleSet: "PUSH_UPS_60_SECONDS_V1",
-        amount: null,
-        startsAt: null,
-        place: null,
-        username: usernames[1],
-      });
-      assert.equal(created.status, 201, await created.clone().text());
-      const { id } = (await created.json()) as { id: string };
-      assert.equal((await call(bob, `/arena/challenges/${id}/accept`, "POST", {})).status, 200);
-      return id;
-    }
-    type Body = { status: string; resolution: string | null; resultDueAt: string | null };
-    const read = async (id: string) =>
-      (await (await call(alice, `/arena/challenges/${id}`)).json()) as Body;
+  assert.equal(await status(ben, id, "results/answer", { revision: 1, correct: true }), 409);
 
-    // A report without a photo is refused.
-    const first = await accepted();
-    assert.equal((await report(alice, first, 30, 20, new Uint8Array())).status, 400);
+  // The Worker can write the new notice into both inboxes.
+  const event = await arena.db.outboxEvent.findFirstOrThrow({
+    where: { aggregateId: id, payload: { path: ["type"], equals: "ARENA_NO_RESULT" } },
+  });
+  await createArenaChallengeNotificationHandler(arena.db)(event as never);
+  assert.equal(
+    await arena.db.userNotification.count({ where: { contextId: id, type: "ARENA_NO_RESULT" } }),
+    1,
+  );
+});
 
-    // Matching reports confirm the result by themselves.
-    assert.equal((await report(alice, first, 30, 20)).status, 200);
-    const waiting = await read(first);
-    assert.equal(waiting.status, "RESULT_PENDING");
-    assert.ok(waiting.resultDueAt);
-    assert.equal((await report(bob, first, 30, 20)).status, 200);
-    const matched = await read(first);
-    assert.equal(matched.status, "COMPLETED");
-    assert.equal(matched.resolution, "MATCHED_REPORTS");
-    assert.equal(matched.resultDueAt, null);
-    assert.equal((await report(bob, first, 31, 20)).status, 409);
+test("a refused score is settled live only when both agree to the time", async () => {
+  const id = await refused({ place: "The gym" });
+  assert.equal(await status(ana, id, "settle", { startsAt: soon(-1) }), 400);
+  const first = soon(5);
+  const proposed = await act(ana, id, "settle", { startsAt: first });
+  assert.deepEqual(proposed.settle, { startsAt: first, proposedByRole: "CHALLENGER" });
+  assert.deepEqual(await noticesOf(id, "ARENA_SETTLE_PROPOSED"), [ben.userId]);
+  assert.equal(await status(ana, id, "settle/accept", { startsAt: first }), 409, "not your own");
 
-    // A lone report counts only once its time is over.
-    const second = await accepted();
-    assert.equal((await report(bob, second, 12, 18)).status, 200);
-    assert.equal((await settleOverdueArenaResults(db)).settledResults, 0);
-    await db.arenaChallenge.update({
-      where: { id: second },
-      data: { resultDueAt: new Date(Date.now() - 1000) },
+  const other = soon(6);
+  await act(ben, id, "settle", { startsAt: other });
+  assert.equal(await status(ana, id, "settle/accept", { startsAt: first }), 409, "changed since");
+  const on = await act(ana, id, "settle/accept", { startsAt: other });
+  assert.partialDeepStrictEqual(on, {
+    status: "ACCEPTED",
+    decidedBy: "CROWD",
+    visibility: "PUBLIC",
+    startsAt: other,
+    place: null,
+    settle: null,
+    resultDueAt: null,
+  });
+  assert.equal(await status(ana, id, "results", score(9, 4)), 409, "the crowd decides now");
+});
+
+test("leaving it, or saying nothing, ends a refused score without a result", async () => {
+  const left = await refused();
+  const over = await act(ben, left, "settle/leave");
+  assert.deepEqual([over.status, over.resolution], ["COMPLETED", "NO_RESULT"]);
+  const silent = await refused();
+  await act(ana, silent, "settle", { startsAt: soon() });
+  await passed(silent);
+  await endSilentArenaChallenges(arena.db);
+  assert.equal((await see(ben, silent)).resolution, "NO_RESULT");
+});
+
+test("an athlete known to be under 18 never goes live: a refused score is no result", async () => {
+  const kid = await arena.athlete("kid");
+  await arena.db.arenaAthletePassport.create({
+    data: { userId: kid.userId, birthDate: new Date(Date.now() - 17 * 365 * 86_400_000) },
+  });
+  const send = (more: object) =>
+    arena.call(ana, challenges, "POST", {
+      username: kid.username,
+      over16: true,
+      ruleSet: "PULL_UPS_V1",
+      amount: null,
+      startsAt: later,
+      place: null,
+      ...more,
     });
-    assert.equal((await settleOverdueArenaResults(db)).settledResults, 1);
-    const timedOut = await read(second);
-    assert.equal(timedOut.status, "COMPLETED");
-    assert.equal(timedOut.resolution, "SINGLE_REPORT_TIMEOUT");
+  const live = await send({ decidedBy: "CROWD", visibility: "PUBLIC", startsAt: soon() });
+  assert.equal(live.status, 201, "never says anything about the other athlete's age");
+  const liveId = ((await live.json()) as ArenaChallenge).id;
+  assert.equal(await status(kid, liveId, "accept", { visibility: "PUBLIC" }), 409);
 
-    // Reports that differ are disputed and wait for an admin.
-    const third = await accepted();
-    const fourth = await accepted();
-    for (const id of [third, fourth]) {
-      await report(alice, id, 40, 10);
-      await report(bob, id, 10, 40);
-      assert.equal((await read(id)).status, "DISPUTED");
-    }
-    assert.equal((await call(alice, "/admin/arena/disputes")).status, 403);
-    const { userId: adminId } = await db.webCredential.findFirstOrThrow({
-      where: { loginUsername: usernames[2] },
-    });
-    await db.platformRoleAssignment.create({ data: { userId: adminId, role: "PLATFORM_ADMIN" } });
-    type Dispute = { challengeId: string; reports: { revision: number; hasPhoto: boolean }[] };
-    const queue = (await (await call(admin, "/admin/arena/disputes")).json()) as {
-      items: Dispute[];
-    };
-    const mine = queue.items.find((item) => item.challengeId === third);
-    assert.deepEqual(
-      mine?.reports.map(({ revision, hasPhoto }) => [revision, hasPhoto]),
-      [
-        [1, true],
-        [2, true],
-      ],
-    );
-    const proof = await call(admin, `/admin/arena/disputes/${third}/reports/2/photo`);
-    assert.equal(proof.headers.get("content-type"), "image/webp");
-    assert.ok((await proof.arrayBuffer()).byteLength > 0);
-    assert.equal((await call(bob, `/admin/arena/disputes/${third}/reports/2/photo`)).status, 403);
+  const { id } = (await (await send({})).json()) as ArenaChallenge;
+  await act(kid, id, "accept");
+  await arena.db.arenaChallenge.update({ where: { id }, data: { startsAt: new Date() } });
+  await act(ana, id, "results", score(3, 2));
+  const over = await act(kid, id, "results/answer", { revision: 1, correct: false });
+  assert.deepEqual([over.status, over.resolution], ["COMPLETED", "NO_RESULT"]);
+});
 
-    const settle = (id: string, body: unknown) =>
-      call(admin, `/admin/arena/disputes/${id}/resolve`, "POST", body);
-    assert.equal(
-      (await settle(third, { decision: "ACCEPT_REPORT", revision: 2, moderatorNotes: "Photo" }))
-        .status,
-      200,
-    );
-    assert.equal((await read(third)).status, "COMPLETED");
-    assert.equal((await read(third)).resolution, "ADMIN_ACCEPTED_REPORT");
-    assert.equal((await settle(third, { decision: "VOID", moderatorNotes: "x" })).status, 409);
-    assert.equal((await settle(fourth, { decision: "VOID", moderatorNotes: "x" })).status, 200);
-    assert.equal((await read(fourth)).status, "CANCELLED");
-    assert.equal((await read(fourth)).resolution, "ADMIN_VOID");
-  } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  }
+test("strangers and athletes who left change nothing, and admins no longer decide", async () => {
+  const eve = await arena.athlete("eve");
+  const id = await accepted();
+  assert.equal(await status(eve, id, "results", score(1, 0)), 404);
+  await act(ana, id, "results", score(1, 0));
+  assert.equal(await status(eve, id, "results/answer", { revision: 1, correct: true }), 404);
+  await arena.call(ben, "/v1/arena/enrollment", "DELETE");
+  assert.equal(await status(ben, id, "results/answer", { revision: 1, correct: true }), 409);
+  assert.equal((await arena.call(eve, "/v1/admin/arena/disputes")).status, 404);
 });

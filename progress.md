@@ -1192,3 +1192,27 @@ Engineering observation: registering a feature catalog must not make that catalo
 - PostgreSQL tests cover hiding, leaving, banning, age and measurements, the under-18 notice, accepted video links, picture cleanup and an inbox with old gaming notices. Component tests cover every address, Back, the cards and the Passport.
 - In Chromium at 320, 360, 375, 390, 393, 412 and 430 CSS px in the System and Light appearances: every Arena page, a Passport with a photo and one with very long and Arabic text; and once at 375 the path from Athletes to a sent challenge. Pictures were kept in memory there. Real phones, Telegram, hosted storage and the hosted migration remain unverified.
 - Arena live challenges, first part (ADR-100): stream links, "I'm live" and a page anyone can watch at `/arena/live/<id>`; new table `ArenaChallengeStream` (migration `20261227000000_arena_challenge_streams`, local database only). Not built: voting, closing, settling a dispute live, reporting a video. Not verified: real YouTube and Twitch playback, a real phone, the hosted migration.
+
+## Arena in the owner's v8 look, step 1
+
+- Arena is pitch black in every theme with four tabs (Gladiators, Battles, Ranks, Train), a palette button for HOOMA's themes, search by name, sport chips, cards two beside each other with DUEL, and one opened card shared with the Passport. The old card, its window and the sport filter are deleted.
+- `GET /api/public/v1/arena/athletes` takes an optional `q` and finds shown athletes by account name, username or nickname; a PostgreSQL test covers it. `GET /api/public/v1/arena/ranks` orders athletes by the share of public confirmed challenges they won, also covered by a PostgreSQL test. Component tests cover search, the plus, the opened card, the tabs and the theme button. Phone widths were checked in Chromium with stand-in data. Real phones, Telegram and the hosted release remain unverified.
+- Not built: the v8 Battles, Train and result rule (steps 2 to 4).
+
+## Arena battles: who decides, live and results (step 2)
+
+- Battles holds Challenges (Fight card, Mine, Results, 9 types) and Live. A challenge asks one question per screen and is decided by the crowd, live, or by the two athletes (ADR-102). Each of your own opens on its one next step. Dance is a sport and Dance battle a challenge.
+- Removed with their replacements: result photos, admin disputes, the open vote count, the old challenge cards, lists and live page.
+- PostgreSQL tests cover scores, refusals, settling live, no-shows, silence, hidden votes, video reports and Ranks. Component tests cover sending, answering, scoring, settling, going live, voting, the reveal and the rematch. Phone widths 320 to 430 were checked in Chromium with stand-in data in the dark and light themes.
+- Not verified: real YouTube and Twitch playback, a real phone, Telegram and the hosted migration.
+- Not built: training lives, public call-outs, friend links, sharing and Jam Cypher.
+
+## Arena: open challenges, solo lives, sharing and the approved looks (step 3)
+
+- Built to the Product Owner's test page: own challenges, five new sports and point-scored tennis, sport dropdowns, open challenges and friend links, sharing, solo lives with Jam Cypher, the Gladiator card (dark and light) from any face or name, and Train in its new cards with a Live block beneath. ADR-103.
+- Added 28 December: usual winning rules for each sport, an own way to win, and up to 10 rules or notes on any challenge (`20261231000000_arena_written_rules`).
+- PostgreSQL tests cover own challenges, open challenges and solo lives; component tests cover their screens, sharing and the notices. Phone screens were checked in Chromium with stand-in data, dark and light.
+- Not verified: real YouTube and Twitch playback, a real phone, Telegram, hosted storage and the hosted migration.
+- Added 28 December: every Arena challenge has an exact time, what never happened is removed when it passes, accepted challenges can be moved by agreement, and forms opened from a challenge now show in front of it (`20261231010000_arena_dated_challenges`).
+
+- 28 December 2026: Arena 16+ (first-entry age screen, certification box on card and challenge forms, server refusals) and no score before the start, in the open Arena PR. Not merged or deployed.

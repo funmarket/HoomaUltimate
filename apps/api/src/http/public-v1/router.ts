@@ -12,6 +12,8 @@ import { createRefereeInvitePublicRouter } from "../../modules/officiating/http/
 import { createEventSharePublicRouter } from "../../modules/events/http/event-share.routes.js";
 import { createEventPublicRouter } from "../../modules/events/http/event.routes.js";
 import { createArenaLivePublicRouter } from "../../modules/arena/http/arena-live.routes.js";
+import { createArenaOpenPublicRouter } from "../../modules/arena/http/arena-open.routes.js";
+import { createArenaSoloPublicRouter } from "../../modules/arena/http/arena-solo.routes.js";
 import { createArenaPublicRouter } from "../../modules/arena/http/arena-public.routes.js";
 import {
   createIdentityProfilePublicRouter,
@@ -145,6 +147,8 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
     createArenaPublicRouter(container.arenaPublicService, container.arenaPassportService),
   );
   router.use("/arena", createArenaLivePublicRouter(container.arenaLiveService));
+  router.use("/arena/open", createArenaOpenPublicRouter(container.arenaOpenService));
+  router.use("/arena/solo", createArenaSoloPublicRouter(container.arenaSoloService));
   router.use("/play", createPlayPublicRouter(container.playService));
   router.use("/tournaments", createTournamentPublicRouter(container.tournamentService));
   router.use("/events", createRefereeBoardPublicRouter(container.playOfficiating, "PLAY"));

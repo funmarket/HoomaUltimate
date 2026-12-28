@@ -35,9 +35,12 @@ function createRepository() {
 
 test("withdrawal clears private sports, and the same account can enroll again", async () => {
   const { repository, getRecord } = createRepository();
-  const service = new ArenaEnrollmentService(repository);
+  const service = new ArenaEnrollmentService(repository, {
+    someoneIsUnder18: async () => false,
+    someoneIsUnder16: async () => false,
+  });
 
-  await service.saveMine("user-1", { privateConsent: true, sports: ["FOOTBALL"] });
+  await service.saveMine("user-1", { privateConsent: true, over16: true, sports: ["FOOTBALL"] });
   assert.equal(getRecord()?.enrolled, true);
 
   assert.deepEqual(await service.withdrawMine("user-1"), {
@@ -50,7 +53,8 @@ test("withdrawal clears private sports, and the same account can enroll again", 
   });
   assert.equal(getRecord(), null);
   assert.equal(
-    (await service.saveMine("user-1", { privateConsent: true, sports: ["SWIMMING"] })).enrolled,
+    (await service.saveMine("user-1", { privateConsent: true, over16: true, sports: ["SWIMMING"] }))
+      .enrolled,
     true,
   );
 });
@@ -58,6 +62,7 @@ test("withdrawal clears private sports, and the same account can enroll again", 
 test("enrollment requires private consent and unique canonical sports", () => {
   const valid = arenaEnrollmentUpdateSchema.safeParse({
     privateConsent: true,
+    over16: true,
     nickname: "Runner",
     sports: ["CYCLING", "GYM_FITNESS"],
   });
@@ -67,11 +72,17 @@ test("enrollment requires private consent and unique canonical sports", () => {
   });
   const duplicate = arenaEnrollmentUpdateSchema.safeParse({
     privateConsent: true,
+    over16: true,
     sports: ["RUNNING", "RUNNING"],
   });
-  const empty = arenaEnrollmentUpdateSchema.safeParse({ privateConsent: true, sports: [] });
+  const empty = arenaEnrollmentUpdateSchema.safeParse({
+    privateConsent: true,
+    over16: true,
+    sports: [],
+  });
   const invented = arenaEnrollmentUpdateSchema.safeParse({
     privateConsent: true,
+    over16: true,
     sports: ["E_SPORTS"],
   });
 
@@ -83,6 +94,7 @@ test("enrollment requires private consent and unique canonical sports", () => {
   assert.equal(
     arenaEnrollmentUpdateSchema.safeParse({
       privateConsent: true,
+      over16: true,
       nickname: "x".repeat(101),
       sports: ["RUNNING"],
     }).success,

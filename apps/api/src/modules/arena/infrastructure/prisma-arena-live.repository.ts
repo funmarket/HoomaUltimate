@@ -1,3 +1,4 @@
+import { ARENA_REPORTS_TO_HIDE } from "@hooma/contracts/arena-live";
 import { ARENA_LIVE_NOTIFICATION_TOPIC } from "@hooma/contracts/notifications";
 import type { PrismaClient } from "@hooma/database";
 import type {
@@ -6,13 +7,37 @@ import type {
   ArenaStreamRecord,
 } from "../application/arena-live.repository.js";
 import { voteClosesAt } from "../domain/arena-vote-window.js";
-import { lockArenaChallenge } from "./prisma-arena-vote.repository.js";
+import { lockArenaChallenge } from "./arena-challenge-writes.js";
 
 const LIVE_NOW_LIMIT = 20;
-const athletes = {
-  challenger: { select: { arenaEnrollment: { select: { nickname: true } } } },
-  challenged: { select: { arenaEnrollment: { select: { nickname: true } } } },
+
+const streamFields = {
+  streams: {
+    select: { userId: true, provider: true, ref: true, liveAt: true, finishedAt: true },
+  },
+  streamReports: { select: { streamUserId: true } },
 } as const;
+
+/** Athletes whose video enough members reported, and the other one when both share that video. */
+function hiddenAthletes({
+  streams,
+  streamReports,
+}: {
+  streams: { userId: string; provider: string; ref: string }[];
+  streamReports: { streamUserId: string }[];
+}): string[] {
+  const address = ({ provider, ref }: (typeof streams)[number]) => `${provider}:${ref}`;
+  const hidden = new Set(
+    streams
+      .filter(
+        ({ userId }) =>
+          streamReports.filter((report) => report.streamUserId === userId).length >=
+          ARENA_REPORTS_TO_HIDE,
+      )
+      .map(address),
+  );
+  return streams.filter((stream) => hidden.has(address(stream))).map(({ userId }) => userId);
+}
 
 export class PrismaArenaLiveRepository implements ArenaLiveRepository {
   constructor(private readonly database: PrismaClient) {}
@@ -24,45 +49,36 @@ export class PrismaArenaLiveRepository implements ArenaLiveRepository {
         id: true,
         ruleSet: true,
         amount: true,
+        title: true,
+        winRule: true,
+        rules: true,
+        hiddenAt: true,
         status: true,
         visibility: true,
+        decidedBy: true,
+        startsAt: true,
         challengerUserId: true,
         challengedUserId: true,
         voteClosesAt: true,
-        voteSettledAt: true,
-        crowdWinnerUserId: true,
-        ...athletes,
-        streams: {
-          select: { userId: true, provider: true, ref: true, liveAt: true, finishedAt: true },
-        },
+        challengerVotes: true,
+        challengedVotes: true,
+        resolution: true,
+        winnerUserId: true,
+        _count: { select: { votes: true } },
+        ...streamFields,
       },
     });
     if (!row) return null;
-    const { challenger, challenged, ...fields } = row;
-    const counted = await this.database.arenaChallengeVote.groupBy({
-      by: ["choiceUserId"],
-      where: { challengeId },
-      _count: true,
-    });
-    const votesFor = (userId: string) =>
-      counted.find((one) => one.choiceUserId === userId)?._count ?? 0;
+    const { challengerVotes, challengedVotes, _count, ...fields } = row;
     return {
       ...fields,
-      votes: {
-        challenger: votesFor(row.challengerUserId),
-        challenged: votesFor(row.challengedUserId),
-      },
-      challengerNickname: challenger.arenaEnrollment?.nickname ?? null,
-      challengedNickname: challenged.arenaEnrollment?.nickname ?? null,
+      hiddenUserIds: hiddenAthletes(row),
+      voteCount: _count.votes,
+      tally:
+        challengerVotes !== null && challengedVotes !== null
+          ? { challenger: challengerVotes, challenged: challengedVotes }
+          : null,
     };
-  }
-
-  async readBirthDate(userId: string): Promise<Date | null> {
-    const passport = await this.database.arenaAthletePassport.findUnique({
-      where: { userId },
-      select: { birthDate: true },
-    });
-    return passport?.birthDate ?? null;
   }
 
   async listLive(since: Date) {
@@ -70,6 +86,8 @@ export class PrismaArenaLiveRepository implements ArenaLiveRepository {
       where: {
         visibility: "PUBLIC",
         status: "ACCEPTED",
+        decidedBy: "CROWD",
+        hiddenAt: null,
         streams: { some: { liveAt: { gte: since }, finishedAt: null } },
       },
       orderBy: [{ respondedAt: "desc" }, { id: "desc" }],
@@ -78,23 +96,47 @@ export class PrismaArenaLiveRepository implements ArenaLiveRepository {
         id: true,
         ruleSet: true,
         amount: true,
+        title: true,
+        winRule: true,
+        rules: true,
         challengerUserId: true,
         challengedUserId: true,
         voteClosesAt: true,
-        ...athletes,
+        ...streamFields,
       },
     });
-    return rows.map(({ challenger, challenged, voteClosesAt: closes, ...fields }) => ({
-      ...fields,
-      voting: closes !== null,
-      challengerNickname: challenger.arenaEnrollment?.nickname ?? null,
-      challengedNickname: challenged.arenaEnrollment?.nickname ?? null,
-    }));
+    return rows
+      .filter((row) => {
+        const hidden = hiddenAthletes(row);
+        return row.streams.some(
+          ({ userId, liveAt, finishedAt }) =>
+            liveAt && liveAt >= since && !finishedAt && !hidden.includes(userId),
+        );
+      })
+      .map((row) => ({
+        id: row.id,
+        ruleSet: row.ruleSet,
+        amount: row.amount,
+        title: row.title,
+        winRule: row.winRule,
+        rules: row.rules,
+        challengerUserId: row.challengerUserId,
+        challengedUserId: row.challengedUserId,
+        voting: row.voteClosesAt !== null,
+      }));
   }
 
-  async saveStream(challengeId: string, { userId, ...stream }: ArenaStreamRecord): Promise<void> {
-    await this.database.$transaction(async (tx) => {
+  async saveStream(
+    challengeId: string,
+    { userId, ...stream }: ArenaStreamRecord,
+  ): Promise<boolean> {
+    return this.database.$transaction(async (tx) => {
       await lockArenaChallenge(tx, challengeId);
+      // The vote or a no-show may have ended it since the athlete's page was read.
+      const running = await tx.arenaChallenge.count({
+        where: { id: challengeId, status: "ACCEPTED", decidedBy: "CROWD" },
+      });
+      if (!running) return false;
       const before = await tx.arenaChallengeStream.count({
         where: { challengeId, liveAt: { not: null } },
       });
@@ -113,8 +155,8 @@ export class PrismaArenaLiveRepository implements ArenaLiveRepository {
       });
       const closes = voteClosesAt(challenge.streams);
       // A vote that has ended stays ended.
-      const running = !challenge.voteClosesAt || challenge.voteClosesAt > new Date();
-      if (closes && running) {
+      const open = !challenge.voteClosesAt || challenge.voteClosesAt > new Date();
+      if (closes && open) {
         await tx.arenaChallenge.update({
           where: { id: challengeId },
           data: { voteClosesAt: closes },
@@ -130,10 +172,26 @@ export class PrismaArenaLiveRepository implements ArenaLiveRepository {
           },
         });
       }
+      return true;
     });
   }
 
-  async deleteStream(challengeId: string, userId: string): Promise<void> {
-    await this.database.arenaChallengeStream.deleteMany({ where: { challengeId, userId } });
+  async deleteStream(challengeId: string, userId: string): Promise<boolean> {
+    return this.database.$transaction(async (tx) => {
+      await lockArenaChallenge(tx, challengeId);
+      const voting = await tx.arenaChallenge.count({
+        where: { id: challengeId, voteClosesAt: { not: null } },
+      });
+      if (voting) return false;
+      await tx.arenaChallengeStream.deleteMany({ where: { challengeId, userId } });
+      return true;
+    });
+  }
+
+  async reportStream(challengeId: string, streamUserId: string, reporterUserId: string) {
+    await this.database.arenaStreamReport.createMany({
+      data: { challengeId, streamUserId, reporterUserId },
+      skipDuplicates: true,
+    });
   }
 }

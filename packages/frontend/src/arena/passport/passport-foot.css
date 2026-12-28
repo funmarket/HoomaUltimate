@@ -1,6 +1,6 @@
 /*
  * The buttons that stay in reach: Whistle in grey at the start, the Gladiator card in red, equal
- * halves with centred words. And the window the card opens in.
+ * halves with centred words.
  */
 .passport__foot {
   position: sticky;
@@ -73,35 +73,4 @@
 .passport__message > .passport-action {
   flex: none;
   padding-inline: 24px;
-}
-
-.passport-card-window {
-  box-sizing: border-box;
-  inline-size: min(100% - 24px, 460px);
-  max-inline-size: none;
-  max-block-size: min(94dvh, var(--hooma-viewport-height, 94dvh));
-  padding: 0;
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-  border: 0;
-  background: transparent;
-  color: #fff;
-}
-
-.passport-card-window::backdrop {
-  background: rgb(5 5 7 / 82%);
-}
-
-.passport-card-window__close {
-  display: grid;
-  place-items: center;
-  inline-size: 48px;
-  block-size: 48px;
-  margin: 0 0 8px auto;
-  padding: 0;
-  border: 1px solid rgb(255 255 255 / 22%);
-  border-radius: 12px;
-  background: #232328;
-  color: #fff;
-  cursor: pointer;
 }

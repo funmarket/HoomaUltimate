@@ -1026,3 +1026,23 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 - **Context:** the Passport was reachable only by athletes shown in Arena, and not every athlete wants challenges.
 - **Decision:** a Passport needs no Arena enrollment. Two choices, both off at first: publish it, and link it with the Gladiator card (needs publishing). Athletes lists published Passports.
 - **Consequences:** one additive migration (`20261228000000_athlete_passport_publish`) that also publishes and links the athletes shown before it. The API is released before the web app. An athlete who hides themselves through the old API between the migration and the new API stays published; this is checked right after the release.
+
+## ADR-102 — The crowd or the two athletes decide an Arena challenge
+
+**Date:** 27 December 2026. **Status:** accepted by the Product Owner. Replaces the reported photo and the admin decision of ADR-098, and the open vote of ADR-100.
+
+- **Context:** photos prove little, admins should not judge athletes, and a running count made the vote follow itself.
+- **Decision:** the sender chooses who decides. Live: the crowd votes, the split stays hidden until voting closes, and the result is final. Otherwise one athlete writes the score and the other confirms it. A score they do not agree on can only be settled live. Not showing up loses; silence, refusing to settle, and fewer than three votes are no result. A crowd win counts in Ranks.
+- **Consequences:** one additive migration (`20261229000000_arena_who_decides`). `ArenaChallenge` has one winner however it was decided. The admin dispute tool and the photo upload are gone; earlier photos stay in storage until the Product Owner decides about them. The API is released first, then the Worker, then the web app: an earlier API or Worker writing a result between the migration and its own release would leave out the winner.
+
+## ADR-103 — Arena challenges may have no opponent, and an athlete may be live alone
+
+**Date:** 27 December 2026. **Status:** accepted by the Product Owner.
+
+- **Context:** athletes could only challenge somebody already in Arena, only from a fixed list, and could be live only against somebody.
+- **Decision:** a challenge can be posted for anyone or sent to a friend as a link; athletes can name their own; football, basketball, handball, padel and badminton are added and tennis is scored by points; an athlete can be live alone, with no vote and no result. A post without an opponent is its own record and becomes a challenge only when both exist.
+- **Consequences:** one additive migration (`20261230000000_arena_open_and_solo`), which also adds `HANDBALL` and two notification types. Release the API first, then the Worker, then the web app.
+- **Amendment, 28 December 2026:** athletes may add their own rules and notes to any challenge, and write their own way to win one of their own. The words change nothing the server scores: a written way to win is decided like "Best one wins". Second additive migration `20261231000000_arena_written_rules`.
+- **Amendment, 28 December 2026, dated challenges:** every challenge and open post has an exact start. What never happened is deleted when its time passes instead of being kept without a result, and two athletes can move an accepted start by proposing and agreeing. Third additive step `20261231010000_arena_dated_challenges`; it also deletes the undated challenges written before the rule, all of them the Product Owner's tests. Stop the old Worker before the API applies it: the old Worker confirms an unanswered score under the retired rule.
+
+**Amendment, 28 December 2026 (Arena age and early scores).** Arena is for 16 and over. The certification travels with each write (`over16: true`) and is not stored; a Passport birth date under 16 overrules it. The first-entry answer is kept on the device only. Live and Solo Live keep their 18+ rule. Scores are refused before `startsAt`. The API now requires `over16`, so API and Web release together.

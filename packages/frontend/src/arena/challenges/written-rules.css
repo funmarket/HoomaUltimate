@@ -1,0 +1,59 @@
+/* How a challenge is won, and the lines the athletes add to it. */
+.arena-rules {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 12px;
+  border: 1.5px solid color-mix(in srgb, var(--hooma-palette-outline) 45%, transparent);
+  border-radius: 20px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  font-size: 13px;
+  text-align: start;
+}
+
+.arena-rules h3 {
+  margin: 0 0 4px;
+  color: var(--hooma-palette-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.arena-rules ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 18px;
+  overflow-wrap: anywhere;
+}
+
+.arena-rule-lines {
+  display: grid;
+  gap: 8px;
+}
+
+.arena-rule-lines > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.arena-rule-lines input {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.arena-rule-lines__remove {
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 0;
+  background: none;
+  color: var(--hooma-palette-muted);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.arena-rule-lines > .arena-quiet {
+  justify-self: start;
+}
