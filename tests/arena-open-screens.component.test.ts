@@ -89,7 +89,7 @@ test("the fight card shows open challenges, and one tap says I'm in", async () =
     listed: [post()],
     answer: () => view_({ role: "TAKER" }),
   });
-  await view.findByRole("heading", { name: "Open challenges" });
+  await view.findByRole("region", { name: "Open challenges" });
   await tap("I'M IN");
   await view.findByText("You're in. Bo chooses who to fight.");
   assert.deepEqual(
