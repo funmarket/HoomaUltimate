@@ -51,7 +51,7 @@ const common: CommonCatalog = {
     items: {
       coachControlRoomTitle: "لوحة المدرّب",
       coachControlRoom: "إدارة فرقك",
-      whistleBoardTitle: "لوحة Whistle",
+      whistleBoardTitle: "لوحة صفارة",
       whistleBoard: "محادثاتك النشطة",
       settingsTitle: "الإعدادات والأمان",
       settings: "الحساب وتسجيل الدخول والمظهر",

@@ -600,7 +600,7 @@ test("in Arabic, menu titles, Passport label and Settings headings contain no La
     const titles = sections.flatMap((section) => section.items.map((item) => item.title));
     assert.deepEqual(titles, [
       "لوحة المدرّب",
-      "لوحة Whistle",
+      "لوحة صفارة",
       "الإعدادات والأمان",
       "إدارة المنصّة",
     ]);
