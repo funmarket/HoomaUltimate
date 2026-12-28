@@ -51,3 +51,45 @@ test("the Arena helmet is shipped with the offline frame", () => {
   assert.match(offline, /"\/navigation\/arena\.svg"/);
   assert.doesNotMatch(offline, /hoomab\.svg/);
 });
+
+test("in Arabic, the five bottom labels keep their order and contain no Latin words except brand names", async () => {
+  const { changeInterfaceLanguage } = await import("../packages/ui/src/i18n/instance.js");
+  const brandNames = new Set(["HOOMA", "Whistle", "Telegram", "Arena"]);
+
+  try {
+    await changeInterfaceLanguage("en", { explicit: false });
+    render(React.createElement(HoomaBottomNav, { pathname: "/", onNavigate() {} }));
+    const enLabels = [...document.querySelectorAll(".hooma-bottom-nav__label")].map(
+      (node) => node.textContent,
+    );
+    assert.deepEqual(enLabels, ["Home", "Play", "Arena", "Athletes", "Watch"]);
+    cleanup();
+
+    await changeInterfaceLanguage("ar", { explicit: false });
+    render(React.createElement(HoomaBottomNav, { pathname: "/", onNavigate() {} }));
+    const arLinks = [...document.querySelectorAll(".hooma-bottom-nav a")];
+    assert.deepEqual(
+      arLinks.map((a) => a.getAttribute("href")),
+      ["/", "/play", "/arena", "/athletes", "/watch"],
+      "Arabic bottom bar keeps the exact same tab order",
+    );
+    const arLabels = [...document.querySelectorAll(".hooma-bottom-nav__label")].map(
+      (node) => node.textContent?.trim() ?? "",
+    );
+    assert.equal(arLabels.length, 5);
+    for (const label of arLabels) {
+      assert.ok(label.length > 0);
+      const latinWords = label.match(/[A-Za-z]+/g) ?? [];
+      const nonBrand = latinWords.filter((word) => !brandNames.has(word));
+      assert.deepEqual(
+        nonBrand,
+        [],
+        `Arabic bottom bar label "${label}" contains non-brand Latin words: ${nonBrand.join(", ")}`,
+      );
+      assert.match(label, /[\u0600-\u06FF]/, `Arabic bottom bar label "${label}" must be Arabic`);
+    }
+  } finally {
+    cleanup();
+    await changeInterfaceLanguage("en", { explicit: false });
+  }
+});

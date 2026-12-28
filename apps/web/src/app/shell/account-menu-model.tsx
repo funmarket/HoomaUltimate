@@ -14,7 +14,6 @@ import {
   type HoomaAccountMenuSection,
 } from "@hooma/ui/shell";
 
-/** Menu copy is translated; destination names (Coach Control Room, …) stay as BOSS named them. */
 const label = (key: string): string => translate("common", key);
 
 export interface AccountMenuModelInput {
@@ -38,7 +37,7 @@ export function buildAccountMenuSections(
       items: [
         {
           id: "coach-control-room",
-          title: "Coach Control Room",
+          title: label("account.items.coachControlRoomTitle"),
           subtitle: label("account.items.coachControlRoom"),
           icon: <AccountMenuWhistleIcon />,
           onSelect: input.onCoachControlRoom,
@@ -55,7 +54,7 @@ export function buildAccountMenuSections(
         ? [
             {
               id: "my-whistle-board",
-              title: "My Whistle Board",
+              title: label("account.items.whistleBoardTitle"),
               subtitle: label("account.items.whistleBoard"),
               icon: <AccountMenuWhistleIcon />,
               onSelect: input.onWhistleBoard,
@@ -79,7 +78,7 @@ export function buildAccountMenuSections(
       items: [
         {
           id: "platform-control-room",
-          title: "Platform Control Room",
+          title: label("account.items.platformControlRoomTitle"),
           subtitle: label("account.items.platformControlRoom"),
           icon: <AccountMenuShieldIcon />,
           onSelect: input.onPlatformControlRoom,

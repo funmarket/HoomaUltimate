@@ -97,13 +97,15 @@ function MenuRow({
 
 function LanguageRow({
   control,
+  defaultExpanded = false,
   onChosen,
 }: {
   readonly control: HoomaAccountLanguageControl;
+  readonly defaultExpanded?: boolean;
   readonly onChosen: () => void;
 }) {
   const { t } = useHoomaTranslation("common");
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const current =
     INTERFACE_LANGUAGE_DETAILS.find((language) => language.id === control.current) ??
     INTERFACE_LANGUAGE_DETAILS[0]!;
@@ -146,7 +148,7 @@ function LanguageRow({
                   data-language={language.id}
                   onClick={() => {
                     if (!selected) control.onChoose(language.id);
-                    setExpanded(false);
+                    if (!defaultExpanded) setExpanded(false);
                     onChosen();
                   }}
                 >
@@ -205,7 +207,7 @@ export function HoomaAccountHeader({
     ? t("account.loading")
     : user
       ? t("account.open")
-      : t("account.guest");
+      : t("account.menuLabel");
 
   return (
     <header className="hooma-topbar">
@@ -225,13 +227,12 @@ export function HoomaAccountHeader({
             className="hooma-profile-trigger"
             aria-label={accountLabel}
             aria-busy={loading || undefined}
-            aria-expanded={!loading && user ? open : undefined}
+            aria-expanded={!loading ? open : undefined}
             disabled={loading}
             onClick={() => {
-              if (!user) return onGuestProfile();
               const next = !open;
               setOpen(next);
-              if (next) onMenuOpen?.();
+              if (next && user) onMenuOpen?.();
             }}
           >
             {loading ? (
@@ -245,59 +246,94 @@ export function HoomaAccountHeader({
         </div>
       </div>
 
-      {user ? (
+      {!loading ? (
         <section
           ref={menuRef}
           className="hooma-account-menu"
           aria-label={t("account.menuLabel")}
           popover="auto"
         >
-          <button
-            type="button"
-            className="hooma-account-menu__identity"
-            onClick={() => navigate(identityAction.onSelect)}
-          >
-            <UserAvatar
-              src={user.photoUrl}
-              displayName={user.displayName}
-              fallbackClassName="hooma-account-menu__avatar-fallback"
-            />
-            <span className="hooma-account-menu__identity-copy">
-              <strong>{user.displayName}</strong>
-              <small>@{user.username}</small>
-            </span>
-            <span className="hooma-account-menu__identity-action">
-              {identityAction.label}
-              <AccountMenuChevronIcon />
-            </span>
-          </button>
+          {user ? (
+            <>
+              <button
+                type="button"
+                className="hooma-account-menu__identity"
+                onClick={() => navigate(identityAction.onSelect)}
+              >
+                <UserAvatar
+                  src={user.photoUrl}
+                  displayName={user.displayName}
+                  fallbackClassName="hooma-account-menu__avatar-fallback"
+                />
+                <span className="hooma-account-menu__identity-copy">
+                  <strong>{user.displayName}</strong>
+                  <small>@{user.username}</small>
+                </span>
+                <span className="hooma-account-menu__identity-action">
+                  {identityAction.label}
+                  <AccountMenuChevronIcon />
+                </span>
+              </button>
 
-          {language ? <LanguageRow control={language} onChosen={() => setOpen(false)} /> : null}
+              {language ? <LanguageRow control={language} onChosen={() => setOpen(false)} /> : null}
 
-          {sections.map((section) =>
-            section.items.length ? (
-              <div className="hooma-account-menu__section" key={section.id}>
-                {section.label ? (
-                  <h3 className="hooma-account-menu__section-label">{section.label}</h3>
-                ) : null}
+              {sections.map((section) =>
+                section.items.length ? (
+                  <div className="hooma-account-menu__section" key={section.id}>
+                    {section.label ? (
+                      <h3 className="hooma-account-menu__section-label">{section.label}</h3>
+                    ) : null}
+                    <div className="hooma-account-menu__rows">
+                      {section.items.map((item) => (
+                        <MenuRow
+                          key={item.id}
+                          item={item}
+                          onSelect={() => navigate(item.onSelect)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ) : null,
+              )}
+
+              {onSignOut ? (
+                <button
+                  type="button"
+                  className="hooma-account-menu__signout"
+                  onClick={() => navigate(onSignOut)}
+                >
+                  {t("account.signOut")}
+                </button>
+              ) : null}
+            </>
+          ) : (
+            <>
+              {language ? (
+                <LanguageRow control={language} defaultExpanded onChosen={() => setOpen(false)} />
+              ) : null}
+              <div className="hooma-account-menu__section">
                 <div className="hooma-account-menu__rows">
-                  {section.items.map((item) => (
-                    <MenuRow key={item.id} item={item} onSelect={() => navigate(item.onSelect)} />
-                  ))}
+                  <button
+                    type="button"
+                    className="hooma-account-menu__row"
+                    onClick={() => navigate(onGuestProfile)}
+                  >
+                    <span className="hooma-account-menu__row-icon">
+                      <AccountMenuUserIcon />
+                    </span>
+                    <span className="hooma-account-menu__row-copy">
+                      <strong>{t("account.guest")}</strong>
+                    </span>
+                    <span className="hooma-account-menu__row-trailing">
+                      <span className="hooma-account-menu__chevron">
+                        <AccountMenuChevronIcon />
+                      </span>
+                    </span>
+                  </button>
                 </div>
               </div>
-            ) : null,
+            </>
           )}
-
-          {onSignOut ? (
-            <button
-              type="button"
-              className="hooma-account-menu__signout"
-              onClick={() => navigate(onSignOut)}
-            >
-              {t("account.signOut")}
-            </button>
-          ) : null}
         </section>
       ) : null}
     </header>
