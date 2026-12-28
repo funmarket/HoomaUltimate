@@ -358,13 +358,27 @@
 }
 .hooma-settings-options {
   display: grid;
-  gap: 10px;
+  gap: 4px;
   margin-top: 20px;
 }
 .hooma-settings-option {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  gap: 12px;
+  min-block-size: var(--hooma-ui-touch-target);
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--hooma-palette-text);
   text-align: start;
+  cursor: pointer;
+}
+.hooma-settings-option:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+}
+.hooma-settings-option[aria-checked="true"] strong {
+  color: var(--hooma-palette-accent);
 }
 .hooma-settings-option > span:first-child {
   display: grid;

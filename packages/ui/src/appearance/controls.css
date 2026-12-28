@@ -20,7 +20,7 @@
   transition: border-color 160ms ease;
 }
 
-/* Apply the standard action geometry without changing Settings' pill layout. */
+/* Apply the standard action geometry. */
 .hooma-outline-control.hooma-action {
   border-radius: var(--hooma-ui-radius-control);
   font-weight: 700;

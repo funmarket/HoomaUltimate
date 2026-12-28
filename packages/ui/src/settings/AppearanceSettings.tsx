@@ -24,7 +24,7 @@ export function AppearanceOptions({ mode, choices, onChange }: AppearanceProps) 
         <button
           key={choice.value}
           type="button"
-          className="hooma-settings-option hooma-outline-control"
+          className="hooma-settings-option"
           role="radio"
           aria-checked={mode === choice.value}
           onClick={() => onChange(choice.value)}
