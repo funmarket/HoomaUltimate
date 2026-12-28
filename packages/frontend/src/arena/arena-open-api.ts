@@ -1,7 +1,4 @@
-import type {
-  ArenaOpenChallenge,
-  ArenaOpenChallengeCreate,
-} from "@hooma/contracts/arena-open";
+import type { ArenaOpenChallenge, ArenaOpenChallengeCreate } from "@hooma/contracts/arena-open";
 import { request, type HoomaTransport } from "../http";
 
 const path = "/api/v1/arena/open";

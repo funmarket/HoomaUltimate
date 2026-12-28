@@ -1,35 +1,17 @@
-import { useState } from "react";
 import type { ArenaAthlete } from "@hooma/contracts/arena";
-import { GladiatorSheet } from "../gladiators/GladiatorSheet";
-import type { AthleteActions } from "../use-athlete-actions";
+import { useArena } from "../arena-context";
 
 /** The way from a Passport to the athlete's Gladiator card, where the challenges are. */
-export function PassportGladiatorCard({
-  athlete,
-  actions,
-}: {
-  readonly athlete: ArenaAthlete;
-  readonly actions: AthleteActions;
-}) {
-  const [open, setOpen] = useState(false);
+export function PassportGladiatorCard({ athlete }: { readonly athlete: ArenaAthlete }) {
+  const { openCard } = useArena();
   return (
-    <>
-      <button
-        type="button"
-        className="passport-action passport-action--lead"
-        onClick={() => setOpen(true)}
-      >
-        <span className="passport-action__helmet" aria-hidden="true" />
-        Gladiator Card
-      </button>
-      {open ? (
-        <GladiatorSheet
-          athlete={athlete}
-          actions={actions}
-          passportHref={null}
-          onClose={() => setOpen(false)}
-        />
-      ) : null}
-    </>
+    <button
+      type="button"
+      className="passport-action passport-action--lead"
+      onClick={() => openCard(athlete, { tone: "passport" })}
+    >
+      <span className="passport-action__helmet" aria-hidden="true" />
+      Gladiator Card
+    </button>
   );
 }

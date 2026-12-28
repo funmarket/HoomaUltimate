@@ -1,13 +1,4 @@
-import {
-  createContext,
-  Suspense,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ComponentType,
-  type ReactNode,
-} from "react";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import type { ArenaAthlete, ArenaChallenge } from "@hooma/contracts/arena";
@@ -16,63 +7,19 @@ import { successNavigationState } from "../interaction-feedback";
 import { arenaPath, challengeSlug } from "./arena-path";
 import { createArenaPublicApi } from "./arena-public-api";
 import { athleteName, shortName } from "./athlete-name";
+import {
+  ArenaContext,
+  type Choice,
+  type NewStart,
+  type Person,
+  type WhistleWindow,
+  type AthleteActions,
+} from "./arena-context";
 import type { ArenaFormStart } from "./challenges/ArenaForm";
 import { CHALLENGE_TYPES, type ChallengeType } from "./challenges/arena-challenge-text";
 import { NewChallengeSheet } from "./challenges/NewChallengeSheet";
 import { useArenaForm } from "./challenges/use-arena-form";
 import { GladiatorSheet } from "./gladiators/GladiatorSheet";
-
-export type WhistleWindow = ComponentType<{
-  readonly username: string;
-  readonly displayName: string;
-  readonly onClose: () => void;
-  /** The look of the page it opens from, when that is not the app's own. */
-  readonly tone?: "passport";
-}>;
-
-export type AthleteAction = {
-  readonly label: string;
-  /** Set for a guest: signing in, then back to this athlete. */
-  readonly href: string | null;
-  readonly act: () => void;
-};
-
-export type AthleteActions = {
-  readonly challenge: AthleteAction;
-  /** Null where the app offers no Whistle window. */
-  readonly whistle: AthleteAction | null;
-};
-
-/** As much of a person as an action needs. */
-export type Person = Pick<ArenaAthlete, "username" | "displayName" | "nickname">;
-
-type Choice = {
-  /** The challenge the page is about, offered first. */
-  readonly type?: ChallengeType | undefined;
-  /** Where a guest returns after signing in; the page itself unless said. */
-  readonly address?: string;
-  readonly tone?: "passport";
-};
-
-type Arena = {
-  readonly me: MeResponse | null;
-  /** Opens a form, or first asks who it is against. */
-  readonly begin: (start: ArenaFormStart | NewStart) => void;
-  readonly actionsFor: (person: Person, choice?: Choice) => AthleteActions;
-  /** Opens a person's Gladiator card; one not given whole is read first. */
-  readonly openCard: (person: Person | ArenaAthlete, choice?: Choice) => void;
-};
-
-/** A new challenge with nobody named yet. */
-export type NewStart = { readonly kind: "NEW"; readonly type?: ChallengeType | undefined };
-
-const ArenaContext = createContext<Arena | null>(null);
-
-export function useArena(): Arena {
-  const arena = useContext(ArenaContext);
-  if (!arena) throw new Error("Arena actions are used outside Arena");
-  return arena;
-}
 
 const isWhole = (person: Person | ArenaAthlete): person is ArenaAthlete => "sports" in person;
 /** Someone only known by the address: HOOMA checks they are in Arena when the form is sent. */
@@ -86,7 +33,7 @@ const stranger = (username: string): Person => ({
  * Duel, Whistle, the Gladiator card and a new challenge, the same wherever a person is shown.
  * One of each for all of Arena, so no page carries its own.
  */
-export function ArenaActionsProvider({
+export function ArenaActions({
   me,
   Whistle,
   children,

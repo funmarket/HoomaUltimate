@@ -1,15 +1,16 @@
 import { useCallback, useMemo, useState } from "react";
 import type { ArenaRank, ArenaRankList } from "@hooma/contracts/arena";
 import { useHoomaFrontend } from "../../context";
+import type { MeResponse } from "@hooma/contracts";
+import { useArena } from "../arena-context";
 import { arenaPath } from "../arena-path";
+import { PersonButton } from "../PersonButton";
 import { createArenaPublicApi } from "../arena-public-api";
 import { arenaSport } from "../arena-sport";
 import { athleteName } from "../athlete-name";
 import { GladiatorFace } from "../gladiators/GladiatorFace";
 import { DuelButton } from "../gladiators/GladiatorCard";
 import { PublicListFoot } from "../PublicListFoot";
-import { useArenaEnrollment } from "../use-arena-enrollment";
-import { useAthleteActions, type ArenaVisit } from "../use-athlete-actions";
 import { usePublicList } from "../use-public-list";
 import "../arena-parts.css";
 import "./ranks.css";
@@ -21,7 +22,7 @@ const LISTS: readonly { id: ArenaRankList; label: string; empty: string }[] = [
 ];
 
 /** Athletes by the share of their public confirmed challenges they won. */
-export function RanksSection(visit: ArenaVisit) {
+export function RanksSection({ me }: { readonly me: MeResponse | null }) {
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createArenaPublicApi(transport), [transport]);
   const [open, setOpen] = useState(LISTS[0]!);
@@ -33,16 +34,9 @@ export function RanksSection(visit: ArenaVisit) {
     [api, open],
   );
   const list = usePublicList<ArenaRank>(load);
-  const { enrollment, error } = useArenaEnrollment(visit.me?.id ?? null);
-  const { actionsFor, layer } = useAthleteActions({
-    ...visit,
-    address: arenaPath.ranks(),
-    known: list.items,
-    mySports: enrollment?.sports ?? (error ? [] : null),
-  });
+  const { actionsFor } = useArena();
   return (
     <section aria-labelledby="arena-ranks">
-      {layer}
       <div className="arena-seg" role="group" aria-label="Ranks">
         {LISTS.map((one) => (
           <button
@@ -66,15 +60,20 @@ export function RanksSection(visit: ArenaVisit) {
             return (
               <li key={athlete.username} aria-label={name}>
                 <b className="ranks__place">{athlete.winPercent === null ? "–" : index + 1}</b>
-                <GladiatorFace athlete={athlete} />
+                <PersonButton person={athlete}>
+                  <GladiatorFace athlete={athlete} />
+                </PersonButton>
                 <div className="arena-rows__who">
                   <b dir="auto">{name}</b>
                   <small>{recordText(athlete)}</small>
                 </div>
-                {athlete.username === visit.me?.presentation.username ? (
+                {athlete.username === me?.presentation.username ? (
                   <small className="ranks__you">You</small>
                 ) : (
-                  <DuelButton name={name} action={actionsFor(athlete).challenge} />
+                  <DuelButton
+                    name={name}
+                    action={actionsFor(athlete, { address: arenaPath.ranks() }).challenge}
+                  />
                 )}
               </li>
             );

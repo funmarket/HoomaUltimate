@@ -2,12 +2,7 @@ import { useEffect, useState } from "react";
 import type { ArenaPublicChallenge } from "@hooma/contracts/arena";
 import { ArenaSheet } from "../ArenaSheet";
 import { shortName } from "../athlete-name";
-import {
-  challengeName,
-  crowdShare,
-  outcomeText,
-  votesIn,
-} from "../challenges/arena-challenge-text";
+import { crowdShare, outcomeText, titleText, votesIn } from "../challenges/arena-challenge-text";
 import { ChallengePoster } from "../challenges/ChallengePoster";
 import { CrowdBar } from "../challenges/CrowdBar";
 
@@ -35,7 +30,7 @@ export function CrowdReveal({
       <ChallengePoster
         left={challenger}
         right={challenged}
-        label={named ? `${outcome} · ${challengeName(challenge.ruleSet)}` : "And the winner is"}
+        label={named ? `${outcome} · ${titleText(challenge)}` : "And the winner is"}
       />
       <CrowdBar
         left={shortName(challenger)}

@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import type { ArenaAthlete } from "@hooma/contracts/arena";
-import type { AthleteAction, AthleteActions } from "../arena-actions";
+import type { AthleteAction, AthleteActions } from "../arena-context";
 import { arenaPath } from "../arena-path";
 import { ArenaSheet } from "../ArenaSheet";
 import { athleteName } from "../athlete-name";

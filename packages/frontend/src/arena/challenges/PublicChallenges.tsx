@@ -3,10 +3,10 @@ import type { ArenaPublicChallenge, ArenaRuleSet } from "@hooma/contracts/arena"
 import { useHoomaFrontend } from "../../context";
 import { createArenaPublicApi } from "../arena-public-api";
 import { PublicListFoot } from "../PublicListFoot";
-import type { ArenaVisit } from "../use-athlete-actions";
+import type { MeResponse } from "@hooma/contracts";
 import { usePublicList } from "../use-public-list";
 import { PosterCard } from "./PosterCard";
-import { useDuel } from "./use-duel";
+import { DuelWinner } from "./DuelWinner";
 
 /** Challenges anyone may see: the decided ones, or every one of a type. */
 export function PublicChallenges({
@@ -15,8 +15,9 @@ export function PublicChallenges({
   ruleSet = null,
   empty,
   address,
-  ...visit
-}: ArenaVisit & {
+  me,
+}: {
+  readonly me: MeResponse | null;
   readonly title: string;
   readonly state: "COMPLETED" | null;
   readonly ruleSet?: ArenaRuleSet | null;
@@ -31,16 +32,20 @@ export function PublicChallenges({
     [api, ruleSet, state],
   );
   const list = usePublicList<ArenaPublicChallenge>(load);
-  const { duel, form } = useDuel(visit, address);
   return (
     <section aria-label={title}>
-      {form}
       <header className="arena-head arena-canvas">
         <h2>{title}</h2>
       </header>
       {list.items?.map((one) => (
         <PosterCard key={one.id} challenge={one}>
-          {one.winner ? duel(one.winner === "CHALLENGER" ? one.challenger : one.challenged) : null}
+          {one.winner ? (
+            <DuelWinner
+              winner={one.winner === "CHALLENGER" ? one.challenger : one.challenged}
+              me={me}
+              address={address}
+            />
+          ) : null}
         </PosterCard>
       ))}
       <PublicListFoot list={list} what="challenges" empty={list.items?.length ? null : empty} />

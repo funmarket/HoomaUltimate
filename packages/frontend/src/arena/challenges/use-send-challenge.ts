@@ -5,15 +5,15 @@ import { HoomaApiError } from "../../http";
 import { createArenaChallengeApi } from "./arena-challenge-api";
 
 /** Sends one form: once at a time, and with the refusal in plain words. */
-export function useSendChallenge(onDone: (challenge: ArenaChallenge) => void, fallback: string) {
+export function useSendChallenge<Sent = ArenaChallenge>(
+  onDone: (sent: Sent) => void,
+  fallback: string,
+) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createArenaChallengeApi(transport), [transport]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  async function send(
-    operation: () => Promise<ArenaChallenge>,
-    onRefused?: (reason: HoomaApiError) => void,
-  ) {
+  async function send(operation: () => Promise<Sent>, onRefused?: (reason: HoomaApiError) => void) {
     if (pending) return;
     setPending(true);
     setError("");

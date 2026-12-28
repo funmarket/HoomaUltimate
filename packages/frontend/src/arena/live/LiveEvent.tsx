@@ -8,9 +8,10 @@ import { shortName } from "../athlete-name";
 import { agreedText, whenText } from "../challenges/arena-challenge-text";
 import { ChallengePoster } from "../challenges/ChallengePoster";
 import { PosterCard } from "../challenges/PosterCard";
-import { useDuel } from "../challenges/use-duel";
+import type { MeResponse } from "@hooma/contracts";
+import { DuelWinner } from "../challenges/DuelWinner";
+import { PersonButton } from "../PersonButton";
 import { GladiatorFace } from "../gladiators/GladiatorFace";
-import type { ArenaVisit } from "../use-athlete-actions";
 import type { ArenaLiveApi } from "./arena-live-api";
 import { CrowdReveal } from "./CrowdReveal";
 import { CrowdVote } from "./CrowdVote";
@@ -23,13 +24,16 @@ import "./live-event.css";
 export function LiveEvent({
   api,
   id,
-  ...visit
-}: Pick<ArenaVisit, "me" | "onSent"> & { readonly api: ArenaLiveApi; readonly id: string }) {
+  me,
+}: {
+  readonly me: MeResponse | null;
+  readonly api: ArenaLiveApi;
+  readonly id: string;
+}) {
   const { authenticationHref } = useHoomaFrontend();
   const address = arenaPath.live(id);
-  const live = useLiveChallenge(api, id, visit.me?.presentation.username);
+  const live = useLiveChallenge(api, id, me?.presentation.username);
   const { view } = live;
-  const { duel, form } = useDuel(visit, address);
   const [revealing, close] = useReveal(view);
   if (!view)
     return (
@@ -41,14 +45,15 @@ export function LiveEvent({
   if (view.resolution)
     return (
       <>
-        {form}
         {revealing ? <CrowdReveal challenge={decided(view)} onClose={close} /> : null}
-        <PosterCard challenge={decided(view)}>{winner ? duel(winner) : null}</PosterCard>
+        <PosterCard challenge={decided(view)}>
+          {winner ? <DuelWinner winner={winner} me={me} address={address} /> : null}
+        </PosterCard>
       </>
     );
 
   const { vote } = view;
-  const signInHref = visit.me ? null : authenticationHref(address);
+  const signInHref = me ? null : authenticationHref(address);
   return (
     <article className="live-event" aria-label={agreedText(view)}>
       <header className="live-event__title">
@@ -63,7 +68,7 @@ export function LiveEvent({
         <Person athlete={view.challenged} role="CHALLENGED" />
       </div>
       <p className="live-event__agreed">{agreedText(view)}</p>
-      <Feeds api={api} view={view} mayReport={Boolean(visit.me) && !live.takesPart} />
+      <Feeds api={api} view={view} mayReport={Boolean(me) && !live.takesPart} />
       {vote ? (
         <CrowdVote
           vote={vote}
@@ -105,7 +110,9 @@ function Person({
 }) {
   return (
     <div data-role={role}>
-      <GladiatorFace athlete={athlete} />
+      <PersonButton person={athlete}>
+        <GladiatorFace athlete={athlete} />
+      </PersonButton>
       <b dir="auto">{shortName(athlete)}</b>
     </div>
   );
@@ -167,6 +174,7 @@ const decided = (view: ArenaLiveChallenge) => ({
   id: view.id,
   ruleSet: view.ruleSet,
   amount: view.amount,
+  title: view.title,
   decidedBy: "CROWD" as const,
   state: "COMPLETED" as const,
   startsAt: view.startsAt,

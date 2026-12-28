@@ -4,7 +4,7 @@ import type { ArenaAthlete } from "@hooma/contracts/arena";
 import { AccountMenuWhistleIcon } from "@hooma/ui/shell";
 import { arenaSport } from "../arena-sport";
 import { athleteName } from "../athlete-name";
-import type { AthleteAction, AthleteActions } from "../arena-actions";
+import type { AthleteAction, AthleteActions } from "../arena-context";
 import { GladiatorFace } from "./GladiatorFace";
 import "../arena-parts.css";
 import "./gladiator-card.css";

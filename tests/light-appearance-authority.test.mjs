@@ -576,6 +576,8 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     // DUEL is a white mark carved into dark metal in every theme.
     "gladiator-card.css: .gladiator-card__duel",
     // A live challenge keeps the approved pink and blue sides, and a dark video, in every theme.
+    // The third of the approved Gladiator card's four colour bars is cyan, not a dark surface.
+    "gladiator-full-card.css: .gcard__bars > i:nth-child(3)",
     "live-event.css: .live-player",
     "live-event.css: .live-locked",
     'live-event.css: .live-support__one[data-role="CHALLENGED"]',

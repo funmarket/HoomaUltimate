@@ -6,7 +6,8 @@ import { arenaSport } from "../arena-sport";
 import { athleteName } from "../athlete-name";
 import { useArenaEnrollment } from "../use-arena-enrollment";
 import { useArenaSports } from "../use-arena-sports";
-import type { ArenaVisit } from "../use-athlete-actions";
+import type { MeResponse } from "@hooma/contracts";
+import { useArena } from "../arena-context";
 import { JoinGladiatorCard, OwnGladiatorCard } from "./GladiatorCard";
 import { GladiatorSearch } from "./GladiatorSearch";
 import { GladiatorWall } from "./GladiatorWall";
@@ -15,8 +16,8 @@ import { GladiatorWall } from "./GladiatorWall";
 const TYPING_PAUSE_MS = 300;
 
 /** The wall of Gladiator cards: yours first, then the athletes who chose to be shown. */
-export function GladiatorsSection(visit: ArenaVisit) {
-  const { me } = visit;
+export function GladiatorsSection({ me }: { readonly me: MeResponse | null }) {
+  const { begin, openCard } = useArena();
   const { authenticationHref } = useHoomaFrontend();
   const { enrollment, setEnrollment, error, retry } = useArenaEnrollment(me?.id ?? null);
   const { choose, form } = useArenaSports(enrollment, setEnrollment);
@@ -47,6 +48,7 @@ export function GladiatorsSection(visit: ArenaVisit) {
           athlete={athlete}
           shown={enrollment.shown}
           passportHref={arenaPath.athlete(athlete.username)}
+          onOpen={() => openCard({ ...athlete, cardOpen: true })}
         />
       ) : null;
     }
@@ -68,7 +70,7 @@ export function GladiatorsSection(visit: ArenaVisit) {
   }
 
   function emptyText() {
-    if (name) return "No Gladiator matches. Clear the search or pick All.";
+    if (name) return "No Gladiator matches. Clear the search or pick All sports.";
     if (sport)
       return `No one ${enrollment?.shown ? "else " : ""}shown for ${arenaSport(sport)} yet.`;
     if (enrollment?.shown) return "You are the first one here.";
@@ -81,8 +83,8 @@ export function GladiatorsSection(visit: ArenaVisit) {
     <>
       {form}
       <GladiatorWall
-        {...visit}
-        above={(begin) => (
+        me={me}
+        above={
           <>
             <GladiatorSearch
               typed={typed}
@@ -90,7 +92,7 @@ export function GladiatorsSection(visit: ArenaVisit) {
               sport={sport}
               onSport={setSport}
               signInHref={signInHref}
-              onNew={() => begin({ kind: "CHALLENGE" })}
+              onNew={() => begin({ kind: "NEW" })}
             />
             {error ? (
               <div className="arena-canvas arena-note" role="alert">
@@ -101,11 +103,10 @@ export function GladiatorsSection(visit: ArenaVisit) {
               </div>
             ) : null}
           </>
-        )}
+        }
         first={ownCard()}
         sport={sport}
         name={name}
-        mySports={enrollment?.sports ?? (error ? [] : null)}
         address={arenaPath.gladiators()}
         empty={emptyText()}
       />

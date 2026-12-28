@@ -3,18 +3,19 @@ import type { ArenaChallenge, ArenaRuleSet } from "@hooma/contracts/arena";
 import { PlayFlowDialog } from "../../events/PlayFlowDialog";
 import { PlayStepFlow } from "../../events/PlayStepFlow";
 import { PlaySummary } from "../../events/PlaySummary";
+import type { ChallengeType } from "./arena-challenge-text";
+import type { Against } from "./NewChallengeSheet";
 
 export type ArenaFormStart =
-  | {
+  | ({
       readonly kind: "CHALLENGE";
       /** Chosen already; it can still be changed. */
-      readonly ruleSet?: ArenaRuleSet;
+      readonly type?: ChallengeType | undefined;
+      /** How an own challenge is won, its name, and the distance or rounds, for a rematch. */
+      readonly way?: ArenaRuleSet | undefined;
+      readonly title?: string | undefined;
       readonly amount?: number | null;
-      /** Every type, the likeliest first. */
-      readonly offers?: readonly ArenaRuleSet[];
-      /** From an athlete's card or a rematch. Without it the form asks for one. */
-      readonly opponent?: { readonly username: string; readonly name: string };
-    }
+    } & Against)
   /** Another time or place, a live time for a score they do not agree on, the score, going live. */
   | {
       readonly kind: "COUNTER" | "SETTLE" | "SCORE" | "LIVE";

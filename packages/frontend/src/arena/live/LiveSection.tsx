@@ -8,7 +8,8 @@ import { shortName } from "../athlete-name";
 import { agreedText } from "../challenges/arena-challenge-text";
 import { GladiatorFace } from "../gladiators/GladiatorFace";
 import { PublicListFoot } from "../PublicListFoot";
-import type { ArenaVisit } from "../use-athlete-actions";
+import type { MeResponse } from "@hooma/contracts";
+import { PersonButton } from "../PersonButton";
 import { usePublicList } from "../use-public-list";
 import { createArenaLiveApi } from "./arena-live-api";
 import { LiveEvent } from "./LiveEvent";
@@ -16,7 +17,7 @@ import { LiveEvent } from "./LiveEvent";
 type LiveNow = ArenaLiveList["items"][number];
 
 /** Live: the challenge in the address, or the first one running, then the others. */
-export function LiveSection(visit: ArenaVisit) {
+export function LiveSection({ me }: { readonly me: MeResponse | null }) {
   const { challengeId } = useParams();
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createArenaLiveApi(transport), [transport]);
@@ -37,7 +38,7 @@ export function LiveSection(visit: ArenaVisit) {
       <header className="arena-head arena-canvas">
         <h2>{isOn ? "Live now" : "Live"}</h2>
       </header>
-      {shownId ? <LiveEvent key={shownId} api={api} id={shownId} {...visit} /> : null}
+      {shownId ? <LiveEvent key={shownId} api={api} id={shownId} me={me} /> : null}
       {others.length ? (
         <>
           <header className="arena-head arena-canvas">
@@ -48,7 +49,9 @@ export function LiveSection(visit: ArenaVisit) {
               const names = `${shortName(one.challenger)} vs ${shortName(one.challenged)}`;
               return (
                 <li key={one.id}>
-                  <GladiatorFace athlete={one.challenger} />
+                  <PersonButton person={one.challenger}>
+                    <GladiatorFace athlete={one.challenger} />
+                  </PersonButton>
                   <div className="arena-rows__who">
                     <b dir="auto">{names}</b>
                     <small>

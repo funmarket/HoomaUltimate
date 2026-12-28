@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { ArenaAthlete } from "@hooma/contracts/arena";
-import { useArena, type Person } from "./arena-actions";
+import { useArena, type Person } from "./arena-context";
 import { athleteName } from "./athlete-name";
 import "./arena-parts.css";
 

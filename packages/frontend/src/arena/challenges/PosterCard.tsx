@@ -4,10 +4,10 @@ import { shortName } from "../athlete-name";
 import "../arena-parts.css";
 import {
   agreedText,
-  challengeName,
   crowdShare,
   decidedText,
   outcomeText,
+  titleText,
   votesIn,
   whenText,
 } from "./arena-challenge-text";
@@ -33,11 +33,7 @@ export function PosterCard({
       <ChallengePoster
         left={challenger}
         right={challenged}
-        label={
-          over
-            ? `${outcomeText(challenge)} · ${challengeName(challenge.ruleSet)}`
-            : agreedText(challenge)
-        }
+        label={over ? `${outcomeText(challenge)} · ${titleText(challenge)}` : agreedText(challenge)}
       />
       {over && tally && votesIn(tally) ? (
         <CrowdBar left={left} right={right} share={crowdShare(tally)} />

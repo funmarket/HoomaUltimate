@@ -1,18 +1,20 @@
 import { Suspense, useEffect, type ReactNode } from "react";
-import { Link, Outlet, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
-import type { ArenaChallenge } from "@hooma/contracts/arena";
 import { lazyWithReload } from "@hooma/ui/lazy";
 import { useHoomaFrontend } from "../context";
-import { successNavigationState } from "../interaction-feedback";
 import { PageBanner } from "../page-banner/PageBanner";
 import { keepArena } from "../offline/keep-arena";
 import { DumbbellIcon, GladiatorsIcon, SwordsIcon, TrophyIcon } from "../ui/HoomaIcons";
 import { arenaPath } from "./arena-path";
 import { ArenaThemeButton, type ArenaAppearance } from "./ArenaThemeButton";
-import type { ArenaVisit, WhistleWindow } from "./use-athlete-actions";
+import type { WhistleWindow } from "./arena-context";
 import "./arena-page.css";
 
+// Acting on a person loads with the page's parts, so Arena's own frame stays small.
+const ArenaActions = lazyWithReload(() =>
+  import("./ArenaActions").then((module) => ({ default: module.ArenaActions })),
+);
 const GladiatorsSection = lazyWithReload(() =>
   import("./gladiators/GladiatorsSection").then((module) => ({
     default: module.GladiatorsSection,
@@ -89,23 +91,15 @@ export function ArenaPage({
   readonly appearance?: ArenaAppearance | undefined;
   readonly notFound: ReactNode;
 }) {
-  const navigate = useNavigate();
   const { authenticationHref } = useHoomaFrontend();
   useEffect(keepArena, []);
-  const show = (challenge: ArenaChallenge, notice: string) =>
-    void navigate(arenaPath.challenges(challenge.id), { state: successNavigationState(notice) });
-  const visit: ArenaVisit = {
-    me,
-    Whistle,
-    onSent: (challenge) => show(challenge, `Challenge sent to @${challenge.challenged.username}.`),
-  };
   const account = { me, accountLoading, accountError };
   const mine = <MyChallenges signedIn={me !== null} />;
-  const live = <LiveSection {...visit} />;
+  const live = <LiveSection me={me} />;
 
   return (
     <Routes>
-      <Route element={<ArenaFrame appearance={appearance} />}>
+      <Route element={<ArenaFrame appearance={appearance} me={me} Whistle={Whistle} />}>
         <Route
           path="training"
           element={
@@ -120,8 +114,8 @@ export function ArenaPage({
           }
         />
         <Route element={<WithAccount {...account} />}>
-          <Route index element={<GladiatorsSection key={me?.id ?? "guest"} {...visit} />} />
-          <Route path="ranks" element={<RanksSection {...visit} />} />
+          <Route index element={<GladiatorsSection key={me?.id ?? "guest"} me={me} />} />
+          <Route path="ranks" element={<RanksSection me={me} />} />
           <Route element={<BattlesFrame userId={me?.id ?? null} />}>
             <Route path="challenges" element={<FightCard />} />
             <Route path="challenges/mine" element={mine} />
@@ -129,7 +123,7 @@ export function ArenaPage({
               path="challenges/results"
               element={
                 <PublicChallenges
-                  {...visit}
+                  me={me}
                   title="Results"
                   state="COMPLETED"
                   address={arenaPath.results()}
@@ -142,25 +136,21 @@ export function ArenaPage({
             <Route path="live/:challengeId" element={live} />
             <Route path="catalogue" element={<CatalogueSection />} />
           </Route>
-          <Route path="catalogue/:challenge" element={<ChallengeTypeRoute {...visit} />} />
+          <Route path="catalogue/:challenge" element={<ChallengeTypeRoute me={me} />} />
         </Route>
       </Route>
-      <Route element={<BareLane {...account} />}>
-        <Route path="athletes/:username" element={<PassportRoute {...visit} />} />
+      <Route element={<BareLane {...account} Whistle={Whistle} />}>
+        <Route path="athletes/:username" element={<PassportRoute me={me} />} />
       </Route>
       <Route path="*" element={notFound} />
     </Routes>
   );
 }
 
-function PassportRoute(visit: ArenaVisit) {
+function PassportRoute({ me }: { readonly me: MeResponse | null }) {
   const { username = "" } = useParams();
   return (
-    <AthletePassportPage
-      key={`${visit.me?.id ?? "guest"}|${username}`}
-      username={username}
-      {...visit}
-    />
+    <AthletePassportPage key={`${me?.id ?? "guest"}|${username}`} username={username} me={me} />
   );
 }
 
@@ -171,7 +161,15 @@ const loading = (
 );
 
 /** The banner and the tabs, which stay while the part below changes. */
-function ArenaFrame({ appearance }: { readonly appearance: ArenaAppearance | undefined }) {
+function ArenaFrame({
+  appearance,
+  me,
+  Whistle,
+}: {
+  readonly appearance: ArenaAppearance | undefined;
+  readonly me: MeResponse | null;
+  readonly Whistle: WhistleWindow | undefined;
+}) {
   const { pathname } = useLocation();
   const under = (address: string) => pathname === address || pathname.startsWith(`${address}/`);
   return (
@@ -201,7 +199,9 @@ function ArenaFrame({ appearance }: { readonly appearance: ArenaAppearance | und
       </div>
       <div className="hooma-lane--content">
         <Suspense fallback={loading}>
-          <Outlet />
+          <ArenaActions me={me} Whistle={Whistle}>
+            <Outlet />
+          </ArenaActions>
         </Suspense>
       </div>
     </div>
@@ -219,7 +219,10 @@ function WithAccount(account: Account) {
 }
 
 /** A Passport fills the screen, without the banner and the tabs. */
-function BareLane(account: Account) {
+function BareLane({
+  Whistle,
+  ...account
+}: Account & { readonly Whistle: WhistleWindow | undefined }) {
   return (
     <>
       <div className="hooma-lane--content">
@@ -228,7 +231,9 @@ function BareLane(account: Account) {
       {account.accountLoading ? null : (
         <Suspense fallback={<div className="hooma-lane--content">{loading}</div>}>
           <div className="hooma-lane--bleed">
-            <Outlet />
+            <ArenaActions me={account.me} Whistle={Whistle}>
+              <Outlet />
+            </ArenaActions>
           </div>
         </Suspense>
       )}

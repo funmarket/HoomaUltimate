@@ -1,20 +1,27 @@
 import { useEffect, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ARENA_RULE_SET_IDS, arenaRules, type ArenaRuleSet } from "@hooma/contracts/arena";
+import type { MeResponse } from "@hooma/contracts";
+import { arenaRules } from "@hooma/contracts/arena";
+import { useArena } from "../arena-context";
 import { useHoomaFrontend } from "../../context";
 import { arenaPath, challengeSlug } from "../arena-path";
 import { arenaSport } from "../arena-sport";
-import { challengeName, challengeRule, challengeSize } from "../challenges/arena-challenge-text";
+import {
+  challengeName,
+  challengeRule,
+  challengeSize,
+  CHALLENGE_TYPES,
+  type ChallengeType,
+} from "../challenges/arena-challenge-text";
 import { PublicChallenges } from "../challenges/PublicChallenges";
 import { GladiatorWall } from "../gladiators/GladiatorWall";
-import type { ArenaVisit } from "../use-athlete-actions";
 import "../arena-parts.css";
 
 /** The challenge named in the address. */
-export function ChallengeTypeRoute(visit: ArenaVisit) {
+export function ChallengeTypeRoute({ me }: { readonly me: MeResponse | null }) {
   const { challenge } = useParams();
-  const ruleSet = ARENA_RULE_SET_IDS.find((id) => challengeSlug(id) === challenge);
-  if (ruleSet) return <ChallengeTypePage key={ruleSet} ruleSet={ruleSet} {...visit} />;
+  const type = CHALLENGE_TYPES.find((one) => challengeSlug(one) === challenge);
+  if (type) return <ChallengeTypePage key={type} type={type} me={me} />;
   return (
     <div className="arena-canvas">
       <p role="alert">Arena has no such challenge.</p>
@@ -26,23 +33,31 @@ export function ChallengeTypeRoute(visit: ArenaVisit) {
 }
 
 /** One challenge: its rule, the way to start it, who does the sport, and the public ones. */
-function ChallengeTypePage({ ruleSet, ...visit }: ArenaVisit & { readonly ruleSet: ArenaRuleSet }) {
+function ChallengeTypePage({
+  type,
+  me,
+}: {
+  readonly type: ChallengeType;
+  readonly me: MeResponse | null;
+}) {
   const { authenticationHref } = useHoomaFrontend();
+  const { begin } = useArena();
   const title = useRef<HTMLHeadingElement>(null);
   // The list it was chosen from is gone: start reading at the top of this page.
   useEffect(() => title.current?.focus(), []);
-  const { sport } = arenaRules(ruleSet);
-  const address = arenaPath.catalogue(ruleSet);
-  const signInHref = visit.me ? null : authenticationHref(address);
+  // An own challenge belongs to no sport.
+  const ruleSet = type === "OWN" ? null : type;
+  const sport = ruleSet ? arenaRules(ruleSet).sport : null;
+  const address = arenaPath.catalogue(type);
+  const signInHref = me ? null : authenticationHref(address);
   return (
     <GladiatorWall
-      {...visit}
+      me={me}
       address={address}
       sport={sport}
-      mySports={[sport]}
-      ruleSet={ruleSet}
-      empty={`No one shown for ${arenaSport(sport)} yet.`}
-      above={(begin) => (
+      type={type}
+      empty={sport ? `No one shown for ${arenaSport(sport)} yet.` : "No athletes here yet."}
+      above={
         <>
           <div className="arena-canvas">
             <Link className="hooma-back-link" to={arenaPath.catalogue()}>
@@ -50,11 +65,11 @@ function ChallengeTypePage({ ruleSet, ...visit }: ArenaVisit & { readonly ruleSe
             </Link>
             <header className="arena-head">
               <h2 ref={title} tabIndex={-1}>
-                {challengeName(ruleSet)}
+                {challengeName(type)}
               </h2>
-              <small>{challengeSize(ruleSet)}</small>
+              <small>{challengeSize(type)}</small>
             </header>
-            <p className="arena-note">{challengeRule(ruleSet)}</p>
+            <p className="arena-note">{challengeRule(type)}</p>
           </div>
           <div className="arena-actions">
             {signInHref ? (
@@ -65,23 +80,25 @@ function ChallengeTypePage({ ruleSet, ...visit }: ArenaVisit & { readonly ruleSe
               <button
                 type="button"
                 className="arena-cta"
-                onClick={() => begin({ kind: "CHALLENGE", ruleSet })}
+                onClick={() => begin({ kind: "NEW", type })}
               >
                 CHALLENGE SOMEONE
               </button>
             )}
           </div>
         </>
-      )}
+      }
       below={
-        <PublicChallenges
-          {...visit}
-          title="On HOOMA"
-          state={null}
-          ruleSet={ruleSet}
-          address={address}
-          empty="No public challenge of this type yet."
-        />
+        ruleSet ? (
+          <PublicChallenges
+            me={me}
+            title="On HOOMA"
+            state={null}
+            ruleSet={ruleSet}
+            address={address}
+            empty="No public challenge of this type yet."
+          />
+        ) : null
       }
     />
   );

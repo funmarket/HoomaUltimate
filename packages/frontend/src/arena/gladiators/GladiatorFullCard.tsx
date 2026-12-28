@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { ArenaAthlete } from "@hooma/contracts/arena";
 import { sportLabel } from "../../athletes/sports";
-import type { AthleteAction } from "../arena-actions";
+import type { AthleteAction } from "../arena-context";
 import { athleteName } from "../athlete-name";
 import { GladiatorFace } from "./GladiatorFace";
 import "./gladiator-full-card.css";

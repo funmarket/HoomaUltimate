@@ -23,7 +23,7 @@ export function ChallengeSheet({
   readonly onChanged: (challenge: ArenaChallenge) => void;
   readonly onClose: () => void;
 }) {
-  const { begin, form } = useArenaForm(onChanged);
+  const { begin, form } = useArenaForm({ onDone: onChanged });
   const { pending, error, send } = useSendChallenge(onChanged, "Unable to update this challenge");
   const stage = challengeStage(challenge);
   const name = shortName(sidesOf(challenge).opponent);

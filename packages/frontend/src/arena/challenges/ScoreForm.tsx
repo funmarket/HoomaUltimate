@@ -84,13 +84,7 @@ export function ScoreForm({
           />
         ) : (
           <>
-            <ScoreField
-              name="You"
-              counted={counted}
-              timed={timed}
-              typed={mine}
-              onType={setMine}
-            />
+            <ScoreField name="You" counted={counted} timed={timed} typed={mine} onType={setMine} />
             <ScoreField
               name={name}
               counted={counted}

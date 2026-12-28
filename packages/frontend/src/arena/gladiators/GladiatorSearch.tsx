@@ -1,6 +1,7 @@
 import { Plus, Search } from "lucide-react";
 import type { AthletesSport } from "@hooma/contracts/athletes";
-import { arenaSport, CHALLENGE_SPORTS } from "../arena-sport";
+import { sports } from "../../athletes/sports";
+import "../arena-parts.css";
 import "./gladiator-search.css";
 
 /** Above the wall: find one by name, start a challenge with anyone, or pick a sport. */
@@ -46,18 +47,19 @@ export function GladiatorSearch({
           </button>
         )}
       </div>
-      <div className="arena-chips" role="group" aria-label="Sport">
-        {[null, ...CHALLENGE_SPORTS].map((value) => (
-          <button
-            key={value ?? "ALL"}
-            type="button"
-            aria-pressed={sport === value}
-            onClick={() => onSport(value)}
-          >
-            {value ? arenaSport(value) : "All"}
-          </button>
+      <select
+        className="arena-select"
+        aria-label="Sport"
+        value={sport ?? ""}
+        onChange={(event) => onSport((event.target.value || null) as AthletesSport | null)}
+      >
+        <option value="">All sports</option>
+        {sports.map((one) => (
+          <option key={one.value} value={one.value}>
+            {one.label}
+          </option>
         ))}
-      </div>
+      </select>
     </>
   );
 }

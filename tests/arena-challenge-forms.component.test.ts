@@ -147,22 +147,18 @@ test("a live challenge goes out one question at a time, and opens where it now s
 
 test("a refused challenge is fixed in place, and nothing is sent without a tap", async () => {
   let joined = false;
-  const { view, rtl, sent, tap, pick } = await open(
-    "/arena/catalogue/run",
-    null,
-    ({ url }) => {
-      if (url.endsWith("/enrollment")) {
-        joined = true;
-        return { enrolled: true, nickname: "Ann", sports: ["BOXING", "RUNNING"], updatedAt: null };
-      }
-      return joined
-        ? challenge({ status: "PENDING" })
-        : Response.json(
-            { error: { code: "ARENA_SPORT_MISSING", message: "Join Arena first." } },
-            { status: 409 },
-          );
-    },
-  );
+  const { view, rtl, sent, tap, pick } = await open("/arena/catalogue/run", null, ({ url }) => {
+    if (url.endsWith("/enrollment")) {
+      joined = true;
+      return { enrolled: true, nickname: "Ann", sports: ["BOXING", "RUNNING"], updatedAt: null };
+    }
+    return joined
+      ? challenge({ status: "PENDING" })
+      : Response.json(
+          { error: { code: "ARENA_SPORT_MISSING", message: "Join Arena first." } },
+          { status: 409 },
+        );
+  });
   await tap("CHALLENGE SOMEONE");
   await tap("Pick Bo");
   await view.findByLabelText("What's the challenge?");

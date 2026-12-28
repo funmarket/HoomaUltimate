@@ -3,7 +3,7 @@ import { ARENA_MIN_VOTES } from "@hooma/contracts/arena-vote";
 import type { HoomaGPreset } from "@hooma/contracts/whistle";
 import { arenaRules } from "@hooma/contracts/arena";
 import { HoomaGSay } from "../HoomaGSay";
-import { challengeName, crowdShare, votesIn } from "./arena-challenge-text";
+import { crowdShare, titleText, votesIn } from "./arena-challenge-text";
 import { challengeRow, sidesOf } from "./challenge-stage";
 import { CrowdBar } from "./CrowdBar";
 import { Rivalry } from "./Rivalry";
@@ -21,7 +21,8 @@ export function OverStage({ api, challenge, name, busy, act, begin }: StageProps
         onClick={() =>
           begin({
             kind: "CHALLENGE",
-            ruleSet,
+            way: ruleSet,
+            title: challenge.title ?? undefined,
             amount,
             opponent: { username: opponent.username, name },
           })
@@ -44,7 +45,7 @@ export function OverStage({ api, challenge, name, busy, act, begin }: StageProps
   const measured = resolution === "MATCHED_REPORTS" && arenaRules(ruleSet).measure !== "WINNER";
   return (
     <>
-      <FaceOff challenge={challenge} label={`${title} · ${challengeName(ruleSet)}`} />
+      <FaceOff challenge={challenge} label={`${title} · ${titleText(challenge)}`} />
       {share === null ? null : (
         <CrowdBar
           left={viewer.displayName}

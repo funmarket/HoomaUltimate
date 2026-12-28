@@ -80,7 +80,11 @@ export function NewChallengeSheet({
           </li>
         ))}
       </ul>
-      <PublicListFoot list={list} what="athletes" empty={others.length ? null : "No Gladiator to pick yet."} />
+      <PublicListFoot
+        list={list}
+        what="athletes"
+        empty={others.length ? null : "No Gladiator to pick yet."}
+      />
     </ArenaSheet>
   );
 }

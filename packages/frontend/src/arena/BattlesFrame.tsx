@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { ARENA_RULE_SET_IDS } from "@hooma/contracts/arena";
 import { arenaPath } from "./arena-path";
+import { CHALLENGE_TYPES } from "./challenges/arena-challenge-text";
 import { challengeRow } from "./challenges/challenge-stage";
 import { useMyChallenges } from "./challenges/use-my-challenges";
 
@@ -35,7 +35,7 @@ export function BattlesFrame({ userId }: { readonly userId: string | null }) {
             ) : null}
           </Link>
           <NavLink to={arenaPath.results()}>Results</NavLink>
-          <NavLink to={arenaPath.catalogue()}>{ARENA_RULE_SET_IDS.length} types</NavLink>
+          <NavLink to={arenaPath.catalogue()}>{CHALLENGE_TYPES.length} types</NavLink>
         </nav>
       )}
       <Suspense

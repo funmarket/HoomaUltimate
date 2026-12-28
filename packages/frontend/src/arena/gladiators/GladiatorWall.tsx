@@ -1,39 +1,37 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
-import type { ArenaAthlete, ArenaRuleSet } from "@hooma/contracts/arena";
+import { useCallback, useMemo, type ReactNode } from "react";
+import type { MeResponse } from "@hooma/contracts";
+import type { ArenaAthlete } from "@hooma/contracts/arena";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import { useHoomaFrontend } from "../../context";
-import { arenaPath } from "../arena-path";
+import { useArena } from "../arena-context";
 import { createArenaPublicApi } from "../arena-public-api";
-import type { ArenaFormStart } from "../challenges/ArenaForm";
+import type { ChallengeType } from "../challenges/arena-challenge-text";
 import { PublicListFoot } from "../PublicListFoot";
-import { useAthleteActions, type ArenaVisit } from "../use-athlete-actions";
 import { usePublicList } from "../use-public-list";
 import { GladiatorCard } from "./GladiatorCard";
-import { GladiatorSheet } from "./GladiatorSheet";
 
 /** The cards of the athletes who chose to be shown, with Duel and Whistle on each. */
 export function GladiatorWall({
+  me,
   sport,
   name = "",
-  mySports,
-  ruleSet,
+  type,
   address,
   empty,
   above,
   first,
   below,
-  ...visit
-}: ArenaVisit & {
+}: {
+  readonly me: MeResponse | null;
   readonly sport: AthletesSport | null;
   /** Part of the name looked for. */
   readonly name?: string;
-  /** Null until known. Challenges in these sports are offered first. */
-  readonly mySports: readonly AthletesSport[] | null;
-  readonly ruleSet?: ArenaRuleSet;
+  /** The challenge the page is about. */
+  readonly type?: ChallengeType;
   /** Where a guest returns after signing in. */
   readonly address: string;
   readonly empty: string;
-  readonly above?: (begin: (start: ArenaFormStart) => void) => ReactNode;
+  readonly above?: ReactNode;
   /** The member's own card. */
   readonly first?: ReactNode;
   readonly below?: ReactNode;
@@ -46,29 +44,12 @@ export function GladiatorWall({
     [api, sport, name],
   );
   const list = usePublicList<ArenaAthlete>(load);
-  const { actionsFor, begin, layer } = useAthleteActions({
-    ...visit,
-    address,
-    known: list.items,
-    mySports,
-    sport,
-    ruleSet,
-  });
-  const [opened, setOpened] = useState<ArenaAthlete | null>(null);
-  const others =
-    list.items?.filter((one) => one.username !== visit.me?.presentation.username) ?? [];
+  const { actionsFor, openCard } = useArena();
+  const choice = { address, type };
+  const others = list.items?.filter((one) => one.username !== me?.presentation.username) ?? [];
   return (
     <>
-      {layer}
-      {opened ? (
-        <GladiatorSheet
-          athlete={opened}
-          actions={actionsFor(opened)}
-          passportHref={opened.passportOpen ? arenaPath.athlete(opened.username) : null}
-          onClose={() => setOpened(null)}
-        />
-      ) : null}
-      {above?.(begin)}
+      {above}
       {first || others.length ? (
         <ul className="gladiator-wall gladiator-tones" aria-label="Gladiators">
           {first ? <li>{first}</li> : null}
@@ -76,8 +57,8 @@ export function GladiatorWall({
             <li key={athlete.username}>
               <GladiatorCard
                 athlete={athlete}
-                actions={actionsFor(athlete)}
-                onOpen={() => setOpened(athlete)}
+                actions={actionsFor(athlete, choice)}
+                onOpen={() => openCard(athlete, choice)}
               />
             </li>
           ))}

@@ -224,3 +224,39 @@ button.person:focus-visible {
   flex: 1;
   gap: 10px;
 }
+
+/* The one Arena dropdown: sports over the Gladiators, and what a challenge is. */
+.arena-select {
+  appearance: none;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 44px;
+  margin-block: 10px 0;
+  padding-block: 0;
+  padding-inline: 18px 40px;
+  border: 1.5px solid color-mix(in srgb, var(--hooma-palette-outline) 45%, transparent);
+  border-radius: 30px;
+  background-color: var(--hooma-palette-surface);
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentcolor 50%),
+    linear-gradient(135deg, currentcolor 50%, transparent 50%);
+  background-position:
+    calc(100% - 22px) 50%,
+    calc(100% - 17px) 50%;
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+  color: var(--hooma-palette-text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.arena-select option {
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+}
+
+.arena-select:focus-visible {
+  outline: 3px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
