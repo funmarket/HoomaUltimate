@@ -39,6 +39,9 @@ function notificationTitle(item: UserNotificationItem, t: InboxText): string {
   if (item.type === "ARENA_SETTLE_PROPOSED")
     return t("titleArenaSettleProposed", "Settle it live?");
   if (item.type === "ARENA_NO_RESULT") return t("titleArenaNoResult", "Arena: no result");
+  if (item.type === "ARENA_OPEN_TAKEN")
+    return t("titleArenaOpenTaken", "Someone wants your challenge");
+  if (item.type === "ARENA_OPEN_CHOSEN") return t("titleArenaOpenChosen", "You were chosen");
   if (item.type === "TEAM_MEMBERSHIP_REMOVED")
     return t("titleTeamMembershipRemoved", "Team membership ended");
   if (item.type === "TEAM_OFFER_RECEIVED")
@@ -206,6 +209,10 @@ function notificationDetail(
     );
   if (item.type === "ARENA_NO_RESULT")
     return t("detailArenaNoResult", "Your challenge ended without a result.");
+  if (item.type === "ARENA_OPEN_TAKEN")
+    return t("detailArenaOpenTaken", "Open it and choose who you fight.");
+  if (item.type === "ARENA_OPEN_CHOSEN")
+    return t("detailArenaOpenChosen", "The challenge is on. Open it to see the terms.");
   if (item.type === "TEAM_MEMBERSHIP_REMOVED")
     return t("detailTeamMembershipRemoved", "A Team manager ended your membership.");
   if (item.type === "MODERATION_SANCTION_CLEARED") {
