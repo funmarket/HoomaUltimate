@@ -3,7 +3,11 @@ import test from "node:test";
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PickupMatchCard } from "../packages/ui/src/play/PickupMatchCard.js";
-import { dayRange, localDayKey, whenLabel } from "../packages/frontend/src/events/open-match-days.js";
+import {
+  dayRange,
+  localDayKey,
+  whenLabel,
+} from "../packages/frontend/src/events/open-match-days.js";
 
 (globalThis as { React?: typeof React }).React = React;
 

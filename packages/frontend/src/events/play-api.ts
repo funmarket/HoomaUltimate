@@ -1,3 +1,5 @@
+import type { FootballFormatInput } from "@hooma/contracts";
+import type { OpenPlayCalendar } from "@hooma/contracts/events";
 import type { PublicEvent, PublicEventPage } from "@hooma/contracts/events";
 import type { MatchRefereeCandidate } from "@hooma/contracts/officiating";
 import type {
@@ -47,12 +49,22 @@ export type OpenPlayMatchQuery = {
   availableOnly?: boolean;
   cursor?: string;
   limit?: number;
+  format?: FootballFormatInput;
+  community?: string;
+  from?: string;
+  to?: string;
+  organiser?: boolean;
 };
 
 function openMatchesQuery(query: OpenPlayMatchQuery): string {
   const params = new URLSearchParams({ limit: String(query.limit ?? 50) });
   if (query.availableOnly) params.set("available", "1");
   if (query.cursor) params.set("cursor", query.cursor);
+  if (query.format) params.set("format", query.format);
+  if (query.community) params.set("community", query.community);
+  if (query.from) params.set("from", query.from);
+  if (query.to) params.set("to", query.to);
+  if (query.organiser) params.set("organiser", "1");
   return params.toString();
 }
 
@@ -69,6 +81,14 @@ export function createPlayApi(transport: HoomaTransport) {
         `/api/v1/play/open-matches?${openMatchesQuery(query)}`,
         `/api/public/v1/play/open-matches?${openMatchesQuery(query)}`,
       ),
+    openMatchCalendar: (availableOnly: boolean) => {
+      const path = `play/open-matches/calendar${availableOnly ? "?available=1" : ""}`;
+      return requestOrGuest<OpenPlayCalendar>(
+        transport,
+        `/api/v1/${path}`,
+        `/api/public/v1/${path}`,
+      );
+    },
     matchDetail: async (eventId: string) => {
       try {
         return await request<PublicEvent>(

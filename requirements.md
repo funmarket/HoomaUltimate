@@ -758,6 +758,7 @@ Core Play/Event requirements include:
 
 - public Watch discovery/detail;
 - Play Open Matches discovery and match detail, for account holders and signed-out visitors alike;
+- on the Play Games list, for both: a seven-day strip, size and HOOMA filters and a Show full switch; each card shows the day and time large and an "Organised by" photo, never a written name, that opens the organiser's Player card (owner decision, 28 December 2026);
 - event creation;
 - date/time/timezone;
 - location/venue information;

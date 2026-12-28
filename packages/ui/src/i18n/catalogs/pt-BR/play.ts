@@ -1,6 +1,18 @@
 import type { PlayCatalog } from "../types.js";
 
 const play = {
+  today: "Hoje",
+  tomorrow: "Amanhã",
+  organisedBy: "Organizado por",
+  chooseDay: "Escolher o dia",
+  allDays: "Todos",
+  dayGames: "Jogos: {{count}}",
+  gameSize: "Formato",
+  allSizes: "Todos os formatos",
+  allHoomas: "Todas as HOOMAs",
+  showFull: "Ver lotados",
+  noGamesMatch: "Nenhum jogo encontrado",
+  clearFilters: "Limpar filtros",
   createMatch: "Criar partida",
   sections: "Seções do Play",
   games: "Partidas",

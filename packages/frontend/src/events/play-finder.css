@@ -1,0 +1,93 @@
+.play-finder {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--hooma-palette-outline);
+}
+.play-finder__days {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+}
+.play-finder__days button {
+  min-width: 0;
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 0;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.play-finder__days strong {
+  color: var(--hooma-palette-text);
+  font-size: 17px;
+}
+.play-finder__days i {
+  height: 8px;
+  color: var(--hooma-palette-accent);
+  font-style: normal;
+  line-height: 8px;
+}
+.play-finder__days button[aria-pressed="true"] {
+  border-color: var(--hooma-palette-accent);
+  color: var(--hooma-palette-text);
+}
+.play-finder__choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+.play-finder__choices select {
+  min-height: 44px;
+  max-width: 40vw;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--hooma-palette-text);
+  font: inherit;
+  font-size: 14px;
+}
+.play-finder__choices option {
+  background: var(--hooma-palette-surface);
+}
+.play-finder__switch {
+  min-height: 44px;
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hooma-palette-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.play-finder__switch i {
+  width: 34px;
+  height: 20px;
+  display: flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--hooma-palette-outline);
+}
+.play-finder__switch i::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--hooma-palette-text);
+}
+.play-finder__switch[aria-checked="true"] i {
+  justify-content: flex-end;
+  background: var(--hooma-palette-accent);
+}

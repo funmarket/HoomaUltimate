@@ -4,7 +4,7 @@ import { YellowCardIcon } from "@hooma/ui/cards";
 import { UserCardSheet } from "../profile/UserCardSheet";
 
 export function PlayRoute() {
-  return <PlayPage PlayerOverlay={PlayUserCard} />;
+  return <PlayPage PlayerOverlay={PlayUserCard} PersonOverlay={UserCardSheet} />;
 }
 
 function PlayUserCard({ listing, onClose, actions }: PlayPlayerOverlayProps) {

@@ -16,6 +16,11 @@ the earlier compact rows with player faces.
 | Game card | `PickupMatchCard`, also used by Mine |
 | Avatar with initials fallback | `UserAvatar`, `resolveCanonicalUserPhotoUrl` |
 
+## Owner changes while building (28 December 2026)
+These replace the organiser wording below: the card shows "Organised by" and the photo only, the words centred on
+the photo, and tapping it opens the Player card. The list payload is `{username, displayName, photoUrl}`; the
+username is what the card opens with.
+
 ## Goals
 - Above the list: day strip (All + 7 days, dot per game, max 3), size and HOOMA dropdowns, "Show full" switch.
   Counts come from the whole list, not the first page.

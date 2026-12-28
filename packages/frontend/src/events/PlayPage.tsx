@@ -36,6 +36,9 @@ import { PlayPlayerCard, type PlayIntention } from "./PlayPlayerCard";
 import { PlayRequestsPane } from "./PlayRequestsPane";
 import { RefereeDirectory } from "./RefereeDirectory";
 import { PlayAgainHistory } from "./PlayAgainHistory";
+import { OpenMatchFilters } from "./OpenMatchFilters";
+import { NO_MATCH_FILTERS, useOpenMatches } from "./use-open-matches";
+import { whenLabel } from "./open-match-days";
 import { usePlayKickoffClock } from "./usePlayKickoffClock";
 import { PLAY_ORGANIZER_HISTORY_LIMIT } from "@hooma/contracts/events";
 
@@ -56,10 +59,17 @@ export type PlayPlayerOverlayProps = {
   actions?: { label: string; run: () => void }[] | undefined;
 };
 
+export type PlayPersonOverlayProps = {
+  presentation: NonNullable<PublicEvent["organiser"]> & { bio: null };
+  onClose: () => void;
+};
+
 export function PlayPage({
   PlayerOverlay,
+  PersonOverlay,
 }: {
   PlayerOverlay?: ComponentType<PlayPlayerOverlayProps>;
+  PersonOverlay?: ComponentType<PlayPersonOverlayProps>;
 }) {
   const { t, language, ready } = useHoomaTranslation("play");
   const accountId = useIdentityScope();
@@ -75,17 +85,14 @@ export function PlayPage({
   const inviteFormRef = useRef<HTMLFormElement>(null);
   const [activeView, setActiveView] = useState<PlayView>("games");
   const [peopleView, setPeopleView] = useState<"players" | "referees">("players");
-  const [events, setEvents] = useState<PublicEvent[]>([]);
-  const [eventsNextCursor, setEventsNextCursor] = useState<string | null>(null);
+  const [organiser, setOrganiser] = useState<PublicEvent["organiser"]>();
   const [listings, setListings] = useState<PublicPlayPlayerListing[]>([]);
   const [me, setMe] = useState<MeResponse | null>(null);
   const [myListing, setMyListing] = useState<MyPlayPlayerListing | null>(null);
   const [actionState, setActionState] = useState<PlayActionState>(emptyActionState);
-  const [eventsLoading, setEventsLoading] = useState(true);
   const [playersLoading, setPlayersLoading] = useState(true);
   const [accountLoading, setAccountLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [eventsError, setEventsError] = useState("");
   const [playersError, setPlayersError] = useState("");
   const [memberError, setMemberError] = useState("");
   const [notice, setNotice] = useState("");
@@ -193,28 +200,19 @@ export function PlayPage({
     };
   }, [api]);
 
-  useEffect(() => {
-    if (accountLoading) return;
-    let active = true;
-    setEventsLoading(true);
-    setEventsError("");
-    void playApi
-      .openMatches({ limit: 50, availableOnly: true })
-      .then((page) => {
-        if (!active) return;
-        setEvents(page.items);
-        setEventsNextCursor(page.nextCursor);
-      })
-      .catch((reason) => {
-        if (active) setEventsError(playFailure(reason, "loadGamesError", protectedError));
-      })
-      .finally(() => {
-        if (active) setEventsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [accountLoading, me, playApi, protectedError]);
+  const {
+    filters,
+    setFilters,
+    matches: events,
+    calendar,
+    nextCursor: eventsNextCursor,
+    loading: eventsLoading,
+    error: eventsError,
+    loadMore: loadMoreMatches,
+  } = useOpenMatches(playApi, { ready: !accountLoading, me }, (reason) =>
+    playFailure(reason, "loadGamesError", protectedError),
+  );
+  const narrowed = Boolean(filters.day || filters.format || filters.community);
 
   useEffect(() => {
     if (!me) {
@@ -251,25 +249,6 @@ export function PlayPage({
     inviteFormRef.current?.scrollIntoView({ block: "nearest" });
     inviteFormRef.current?.focus({ preventScroll: true });
   }, [inviteListing]);
-
-  async function loadMoreMatches() {
-    if (!eventsNextCursor || eventsLoading) return;
-    setEventsLoading(true);
-    setEventsError("");
-    try {
-      const page = await playApi.openMatches({
-        limit: 50,
-        cursor: eventsNextCursor,
-        availableOnly: true,
-      });
-      setEvents((current) => [...current, ...page.items]);
-      setEventsNextCursor(page.nextCursor);
-    } catch (reason) {
-      setEventsError(playFailure(reason, "loadGamesError", protectedError));
-    } finally {
-      setEventsLoading(false);
-    }
-  }
 
   /**
    * Persists only the given availability fields. The card and badges change only from the saved
@@ -465,6 +444,7 @@ export function PlayPage({
 
   useEffect(() => {
     setOpenPlayer(null);
+    setOrganiser(undefined);
   }, [accountId, activeView, peopleView]);
 
   const visibleSchedule =
@@ -595,6 +575,7 @@ export function PlayPage({
                 <h2 id="open-matches-title">{t("pickupGames")}</h2>
               </div>
             </div>
+            <OpenMatchFilters filters={filters} calendar={calendar} onChange={setFilters} />
             {eventsLoading ? <div className="play-state panel">{t("loadingGames")}</div> : null}
             {!eventsLoading && eventsError ? (
               <div className="play-state panel error">
@@ -610,6 +591,25 @@ export function PlayPage({
                       title={event.title}
                       description={event.description}
                       dateLabel={formatDate(event.startsAt, language)}
+                      when={whenLabel(event.startsAt, language, t("today"), t("tomorrow"))}
+                      {...(PersonOverlay && event.organiser
+                        ? {
+                            organiser: {
+                              label: t("organisedBy"),
+                              name: event.organiser.displayName,
+                              avatar: (
+                                <UserAvatar
+                                  src={resolveCanonicalUserPhotoUrl(
+                                    event.organiser.photoUrl,
+                                    transport.baseUrl,
+                                  )}
+                                  displayName={event.organiser.displayName}
+                                />
+                              ),
+                              onOpen: () => setOrganiser(event.organiser),
+                            },
+                          }
+                        : {})}
                       venueName={event.place?.name || event.venueName || event.address}
                       communityName={event.community?.name ?? t("hoomaMatch")}
                       goingCount={event._count.rsvps}
@@ -638,10 +638,30 @@ export function PlayPage({
               </>
             ) : null}
             {!eventsLoading && !eventsError && !visibleEvents.length && !eventsNextCursor ? (
-              <div className="play-state panel">
-                <strong>{t("emptyGames")}</strong>
-                <span>{t("firstGame")}</span>
-              </div>
+              narrowed ? (
+                <div className="play-state panel">
+                  <strong>{t("noGamesMatch")}</strong>
+                  <button
+                    className="play-action play-action--secondary"
+                    type="button"
+                    onClick={() => setFilters({ ...NO_MATCH_FILTERS, showFull: filters.showFull })}
+                  >
+                    {t("clearFilters")}
+                  </button>
+                </div>
+              ) : (
+                <div className="play-state panel">
+                  <strong>{t("emptyGames")}</strong>
+                  <span>{t("firstGame")}</span>
+                </div>
+              )
+            ) : null}
+            {PersonOverlay && organiser ? (
+              <PersonOverlay
+                key={organiser.username}
+                presentation={{ ...organiser, bio: null }}
+                onClose={() => setOrganiser(undefined)}
+              />
             ) : null}
           </section>
         </div>
