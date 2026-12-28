@@ -1,8 +1,9 @@
 # Find a game (Play → Games)
 
 ## Intent
-A player opens Play and sees at a glance which days have games, can narrow by size and HOOMA, and sees who is
-going. Owner approved the drawing on 28 December 2026 with player faces.
+A player opens Play, sees which days have games, narrows by size and HOOMA, and reads the date and organiser
+at a glance. Owner decision, 28 December 2026 (after trying the test page): keep today's game card. This replaces
+the earlier compact rows with player faces.
 
 ## What exists today and is reused, not rebuilt
 | Need | Already there |
@@ -12,34 +13,34 @@ going. Owner approved the drawing on 28 December 2026 with player faces.
 | Capacity rule | `openPlayCapacitySql` (CONFIRMED + ATTENDED) |
 | Players of a public game visible to visitors | `GET /api/public/v1/events/:id/lineup`, ADR-092 |
 | Waitlist, join, leave, share, Play Again, organiser "Mine" list | match page and Play tabs, unchanged |
+| Game card | `PickupMatchCard`, also used by Mine |
 | Avatar with initials fallback | `UserAvatar`, `resolveCanonicalUserPhotoUrl` |
 
 ## Goals
-- Day strip (All + 7 days) with a dot per game (max 3), from the whole list, not just the first page.
-- Size and HOOMA dropdowns. HOOMA is the game's community; games without one show under "All HOOMAs" only.
-- "Show full" switch, off by default.
-- Compact rows grouped by day: time, title, "HOOMA · size · venue", up to 4 round faces and "+N",
-  "going/capacity", then "N left", "Waitlist" (full, waitlist on) or "Full". No capacity: show the going count only.
+- Above the list: day strip (All + 7 days, dot per game, max 3), size and HOOMA dropdowns, "Show full" switch.
+  Counts come from the whole list, not the first page.
+- Keep the "Games / Pickup games" heading and today's card with all its information.
+- Make the date more visible: day in large bold text ("Today" / "Tomorrow" first), time larger in the accent colour.
+- "Organised by" with name and round photo, top right of the card, level with the size label. The pitch mark
+  ornament gives up that corner on these cards only.
 
 ## Non-goals
-Add to calendar, nearby alerts, distance sorting, team splitting, results. No change to header, banner, Create
-match, the four Play tabs, Players/Requests/Mine, the match page, Ride's destination list, or the database.
-
-## Visible changes beyond the new list
-- The "Games / Pickup games" heading is hidden visually (kept for screen readers).
-- A row has no description and no "Match page" button; the whole row opens the match.
-- `PickupMatchCard` stays for the Mine tab.
+Player faces on the list, compact rows, alerts, calendar, team splitting, results, My record and Team page tabs
+(each needs its own design). No change to Mine, its cards, header, banner, the Play tabs, the match page, Ride's
+destination list or the database.
 
 ## Approaches
-1. Filter in the browser over loaded pages. No server work, but counts and filters are wrong past 50 games. Rejected.
-2. **Chosen:** filter parameters on the existing list, opt-in faces, and one small read for the day strip.
-3. A separate search service and endpoint. Duplicates the open-matches rule. Rejected.
+1. Filter in the browser over loaded pages. Counts and filters are wrong past 50 games. Rejected.
+2. **Chosen:** filter parameters and an opt-in organiser on the existing list, one small read for the day strip,
+   and opt-in props on the existing card so Mine stays as it is.
+3. A second card component. Two cards to keep alike. Rejected.
 
 ## Rules
-- Without the new parameters the list response is byte-for-byte what it is today.
-- Faces are `{displayName, photoUrl}` only: no user ids, no usernames. Only public (`OPEN`), published, upcoming games.
-- Day boundaries are the viewer's local day; the server receives instants, not timezones.
-- The strip reads at most 500 upcoming games and says so (`truncated`) rather than showing a wrong count.
-- Strip dots follow the size, HOOMA and Show full choices. HOOMA choices come from the same read.
+- Without the new parameters the list response is what it is today.
+- Organiser is `{displayName, photoUrl}` only, on public published upcoming games (ADR-092 already shows the
+  organiser to visitors on the match page).
+- Without the new props the card renders exactly as today.
+- Day boundaries are the viewer's local day; the server receives instants.
+- The strip reads at most 500 upcoming games and reports `truncated` rather than showing a wrong count.
 - Changing a filter drops late answers from the earlier choice.
-- All words in the seven catalogs; Arabic lays out right to left. Theme tokens only, dark and light.
+- Words in all seven catalogs; Arabic right to left. Theme tokens only, dark and light.

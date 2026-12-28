@@ -2,10 +2,10 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Replace the Games tab's large cards with a filterable, day-grouped list that shows who is going.
+**Goal:** Add day, size and HOOMA filtering to the Games tab and show a clearer date and the organiser on today's card.
 
-**Architecture:** Extend the existing open-matches read with filters and opt-in faces; add one light calendar read
-under the same Play routers; render with a new component. New server code goes in its own file, not in the
+**Architecture:** Extend the existing open-matches read with filters and an opt-in organiser; add one light calendar read
+under the same Play routers; show them through opt-in props on the existing card. New server code goes in its own file, not in the
 2,100-line event repository.
 
 **Tech Stack:** Express, Prisma, Zod contracts, React, i18next catalogs, node:test.
@@ -15,22 +15,22 @@ under the same Play routers; render with a new component. New server code goes i
 ## Global Constraints
 - No migration, no new dependency.
 - Without new query parameters, `/play/open-matches` behaves as today (Ride's `RideEventSelect` relies on it).
-- Faces: at most 4, `{displayName, photoUrl}` only.
+- Organiser: `{displayName, photoUrl}` only.
 - Calendar read cap: 500.
-- Do not edit `PickupMatchCard`, its CSS, the Play tabs, banner or header.
+- Without its new props `PickupMatchCard` renders as today; Mine does not pass them. Do not edit tabs, banner or header.
 - Text in all seven catalogs: ar de en es fr it pt-BR. Colours from `--hooma-palette-*` only.
 - PR rule: arena PR 886 is open. Commit to the branch; open no PR until 886 is merged or the owner says so.
 
 ## Review Focus
-- A private, cancelled, draft or started game reaching the list, faces or calendar: never (Task 1, Task 2).
+- A private, cancelled, draft or started game reaching the list, organiser or calendar: never (Task 1, Task 2).
 - A quick second filter tap answered before the first: the last choice wins (Task 4).
 - A game near midnight: listed under the viewer's local day, matching its dot (Task 3).
-- A game with no capacity, no community, or a player with no photo: count only, "All HOOMAs" only, initials (Task 3).
+- A long title or organiser name at 360px: both truncate, neither overlaps; no photo shows initials (Task 3).
 - Filters that match nothing: says so and offers to clear, not "create the first match" (Task 4).
 
 ---
 
-### Task 1: Filters and faces on open matches
+### Task 1: Filters and organiser on open matches
 **Files:**
 - Modify: `packages/contracts/src/events.ts`, `packages/contracts/src/play.ts`
 - Create: `apps/api/src/modules/events/infrastructure/prisma-open-play.reader.ts`
@@ -42,34 +42,33 @@ under the same Play routers; render with a new component. New server code goes i
 **Interfaces (produces):**
 ```ts
 // contracts/events.ts
-export type PlayMatchFace = { readonly displayName: string; readonly photoUrl: string | null };
-// on PublicEvent: readonly players?: readonly PlayMatchFace[];
+export type PlayMatchOrganiser = { readonly displayName: string; readonly photoUrl: string | null };
+// on PublicEvent: readonly organiser?: PlayMatchOrganiser;   (`creator` stays detail-only)
 // contracts/play.ts
 export const openPlayFilterSchema = z.object({
   format: footballFormatSchema.optional(),
   community: z.string().min(1).max(64).optional(),
   from: z.string().datetime().optional(),
   to: z.string().datetime().optional(),
-  faces: z.literal("1").optional(),
+  organiser: z.literal("1").optional(),
 });
-// EventOpenPlayListInput gains: format?, communityId?, before?: Date, faces?: boolean
+// EventOpenPlayListInput gains: format?, communityId?, before?: Date, organiser?: boolean
 // reader
 openPlayFilterSql(input): Prisma.Sql          // for the available=1 branch
 openPlayFilterWhere(input): Prisma.EventWhereInput  // for the other branch
-readMatchFaces(db, eventIds: string[]): Promise<Map<string, PlayMatchFace[]>>
+readMatchOrganisers(db, eventIds: string[]): Promise<Map<string, PlayMatchOrganiser>>
 ```
-`from` never reaches into the past: use the later of now and `from`. `to` is exclusive. Faces are CONFIRMED and
-ATTENDED RSVPs ordered by `createdAt, id`, first 4 per game, in one query (window function), skipping users with
-no presentation.
+`from` never reaches into the past: use the later of now and `from`. `to` is exclusive. Organisers are read in one
+query from the creators' presentations; a game whose creator has none gets no `organiser`.
 
 - [ ] Write failing tests: `format` and `community` each return only matching games, with and without `available=1`;
-  `from`/`to` bound the start; `faces=1` gives 4 faces for a 6-player game with exactly keys
-  `displayName, photoUrl`; no `faces` → no `players` key; a PRIVATE game appears in none; bad `format` → 400;
+  `from`/`to` bound the start; `organiser=1` gives exactly keys
+  `displayName, photoUrl`; without it no `organiser` key; a PRIVATE game appears in none; bad `format` → 400;
   cursor paging keeps the filter.
 - [ ] Run `node --import tsx --test tests/play-open-matches.integration.test.ts` (needs `DATABASE_URL`); expect FAIL.
 - [ ] Implement.
 - [ ] Re-run; expect PASS. `npm run typecheck` passes.
-- [ ] Commit `feat(play): filter open matches and include player faces`.
+- [ ] Commit `feat(play): filter open matches and include the organiser`.
 
 ### Task 2: Calendar read
 **Files:** `contracts/src/play.ts`, the reader from Task 1, `event.repository.ts`, `event.service.ts`,
@@ -91,38 +90,39 @@ Same visibility, status and capacity rules as the list; ordered by start; `take:
 - [ ] Run, expect FAIL; implement; expect PASS.
 - [ ] Commit `feat(play): add open match calendar read`.
 
-### Task 3: List component
+### Task 3: Card date and organiser
 **Files:**
-- Create: `packages/frontend/src/events/open-match-days.ts`, `OpenMatchList.tsx`, `play-finder.css`
-- Modify: `events/play-api.ts`, `entries/events.ts` (import the CSS), `ui/src/i18n/catalogs/*/play.ts`
-- Test: `tests/play-open-match-list.component.test.ts`
+- Modify: `packages/ui/src/play/PickupMatchCard.tsx`, `packages/frontend/src/events/play-api.ts`,
+  `entries/events.ts`, `ui/src/i18n/catalogs/*/play.ts`
+- Create: `packages/frontend/src/events/open-match-days.ts`, `play-finder.css`
+- Test: `tests/play-open-match-card.component.test.ts`
 
 **Interfaces:**
 - Consumes: Task 1 and 2 types.
 - Produces:
 ```ts
-// play-api.ts: OpenPlayMatchQuery gains format?, community?, from?, to?, faces?; new openMatchCalendar(availableOnly)
-export function localDayKey(iso: string): string;                 // "2026-12-29", viewer's zone
+// PickupMatchCard optional props
+when?: { day: string; time: string };                       // replaces the single dateLabel line
+organiser?: { label: string; name: string; avatar: ReactNode };  // top right, hides the pitch mark
+// open-match-days.ts
+export function localDayKey(iso: string): string;           // "2026-12-29", viewer's zone
 export function dayRange(key: string): { from: string; to: string };
-export function spotsLabel(going: number, capacity: number | null, waitlist: boolean):
-  { count: string; note: "left" | "waitlist" | "full" | null; left: number };
-export function OpenMatchList(props: { matches: readonly PublicEvent[]; apiBaseUrl: string;
-  language: string }): JSX.Element;
+export function whenLabel(iso: string, language: string, todayLabel: string, tomorrowLabel: string):
+  { day: string; time: string };
+// play-api.ts: OpenPlayMatchQuery gains format?, community?, from?, to?, organiser?; new openMatchCalendar(availableOnly)
 ```
-Rows are `<Link to={/events/:id}>`, at least 44px high, one-line title and meta with ellipsis, faces 22px round via
-`UserAvatar` + `resolveCanonicalUserPhotoUrl`, "+N" = going − faces shown. Day headings say Today / Tomorrow /
-date. Times and dates use `Intl.DateTimeFormat(language)`. Use logical CSS properties for right to left.
+The avatar is `UserAvatar` with `resolveCanonicalUserPhotoUrl`, 30px round. Use logical CSS properties.
 
-- [ ] Failing tests: `dayRange(localDayKey(x))` contains x for 23:59 and 00:00; `spotsLabel(10,10,true)` →
-  waitlist, `(10,10,false)` → full, `(8,10,true)` → left 2, `(7,null,false)` → count "7", note null; a 10-player
-  game renders 4 faces and "+6"; no photo renders initials; no community omits it from the meta line.
+- [ ] Failing tests: `dayRange(localDayKey(x))` contains x at 23:59 and 00:00; `whenLabel` says Today, Tomorrow,
+  else weekday and date; with `organiser` the name and label render and the pitch mark does not; without the new
+  props the markup equals today's.
 - [ ] Run, expect FAIL; implement; expect PASS.
-- [ ] Commit `feat(play): compact open match list`.
+- [ ] Commit `feat(play): clearer date and organiser on game cards`.
 
 ### Task 4: Day strip, filters and wiring
 **Files:**
 - Create: `packages/frontend/src/events/OpenMatchFilters.tsx`, `use-open-matches.ts`
-- Modify: `events/PlayPage.tsx` (move the games list state into the hook; delete the old Games card markup)
+- Modify: `events/PlayPage.tsx` (move the games list state into the hook; pass `when` and `organiser` to the Games cards only)
 - Test: `tests/play-open-match-filters.component.test.ts`
 
 **Interfaces:**
@@ -136,11 +136,11 @@ Size and HOOMA are native `<select>` styled as text with a chevron; Show full is
 buttons use `aria-pressed`. A generation counter drops late responses. If the calendar read fails, the list still
 works and the strip shows no dots. `truncated` hides counts after the last day covered.
 
-- [ ] Failing tests: choosing a day requests its `from`/`to` with `available=1&faces=1`; Show full drops
+- [ ] Failing tests: choosing a day requests its `from`/`to` with `available=1&organiser=1`; Show full drops
   `available`; a late first response never replaces the second; empty with filters shows "No games match" and a
   Clear button, empty without filters keeps today's text; load more keeps the filters; calendar failure still lists.
 - [ ] Run, expect FAIL; implement; expect PASS.
 - [ ] `npm run build && npm run lint && npm run typecheck && npm test && npm run architecture:check`.
-- [ ] Screenshot at 390px: English dark, English light, Arabic; compare with the approved drawing.
-- [ ] Add one line to `requirements.md` (Play discovery: filters, faces on public games, visitors included).
+- [ ] Screenshot at 390px: English dark, English light, Arabic; compare with the test page the owner tried.
+- [ ] Add one line to `requirements.md` (Play discovery: filters, organiser on game cards, visitors included).
 - [ ] Commit and push `feat(play): find-a-game day strip and filters`.
