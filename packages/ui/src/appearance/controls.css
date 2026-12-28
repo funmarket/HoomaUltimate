@@ -11,7 +11,7 @@
   background: transparent;
   color: var(--hooma-action-ink, var(--hooma-palette-text));
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--hooma-ui-meta);
   font-weight: 600;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -53,7 +53,10 @@
   border-radius: 10px;
   background: var(--hooma-palette-accent);
   color: var(--hooma-palette-on-primary);
-  font: 700 17px/1.2 var(--font-ui, inherit);
+  font-family: var(--font-ui, inherit);
+  font-size: var(--hooma-ui-card-title);
+  font-weight: 700;
+  line-height: 1.2;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
@@ -121,8 +124,10 @@
   border-radius: 8px;
   background: transparent;
   color: var(--hooma-palette-muted);
-  font: 700 0.9375rem / 1.3
-    var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", var(--font-ui, system-ui));
+  font-size: var(--hooma-ui-body);
+  font-weight: 700;
+  line-height: 1.3;
   overflow-wrap: anywhere;
   text-align: center;
   text-decoration: none;

@@ -17,8 +17,8 @@
   border-radius: 999px;
   color: var(--app-positive);
   background: color-mix(in srgb, var(--app-positive) 8%, transparent);
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   letter-spacing: 0.11em;
 }
 
