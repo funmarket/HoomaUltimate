@@ -7,7 +7,7 @@ import { crowdShare, titleText, votesIn } from "./arena-challenge-text";
 import { challengeRow, sidesOf } from "./challenge-stage";
 import { CrowdBar } from "./CrowdBar";
 import { Rivalry } from "./Rivalry";
-import { FaceOff, Note, Scores, type StageProps } from "./stage-parts";
+import { FaceOff, Note, Scores, ShareStage, type StageProps } from "./stage-parts";
 
 /** The end: who won and why, how the two stand, and the next one. */
 export function OverStage({ api, challenge, name, busy, act, begin }: StageProps) {
@@ -30,6 +30,7 @@ export function OverStage({ api, challenge, name, busy, act, begin }: StageProps
       >
         {words}
       </button>
+      {status === "COMPLETED" ? <ShareStage challenge={challenge} /> : null}
     </div>
   );
   if (status !== "COMPLETED")

@@ -12,6 +12,7 @@ import { usePublicList } from "../use-public-list";
 import { agreedText } from "./arena-challenge-text";
 import { ChallengePoster } from "./ChallengePoster";
 import { PosterCard } from "./PosterCard";
+import { ShareChallenge } from "./ShareChallenge";
 import { OpenChallenges } from "../open/OpenChallenges";
 import type { BattlesContext } from "../open/use-my-open";
 
@@ -67,6 +68,7 @@ export function FightCard() {
               <Link className="arena-cta" to={arenaPath.live(one.id)}>
                 WATCH LIVE
               </Link>
+              <ShareChallenge challenge={{ ...one, live: true, over: false }} />
             </div>
           </article>
         ))}
@@ -76,6 +78,7 @@ export function FightCard() {
               <Link className="arena-quiet" to={arenaPath.live(tonight.id)}>
                 Where to watch
               </Link>
+              <ShareChallenge challenge={{ ...tonight, live: true, over: false }} />
             </div>
           </PosterCard>
         ) : null}
@@ -91,7 +94,11 @@ export function FightCard() {
           <h2>Coming up</h2>
         </header>
         {rest.map((one) => (
-          <PosterCard key={one.id} challenge={one} />
+          <PosterCard key={one.id} challenge={one}>
+            <div className="arena-actions">
+              <ShareChallenge challenge={{ ...one, live: one.startsAt !== null, over: false }} />
+            </div>
+          </PosterCard>
         ))}
         <PublicListFoot
           list={agreed}

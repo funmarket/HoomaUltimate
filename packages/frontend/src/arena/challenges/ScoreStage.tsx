@@ -1,6 +1,6 @@
 import type { ChallengeStage } from "./challenge-stage";
 import { currentScore } from "./challenge-stage";
-import { FaceOff, Facts, Note, Scores, type StageProps } from "./stage-parts";
+import { FaceOff, Facts, Note, Scores, ShareStage, type StageProps } from "./stage-parts";
 
 /** The two athletes settling it themselves, or handing it to the crowd. */
 export function ScoreStage({
@@ -37,6 +37,7 @@ export function ScoreStage({
             >
               ADD SCORE
             </button>
+            <ShareStage challenge={challenge} />
           </div>
         </>
       );
@@ -47,6 +48,9 @@ export function ScoreStage({
           <Note>
             {`${name} has 24 hours to confirm. With no answer there is no result, and nobody's percentage changes.`}
           </Note>
+          <div className="arena-actions">
+            <ShareStage challenge={challenge} words="Remind" />
+          </div>
           <button
             type="button"
             className="arena-link"

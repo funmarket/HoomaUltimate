@@ -1,4 +1,4 @@
-import { FaceOff, Facts, Note, type StageProps } from "./stage-parts";
+import { FaceOff, Facts, Note, ShareStage, type StageProps } from "./stage-parts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -14,6 +14,7 @@ export function InvitationStage({ api, challenge, name, busy, act, begin }: Stag
         <>
           <Note>{`${name} has ${days} ${days === 1 ? "day" : "days"} to answer.`}</Note>
           <div className="arena-actions">
+            <ShareStage challenge={challenge} />
             <button
               type="button"
               className="arena-quiet"

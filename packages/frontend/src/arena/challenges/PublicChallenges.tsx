@@ -7,6 +7,7 @@ import type { MeResponse } from "@hooma/contracts";
 import { usePublicList } from "../use-public-list";
 import { PosterCard } from "./PosterCard";
 import { DuelWinner } from "./DuelWinner";
+import { ShareChallenge } from "./ShareChallenge";
 
 /** Challenges anyone may see: the decided ones, or every one of a type. */
 export function PublicChallenges({
@@ -46,6 +47,15 @@ export function PublicChallenges({
               address={address}
             />
           ) : null}
+          <div className="arena-actions">
+            <ShareChallenge
+              challenge={{
+                ...one,
+                live: one.state !== "COMPLETED" && one.startsAt !== null,
+                over: one.state === "COMPLETED",
+              }}
+            />
+          </div>
         </PosterCard>
       ))}
       <PublicListFoot list={list} what="challenges" empty={list.items?.length ? null : empty} />

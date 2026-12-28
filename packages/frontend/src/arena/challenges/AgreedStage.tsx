@@ -4,7 +4,7 @@ import { useHoomaFrontend } from "../../context";
 import { arenaPath } from "../arena-path";
 import { createArenaLiveApi } from "../live/arena-live-api";
 import type { ChallengeStage } from "./challenge-stage";
-import { FaceOff, Facts, Note, type StageProps } from "./stage-parts";
+import { FaceOff, Facts, Note, ShareStage, type StageProps } from "./stage-parts";
 
 /** An agreed challenge until it is decided: to come, about to go live, or live. */
 export function AgreedStage({
@@ -46,6 +46,7 @@ export function AgreedStage({
             I'M FINISHED
           </button>
           {livePage}
+          <ShareStage challenge={challenge} />
         </div>
         <button
           type="button"
@@ -98,6 +99,7 @@ export function AgreedStage({
           </button>
         )}
         {crowd ? livePage : null}
+        <ShareStage challenge={challenge} />
       </div>
     </>
   );

@@ -5,6 +5,7 @@ import type { ArenaFormStart } from "./ArenaForm";
 import { agreedText, scoreText, whenText } from "./arena-challenge-text";
 import { currentScore, sidesOf } from "./challenge-stage";
 import { ChallengePoster } from "./ChallengePoster";
+import { ShareChallenge } from "./ShareChallenge";
 import "./challenge-sheet.css";
 
 export type StageProps = {
@@ -84,6 +85,24 @@ export function Scores({
     </div>
   );
 }
+
+/** Share, from the member's own challenge. */
+export const ShareStage = ({
+  challenge,
+  words,
+}: {
+  readonly challenge: ArenaChallenge;
+  readonly words?: string;
+}) => (
+  <ShareChallenge
+    words={words}
+    challenge={{
+      ...challenge,
+      live: challenge.decidedBy === "CROWD" || challenge.settle !== null,
+      over: challenge.status === "COMPLETED",
+    }}
+  />
+);
 
 export const Note = ({ children }: { readonly children: string }) => (
   <p className="arena-note">{children}</p>
