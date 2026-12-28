@@ -27,7 +27,7 @@ export const PRIMARY_NAV_ITEMS = [
     },
   },
   {
-    label: "Arena",
+    label: "ARENA",
     href: "/arena",
     visual: {
       kind: "mask",

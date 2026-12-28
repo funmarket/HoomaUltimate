@@ -54,7 +54,7 @@ test("the Arena helmet is shipped with the offline frame", () => {
 
 test("in Arabic, the five bottom labels keep their order and contain no Latin words except brand names", async () => {
   const { changeInterfaceLanguage } = await import("../packages/ui/src/i18n/instance.js");
-  const brandNames = new Set(["HOOMA", "Whistle", "Telegram", "Arena"]);
+  const brandNames = new Set(["HOOMA", "Whistle", "Telegram", "ARENA"]);
 
   try {
     await changeInterfaceLanguage("en", { explicit: false });
@@ -62,7 +62,7 @@ test("in Arabic, the five bottom labels keep their order and contain no Latin wo
     const enLabels = [...document.querySelectorAll(".hooma-bottom-nav__label")].map(
       (node) => node.textContent,
     );
-    assert.deepEqual(enLabels, ["Home", "Play", "Arena", "Athletes", "Watch"]);
+    assert.deepEqual(enLabels, ["Home", "Play", "ARENA", "Athletes", "Watch"]);
     cleanup();
 
     await changeInterfaceLanguage("ar", { explicit: false });

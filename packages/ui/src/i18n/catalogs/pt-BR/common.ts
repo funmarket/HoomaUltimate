@@ -40,7 +40,7 @@ const common: CommonCatalog = {
     open: "Perfil e conta",
     guest: "Entre ou crie uma conta",
     home: "Início do HOOMA",
-    passport: "Passaporte HOOMA",
+    passport: "HOOMA Passport",
     signOut: "Sair",
     signOutFailed: "Não conseguimos confirmar sua saída. Tente de novo.",
     sections: {
@@ -49,13 +49,13 @@ const common: CommonCatalog = {
       platform: "Plataforma",
     },
     items: {
-      coachControlRoomTitle: "Central do treinador",
+      coachControlRoomTitle: "Coach Control Room",
       coachControlRoom: "Gerencie seus Teams",
-      whistleBoardTitle: "Meu mural Whistle",
+      whistleBoardTitle: "My Whistle Board",
       whistleBoard: "Suas conversas ativas",
       settingsTitle: "Configurações e segurança",
       settings: "Conta, login e aparência",
-      platformControlRoomTitle: "Central da plataforma",
+      platformControlRoomTitle: "Platform Control Room",
       platformControlRoom: "Operações, segurança e administração",
     },
   },
@@ -67,27 +67,21 @@ const common: CommonCatalog = {
       choices: {
         system: {
           label: "Tema do sistema",
-          description: "Usa a aparência preta padrão do HOOMA.",
         },
         light: {
           label: "Claro",
-          description: "Usa superfícies brancas limpas e texto de alto contraste.",
         },
         "evolve-green": {
           label: "Verde EVOLVE",
-          description: "Usa tons de floresta profundos com destaque menta.",
         },
         "pillars-dark": {
           label: "Ardósia escuro",
-          description: "Usa superfícies ardósia frias com destaque azul suave.",
         },
         "carbon-dark": {
           label: "Carbono escuro",
-          description: "Usa fundo preto profundo e superfícies carvão.",
         },
         graphite: {
           label: "Grafite",
-          description: "Usa superfícies carvão em camadas com destaque menta suave.",
         },
       },
     },

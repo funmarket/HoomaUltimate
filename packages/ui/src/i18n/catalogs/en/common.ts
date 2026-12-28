@@ -28,7 +28,7 @@ const common = {
     primary: "Primary",
     home: "Home",
     play: "Play",
-    arena: "Arena",
+    arena: "ARENA",
     athletes: "Athletes",
     watch: "Watch",
   },
@@ -65,27 +65,21 @@ const common = {
       choices: {
         system: {
           label: "System theme",
-          description: "Use HOOMA’s default black appearance.",
         },
         light: {
           label: "Light",
-          description: "Use clean white surfaces and high-contrast text.",
         },
         "evolve-green": {
           label: "EVOLVE Green",
-          description: "Use deep forest surfaces with a mint accent.",
         },
         "pillars-dark": {
           label: "Pillars Dark",
-          description: "Use cool slate surfaces with a soft blue accent.",
         },
         "carbon-dark": {
           label: "Carbon Dark",
-          description: "Use pitch-black canvas and charcoal surfaces.",
         },
         graphite: {
           label: "Graphite",
-          description: "Use layered charcoal surfaces with a soft mint accent.",
         },
       },
     },

@@ -40,7 +40,7 @@ const common: CommonCatalog = {
     open: "الملف الشخصي والحساب",
     guest: "سجّل الدخول أو أنشئ حسابًا",
     home: "رئيسية HOOMA",
-    passport: "جواز HOOMA",
+    passport: "HOOMA Passport",
     signOut: "تسجيل الخروج",
     signOutFailed: "تعذّر تأكيد تسجيل الخروج. حاول مرة أخرى.",
     sections: {
@@ -49,13 +49,13 @@ const common: CommonCatalog = {
       platform: "المنصة",
     },
     items: {
-      coachControlRoomTitle: "غرفة تحكم المدرب",
+      coachControlRoomTitle: "Coach Control Room",
       coachControlRoom: "أدِر Teams الخاصة بك",
-      whistleBoardTitle: "لوحة Whistle",
+      whistleBoardTitle: "My Whistle Board",
       whistleBoard: "محادثاتك النشطة",
       settingsTitle: "الإعدادات والأمان",
       settings: "الحساب وتسجيل الدخول والمظهر",
-      platformControlRoomTitle: "غرفة تحكم المنصة",
+      platformControlRoomTitle: "Platform Control Room",
       platformControlRoom: "العمليات والسلامة والإدارة",
     },
   },
@@ -67,27 +67,21 @@ const common: CommonCatalog = {
       choices: {
         system: {
           label: "مظهر النظام",
-          description: "استخدم المظهر الأسود الافتراضي لتطبيق HOOMA.",
         },
         light: {
           label: "فاتح",
-          description: "استخدم خلفيات بيضاء نقية ونصوصًا عالية التباين.",
         },
         "evolve-green": {
           label: "أخضر EVOLVE",
-          description: "استخدم خلفيات خضراء داكنة بلمسة نعناعية.",
         },
         "pillars-dark": {
           label: "داكن هادئ",
-          description: "استخدم خلفيات رمادية باردة بلمسة زرقاء ناعمة.",
         },
         "carbon-dark": {
           label: "كربوني داكن",
-          description: "استخدم خلفية سوداء داكنة وأسطحًا فحمية.",
         },
         graphite: {
           label: "جرافيت",
-          description: "استخدم أسطحًا فحمية متدرجة بلمسة نعناعية ناعمة.",
         },
       },
     },

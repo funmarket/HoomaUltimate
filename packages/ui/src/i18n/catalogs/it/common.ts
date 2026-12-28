@@ -40,7 +40,7 @@ const common: CommonCatalog = {
     open: "Profilo e account",
     guest: "Accedi o crea un account",
     home: "Home di HOOMA",
-    passport: "Passaporto HOOMA",
+    passport: "HOOMA Passport",
     signOut: "Esci",
     signOutFailed: "Non siamo riusciti a confermare l’uscita. Riprova.",
     sections: {
@@ -49,13 +49,13 @@ const common: CommonCatalog = {
       platform: "Piattaforma",
     },
     items: {
-      coachControlRoomTitle: "Sala di controllo allenatore",
+      coachControlRoomTitle: "Coach Control Room",
       coachControlRoom: "Gestisci i tuoi Teams",
-      whistleBoardTitle: "La mia bacheca Whistle",
+      whistleBoardTitle: "My Whistle Board",
       whistleBoard: "Le tue conversazioni attive",
       settingsTitle: "Impostazioni e sicurezza",
       settings: "Account, accesso e aspetto",
-      platformControlRoomTitle: "Sala di controllo della piattaforma",
+      platformControlRoomTitle: "Platform Control Room",
       platformControlRoom: "Operazioni, sicurezza e amministrazione",
     },
   },
@@ -67,27 +67,21 @@ const common: CommonCatalog = {
       choices: {
         system: {
           label: "Tema di sistema",
-          description: "Usa l’aspetto nero predefinito di HOOMA.",
         },
         light: {
           label: "Chiaro",
-          description: "Usa superfici bianche pulite e testo ad alto contrasto.",
         },
         "evolve-green": {
           label: "Verde EVOLVE",
-          description: "Usa superfici verde bosco scuro con accento menta.",
         },
         "pillars-dark": {
           label: "Ardesia scuro",
-          description: "Usa superfici ardesia fredde con un accento blu tenue.",
         },
         "carbon-dark": {
           label: "Carbonio scuro",
-          description: "Usa uno sfondo nero profondo e superfici antracite.",
         },
         graphite: {
           label: "Grafite",
-          description: "Usa superfici antracite a strati con un accento menta tenue.",
         },
       },
     },

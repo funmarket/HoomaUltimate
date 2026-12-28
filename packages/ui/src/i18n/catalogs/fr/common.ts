@@ -40,7 +40,7 @@ const common: CommonCatalog = {
     open: "Profil et compte",
     guest: "Se connecter ou créer un compte",
     home: "Accueil HOOMA",
-    passport: "Passeport HOOMA",
+    passport: "HOOMA Passport",
     signOut: "Se déconnecter",
     signOutFailed: "Impossible de confirmer ta déconnexion. Réessaie.",
     sections: {
@@ -49,13 +49,13 @@ const common: CommonCatalog = {
       platform: "Plateforme",
     },
     items: {
-      coachControlRoomTitle: "Salle de contrôle du coach",
+      coachControlRoomTitle: "Coach Control Room",
       coachControlRoom: "Gère tes Teams",
-      whistleBoardTitle: "Mon tableau Whistle",
+      whistleBoardTitle: "My Whistle Board",
       whistleBoard: "Tes conversations en cours",
       settingsTitle: "Paramètres & sécurité",
       settings: "Compte, connexion & apparence",
-      platformControlRoomTitle: "Salle de contrôle de la plateforme",
+      platformControlRoomTitle: "Platform Control Room",
       platformControlRoom: "Opérations, sécurité & administration",
     },
   },
@@ -67,27 +67,21 @@ const common: CommonCatalog = {
       choices: {
         system: {
           label: "Thème du système",
-          description: "Utilise l’apparence noire par défaut de HOOMA.",
         },
         light: {
           label: "Clair",
-          description: "Utilise des surfaces blanches nettes et un texte très lisible.",
         },
         "evolve-green": {
           label: "Vert EVOLVE",
-          description: "Utilise des tons forêt profonds avec une touche menthe.",
         },
         "pillars-dark": {
           label: "Ardoise sombre",
-          description: "Utilise des surfaces ardoise froides avec une touche bleue douce.",
         },
         "carbon-dark": {
           label: "Carbone sombre",
-          description: "Utilise un fond noir profond et des surfaces charbon.",
         },
         graphite: {
           label: "Graphite",
-          description: "Utilise des surfaces charbon superposées avec une touche menthe douce.",
         },
       },
     },

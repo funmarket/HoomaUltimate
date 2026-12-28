@@ -3,7 +3,6 @@ import { useHoomaTranslation } from "../i18n/instance.js";
 export interface AppearanceChoice {
   readonly value: string;
   readonly label: string;
-  readonly description: string;
 }
 
 export function AppearanceSettings({
@@ -30,7 +29,7 @@ export function AppearanceSettings({
           <button
             key={choice.value}
             type="button"
-            className="hooma-settings-option hooma-outline-control"
+            className="hooma-settings-option"
             role="radio"
             aria-checked={mode === choice.value}
             onClick={() => onChange(choice.value)}
@@ -41,11 +40,6 @@ export function AppearanceSettings({
                   defaultValue: choice.label,
                 })}
               </strong>
-              <small>
-                {t(`settings.appearance.choices.${choice.value}.description`, {
-                  defaultValue: choice.description,
-                })}
-              </small>
             </span>
             <span className="hooma-settings-option__check" aria-hidden="true">
               {mode === choice.value ? "✓" : ""}

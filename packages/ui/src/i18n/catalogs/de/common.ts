@@ -40,7 +40,7 @@ const common: CommonCatalog = {
     open: "Profil und Konto",
     guest: "Anmelden oder Konto erstellen",
     home: "HOOMA Startseite",
-    passport: "HOOMA-Pass",
+    passport: "HOOMA Passport",
     signOut: "Abmelden",
     signOutFailed: "Wir konnten deine Abmeldung nicht bestätigen. Bitte versuch es nochmal.",
     sections: {
@@ -49,13 +49,13 @@ const common: CommonCatalog = {
       platform: "Plattform",
     },
     items: {
-      coachControlRoomTitle: "Trainer-Kontrollraum",
+      coachControlRoomTitle: "Coach Control Room",
       coachControlRoom: "Deine Teams verwalten",
-      whistleBoardTitle: "Mein Whistle-Board",
+      whistleBoardTitle: "My Whistle Board",
       whistleBoard: "Deine aktiven Unterhaltungen",
       settingsTitle: "Einstellungen & Sicherheit",
       settings: "Konto, Login & Darstellung",
-      platformControlRoomTitle: "Plattform-Kontrollraum",
+      platformControlRoomTitle: "Platform Control Room",
       platformControlRoom: "Betrieb, Sicherheit & Verwaltung",
     },
   },
@@ -67,27 +67,21 @@ const common: CommonCatalog = {
       choices: {
         system: {
           label: "Systemdesign",
-          description: "Nutzt das standardmäßige schwarze HOOMA-Design.",
         },
         light: {
           label: "Hell",
-          description: "Nutzt klare weiße Flächen und kontrastreichen Text.",
         },
         "evolve-green": {
           label: "EVOLVE-Grün",
-          description: "Nutzt tiefe Waldflächen mit einem Mint-Akzent.",
         },
         "pillars-dark": {
           label: "Schiefer Dunkel",
-          description: "Nutzt kühle Schieferflächen mit einem sanften Blau-Akzent.",
         },
         "carbon-dark": {
           label: "Carbon Dunkel",
-          description: "Nutzt tiefschwarzen Hintergrund und Anthrazitflächen.",
         },
         graphite: {
           label: "Graphit",
-          description: "Nutzt gestufte Anthrazitflächen mit einem sanften Mint-Akzent.",
         },
       },
     },

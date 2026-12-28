@@ -564,7 +564,25 @@ test("in Arabic, menu titles, Passport label and Settings headings contain no La
     "utf8",
   );
   const originalFetch = globalThis.fetch;
-  const brandNames = new Set(["HOOMA", "Whistle", "Telegram", "EVOLVE"]);
+  const brandNames = new Set([
+    "HOOMA",
+    "Whistle",
+    "Telegram",
+    "EVOLVE",
+    "Passport",
+    "Coach",
+    "Control",
+    "Room",
+    "My",
+    "Board",
+    "Platform",
+  ]);
+  const ownerNames = new Set([
+    "HOOMA Passport",
+    "Coach Control Room",
+    "My Whistle Board",
+    "Platform Control Room",
+  ]);
   const assertNoNonBrandLatin = (text, label) => {
     const latinWords = text.match(/[A-Za-z]+/g) ?? [];
     const nonBrand = latinWords.filter((word) => !brandNames.has(word));
@@ -573,7 +591,10 @@ test("in Arabic, menu titles, Passport label and Settings headings contain no La
       [],
       `${label} ("${text}") contains non-brand Latin words: ${nonBrand.join(", ")}`,
     );
-    assert.match(text, /[\u0600-\u06FF]/, `${label} ("${text}") must include Arabic text`);
+    // The owner's own names stay as written in every language (requirements.md).
+    if (!ownerNames.has(text.replace(/\u200F/g, ""))) {
+      assert.match(text, /[\u0600-\u06FF]/, `${label} ("${text}") must include Arabic text`);
+    }
   };
 
   try {
