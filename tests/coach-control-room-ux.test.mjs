@@ -37,6 +37,6 @@ test("Coach primary actions use the shared accent and stronger Team management h
   const css = await readFile(styles, "utf8");
 
   assert.match(css, /--coach-action:\s*var\(--hooma-palette-accent\)/);
-  assert.match(css, /control-room__section-title[\s\S]*font-size:\s*25px/);
+  assert.match(css, /control-room__section-title[\s\S]*font-size:\s*var\(--hooma-ui-page-title\)/);
   assert.match(css, /coach-primary-action[\s\S]*background:\s*transparent/);
 });

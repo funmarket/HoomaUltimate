@@ -52,8 +52,8 @@
   min-height: 28px;
 }
 .team-match-card__eyebrow {
-  font-size: 12px;
-  font-weight: 850;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -62,8 +62,8 @@
   border: 1px solid rgba(255, 255, 255, 0.4);
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.5);
-  font-size: 12px;
-  font-weight: 850;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   white-space: nowrap;
 }
 .team-match-card__status--accent {
@@ -79,7 +79,7 @@
   gap: 8px;
 }
 .team-match-card__title {
-  font-size: 20px;
+  font-size: var(--hooma-ui-section-title);
   line-height: 1.2;
   text-align: center;
   overflow-wrap: anywhere;
@@ -94,7 +94,7 @@
 .team-match-card__side strong {
   min-height: 2.3em; /* two lines on every side, so the rows below line up */
   max-width: 100%;
-  font-size: 15px;
+  font-size: var(--hooma-ui-body);
   line-height: 1.15;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -115,8 +115,8 @@
   border: 2px solid var(--teams-gold, var(--app-gold));
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.7);
-  font-size: 14px;
-  font-weight: 950;
+  font-size: var(--hooma-ui-meta);
+  font-weight: 700;
   letter-spacing: 0.04em;
 }
 .team-match-card__open-crest {
@@ -132,7 +132,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
   text-align: center;
 }
 .team-match-card__meta li {
@@ -142,13 +142,13 @@
   min-width: 0;
 }
 .team-match-card__format {
-  font-weight: 850;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .team-match-card__message {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -162,9 +162,11 @@
   border-radius: 14px;
   background: rgba(0, 0, 0, 0.45);
   color: var(--hooma-on-artwork);
-  font-size: 15px;
-  font-weight: 900;
+  font-family: inherit;
+  font-size: var(--hooma-ui-body);
+  font-weight: 700;
   text-decoration: none;
+  cursor: pointer;
 }
 .team-match-card__actions .primary {
   border-color: var(--hooma-palette-accent);
@@ -179,10 +181,6 @@
 .team-match-card__actions > :last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
-.team-match-card__actions :is(a, button) {
-  cursor: pointer;
-  font-family: inherit;
-}
 .team-match-card__actions :is(a, button):disabled {
   opacity: 0.6;
   cursor: default;
@@ -195,12 +193,12 @@
     margin-top: 12px;
   }
   .team-match-card__side strong {
-    font-size: 13px;
+    font-size: var(--hooma-ui-meta);
   }
 }
 .team-match-card__community {
   max-width: 100%;
-  font-size: 12px;
+  font-size: var(--hooma-ui-eyebrow);
   line-height: 1.2;
   opacity: 0.85;
   white-space: nowrap;
@@ -211,8 +209,8 @@
   padding: 2px 10px;
   border: 1px solid var(--teams-gold, var(--app-gold));
   border-radius: 999px;
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   letter-spacing: 0.06em;
 }
 .team-match-card__coach {
@@ -222,7 +220,7 @@
   gap: 8px;
   max-width: 100%;
   text-align: left;
-  font-size: 12px;
+  font-size: var(--hooma-ui-eyebrow);
   line-height: 1.15;
 }
 .team-match-card__coach > span {
@@ -236,7 +234,7 @@
   text-overflow: ellipsis;
 }
 .team-match-card__coach small {
-  font-size: 10px;
+  font-size: var(--hooma-ui-eyebrow);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   opacity: 0.8;
@@ -251,8 +249,8 @@
   border: 2px solid var(--teams-gold, var(--app-gold));
   border-radius: 50%;
   object-fit: cover;
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
 }
 
 .team-match-card__identity-link {

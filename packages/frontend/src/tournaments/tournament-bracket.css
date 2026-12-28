@@ -18,7 +18,7 @@
 .tournament-full__bar h1 {
   margin: 0;
   font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
-  font-size: 1.6rem;
+  font-size: var(--hooma-ui-page-title);
   line-height: 1.1;
 }
 
@@ -37,7 +37,7 @@
   border: 0;
   background: transparent;
   color: var(--teams-accent);
-  font-size: 1.7rem;
+  font-size: var(--hooma-ui-page-title);
   line-height: 1;
   cursor: pointer;
 }
@@ -58,7 +58,7 @@
 
 .tournament-bracket__hint {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--hooma-ui-meta);
 }
 
 .tournament-round-nav {
@@ -74,7 +74,7 @@
 
 .tournament-round-nav strong {
   font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
-  font-size: 1.25rem;
+  font-size: var(--hooma-ui-section-title);
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -85,7 +85,7 @@
   border: 0;
   background: transparent;
   color: inherit;
-  font-size: 1.6rem;
+  font-size: var(--hooma-ui-page-title);
   line-height: 1;
   cursor: pointer;
 }
@@ -140,7 +140,7 @@
   padding: 8px 14px;
   border-block-start: 1px solid color-mix(in srgb, var(--teams-line) 45%, transparent);
   color: inherit;
-  font-size: 0.95rem;
+  font-size: var(--hooma-ui-body);
   font-weight: 600;
   line-height: 1.2;
   text-decoration: none;
@@ -174,7 +174,7 @@
   min-width: 30px;
   height: 30px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: var(--hooma-ui-eyebrow);
 }
 
 /* Full bracket */
@@ -199,8 +199,8 @@
 .tournament-full__eyebrow {
   margin: 0 0 4px;
   color: var(--teams-accent);
-  font-size: 0.8rem;
-  font-weight: 800;
+  font-size: var(--hooma-ui-meta);
+  font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -234,7 +234,7 @@
 .tournament-full__round {
   position: absolute;
   color: var(--teams-muted);
-  font-size: 0.9rem;
+  font-size: var(--hooma-ui-meta);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -273,7 +273,7 @@
   border: 0;
   background: transparent;
   color: var(--teams-accent);
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -290,7 +290,7 @@
   padding: 0;
   list-style: none;
   color: var(--teams-muted);
-  font-size: 0.8rem;
+  font-size: var(--hooma-ui-meta);
   font-weight: 700;
 }
 
@@ -320,7 +320,7 @@
   border-radius: 14px;
   background: color-mix(in srgb, var(--teams-text) 9%, var(--teams-panel));
   color: var(--teams-text);
-  font-size: 0.85rem;
+  font-size: var(--hooma-ui-meta);
   text-decoration: none;
 }
 
@@ -344,7 +344,7 @@
 
 .tournament-node__status {
   color: var(--teams-muted);
-  font-size: 0.75rem;
+  font-size: var(--hooma-ui-eyebrow);
 }
 
 .tournament-node__side {
@@ -369,7 +369,7 @@
   border: 0;
   border-radius: 5px;
   box-shadow: none;
-  font-size: 12px;
+  font-size: var(--hooma-ui-eyebrow);
 }
 
 .tournament-node__crest--open {
@@ -398,7 +398,7 @@
 
 .tournament-node__score {
   flex: none;
-  font-size: 1rem;
+  font-size: var(--hooma-ui-body);
   font-variant-numeric: tabular-nums;
 }
 

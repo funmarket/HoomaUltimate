@@ -19,7 +19,7 @@
 }
 
 .tournament-result__side > strong {
-  font-size: 16px;
+  font-size: var(--hooma-ui-body);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -28,7 +28,7 @@
   inline-size: 36px;
   min-inline-size: 36px;
   block-size: 36px;
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
 }
 
 .tournament-result__penalties {
@@ -62,7 +62,7 @@
   border-radius: 8px;
   background: var(--play-accent);
   color: var(--play-on-accent);
-  font-size: 17px;
+  font-size: var(--hooma-ui-card-title);
   font-weight: 600;
 }
 
@@ -77,7 +77,7 @@
   }
 
   .tournament-result__side > strong {
-    font-size: 15px;
+    font-size: var(--hooma-ui-meta);
   }
 
   .tournament-result__crest {

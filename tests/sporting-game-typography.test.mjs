@@ -22,7 +22,10 @@ test("Teams Games typography is scoped and match scores remain separate from sta
   const page = read("packages/frontend/src/teams/TeamsPage.tsx");
   const detail = read("packages/frontend/src/teams/TeamGamePage.tsx");
   assert.match(page, /className="teams-flat teams-games" aria-label="Team games"/);
-  assert.match(css, /\.teams-games \.team-match-card__vs\s*\{[^}]*font-size: clamp\(22px/);
+  assert.match(
+    css,
+    /\.teams-games \.team-match-card__vs\s*\{[^}]*font-size: var\(--hooma-ui-page-title\)/,
+  );
   assert.match(detail, /data-sporting-status=\{sporting.status\}/);
   assert.match(detail, /<strong>\s*\{sporting.score.home\} : \{sporting.score.away\}\s*<\/strong>/);
   assert.match(detail, /REVIEW: "gameScoreReview"/);
