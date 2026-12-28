@@ -13,7 +13,7 @@ import { agreedText } from "./arena-challenge-text";
 import { ChallengePoster } from "./ChallengePoster";
 import { PosterCard } from "./PosterCard";
 import { ShareChallenge } from "./ShareChallenge";
-import { OpenChallenges } from "../open/OpenChallenges";
+import { OpenChallenges, useOpenList } from "../open/OpenChallenges";
 import type { BattlesContext } from "../open/use-my-open";
 
 type LiveNow = ArenaLiveList["items"][number];
@@ -21,16 +21,21 @@ type LiveNow = ArenaLiveList["items"][number];
 const isToday = (time: string) => new Date(time).toDateString() === new Date().toDateString();
 
 const PARTS = [
+  ["all", "All"],
   ["open", "Open"],
   ["tonight", "Tonight's events"],
   ["coming", "Coming up"],
 ] as const;
 
-/** The fight card, one part at a time: challenges to take, tonight's events, what is coming. */
+/** The fight card: all of it, or one part: to take, tonight's events, what is coming. */
 export function FightCard() {
   const { transport } = useHoomaFrontend();
   const { open } = useOutletContext<BattlesContext>();
-  const [part, setPart] = useState<(typeof PARTS)[number][0]>("open");
+  const [part, setPart] = useState<(typeof PARTS)[number][0]>("all");
+  const posted = useOpenList();
+  const shows = (id: (typeof PARTS)[number][0]) => part === "all" || part === id;
+  // Under All, an empty part says nothing: the card says once that it is empty.
+  const none = (words: string) => (part === "all" ? null : words);
   const live = useMemo(() => createArenaLiveApi(transport), [transport]);
   const api = useMemo(() => createArenaPublicApi(transport), [transport]);
   const onNow = usePublicList<LiveNow>(
@@ -59,6 +64,7 @@ export function FightCard() {
           .sort((one, other) => one.startsAt.localeCompare(other.startsAt))[0]
       : undefined;
   const rest = coming.filter((one) => one !== tonight);
+  const bare = [posted, onNow, agreed].every((list) => list.items?.length === 0 && !list.more);
   return (
     <>
       <div className="arena-parts arena-canvas" role="group" aria-label="Challenges">
@@ -68,8 +74,14 @@ export function FightCard() {
           </button>
         ))}
       </div>
-      {part === "open" ? <OpenChallenges takenIds={open.takenIds} /> : null}
-      {part === "tonight" ? (
+      {shows("open") ? (
+        <OpenChallenges
+          list={posted}
+          takenIds={open.takenIds}
+          empty={none("Nobody is looking for an opponent right now.")}
+        />
+      ) : null}
+      {shows("tonight") ? (
         <section aria-label="Tonight's events">
           {running.map((one) => (
             <article
@@ -102,11 +114,11 @@ export function FightCard() {
           <PublicListFoot
             list={onNow}
             what="who is live"
-            empty={running.length || tonight ? null : "Nobody goes live tonight yet."}
+            empty={running.length || tonight ? null : none("Nobody goes live tonight yet.")}
           />
         </section>
       ) : null}
-      {part === "coming" ? (
+      {shows("coming") ? (
         <section aria-label="Coming up">
           {rest.map((one) => (
             <PosterCard key={one.id} challenge={one}>
@@ -120,9 +132,12 @@ export function FightCard() {
           <PublicListFoot
             list={agreed}
             what="challenges"
-            empty={rest.length ? null : "No other public challenge is planned."}
+            empty={rest.length ? null : none("No other public challenge is planned.")}
           />
         </section>
+      ) : null}
+      {part === "all" && bare ? (
+        <p className="arena-canvas arena-note">Nothing on the fight card yet.</p>
       ) : null}
     </>
   );
