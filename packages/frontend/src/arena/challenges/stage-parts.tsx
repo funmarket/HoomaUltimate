@@ -95,7 +95,7 @@ export const ShareStage = ({
   readonly words?: string;
 }) => (
   <ShareChallenge
-    words={words}
+    words={words ?? "Share"}
     challenge={{
       ...challenge,
       live: challenge.decidedBy === "CROWD" || challenge.settle !== null,

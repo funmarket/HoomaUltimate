@@ -88,6 +88,7 @@
   flex: 1;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   box-sizing: border-box;
   min-inline-size: 0;
   block-size: 46px;
@@ -195,6 +196,14 @@
   .arena-cta {
     font-size: 15px;
   }
+}
+
+.arena-helmet {
+  flex: none;
+  inline-size: 30px;
+  block-size: 30px;
+  background: currentColor;
+  mask: url("/navigation/arena.svg") center / contain no-repeat;
 }
 
 /* A face or name that opens the person's card looks exactly like one that does not. */

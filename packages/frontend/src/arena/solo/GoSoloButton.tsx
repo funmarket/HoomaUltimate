@@ -12,15 +12,21 @@ export function GoSoloButton({ returnTo }: { readonly returnTo: string }) {
   const { authenticationHref } = useHoomaFrontend();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const words = (
+    <>
+      <span className="arena-helmet" aria-hidden="true" />
+      GO SOLO LIVE
+    </>
+  );
   return (
     <div className="arena-actions">
       {me ? (
         <button type="button" className="arena-cta" onClick={() => setOpen(true)}>
-          GO SOLO LIVE
+          {words}
         </button>
       ) : (
         <a className="arena-cta" href={authenticationHref(returnTo) ?? undefined}>
-          GO SOLO LIVE
+          {words}
         </a>
       )}
       {open ? (

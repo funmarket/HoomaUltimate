@@ -9,6 +9,14 @@
   color: var(--hooma-palette-text);
 }
 
+/* Arena is black behind the page in every theme: what is not in a card is written light. */
+.training-page > p,
+.training-list > h2,
+.training-list > h3,
+.training-list > .training-empty {
+  color: var(--hooma-on-artwork);
+}
+
 .training-list h2,
 .training-list h3 {
   margin: 0 2px 10px;

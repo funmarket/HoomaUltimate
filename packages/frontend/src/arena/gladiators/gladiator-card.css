@@ -159,15 +159,7 @@ div.gladiator-card__photo {
   scale: 0.98;
 }
 
-.gladiator-card__helmet {
-  flex: none;
-  inline-size: 30px;
-  block-size: 30px;
-  background: currentColor;
-  mask: url("/navigation/arena.svg") center / contain no-repeat;
-}
-
-.gladiator-card__face > .gladiator-card__helmet {
+.gladiator-card__face > .arena-helmet {
   inline-size: 48px;
   block-size: 48px;
 }
@@ -197,7 +189,7 @@ div.gladiator-card__photo {
     font-size: 16px;
   }
 
-  .gladiator-card__duel > .gladiator-card__helmet {
+  .gladiator-card__duel > .arena-helmet {
     inline-size: 25px;
     block-size: 25px;
   }

@@ -112,7 +112,7 @@ export function ArenaPage({
         <Route
           path="training"
           element={
-            <div className="arena-canvas">
+            <div>
               <TrainingSection
                 userId={me?.id ?? null}
                 offlineOwnerId={offlineOwnerId}

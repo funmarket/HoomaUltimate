@@ -47,7 +47,7 @@ export function DuelButton({
 }) {
   return (
     <CardAction className="gladiator-card__duel" name={name} {...action}>
-      <span className="gladiator-card__helmet" aria-hidden="true" />
+      <span className="arena-helmet" aria-hidden="true" />
       DUEL
     </CardAction>
   );
@@ -109,7 +109,7 @@ export function JoinGladiatorCard({ children }: { readonly children: ReactNode }
       photo={
         <div className="gladiator-card__photo">
           <span className="gladiator-card__face">
-            <span className="gladiator-card__helmet" aria-hidden="true" />
+            <span className="arena-helmet" aria-hidden="true" />
           </span>
         </div>
       }

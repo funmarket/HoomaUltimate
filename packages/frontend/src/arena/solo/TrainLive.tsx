@@ -6,6 +6,7 @@ import { GoSoloButton } from "./GoSoloButton";
 import { SoloRow } from "./SoloRow";
 import { SOLO_KIND } from "./solo-text";
 import { useOwnSolo } from "./use-solo";
+import "./train-live.css";
 
 /** Beneath Train: share your own live, or see who is training. */
 export function TrainLive() {
@@ -29,14 +30,11 @@ export function TrainLive() {
           </SoloRow>
         </ul>
       ) : (
-        <>
-          <p className="arena-canvas arena-note">
-            <b>Share your live</b>
-            <br />
-            <span>Train, teach or give advice. Paste your YouTube or Twitch link.</span>
-          </p>
+        <div className="solo-invite">
+          <h3>Share your live</h3>
+          <p>Train, teach or give advice. Paste your YouTube or Twitch link.</p>
           <GoSoloButton returnTo={arenaPath.training()} />
-        </>
+        </div>
       )}
       <p className="arena-canvas arena-note">Everyone can watch it in LIVE.</p>
       <p className="arena-canvas arena-note">
