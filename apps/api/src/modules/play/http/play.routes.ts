@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  openPlayFilterSchema,
   playEventInviteInputSchema,
   playPlayerAvailabilityInputSchema,
   playPlayerListingInputSchema,
@@ -22,8 +23,15 @@ function openMatchesHandler(service: PlayService) {
         numberQuery(request.query.limit, 50),
         cursor,
         request.query.available === "1",
+        openPlayFilterSchema.parse(request.query),
       ),
     );
+  });
+}
+
+function openMatchCalendarHandler(service: PlayService) {
+  return asyncHandler(async (request, response) => {
+    response.json(await service.openMatchCalendar(request.query.available === "1"));
   });
 }
 
@@ -31,6 +39,7 @@ function openMatchesHandler(service: PlayService) {
 export function createPlayPublicRouter(service: PlayService): Router {
   const router = Router();
   router.get("/open-matches", openMatchesHandler(service));
+  router.get("/open-matches/calendar", openMatchCalendarHandler(service));
   router.get(
     "/matches/:eventId",
     asyncHandler(async (request, response) => {
@@ -49,6 +58,7 @@ export function createPlayPublicRouter(service: PlayService): Router {
 export function createPlayMemberRouter(service: PlayService): Router {
   const router = Router();
   router.get("/open-matches", openMatchesHandler(service));
+  router.get("/open-matches/calendar", openMatchCalendarHandler(service));
   router.get(
     "/matches/:eventId",
     asyncHandler(async (request, response) => {

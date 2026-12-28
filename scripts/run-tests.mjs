@@ -26,6 +26,8 @@ const args = [
 // place-location-form), ending CI jobs with "runner received a shutdown signal". A bounded old
 // space makes V8 collect instead of accumulating; an explicit NODE_OPTIONS value wins.
 const unitHeapMb = Number(process.env.HOOMA_UNIT_TEST_HEAP_MB ?? 1536);
+// Integration tests start the real API; creating a game must never call the public geocoder.
+if (mode === "integration") process.env.RIDE_NOMINATIM_BASE_URL ??= "http://127.0.0.1:9";
 const env =
   mode === "integration" || process.env.NODE_OPTIONS?.includes("max-old-space-size")
     ? process.env

@@ -126,6 +126,7 @@ async function createPlay(
     body: JSON.stringify({
       communityId,
       type: "PLAY",
+      address: "1 Test Street, Tunis",
       title: "Play fix",
       description: "Bring water",
       startsAt: new Date(Date.now() + 2 * 3_600_000).toISOString(),

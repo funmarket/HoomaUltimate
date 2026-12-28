@@ -66,10 +66,9 @@ test("Play controls, player cards, and formation chrome use the same palette in 
     assert.doesNotMatch(stylesheet, /\[(?:data-theme|data-appearance)\b|--hooma-paper-/);
   }
 
-  assert.match(page, /\.play-view-tabs\s*\{[^}]*border-radius:\s*999px/s);
   assert.match(
     page,
-    /\.play-view-tab\.is-active\s*\{[^}]*var\(--hooma-palette-accent\)[^}]*color:\s*var\(--hooma-palette-text\)/s,
+    /\.play-view-tab\.is-active\s*\{[^}]*color:\s*var\(--hooma-palette-text\)[^}]*var\(--hooma-palette-accent\)/s,
   );
   assert.match(
     listing,

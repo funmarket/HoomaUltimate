@@ -79,6 +79,7 @@ test("Play game invitations stay Events-owned and accept through canonical RSVP 
         body: JSON.stringify({
           communityId: community.id,
           type: "PLAY",
+          address: "1 Test Street, Tunis",
           title,
           startsAt: startsAt.toISOString(),
           timezone: "Africa/Tunis",

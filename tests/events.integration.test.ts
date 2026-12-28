@@ -103,6 +103,7 @@ test("Play event preserves capacity/waitlist, formation, check-in, temporary cha
       body: JSON.stringify({
         communityId: community.id,
         type: "PLAY",
+        address: "1 Test Street, Tunis",
         title: "Friday Five-a-side",
         startsAt: startsAt.toISOString(),
         timezone: "Africa/Tunis",
@@ -234,6 +235,7 @@ test("Play event preserves capacity/waitlist, formation, check-in, temporary cha
       body: JSON.stringify({
         communityId: community.id,
         type: "PLAY",
+        address: "1 Test Street, Tunis",
         title: "Paid event not wired yet",
         startsAt: startsAt.toISOString(),
         timezone: "Africa/Tunis",

@@ -45,7 +45,7 @@ export async function openFlowDom(respond: (url: string, init?: RequestInit) => 
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const answer = respond(String(input), init);
+    const answer = await respond(String(input), init);
     return answer instanceof Response ? answer : Response.json(answer);
   }) as typeof fetch;
   await (await import("@hooma/ui/i18n")).prepareInterfaceOverlay("play", "en");

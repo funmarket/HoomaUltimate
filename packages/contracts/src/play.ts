@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { footballFormatSchema } from "./football-format.js";
 
 export const playLookingForSchema = z.enum(["GAME", "TEAM"]);
 
@@ -44,3 +45,14 @@ export type PlayPlayerAvailabilityInput = z.infer<typeof playPlayerAvailabilityI
 export type PlayPlayerListingInput = z.infer<typeof playPlayerListingInputSchema>;
 export type PlayTeamOfferInput = z.infer<typeof playTeamOfferInputSchema>;
 export type PlayEventInviteInput = z.infer<typeof playEventInviteInputSchema>;
+
+/** Optional narrowing of the open-matches list; without it the list is unchanged. */
+export const openPlayFilterSchema = z.object({
+  format: footballFormatSchema.optional(),
+  community: z.string().min(1).max(64).optional(),
+  from: z.string().datetime().optional(),
+  to: z.string().datetime().optional(),
+  organiser: z.literal("1").optional(),
+  location: z.literal("1").optional(),
+});
+export type OpenPlayFilterInput = z.infer<typeof openPlayFilterSchema>;

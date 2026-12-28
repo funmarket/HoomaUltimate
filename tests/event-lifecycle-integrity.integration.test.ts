@@ -94,6 +94,7 @@ async function createPlayEvent(base: string, cookie: string, communityId: string
     body: JSON.stringify({
       communityId,
       type: "PLAY",
+      address: "1 Test Street, Tunis",
       title,
       startsAt: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
       timezone: "Africa/Tunis",

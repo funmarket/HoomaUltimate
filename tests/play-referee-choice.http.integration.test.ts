@@ -94,6 +94,7 @@ test("Play referee choice works without a community: yourself is active, a named
   const pastGame = await db.event.create({
     data: {
       type: "PLAY",
+      address: "1 Test Street, Tunis",
       status: "COMPLETED",
       title: `Past game ${suffix}`,
       startsAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
@@ -153,6 +154,7 @@ test("Play referee choice works without a community: yourself is active, a named
       },
       body: JSON.stringify({
         type: "PLAY",
+        address: "1 Test Street, Tunis",
         title,
         startsAt,
         timezone: "UTC",
@@ -289,6 +291,7 @@ test("referee candidates keep recent Play players when the organiser's team is l
   const game = await db.event.create({
     data: {
       type: "PLAY",
+      address: "1 Test Street, Tunis",
       status: "COMPLETED",
       title: `Cap past game ${suffix}`,
       startsAt: new Date(Date.now() - 2 * 86400e3),

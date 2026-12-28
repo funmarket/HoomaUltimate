@@ -136,6 +136,7 @@ test("Formation preserves Event-owned integrity", async () => {
       body: JSON.stringify({
         communityId: community.id,
         type: "PLAY",
+        address: "1 Test Street, Tunis",
         title: "Private Five",
         startsAt: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
         timezone: "Africa/Tunis",
@@ -322,6 +323,7 @@ test("lineup is readable by whoever can open the game", async () => {
         body: JSON.stringify({
           communityId: community.id,
           type: "PLAY",
+          address: "1 Test Street, Tunis",
           title,
           startsAt: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
           timezone: "Africa/Tunis",
@@ -532,6 +534,7 @@ test("the organizer's lineup manager edits both teams, and never overwrites a ne
       headers: headers(organizer.cookie),
       body: JSON.stringify({
         type: "PLAY",
+        address: "1 Test Street, Tunis",
         title: "Managed Five",
         startsAt: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
         timezone: "Africa/Tunis",

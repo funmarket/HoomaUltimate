@@ -1,3 +1,4 @@
+import type { MatchLocation, MatchLocator } from "./match-location.js";
 import type {
   EventCreateInput,
   EventFormationInput,
@@ -7,6 +8,7 @@ import type {
 import type {
   GroupPlayBoardMatch,
   GroupPlayMatch,
+  OpenPlayCalendar,
   PlayShareGroup,
   PlayShareTarget,
   PublicEvent,
@@ -28,6 +30,13 @@ export interface EventOpenPlayListInput {
   readonly from: Date;
   readonly limit: number;
   readonly cursor?: string;
+  readonly format?: FootballFormatInput;
+  readonly communityId?: string;
+  /** Only games starting before this instant. */
+  readonly before?: Date;
+  readonly organiser?: boolean;
+  /** Adds each game's map point. */
+  readonly located?: boolean;
 }
 
 export interface EventAccessRecord {
@@ -134,6 +143,7 @@ export interface EventRepository {
   ): Promise<SharedPlayBoardRead[]>;
   listPublic(input: EventPublicListInput): Promise<PublicEventPage>;
   listOpenPlay(input: EventOpenPlayListInput): Promise<PublicEventPage>;
+  openPlayCalendar(availableOnly: boolean): Promise<OpenPlayCalendar>;
   getPublic(
     eventId: string,
     includeCancelled?: boolean,
@@ -141,6 +151,9 @@ export interface EventRepository {
   ): Promise<PublicEvent | null>;
   getPlayOfficialResult?(eventId: string): Promise<{ homeScore: number; awayScore: number } | null>;
   access(eventId: string): Promise<EventAccessRecord | null>;
+  /** What to look up for a Play game that has no point of its own; null when it has one. */
+  unpinnedMatch(eventId: string): Promise<Parameters<MatchLocator>[0] | null>;
+  setMatchLocation(eventId: string, location: MatchLocation): Promise<void>;
   /** The exact map pin of an Other location game; null when none is stored. */
   manualVenuePin(eventId: string): Promise<{ latitude: number; longitude: number } | null>;
   /** `null` is a signed-out visitor: only an `OPEN` game is accessible. */
@@ -174,12 +187,17 @@ export interface EventRepository {
     organizerId: string,
     window: { from: Date; to: Date },
   ): Promise<PlayParticipantPerson[]>;
-  create(userId: string, input: EventCreateInput): Promise<PublicEvent>;
+  create(
+    userId: string,
+    input: EventCreateInput,
+    location?: MatchLocation | null,
+  ): Promise<PublicEvent>;
   /** Creates the game and its later weekly copies atomically; returns the first game. */
   createWeekly(
     userId: string,
     input: EventCreateInput,
     later: ReadonlyArray<{ startsAt: Date; endsAt: Date | null }>,
+    location?: MatchLocation | null,
   ): Promise<PublicEvent>;
   update(eventId: string, input: EventUpdateInput): Promise<PublicEvent>;
   cancel(eventId: string): Promise<unknown>;

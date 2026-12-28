@@ -69,6 +69,7 @@ async function createPlayEvent(base: string, cookie: string, communityId: string
     body: JSON.stringify({
       communityId,
       type: "PLAY",
+      address: "1 Test Street, Tunis",
       title: `Private Match ${suffix}`,
       startsAt: startsAt.toISOString(),
       endsAt: new Date(startsAt.getTime() + 90 * 60_000).toISOString(),

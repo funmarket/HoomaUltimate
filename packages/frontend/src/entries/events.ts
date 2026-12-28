@@ -1,5 +1,6 @@
 import "../events/play.css";
 import "../events/play-player-listing.css";
+import "../events/play-finder.css";
 import "../watch/watch.css";
 import "../forms/hooma-form.css";
 import "../requests/requests.css";
