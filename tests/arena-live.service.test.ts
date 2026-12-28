@@ -19,14 +19,14 @@ function setup(
     id: "c1",
     ruleSet: "PUSH_UPS_60_SECONDS_V1",
     amount: null,
+    title: null,
+    hiddenAt: null,
     status: "ACCEPTED",
     visibility: "PUBLIC",
     decidedBy: "CROWD",
     startsAt: NOW,
     challengerUserId: "a",
     challengedUserId: "b",
-    challengerNickname: null,
-    challengedNickname: "Fast",
     streams: [],
     hiddenUserIds: [],
     voteClosesAt: null,
@@ -51,18 +51,25 @@ function setup(
     },
     reportStream: async () => undefined,
   };
-  const identity = {
-    findUserIdByUsername: async () => null,
-    readAuthorizedParticipants: async () => [],
-    readPublicAthletesByUsername: async () => [],
-    findUserIdsByName: async () => [],
-    readPublicAthletes: async (ids: readonly string[]) =>
-      ids
-        .filter((id) => !unlisted.includes(id))
-        .map((id) => ({ userId: id, username: `u_${id}`, displayName: id, photoUrl: null })),
+  const people = {
+    read: async (ids: readonly string[]) =>
+      new Map(
+        ids
+          .filter((id) => !unlisted.includes(id))
+          .map((id) => [
+            id,
+            {
+              username: `u_${id}`,
+              displayName: id,
+              photoUrl: null,
+              nickname: null,
+              cardOpen: true,
+            },
+          ]),
+      ),
   };
   const ages = { someoneIsUnder18: async () => young };
-  return { record, service: new ArenaLiveService(repository, identity, ages, () => NOW) };
+  return { record, service: new ArenaLiveService(repository, people, ages, () => NOW) };
 }
 
 const refused = (status: number, code: string) => (error: unknown) => {

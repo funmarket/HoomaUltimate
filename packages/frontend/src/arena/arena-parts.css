@@ -195,3 +195,32 @@
     font-size: 15px;
   }
 }
+
+/* A face or name that opens the person's card looks exactly like one that does not. */
+.person {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+button.person {
+  cursor: pointer;
+}
+
+button.person:focus-visible {
+  outline: 3px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+.arena-rows__person {
+  flex: 1;
+  gap: 10px;
+}

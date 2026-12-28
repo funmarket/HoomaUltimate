@@ -46,6 +46,12 @@ export function createArenaPublicRouter(
     }),
   );
   router.get(
+    "/gladiators/:username",
+    asyncHandler(async (request, response) => {
+      response.json(await service.gladiator(String(request.params.username)));
+    }),
+  );
+  router.get(
     "/ranks",
     asyncHandler(async (request, response) => {
       response.json(await service.ranks(arenaRankQuerySchema.parse(request.query).list));

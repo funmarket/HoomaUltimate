@@ -10,6 +10,7 @@ import { decodeCursor, encodeCursor } from "./arena-cursor.js";
 const CARD = {
   userId: true,
   nickname: true,
+  shownAt: true,
   sports: { select: { sport: true }, orderBy: { sport: "asc" } },
   user: {
     select: {
@@ -25,6 +26,7 @@ const cardOf = (row: Prisma.ArenaEnrollmentGetPayload<{ select: typeof CARD }>) 
   nickname: row.nickname,
   sports: row.sports.map((one) => one.sport as AthletesSport),
   photoMediaId: row.user.arenaAthletePassport?.photoMediaId ?? null,
+  cardOpen: row.shownAt !== null,
   passportOpen: Boolean(
     row.user.arenaAthletePassport?.publishedAt && row.user.arenaAthletePassport.cardLinked,
   ),
@@ -39,10 +41,7 @@ const PUBLIC_RESULT = {
   resolvedAt: { not: null },
 } satisfies Prisma.ArenaChallengeWhereInput;
 
-const withNames = { select: { arenaEnrollment: { select: { nickname: true } } } } as const;
 const PUBLIC_CHALLENGE = {
-  challenger: withNames,
-  challenged: withNames,
   resultProposals: {
     where: { status: "CONFIRMED" },
     select: { challengerScore: true, challengedScore: true },
@@ -63,14 +62,9 @@ function publicChallenge(
     decidedBy: row.decidedBy,
     state: over ? "COMPLETED" : "ACCEPTED",
     startsAt: row.decidedBy === "CROWD" ? row.startsAt : null,
-    challenger: {
-      userId: row.challengerUserId,
-      nickname: row.challenger.arenaEnrollment?.nickname ?? null,
-    },
-    challenged: {
-      userId: row.challengedUserId,
-      nickname: row.challenged.arenaEnrollment?.nickname ?? null,
-    },
+    title: row.title,
+    challengerUserId: row.challengerUserId,
+    challengedUserId: row.challengedUserId,
     resolution: row.resolution,
     winner: !row.winnerUserId
       ? null
@@ -84,6 +78,27 @@ function publicChallenge(
         : null,
   };
 }
+
+type PublicTotals = { userId: string; wins: number; losses: number; played: number };
+
+/** Wins, losses and all public results by athlete; the caller narrows and groups them. */
+const publicTotals = (since: Date | null) => Prisma.sql`
+  WITH result AS (
+    SELECT "challengerUserId", "challengedUserId", "crowdWinnerUserId" AS "winner"
+    FROM "ArenaChallenge"
+    WHERE "visibility" = 'PUBLIC' AND "status" = 'COMPLETED' AND "resolution" <> 'NO_RESULT'
+      ${since ? Prisma.sql`AND "resolvedAt" >= ${since}` : Prisma.empty}
+  ), side AS (
+    SELECT "challengerUserId" AS "userId", "winner" FROM result
+    UNION ALL
+    SELECT "challengedUserId", "winner" FROM result
+  )
+  SELECT s."userId",
+    COUNT(*) FILTER (WHERE s."winner" = s."userId")::int AS "wins",
+    COUNT(*) FILTER (WHERE s."winner" <> s."userId")::int AS "losses",
+    COUNT(*)::int AS "played"
+  FROM side s
+`;
 
 export class PrismaArenaPublicReader implements ArenaPublicReader {
   constructor(private readonly database: PrismaClient) {}
@@ -116,7 +131,7 @@ export class PrismaArenaPublicReader implements ArenaPublicReader {
       },
       orderBy: [{ shownAt: "desc" }, { id: "desc" }],
       take: limit + 1,
-      select: { ...CARD, id: true, shownAt: true },
+      select: { ...CARD, id: true },
     });
     const page = found.slice(0, limit);
     const last = page.at(-1);
@@ -127,25 +142,37 @@ export class PrismaArenaPublicReader implements ArenaPublicReader {
     };
   }
 
+  async findAthlete(userId: string) {
+    const row = await this.database.arenaEnrollment.findFirst({
+      where: { ...SHOWN, userId },
+      select: CARD,
+    });
+    return row && cardOf(row);
+  }
+
+  async readRecords(userIds: readonly string[]) {
+    if (!userIds.length) return [];
+    const [found, totals] = await Promise.all([
+      this.database.arenaEnrollment.findMany({
+        where: { withdrawnAt: null, userId: { in: [...userIds] } },
+        select: CARD,
+      }),
+      this.database.$queryRaw<PublicTotals[]>(Prisma.sql`
+        ${publicTotals(null)}
+        WHERE s."userId" IN (${Prisma.join([...userIds])})
+        GROUP BY s."userId"
+      `),
+    ]);
+    const none = { wins: 0, losses: 0, played: 0 };
+    return found.map((row) => ({
+      ...cardOf(row),
+      ...(totals.find(({ userId }) => userId === row.userId) ?? none),
+    }));
+  }
+
   async listWinners({ since, limit }: Parameters<ArenaPublicReader["listWinners"]>[0]) {
-    const totals = await this.database.$queryRaw<
-      { userId: string; wins: number; losses: number; played: number }[]
-    >(Prisma.sql`
-      WITH result AS (
-        SELECT "challengerUserId", "challengedUserId", "crowdWinnerUserId" AS "winner"
-        FROM "ArenaChallenge"
-        WHERE "visibility" = 'PUBLIC' AND "status" = 'COMPLETED' AND "resolution" <> 'NO_RESULT'
-          ${since ? Prisma.sql`AND "resolvedAt" >= ${since}` : Prisma.empty}
-      ), side AS (
-        SELECT "challengerUserId" AS "userId", "winner" FROM result
-        UNION ALL
-        SELECT "challengedUserId", "winner" FROM result
-      )
-      SELECT s."userId",
-        COUNT(*) FILTER (WHERE s."winner" = s."userId")::int AS "wins",
-        COUNT(*) FILTER (WHERE s."winner" <> s."userId")::int AS "losses",
-        COUNT(*)::int AS "played"
-      FROM side s
+    const totals = await this.database.$queryRaw<PublicTotals[]>(Prisma.sql`
+      ${publicTotals(since)}
       JOIN "ArenaEnrollment" e
         ON e."userId" = s."userId" AND e."withdrawnAt" IS NULL AND e."shownAt" IS NOT NULL
       GROUP BY s."userId"
@@ -263,6 +290,7 @@ export class PrismaArenaPublicReader implements ArenaPublicReader {
     const at = state === "COMPLETED" ? "resolvedAt" : "respondedAt";
     const found = await this.database.arenaChallenge.findMany({
       where: {
+        hiddenAt: null,
         ...(ruleSet && { ruleSet }),
         AND: [
           state === "COMPLETED"

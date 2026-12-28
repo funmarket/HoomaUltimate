@@ -46,6 +46,8 @@ import { createRefereeCenterRouter } from "../../modules/officiating/http/refere
 import { createPrivateRefereeFixtureRouter } from "../../modules/officiating/http/private-referee-fixture.routes.js";
 import { createTrainingRouter } from "../../modules/training/http/training.routes.js";
 import { createArenaLiveRouter } from "../../modules/arena/http/arena-live.routes.js";
+import { createArenaOpenRouter } from "../../modules/arena/http/arena-open.routes.js";
+import { createArenaSoloRouter } from "../../modules/arena/http/arena-solo.routes.js";
 import { createArenaPassportRouter } from "../../modules/arena/http/arena-passport.routes.js";
 import { createArenaResultRouter } from "../../modules/arena/http/arena-result.routes.js";
 import { createArenaEnrollmentRouter } from "../../modules/arena/http/arena-enrollment.routes.js";
@@ -275,6 +277,8 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     "/arena",
     createArenaLiveRouter(container.arenaLiveService, container.arenaVoteService),
   );
+  router.use("/arena/open", createArenaOpenRouter(container.arenaOpenService));
+  router.use("/arena/solo", createArenaSoloRouter(container.arenaSoloService));
   router.use("/arena/passport", createArenaPassportRouter(container.arenaPassportService));
   router.use(
     "/arena",

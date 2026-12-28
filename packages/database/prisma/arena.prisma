@@ -9,6 +9,16 @@ enum ArenaChallengeRuleSet {
   BOXING_MATCH_V1
   MMA_MATCH_V1
   DANCE_BATTLE_V1
+  TENNIS_MATCH_V2
+  FOOTBALL_MATCH_V1
+  BASKETBALL_MATCH_V1
+  HANDBALL_MATCH_V1
+  PADEL_MATCH_V1
+  BADMINTON_MATCH_V1
+  OWN_HIGHEST_V1
+  OWN_FASTEST_V1
+  OWN_LONGEST_V1
+  OWN_BEST_V1
 }
 
 enum ArenaChallengeStatus {
@@ -36,6 +46,20 @@ enum ArenaStreamProvider {
 enum ArenaChallengeVisibility {
   PRIVATE
   PUBLIC
+}
+
+/// Who may take a challenge that has no opponent yet.
+enum ArenaOpenAudience {
+  EVERYONE
+  LINK
+}
+
+enum ArenaSoloKind {
+  TRAINING
+  LESSON
+  ADVICE
+  JAM_CYPHER
+  OTHER
 }
 
 enum ArenaResultProposalStatus {
@@ -152,6 +176,10 @@ model ArenaChallenge {
   ruleSet            ArenaChallengeRuleSet
   /// Metres for a race, rounds for a fight, empty when the rule set has no choice.
   amount             Int?
+  /// What the athletes call their own challenge. Empty for every other rule set.
+  title              String?
+  /// Set when enough members reported it: gone from public pages, its result untouched.
+  hiddenAt           DateTime?
   /// The agreed time and place, when they were chosen. Only the two participants read them.
   startsAt           DateTime?
   place              String?
@@ -190,6 +218,8 @@ model ArenaChallenge {
   streams            ArenaChallengeStream[]
   votes              ArenaChallengeVote[]
   streamReports      ArenaStreamReport[]
+  reports            ArenaChallengeReport[]
+  openedBy           ArenaOpenChallenge?
 
   @@index([challengerUserId, status, createdAt])
   @@index([challengedUserId, status, createdAt])
@@ -269,5 +299,114 @@ model ArenaStreamReport {
   reporter       User           @relation(fields: [reporterUserId], references: [id], onDelete: Cascade)
 
   @@id([challengeId, streamUserId, reporterUserId])
+  @@index([reporterUserId])
+}
+
+/// A member's report of a public challenge's own name.
+model ArenaChallengeReport {
+  challengeId    String
+  reporterUserId String
+  createdAt      DateTime       @default(now())
+  challenge      ArenaChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  reporter       User           @relation(fields: [reporterUserId], references: [id], onDelete: Cascade)
+
+  @@id([challengeId, reporterUserId])
+  @@index([reporterUserId])
+}
+
+/// A challenge still without an opponent. It becomes one ArenaChallenge, agreed from the start.
+model ArenaOpenChallenge {
+  /// Random: for a LINK it is all a friend needs to accept.
+  id          String                     @id
+  userId      String
+  audience    ArenaOpenAudience
+  sport       AthletesSport
+  ruleSet     ArenaChallengeRuleSet
+  amount      Int?
+  title       String?
+  startsAt    DateTime?
+  /// Read by its owner, then by the opponent once there is one.
+  place       String?
+  decidedBy   ArenaChallengeDecider
+  visibility  ArenaChallengeVisibility
+  expiresAt   DateTime
+  /// It has its opponent, or was taken down.
+  closedAt    DateTime?
+  hiddenAt    DateTime?
+  challengeId String?                    @unique
+  createdAt   DateTime                   @default(now())
+  user        User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge   ArenaChallenge?            @relation(fields: [challengeId], references: [id], onDelete: SetNull)
+  takers      ArenaOpenChallengeTaker[]
+  reports     ArenaOpenChallengeReport[]
+
+  @@index([audience, closedAt, createdAt, id])
+  @@index([userId, closedAt, createdAt])
+}
+
+/// An athlete who wants it. Its owner chooses one.
+model ArenaOpenChallengeTaker {
+  openChallengeId String
+  userId          String
+  createdAt       DateTime           @default(now())
+  openChallenge   ArenaOpenChallenge @relation(fields: [openChallengeId], references: [id], onDelete: Cascade)
+  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([openChallengeId, userId])
+  @@index([userId])
+}
+
+model ArenaOpenChallengeReport {
+  openChallengeId String
+  reporterUserId  String
+  createdAt       DateTime           @default(now())
+  openChallenge   ArenaOpenChallenge @relation(fields: [openChallengeId], references: [id], onDelete: Cascade)
+  reporter        User               @relation(fields: [reporterUserId], references: [id], onDelete: Cascade)
+
+  @@id([openChallengeId, reporterUserId])
+  @@index([reporterUserId])
+}
+
+/// One athlete live without an opponent. HOOMA stores the address, never the video.
+model ArenaSoloLive {
+  id         String                @id @default(cuid())
+  userId     String
+  kind       ArenaSoloKind
+  name       String
+  provider   ArenaStreamProvider
+  /// A YouTube video id or a Twitch channel name.
+  ref        String
+  startedAt  DateTime
+  finishedAt DateTime?
+  hiddenAt   DateTime?
+  createdAt  DateTime              @default(now())
+  user       User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  circle     ArenaSoloLiveCircle[]
+  reports    ArenaSoloLiveReport[]
+
+  @@index([finishedAt, startedAt])
+  @@index([userId, startedAt])
+}
+
+/// Who stepped into a Jam Cypher.
+model ArenaSoloLiveCircle {
+  soloLiveId String
+  userId     String
+  createdAt  DateTime      @default(now())
+  soloLive   ArenaSoloLive @relation(fields: [soloLiveId], references: [id], onDelete: Cascade)
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([soloLiveId, userId])
+  @@index([userId])
+}
+
+model ArenaSoloLiveReport {
+  soloLiveId     String
+  reporterUserId String
+  createdAt      DateTime      @default(now())
+  soloLive       ArenaSoloLive @relation(fields: [soloLiveId], references: [id], onDelete: Cascade)
+  reporter       User          @relation(fields: [reporterUserId], references: [id], onDelete: Cascade)
+
+  @@id([soloLiveId, reporterUserId])
   @@index([reporterUserId])
 }

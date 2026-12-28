@@ -109,6 +109,7 @@ test("an athlete is shown only after choosing it, and leaving Arena hides them",
       nickname: "Lion",
       sports: ["RUNNING"],
       passportOpen: false,
+      cardOpen: true,
     },
   ]);
 
@@ -247,6 +248,8 @@ test("everyone sees a public challenge and its confirmed result, and nothing els
     displayName: `Athlete ${name}`,
     photoUrl: null,
     nickname: "Lion",
+    // Neither of the two shows a card.
+    cardOpen: false,
   });
 
   const { id } = await post(fay.cookie, "", {
@@ -272,6 +275,7 @@ test("everyone sees a public challenge and its confirmed result, and nothing els
     winner: null,
     result: null,
     tally: null,
+    title: null,
   };
   assert.deepEqual(await cards(), [agreed], "no place or member id");
 

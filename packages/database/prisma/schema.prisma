@@ -87,6 +87,7 @@ enum AthletesSport {
   TENNIS
   PADEL
   BADMINTON
+  HANDBALL
   GYM_FITNESS
   BOXING
   MMA
@@ -425,6 +426,8 @@ enum UserNotificationType {
   ARENA_CHALLENGE_LIVE
   ARENA_SETTLE_PROPOSED
   ARENA_NO_RESULT
+  ARENA_OPEN_TAKEN
+  ARENA_OPEN_CHOSEN
   TOURNAMENT_TEAM_INVITED
   TOURNAMENT_TEAM_INVITE_ACCEPTED
   TOURNAMENT_TEAM_INVITE_DECLINED
@@ -575,6 +578,13 @@ model User {
   arenaStreams                  ArenaChallengeStream[]
   arenaVotes                    ArenaChallengeVote[]
   arenaStreamReports            ArenaStreamReport[]
+  arenaChallengeReports         ArenaChallengeReport[]
+  arenaOpenChallenges           ArenaOpenChallenge[]
+  arenaOpenChallengeTakes       ArenaOpenChallengeTaker[]
+  arenaOpenChallengeReports     ArenaOpenChallengeReport[]
+  arenaSoloLives                ArenaSoloLive[]
+  arenaSoloLiveCircles          ArenaSoloLiveCircle[]
+  arenaSoloLiveReports          ArenaSoloLiveReport[]
   trainingSets                  TrainingSet[]
   trainingSessions              TrainingSession[]
   playPlayerListings            PlayPlayerListing[]

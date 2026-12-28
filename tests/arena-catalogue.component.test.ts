@@ -102,7 +102,7 @@ test("Results name the winner and how it was decided, with a duel against them",
   await view.findByRole("img", { name: "CY against DEE, CY won · Run" });
   view.getByText("Both confirmed the score · 20:00 to 21:40");
   rtl.fireEvent.click(view.getByRole("button", { name: "DUEL CY" }));
-  await view.findByRole("dialog", { name: "New challenge" });
+  await view.findByRole("heading", { name: "Challenge CY" });
   assert.equal(asked.filter((url) => url.endsWith("/api/v1/arena/challenges")).length, 1);
   rtl.cleanup();
 });
@@ -126,8 +126,8 @@ test("Mine counts what waits for you, and a failed public list leaves it working
 
 test("a challenge has its own page, and Back returns to the catalogue", async () => {
   const { view, rtl, asked, path, back } = await open(me, "/arena/catalogue");
-  const list = await view.findByRole("region", { name: "9 types" });
-  assert.equal(rtl.within(list).getAllByRole("link").length, 9);
+  const list = await view.findByRole("region", { name: "15 types" });
+  assert.equal(rtl.within(list).getAllByRole("link").length, 15);
   rtl.fireEvent.click(rtl.within(list).getByRole("link", { name: /Run 1, 3, 5/ }));
   assert.equal(path(), "/arena/catalogue/run");
   await view.findByRole("heading", { name: "Run" });
@@ -139,18 +139,18 @@ test("a challenge has its own page, and Back returns to the catalogue", async ()
 
   rtl.fireEvent.click(await view.findByRole("button", { name: "Duel BO" }));
   assert.equal(
-    ((await view.findByRole("radio", { name: "Run" })) as HTMLInputElement).checked,
-    true,
+    (await view.findByLabelText<HTMLSelectElement>("What's the challenge?")).value,
+    "RUN_V1",
     "the challenge of this page is chosen already",
   );
   rtl.fireEvent.click(view.getByRole("button", { name: "Back" }));
 
   rtl.fireEvent.click(view.getByRole("button", { name: "CHALLENGE SOMEONE" }));
-  await view.findByLabelText("Their HOOMA username");
-  rtl.fireEvent.click(view.getByRole("button", { name: "Back" }));
+  const sheet = await view.findByRole("dialog", { name: "New challenge" });
+  rtl.fireEvent.click(rtl.within(sheet).getByRole("button", { name: "Close" }));
 
   back();
-  await view.findByRole("region", { name: "9 types" });
+  await view.findByRole("region", { name: "15 types" });
   assert.equal(path(), "/arena/catalogue");
   rtl.cleanup();
 });
@@ -160,7 +160,7 @@ test("a guest's challenge from the catalogue comes back to that challenge", asyn
   const link = await view.findByRole("link", { name: "Duel BO" });
   assert.equal(
     decodeURIComponent(link.getAttribute("href") ?? ""),
-    "/signin?returnTo=/arena/catalogue/run?challenge=bo",
+    "/signin?returnTo=/arena/catalogue/run?challenge=bo&type=run",
   );
   rtl.cleanup();
   const odd = await open(me, "/arena/catalogue/chess");

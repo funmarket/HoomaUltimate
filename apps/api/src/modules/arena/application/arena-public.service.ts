@@ -1,10 +1,13 @@
 import {
   arenaAthletePageSchema,
+  arenaAthleteSchema,
   arenaPublicChallengePageSchema,
   arenaRanksSchema,
+  type ArenaAthlete,
   type ArenaAthletePage,
   type ArenaAthleteQuery,
   type ArenaPublicChallengePage,
+  type ArenaRank,
   type ArenaRankList,
   type ArenaRanks,
   type ArenaRuleSet,
@@ -15,8 +18,14 @@ import {
   type ArenaPassportListQuery,
 } from "@hooma/contracts/arena-passport";
 import type { ArenaChallengeIdentityReader } from "../../identity/application/arena-challenge-identity.reader.js";
+import { ArenaChallengeError } from "../domain/arena-challenge-error.js";
 import { publicPicturesPath } from "./arena-passport-pictures.js";
-import type { ArenaPublicAthleteRecord, ArenaPublicReader } from "./arena-public.reader.js";
+import type { ArenaPeople } from "./arena-people.js";
+import type {
+  ArenaPublicAthleteRecord,
+  ArenaPublicReader,
+  ArenaRankRecord,
+} from "./arena-public.reader.js";
 
 const ATHLETES_PER_PAGE = 24;
 const CHALLENGES_PER_PAGE = 12;
@@ -29,6 +38,7 @@ export class ArenaPublicService {
   constructor(
     private readonly reader: ArenaPublicReader,
     private readonly identity: ArenaChallengeIdentityReader,
+    private readonly people: Pick<ArenaPeople, "read">,
   ) {}
 
   async listAthletes({ q, ...filters }: ArenaAthleteQuery): Promise<ArenaAthletePage> {
@@ -50,15 +60,41 @@ export class ArenaPublicService {
       });
     }
     const since = list === "rising" ? new Date(Date.now() - RISING_MS) : null;
-    const cards = await this.cards(await this.reader.listWinners({ since, limit: RANKED }));
-    return arenaRanksSchema.parse({
-      items: cards.map(({ card, row: { wins, losses, played } }) => ({
+    const winners = await this.reader.listWinners({ since, limit: RANKED });
+    return arenaRanksSchema.parse({ items: (await this.ranked(winners)).map(({ rank }) => rank) });
+  }
+
+  /** The Gladiator card behind a photo or a name; hidden ones have none. */
+  async gladiator(username: string): Promise<ArenaAthlete> {
+    const [person] = await this.identity.readPublicAthletesByUsername([username]);
+    const row = person && (await this.reader.findAthlete(person.userId));
+    const [card] = row ? await this.cards([row]) : [];
+    if (!card) {
+      throw new ArenaChallengeError(404, "ARENA_ATHLETE_NOT_FOUND", "Gladiator not found");
+    }
+    return arenaAthleteSchema.parse(card.card);
+  }
+
+  /** The athletes who want a challenge, for the one who chooses among them. */
+  async records(userIds: readonly string[]): Promise<ArenaRank[]> {
+    const ranked = await this.ranked(await this.reader.readRecords(userIds));
+    // In the order they were asked for.
+    const items = userIds.flatMap(
+      (userId) => ranked.find(({ row }) => row.userId === userId)?.rank ?? [],
+    );
+    return arenaRanksSchema.parse({ items }).items;
+  }
+
+  private async ranked(rows: readonly ArenaRankRecord[]) {
+    return (await this.cards(rows)).map(({ card, row }) => ({
+      row,
+      rank: {
         ...card,
-        wins,
-        losses,
-        winPercent: Math.round((wins / played) * 100),
-      })),
-    });
+        wins: row.wins,
+        losses: row.losses,
+        winPercent: row.played ? Math.round((row.wins / row.played) * 100) : null,
+      },
+    }));
   }
 
   /** The Athletes directory: published Passports only. */
@@ -69,7 +105,7 @@ export class ArenaPublicService {
       search: await this.search(q),
       limit: PASSPORTS_PER_PAGE,
     });
-    const people = await this.people(rows.map((row) => row.userId));
+    const people = await this.identities(rows.map((row) => row.userId));
     return arenaPassportListSchema.parse({
       items: rows.flatMap(({ userId, photoMediaId, ...row }) => {
         const person = people.get(userId);
@@ -101,23 +137,16 @@ export class ArenaPublicService {
       ...input,
       limit: CHALLENGES_PER_PAGE,
     });
-    const people = await this.people(
-      rows.flatMap((row) => [row.challenger.userId, row.challenged.userId]),
+    const people = await this.people.read(
+      rows.flatMap((row) => [row.challengerUserId, row.challengedUserId]),
     );
     return arenaPublicChallengePageSchema.parse({
-      items: rows.flatMap((row) => {
-        const challenger = people.get(row.challenger.userId);
-        const challenged = people.get(row.challenged.userId);
+      items: rows.flatMap(({ challengerUserId, challengedUserId, ...row }) => {
+        const challenger = people.get(challengerUserId);
+        const challenged = people.get(challengedUserId);
         // Both or nothing: a card never stands with one of its athletes missing.
         if (!challenger || !challenged) return [];
-        return [
-          {
-            ...row,
-            startsAt: row.startsAt?.toISOString() ?? null,
-            challenger: { ...challenger, nickname: row.challenger.nickname },
-            challenged: { ...challenged, nickname: row.challenged.nickname },
-          },
-        ];
+        return [{ ...row, startsAt: row.startsAt?.toISOString() ?? null, challenger, challenged }];
       }),
       nextCursor,
     });
@@ -129,20 +158,20 @@ export class ArenaPublicService {
 
   /** What a Gladiator card shows, without those Identity does not let everyone see. */
   private async cards<T extends ArenaPublicAthleteRecord>(rows: readonly T[]) {
-    const people = await this.people(rows.map((row) => row.userId));
+    const people = await this.identities(rows.map((row) => row.userId));
     return rows.flatMap((row) => {
       const person = people.get(row.userId);
       if (!person) return [];
       const photoUrl = row.photoMediaId
         ? `${publicPicturesPath(person.username)}/${row.photoMediaId}`
         : person.photoUrl;
-      const { nickname, sports, passportOpen } = row;
-      return [{ row, card: { ...person, photoUrl, nickname, sports, passportOpen } }];
+      const { nickname, sports, passportOpen, cardOpen } = row;
+      return [{ row, card: { ...person, photoUrl, nickname, sports, passportOpen, cardOpen } }];
     });
   }
 
   /** Name and photo by member, without the member id, for those Identity lets everyone see. */
-  private async people(userIds: readonly string[]) {
+  private async identities(userIds: readonly string[]) {
     const found = await this.identity.readPublicAthletes(userIds);
     return new Map(
       found.map(({ userId, username, displayName, photoUrl }) => [

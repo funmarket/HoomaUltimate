@@ -1,0 +1,231 @@
+/* The whole card: dark with gold, or cream with navy. Every size follows its own width. */
+.gcard {
+  --card-bg: #15141a;
+  --card-ink: #fbf1dc;
+  --card-soft: #d9cbb0;
+  --card-gold: #e8b76a;
+  --card-line: #b4813f;
+  --card-box: #1f1d24;
+  --card-edge: #4a4552;
+  --card-button: linear-gradient(180deg, #a8702f, #6b4118 45%, #4a2c10);
+  --card-header: url("/arena/gladiator-card/header-dark.webp");
+  --card-helmet: url("/arena/gladiator-card/helmet-dark.webp");
+  container-type: inline-size;
+  margin-block-start: 8px;
+  overflow: hidden;
+  border: 2px solid var(--card-line);
+  border-radius: 18px;
+  background: var(--card-bg);
+  color: var(--card-ink);
+}
+
+:root[data-theme="light"] .gcard {
+  --card-bg: #f7efe2;
+  --card-ink: #1d1a1a;
+  --card-soft: #4b4440;
+  --card-gold: #7a4310;
+  --card-line: #c99a55;
+  --card-box: #fbf6ee;
+  --card-edge: #fff;
+  --card-button: linear-gradient(180deg, #2b4679, #14264a 45%, #0c1936);
+  --card-header: url("/arena/gladiator-card/header-light.webp");
+  --card-helmet: url("/arena/gladiator-card/helmet-light.webp");
+}
+
+.gcard > header {
+  display: flex;
+  align-items: center;
+  gap: 2.5cqw;
+  padding: 3cqw 4cqw;
+  border-block-end: 2px solid var(--card-line);
+  background:
+    linear-gradient(90deg, var(--card-bg) 48%, transparent 76%),
+    var(--card-header) right center / auto 100% no-repeat,
+    var(--card-bg);
+  direction: ltr;
+}
+
+.gcard__helmet {
+  flex: none;
+  inline-size: 11cqw;
+  aspect-ratio: 4 / 5;
+  background: var(--card-helmet) center / contain no-repeat;
+}
+
+.gcard > header small {
+  display: block;
+  font-size: 3cqw;
+  font-weight: 800;
+  letter-spacing: 0.35em;
+}
+
+.gcard > header strong {
+  display: block;
+  color: var(--card-gold);
+  font-size: 9.5cqw;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.gcard__body {
+  display: grid;
+  grid-template-columns: 34% minmax(0, 1fr);
+  gap: 3.5cqw;
+  padding: 4cqw 4cqw 3cqw;
+}
+
+.gcard__left {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5cqw;
+}
+
+.gcard__left > .gladiator-card__face {
+  --tone: var(--card-line);
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 3 / 4;
+  box-sizing: border-box;
+  border: 2px solid var(--card-line);
+  border-radius: 3.5cqw;
+  font-size: 12cqw;
+}
+
+.gcard__pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4cqw;
+  min-block-size: 7.5cqw;
+  padding: 0;
+  border: 1.5px solid var(--card-line);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 2.9cqw;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+button.gcard__pill,
+a.gcard__pill {
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.gcard__pill > i {
+  inline-size: 2.4cqw;
+  block-size: 2.4cqw;
+  border-radius: 50%;
+  background: #3ecb1e;
+}
+
+.gcard__right {
+  min-inline-size: 0;
+}
+
+.gcard__sports {
+  display: flex;
+  justify-content: space-between;
+  gap: 2cqw;
+  margin: 0 0 3cqw;
+  padding-block-end: 2cqw;
+  border-block-end: 1px solid var(--card-line);
+  font-size: 3.8cqw;
+  font-weight: 800;
+}
+
+.gcard__sports > em {
+  color: var(--card-gold);
+  font-size: 3.1cqw;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.gcard__label {
+  display: block;
+  color: var(--card-gold);
+  font-size: 3cqw;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.gcard__right > h3 {
+  margin: 0 0 2.5cqw;
+  color: inherit;
+  font-size: 12.5cqw;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1.05;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.gcard__id {
+  padding: 2cqw 3cqw;
+  border: 1.5px solid var(--card-edge);
+  border-radius: 3cqw;
+  background: var(--card-box);
+  box-shadow: inset 3px 0 0 var(--card-line);
+}
+
+.gcard__id > b {
+  display: block;
+  font-size: 4.6cqw;
+  font-style: italic;
+}
+
+.gcard__id > small {
+  display: block;
+  color: var(--card-soft);
+  font-size: 3.5cqw;
+}
+
+.gcard__bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1cqw;
+  margin-block-start: 3cqw;
+}
+
+.gcard__bars > i {
+  block-size: 1.6cqw;
+  background: #8fe312;
+  transform: skewX(-30deg);
+}
+
+.gcard__bars > i:nth-child(2) {
+  background: #2fd68f;
+}
+
+.gcard__bars > i:nth-child(3) {
+  background: #19c3f0;
+}
+
+.gcard__bars > i:nth-child(4) {
+  background: #9a4cf0;
+}
+
+.gcard__main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: calc(100% - 8cqw);
+  min-block-size: 48px;
+  margin: 0 4cqw 4cqw;
+  border: 2px solid var(--card-line);
+  border-radius: 999px;
+  background: var(--card-button);
+  color: #fff;
+  font: italic 900 6cqw/1 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.gcard :is(a, button):focus-visible {
+  outline: 3px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}

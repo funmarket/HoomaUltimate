@@ -10,10 +10,6 @@ import { voteClosesAt } from "../domain/arena-vote-window.js";
 import { lockArenaChallenge } from "./arena-challenge-writes.js";
 
 const LIVE_NOW_LIMIT = 20;
-const athletes = {
-  challenger: { select: { arenaEnrollment: { select: { nickname: true } } } },
-  challenged: { select: { arenaEnrollment: { select: { nickname: true } } } },
-} as const;
 
 const streamFields = {
   streams: {
@@ -53,6 +49,8 @@ export class PrismaArenaLiveRepository implements ArenaLiveRepository {
         id: true,
         ruleSet: true,
         amount: true,
+        title: true,
+        hiddenAt: true,
         status: true,
         visibility: true,
         decidedBy: true,
@@ -65,12 +63,11 @@ export class PrismaArenaLiveRepository implements ArenaLiveRepository {
         resolution: true,
         winnerUserId: true,
         _count: { select: { votes: true } },
-        ...athletes,
         ...streamFields,
       },
     });
     if (!row) return null;
-    const { challenger, challenged, challengerVotes, challengedVotes, _count, ...fields } = row;
+    const { challengerVotes, challengedVotes, _count, ...fields } = row;
     return {
       ...fields,
       hiddenUserIds: hiddenAthletes(row),
@@ -79,8 +76,6 @@ export class PrismaArenaLiveRepository implements ArenaLiveRepository {
         challengerVotes !== null && challengedVotes !== null
           ? { challenger: challengerVotes, challenged: challengedVotes }
           : null,
-      challengerNickname: challenger.arenaEnrollment?.nickname ?? null,
-      challengedNickname: challenged.arenaEnrollment?.nickname ?? null,
     };
   }
 
@@ -90,6 +85,7 @@ export class PrismaArenaLiveRepository implements ArenaLiveRepository {
         visibility: "PUBLIC",
         status: "ACCEPTED",
         decidedBy: "CROWD",
+        hiddenAt: null,
         streams: { some: { liveAt: { gte: since }, finishedAt: null } },
       },
       orderBy: [{ respondedAt: "desc" }, { id: "desc" }],
@@ -98,10 +94,10 @@ export class PrismaArenaLiveRepository implements ArenaLiveRepository {
         id: true,
         ruleSet: true,
         amount: true,
+        title: true,
         challengerUserId: true,
         challengedUserId: true,
         voteClosesAt: true,
-        ...athletes,
         ...streamFields,
       },
     });
@@ -117,11 +113,10 @@ export class PrismaArenaLiveRepository implements ArenaLiveRepository {
         id: row.id,
         ruleSet: row.ruleSet,
         amount: row.amount,
+        title: row.title,
         challengerUserId: row.challengerUserId,
         challengedUserId: row.challengedUserId,
         voting: row.voteClosesAt !== null,
-        challengerNickname: row.challenger.arenaEnrollment?.nickname ?? null,
-        challengedNickname: row.challenged.arenaEnrollment?.nickname ?? null,
       }));
   }
 

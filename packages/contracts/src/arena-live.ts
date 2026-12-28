@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { arenaAthleteSchema, arenaChallengeRuleSetSchema } from "./arena.js";
+import { arenaAthleteSchema, arenaChallengeRuleSetSchema, arenaTitleSchema } from "./arena.js";
 import { arenaResultResolutionSchema } from "./arena-result.js";
 import { arenaSideSchema, arenaTallySchema } from "./arena-vote.js";
 
@@ -8,7 +8,7 @@ const MINUTE = 60_000;
 export const ARENA_LIVE_EARLY_MS = 30 * MINUTE;
 /** How long after it they can still come; after that they lose. */
 export const ARENA_NO_SHOW_MS = 30 * MINUTE;
-/** This many members reporting one video hide it. */
+/** This many members reporting one video, name or post hide it. */
 export const ARENA_REPORTS_TO_HIDE = 3;
 
 export const arenaStreamProviderSchema = z.enum(["YOUTUBE", "TWITCH"]);
@@ -79,6 +79,7 @@ export const arenaLiveChallengeSchema = z
     id: z.string().min(1),
     ruleSet: arenaChallengeRuleSetSchema,
     amount: z.number().int().positive().nullable(),
+    title: arenaTitleSchema,
     challenger: arenaAthleteSchema.omit({ sports: true }),
     challenged: arenaAthleteSchema.omit({ sports: true }),
     startsAt: z.string().datetime().nullable(),
@@ -112,6 +113,7 @@ export const arenaLiveListSchema = z
           id: z.string().min(1),
           ruleSet: arenaChallengeRuleSetSchema,
           amount: z.number().int().positive().nullable(),
+          title: arenaTitleSchema,
           challenger: athlete,
           challenged: athlete,
           voting: z.boolean(),

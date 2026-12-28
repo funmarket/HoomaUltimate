@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ARENA_RULE_SET_IDS } from "@hooma/contracts/arena";
 import { arenaPath } from "../packages/frontend/src/arena/arena-path";
+import { CHALLENGE_TYPES } from "../packages/frontend/src/arena/challenges/arena-challenge-text";
 import { openArena } from "./helpers/arena-page";
 
 const me = {
@@ -52,8 +52,8 @@ const respond = (url: string) => {
 };
 
 test("each challenge has its own address, and no two share one", () => {
-  const addresses = ARENA_RULE_SET_IDS.map((ruleSet) => arenaPath.catalogue(ruleSet));
-  assert.equal(new Set(addresses).size, ARENA_RULE_SET_IDS.length);
+  const addresses = CHALLENGE_TYPES.map((type) => arenaPath.catalogue(type));
+  assert.equal(new Set(addresses).size, CHALLENGE_TYPES.length);
   for (const address of addresses) assert.match(address, /^\/arena\/catalogue\/[a-z0-9-]+$/);
 });
 
@@ -65,7 +65,7 @@ test("the four tabs and the parts of Battles are pages of their own, and Back go
   assert.equal(view.queryByRole("link", { name: "Athletes" }), null, "Arena is a primary page");
   for (const [name, address, tab] of [
     ["Battles", "/arena/challenges", "Battles"],
-    ["9 types", "/arena/catalogue", "Battles"],
+    ["15 types", "/arena/catalogue", "Battles"],
     ["Mine", "/arena/challenges/mine", "Battles"],
     ["Results", "/arena/challenges/results", "Battles"],
     ["Live", "/arena/live", "Battles"],

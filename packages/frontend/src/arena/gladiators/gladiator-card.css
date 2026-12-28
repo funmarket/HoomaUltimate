@@ -48,10 +48,11 @@
   border: 0;
   border-radius: 50%;
   background: var(--tone);
+  cursor: pointer;
 }
 
-button.gladiator-card__photo {
-  cursor: pointer;
+div.gladiator-card__photo {
+  cursor: auto;
 }
 
 .gladiator-card__face {
@@ -167,23 +168,6 @@ button.gladiator-card__photo {
 .gladiator-card :focus-visible {
   outline: 3px solid var(--hooma-palette-focus);
   outline-offset: 2px;
-}
-
-.gladiator-sheet {
-  display: grid;
-  gap: 12px;
-  padding-block-start: 41px;
-  text-align: center;
-}
-
-.gladiator-sheet > p {
-  margin: 0;
-  color: var(--hooma-palette-muted);
-  font-size: 14px;
-}
-
-.gladiator-sheet > .gladiator-card > :is(h3, p) {
-  white-space: normal;
 }
 
 @media (max-width: 350px) {

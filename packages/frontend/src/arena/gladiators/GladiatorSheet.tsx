@@ -1,23 +1,25 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import type { ArenaAthlete } from "@hooma/contracts/arena";
+import type { AthleteAction, AthleteActions } from "../arena-actions";
+import { arenaPath } from "../arena-path";
 import { ArenaSheet } from "../ArenaSheet";
 import { athleteName } from "../athlete-name";
-import type { AthleteAction, AthleteActions } from "../use-athlete-actions";
-import { GladiatorCard } from "./GladiatorCard";
+import { GladiatorFullCard } from "./GladiatorFullCard";
 
-/** An athlete's Gladiator card, opened from the wall or from their Passport. */
+/** An athlete's Gladiator card, opened from wherever they are seen. */
 export function GladiatorSheet({
   athlete,
+  own,
   actions,
-  passportHref,
   onClose,
 }: {
   readonly athlete: ArenaAthlete;
+  readonly own: boolean;
   readonly actions: AthleteActions;
-  /** Null on their Passport itself, and when they did not link the two. */
-  readonly passportHref: string | null;
   readonly onClose: () => void;
 }) {
+  const { pathname } = useLocation();
+  const passport = arenaPath.athlete(athlete.username);
   // The card closes first, so what a button opens is not left behind it.
   const after = (action: AthleteAction): AthleteAction => ({
     ...action,
@@ -28,21 +30,19 @@ export function GladiatorSheet({
   });
   return (
     <ArenaSheet title={athleteName(athlete)} onClose={onClose}>
-      <div className="gladiator-sheet">
-        <GladiatorCard
-          athlete={athlete}
-          actions={{
-            challenge: after(actions.challenge),
-            whistle: actions.whistle && after(actions.whistle),
-          }}
-        />
-        <p>@{athlete.username}</p>
-        {passportHref ? (
-          <Link className="arena-quiet" to={passportHref}>
-            Athlete Passport
-          </Link>
-        ) : null}
-      </div>
+      <GladiatorFullCard
+        athlete={athlete}
+        own={own}
+        challenge={after(actions.challenge)}
+        whistle={actions.whistle && after(actions.whistle)}
+        passportHref={passport}
+        onLeave={onClose}
+      />
+      {!own && athlete.passportOpen && pathname !== passport ? (
+        <Link className="arena-link" to={passport} onClick={onClose}>
+          Athlete Passport
+        </Link>
+      ) : null}
     </ArenaSheet>
   );
 }

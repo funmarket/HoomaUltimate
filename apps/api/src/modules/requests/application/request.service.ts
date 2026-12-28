@@ -32,6 +32,7 @@ const sportLabels: Record<AthletesSport, string> = {
   TENNIS: "Tennis",
   PADEL: "Padel",
   BADMINTON: "Badminton",
+  HANDBALL: "Handball",
   GYM_FITNESS: "Gym & Fitness",
   BOXING: "Boxing",
   MMA: "MMA",

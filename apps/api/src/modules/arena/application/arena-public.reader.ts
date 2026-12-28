@@ -17,6 +17,7 @@ export type ArenaPublicAthleteRecord = {
   readonly photoMediaId: string | null;
   /** Published and linked from the card. */
   readonly passportOpen: boolean;
+  readonly cardOpen: boolean;
 };
 
 /** An athlete with what they did in public challenges that were decided. */
@@ -27,14 +28,13 @@ export type ArenaRankRecord = ArenaPublicAthleteRecord & {
   readonly played: number;
 };
 
-type Party = Pick<ArenaPublicAthleteRecord, "userId" | "nickname">;
-
 export type ArenaPublicChallengeRecord = {
   readonly id: string;
   readonly ruleSet: ArenaRuleSet;
   readonly amount: number | null;
-  readonly challenger: Party;
-  readonly challenged: Party;
+  readonly title: string | null;
+  readonly challengerUserId: string;
+  readonly challengedUserId: string;
   readonly decidedBy: ArenaDecider;
   readonly state: "ACCEPTED" | "COMPLETED";
   /** Only for one that is live: people come and watch then. */
@@ -73,6 +73,10 @@ export interface ArenaPublicReader {
       }
     >,
   ): Promise<Page<ArenaPublicAthleteRecord>>;
+  /** The card of an athlete who shows it. */
+  findAthlete(userId: string): Promise<ArenaPublicAthleteRecord | null>;
+  /** These athletes with their public results, whether they show a card or not. */
+  readRecords(userIds: readonly string[]): Promise<readonly ArenaRankRecord[]>;
   /** Shown athletes with a win, the highest share of wins first, then the most wins. */
   listWinners(input: {
     /** Only challenges decided after this moment count. */

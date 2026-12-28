@@ -4,12 +4,12 @@ import type { ArenaAthlete } from "@hooma/contracts/arena";
 import { AccountMenuWhistleIcon } from "@hooma/ui/shell";
 import { arenaSport } from "../arena-sport";
 import { athleteName } from "../athlete-name";
-import type { AthleteAction, AthleteActions } from "../use-athlete-actions";
-import { useArenaPicture } from "../use-arena-picture";
+import type { AthleteAction, AthleteActions } from "../arena-actions";
+import { GladiatorFace } from "./GladiatorFace";
 import "../arena-parts.css";
 import "./gladiator-card.css";
 
-/** One athlete in Arena, in short. The face opens the same card, whole. */
+/** One athlete in Arena, in short. The face opens their whole card. */
 export function GladiatorCard({
   athlete,
   actions,
@@ -17,29 +17,14 @@ export function GladiatorCard({
 }: {
   readonly athlete: ArenaAthlete;
   readonly actions: AthleteActions;
-  /** Absent on the opened card. */
-  readonly onOpen?: () => void;
+  readonly onOpen: () => void;
 }) {
   const name = athleteName(athlete);
-  const face = <GladiatorFace athlete={athlete} />;
   return (
     <GladiatorFrame
       name={name}
       line={sportsText(athlete)}
-      photo={
-        onOpen ? (
-          <button
-            type="button"
-            className="gladiator-card__photo"
-            aria-label={`Open ${name}'s card`}
-            onClick={onOpen}
-          >
-            {face}
-          </button>
-        ) : (
-          <div className="gladiator-card__photo">{face}</div>
-        )
-      }
+      photo={<OpenFace athlete={athlete} onOpen={onOpen} />}
     >
       <DuelButton name={name} action={actions.challenge} />
       {actions.whistle ? (
@@ -72,10 +57,12 @@ export function OwnGladiatorCard({
   athlete,
   shown,
   passportHref,
+  onOpen,
 }: {
   readonly athlete: ArenaAthlete;
   readonly shown: boolean;
   readonly passportHref: string;
+  readonly onOpen: () => void;
 }) {
   const name = athleteName(athlete);
   return (
@@ -83,16 +70,31 @@ export function OwnGladiatorCard({
       name={name}
       line={sportsText(athlete)}
       tag={shown ? "You" : "Hidden"}
-      photo={
-        <div className="gladiator-card__photo">
-          <GladiatorFace athlete={athlete} />
-        </div>
-      }
+      photo={<OpenFace athlete={athlete} onOpen={onOpen} />}
     >
       <Link className="arena-quiet" to={passportHref}>
         My Passport
       </Link>
     </GladiatorFrame>
+  );
+}
+
+function OpenFace({
+  athlete,
+  onOpen,
+}: {
+  readonly athlete: ArenaAthlete;
+  readonly onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="gladiator-card__photo"
+      aria-label={`Open ${athleteName(athlete)}'s card`}
+      onClick={onOpen}
+    >
+      <GladiatorFace athlete={athlete} />
+    </button>
   );
 }
 
@@ -116,21 +118,6 @@ export function JoinGladiatorCard({ children }: { readonly children: ReactNode }
 }
 
 const sportsText = (athlete: ArenaAthlete) => athlete.sports.map(arenaSport).join(", ");
-
-export function GladiatorFace({
-  athlete,
-}: {
-  readonly athlete: Pick<ArenaAthlete, "displayName" | "nickname" | "photoUrl">;
-}) {
-  const photoUrl = useArenaPicture(athlete.photoUrl);
-  return photoUrl ? (
-    <img className="gladiator-card__face" src={photoUrl} alt="" loading="lazy" />
-  ) : (
-    <span className="gladiator-card__face" aria-hidden="true">
-      {athleteName(athlete).slice(0, 1).toUpperCase()}
-    </span>
-  );
-}
 
 /** The shape every card shares: the round photo above its edge, the name, one line, one row. */
 function GladiatorFrame({

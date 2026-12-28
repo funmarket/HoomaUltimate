@@ -9,7 +9,7 @@ import { agreedText, whenText } from "../challenges/arena-challenge-text";
 import { ChallengePoster } from "../challenges/ChallengePoster";
 import { PosterCard } from "../challenges/PosterCard";
 import { useDuel } from "../challenges/use-duel";
-import { GladiatorFace } from "../gladiators/GladiatorCard";
+import { GladiatorFace } from "../gladiators/GladiatorFace";
 import type { ArenaVisit } from "../use-athlete-actions";
 import type { ArenaLiveApi } from "./arena-live-api";
 import { CrowdReveal } from "./CrowdReveal";

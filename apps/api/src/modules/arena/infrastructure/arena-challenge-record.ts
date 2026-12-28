@@ -2,22 +2,16 @@ import type { AthletesSport } from "@hooma/contracts/athletes";
 import type { Prisma } from "@hooma/database";
 import type { ArenaChallengeRecord } from "../application/arena-challenge.repository.js";
 
+const enrollment = {
+  select: {
+    arenaEnrollment: { select: { nickname: true, withdrawnAt: true, shownAt: true } },
+  },
+} as const;
+
 /** What every reader of a challenge needs, and how a row becomes a record. */
 export const challengeInclude = {
-  challenger: {
-    select: {
-      arenaEnrollment: {
-        select: { nickname: true, withdrawnAt: true },
-      },
-    },
-  },
-  challenged: {
-    select: {
-      arenaEnrollment: {
-        select: { nickname: true, withdrawnAt: true },
-      },
-    },
-  },
+  challenger: enrollment,
+  challenged: enrollment,
   resultProposals: { orderBy: { revision: "asc" as const } },
   streams: { select: { userId: true, liveAt: true, finishedAt: true } },
 } as const;
@@ -38,6 +32,7 @@ export function mapChallenge(row: ChallengeRow): ArenaChallengeRecord {
     sport: row.sport as AthletesSport,
     ruleSet: row.ruleSet,
     amount: row.amount,
+    title: row.title,
     startsAt: row.startsAt,
     place: row.place,
     challengerUserId: row.challengerUserId,
@@ -49,6 +44,9 @@ export function mapChallenge(row: ChallengeRow): ArenaChallengeRecord {
     challengedNickname: currentNickname(row.challenged.arenaEnrollment),
     challengerEnrolled: isEnrolled(row.challenger.arenaEnrollment),
     challengedEnrolled: isEnrolled(row.challenged.arenaEnrollment),
+    // Leaving Arena clears it.
+    challengerCardOpen: Boolean(row.challenger.arenaEnrollment?.shownAt),
+    challengedCardOpen: Boolean(row.challenged.arenaEnrollment?.shownAt),
     expiresAt: row.expiresAt,
     respondedAt: row.respondedAt,
     cancelledAt: row.cancelledAt,

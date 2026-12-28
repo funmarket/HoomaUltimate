@@ -4,7 +4,7 @@ import { useHoomaFrontend } from "../../context";
 import "../arena-parts.css";
 import { arenaPath } from "../arena-path";
 import { shortName } from "../athlete-name";
-import { GladiatorFace } from "../gladiators/GladiatorCard";
+import { GladiatorFace } from "../gladiators/GladiatorFace";
 import { agreedText } from "./arena-challenge-text";
 import { challengeRow, sidesOf } from "./challenge-stage";
 import { ChallengeSheet } from "./ChallengeSheet";

@@ -26,6 +26,10 @@ export async function notify(
   });
 }
 
+/** The same for both athletes, whoever challenged. */
+export const pairKey = (pair: { challengerUserId: string; challengedUserId: string }) =>
+  [pair.challengerUserId, pair.challengedUserId].sort().join(":");
+
 /** Everything that changes an agreed challenge waits its turn on the challenge row. */
 export const lockArenaChallenge = (tx: Prisma.TransactionClient, id: string) =>
   tx.$queryRaw(Prisma.sql`SELECT "id" FROM "ArenaChallenge" WHERE "id" = ${id} FOR UPDATE`);

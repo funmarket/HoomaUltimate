@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ArenaChallengeParticipant, ArenaRivalrySummary } from "@hooma/contracts/arena";
-import { GladiatorFace } from "../gladiators/GladiatorCard";
+import { GladiatorFace } from "../gladiators/GladiatorFace";
 import type { ArenaChallengeApi } from "./arena-challenge-api";
 
 /** How the two stand over everything they decided between them. */

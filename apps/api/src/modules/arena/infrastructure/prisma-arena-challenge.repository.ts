@@ -1,4 +1,5 @@
 import type { ArenaChallengeVisibility, ArenaRivalrySummary } from "@hooma/contracts/arena";
+import { ARENA_REPORTS_TO_HIDE } from "@hooma/contracts/arena-live";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
@@ -7,7 +8,7 @@ import type {
   ArenaChallengeRepository,
 } from "../application/arena-challenge.repository.js";
 import { challengeInclude, mapChallenge } from "./arena-challenge-record.js";
-import { lockArenaMembers, notify } from "./arena-challenge-writes.js";
+import { lockArenaChallenge, lockArenaMembers, notify, pairKey } from "./arena-challenge-writes.js";
 import { decodeCursor, encodeCursor } from "./arena-cursor.js";
 
 const PAGE_SIZE = 25;
@@ -16,9 +17,6 @@ const participantWhere = (userId: string): Prisma.ArenaChallengeWhereInput => ({
   OR: [{ challengerUserId: userId }, { challengedUserId: userId }],
 });
 type PendingChallenge = Parameters<ArenaChallengeRepository["createPending"]>[0];
-
-const pairKey = (pair: Pick<PendingChallenge, "challengerUserId" | "challengedUserId">) =>
-  [pair.challengerUserId, pair.challengedUserId].sort().join(":");
 
 export class PrismaArenaChallengeRepository implements ArenaChallengeRepository {
   constructor(private readonly database: PrismaClient) {}
@@ -89,6 +87,7 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
           sport: true,
           ruleSet: true,
           amount: true,
+          title: true,
           visibility: true,
           decidedBy: true,
         },
@@ -108,6 +107,7 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
         sport,
         ruleSet: current.ruleSet,
         amount: current.amount,
+        title: current.title,
         visibility: current.visibility,
         decidedBy: current.decidedBy,
         challengerUserId: actorUserId,
@@ -254,6 +254,7 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
           WHERE "challengeId" = challenge."id" AND "status" = 'CONFIRMED'
             AND challenge."ruleSet" = anchor."ruleSet"
             AND challenge."amount" IS NOT DISTINCT FROM anchor."amount"
+            AND lower(challenge."title") IS NOT DISTINCT FROM lower(anchor."title")
           ORDER BY "revision" DESC LIMIT 1
         ) proposal ON true
       )
@@ -360,6 +361,34 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
         occurredAt: input.now,
       });
       return this.getById(tx, input.challengeId);
+    });
+  }
+
+  async report(challengeId: string, reporterUserId: string, now: Date) {
+    return this.database.$transaction(async (tx) => {
+      await lockArenaChallenge(tx, challengeId);
+      const named = await tx.arenaChallenge.count({
+        where: {
+          id: challengeId,
+          visibility: "PUBLIC",
+          title: { not: null },
+          status: { in: ["ACCEPTED", "RESULT_PENDING", "COMPLETED"] },
+          NOT: participantWhere(reporterUserId),
+        },
+      });
+      if (!named) return false;
+      await tx.arenaChallengeReport.createMany({
+        data: { challengeId, reporterUserId },
+        skipDuplicates: true,
+      });
+      if (
+        (await tx.arenaChallengeReport.count({ where: { challengeId } })) >= ARENA_REPORTS_TO_HIDE
+      )
+        await tx.arenaChallenge.updateMany({
+          where: { id: challengeId, hiddenAt: null },
+          data: { hiddenAt: now },
+        });
+      return true;
     });
   }
 

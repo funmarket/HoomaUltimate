@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
-import { ARENA_RULE_SET_IDS, arenaRules } from "@hooma/contracts/arena";
-import { CHALLENGE_SPORTS } from "../packages/frontend/src/arena/arena-sport";
+import { ATHLETES_SPORTS } from "@hooma/contracts/athletes";
 import { openArena } from "./helpers/arena-page";
 
 const person = (username: string, sports: string[]) => ({
+  cardOpen: true,
   username,
   displayName: username.toUpperCase(),
   photoUrl: null,
@@ -44,6 +44,15 @@ async function open(
           shown: false,
           updatedAt: null,
         };
+      const one = /gladiators\/(\w+)$/.exec(url)?.[1];
+      if (one === "bo")
+        return {
+          ...person("bo", ["BOXING", "RUNNING"]),
+          nickname: "Bo",
+          cardOpen: true,
+          passportOpen: true,
+        };
+      if (one) return Response.json({ error: { code: "X", message: "Hidden" } }, { status: 404 });
       if (url.includes("sport=BOXING"))
         return {
           items: [{ ...person("bo", ["BOXING", "RUNNING"]), passportOpen: true }],
@@ -80,6 +89,8 @@ test("an athlete finds another, whistles them and challenges them from their car
   rtl.fireEvent.click(rtl.within(bo).getByRole("button", { name: "Open BO's card" }));
   const opened = view.getByRole("dialog", { name: "BO" });
   rtl.within(opened).getByText("@bo");
+  rtl.within(opened).getByText("BOXING · RUNNING");
+  assert.ok(rtl.within(opened).queryByText("YOUR CARD") === null);
   assert.equal(
     rtl.within(opened).getByRole("link", { name: "Athlete Passport" }).getAttribute("href"),
     "/arena/athletes/bo",
@@ -103,15 +114,15 @@ test("an athlete finds another, whistles them and challenges them from their car
   rtl.fireEvent.click(await view.findByRole("button", { name: "Whistle window bo" }));
   assert.equal(view.queryByRole("button", { name: "Whistle window bo" }), null);
 
-  rtl.fireEvent.click(view.getByRole("button", { name: "Boxing" }));
+  rtl.fireEvent.change(view.getByRole("combobox", { name: "Sport" }), {
+    target: { value: "BOXING" },
+  });
   await rtl.waitFor(() => assert.equal(view.queryByRole("article", { name: "CY" }), null));
 
   rtl.fireEvent.click(view.getByRole("button", { name: "Duel BO" }));
-  const first = (await view.findAllByRole("radio")) as HTMLInputElement[];
-  assert.equal(first[0]!.closest("label")?.textContent, "Boxing", "a sport you share comes first");
-  assert.equal(view.queryByLabelText("Their HOOMA username"), null);
+  const what = await view.findByLabelText("What's the challenge?");
   const next = () => rtl.fireEvent.click(view.getByRole("button", { name: "Next" }));
-  rtl.fireEvent.click(view.getByLabelText("Run"));
+  rtl.fireEvent.change(what, { target: { value: "RUN_V1" } });
   rtl.fireEvent.click(view.getByLabelText("5 km"));
   next();
   rtl.fireEvent.click(await view.findByLabelText("You two"));
@@ -126,6 +137,7 @@ test("an athlete finds another, whistles them and challenges them from their car
         username: "bo",
         ruleSet: "RUN_V1",
         amount: 5000,
+        title: null,
         decidedBy: "ATHLETES",
         visibility: "PUBLIC",
         startsAt: null,
@@ -191,7 +203,7 @@ test("typing a name asks HOOMA for it, and nobody found says what to do", async 
   await view.findByRole("article", { name: "BO" });
   const field = view.getByRole("searchbox", { name: "Find a Gladiator" });
   rtl.fireEvent.change(field, { target: { value: " zz " } });
-  await view.findByText("No Gladiator matches. Clear the search or pick All.");
+  await view.findByText("No Gladiator matches. Clear the search or pick All sports.");
   assert.equal(view.queryByRole("article"), null, "your own card is not a match either");
   assert.equal(calls.filter((call) => call.url.includes("q=")).length, 1);
   rtl.fireEvent.change(field, { target: { value: "" } });
@@ -200,15 +212,20 @@ test("typing a name asks HOOMA for it, and nobody found says what to do", async 
   rtl.cleanup();
 });
 
-test("the plus starts a challenge with anyone, in any type", async () => {
+test("the plus asks who first, and any Gladiator can be picked", async () => {
   const { view, rtl, calls } = await open(me, "/arena");
   rtl.fireEvent.click(await view.findByRole("button", { name: "New challenge" }));
+  const sheet = rtl.within(await view.findByRole("dialog", { name: "New challenge" }));
+  sheet.getByRole("heading", { name: "Who do you want to beat?" });
+  sheet.getByRole("button", { name: /^Anyone/ });
+  sheet.getByRole("button", { name: /^A friend outside HOOMA/ });
+  assert.ok(sheet.queryByRole("button", { name: "Pick ANA" }) === null, "not yourself");
+  rtl.fireEvent.click(await sheet.findByRole("button", { name: "Pick CY" }));
+  await view.findByRole("heading", { name: "Challenge CY" });
   const next = () => rtl.fireEvent.click(view.getByRole("button", { name: "Next" }));
-  rtl.fireEvent.change(await view.findByLabelText("Their HOOMA username"), {
-    target: { value: "@zed" },
+  rtl.fireEvent.change(view.getByLabelText("What's the challenge?"), {
+    target: { value: "PULL_UPS_V1" },
   });
-  next();
-  rtl.fireEvent.click(await view.findByLabelText("Pull-ups"));
   next();
   rtl.fireEvent.click(await view.findByLabelText("You two"));
   next();
@@ -216,7 +233,7 @@ test("the plus starts a challenge with anyone, in any type", async () => {
   await rtl.waitFor(() => {
     const sent = calls.find((call) => call.method === "POST" && call.url.endsWith("/challenges"));
     const { username, ruleSet } = sent?.body as { username: string; ruleSet: string };
-    assert.deepEqual([username, ruleSet], ["zed", "PULL_UPS_V1"]);
+    assert.deepEqual([username, ruleSet], ["cy", "PULL_UPS_V1"]);
   });
   rtl.cleanup();
 
@@ -247,13 +264,29 @@ test("an empty or failed list says so plainly", async () => {
   failed.rtl.cleanup();
 });
 
-test("every sport with a challenge can be picked, once", () => {
-  const sports = ARENA_RULE_SET_IDS.map((ruleSet) => arenaRules(ruleSet).sport);
-  assert.deepEqual([...CHALLENGE_SPORTS].sort(), [...new Set(sports)].sort());
+test("every sport can be picked from one dropdown, once", async () => {
+  const { view, rtl } = await open(null, "/arena");
+  const field = await view.findByRole<HTMLSelectElement>("combobox", { name: "Sport" });
+  const values = [...field.options].map(({ value }) => value);
+  assert.deepEqual(values.sort(), ["", ...ATHLETES_SPORTS].sort());
+  rtl.cleanup();
+});
+
+test("your own card opens whole too, with the way to your Passport", async () => {
+  const { view, rtl } = await open(me, "/arena");
+  rtl.fireEvent.click(await view.findByRole("button", { name: "Open Ana's card" }));
+  const card = rtl.within(view.getByRole("dialog", { name: "Ana" }));
+  card.getByText("YOUR CARD");
+  assert.equal(
+    card.getByRole("link", { name: "MY PASSPORT" }).getAttribute("href"),
+    "/arena/athletes/ana",
+  );
+  assert.ok(card.queryByRole("button", { name: /Duel/ }) === null);
+  rtl.cleanup();
 });
 
 test("Ranks show the percentage won, and a duel with anyone but yourself", async () => {
-  const row = { photoUrl: null, nickname: null, sports: ["MMA"] };
+  const row = { cardOpen: true, photoUrl: null, nickname: null, sports: ["MMA"] };
   const { view, rtl, calls } = await open(me, "/arena/ranks", (url) => {
     if (url.includes("list=new"))
       return {
@@ -283,7 +316,13 @@ test("Ranks show the percentage won, and a duel with anyone but yourself", async
   rtl.within(bo).getByText(/^MMA · 75% · 3W.–.1L$/);
   assert.ok(rtl.within(bo).queryByRole("button", { name: "Duel Bo" }));
   const mine = view.getByRole("listitem", { name: "Ana" });
-  assert.ok(rtl.within(mine).queryByRole("button") === null);
+  assert.ok(rtl.within(mine).queryByRole("button", { name: /Duel/ }) === null);
+  rtl.fireEvent.click(rtl.within(bo).getByRole("button", { name: "Open Bo's card" }));
+  const card = rtl.within(view.getByRole("dialog", { name: "Bo" }));
+  rtl.fireEvent.click(card.getByRole("button", { name: "Duel Bo" }));
+  assert.ok(view.queryByRole("dialog", { name: "Bo" }) === null, "the card makes way");
+  await view.findByRole("heading", { name: "Challenge Bo" });
+  rtl.fireEvent.click(view.getByRole("button", { name: "Back" }));
   rtl.fireEvent.click(view.getByRole("button", { name: "Rising" }));
   await view.findByText("No confirmed public wins in the last 30 days.");
   rtl.fireEvent.click(view.getByRole("button", { name: "New" }));

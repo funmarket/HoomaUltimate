@@ -1,4 +1,5 @@
 import type {
+  ArenaAthlete,
   ArenaAthletePage,
   ArenaPublicChallengePage,
   ArenaRankList,
@@ -32,6 +33,9 @@ export function createArenaPublicApi(transport: HoomaTransport) {
       },
       signal: AbortSignal,
     ) => read<ArenaAthletePage>("athletes", choice, signal),
+    /** One athlete's card, when they show one. */
+    gladiator: (username: string, signal: AbortSignal) =>
+      read<ArenaAthlete>(`gladiators/${encodeURIComponent(username)}`, {}, signal),
     ranks: (list: ArenaRankList, signal: AbortSignal) =>
       read<ArenaRanks>("ranks", { list }, signal),
     challenges: (

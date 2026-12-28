@@ -84,6 +84,17 @@ export class PrismaArenaEnrollmentRepository implements ArenaEnrollmentRepositor
         data: { withdrawnAt: now, nickname: null, shownAt: null },
       });
       await transaction.arenaEnrollmentSport.deleteMany({ where: { enrollmentId: enrollment.id } });
+      // Nothing they put out for others outlives their stay, and they want nobody's post any more.
+      await transaction.arenaOpenChallenge.updateMany({
+        where: { userId, closedAt: null },
+        data: { closedAt: now },
+      });
+      await transaction.arenaOpenChallengeTaker.deleteMany({ where: { userId } });
+      await transaction.arenaSoloLive.updateMany({
+        where: { userId, finishedAt: null },
+        data: { finishedAt: now },
+      });
+      await transaction.arenaSoloLiveCircle.deleteMany({ where: { userId } });
       // In one order, so two rivals leaving together cannot block each other.
       await transaction.$executeRaw`
         UPDATE "ArenaChallenge" SET "visibility" = 'PRIVATE' WHERE "id" IN (

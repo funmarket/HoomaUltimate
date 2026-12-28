@@ -20,14 +20,15 @@ export type ArenaLiveChallengeRecord = {
   id: string;
   ruleSet: ArenaChallengeRuleSet;
   amount: number | null;
+  title: string | null;
+  /** Members reported its name until it was hidden. */
+  hiddenAt: Date | null;
   status: ArenaChallengeStatus;
   visibility: ArenaChallengeVisibility;
   decidedBy: ArenaDecider;
   startsAt: Date | null;
   challengerUserId: string;
   challengedUserId: string;
-  challengerNickname: string | null;
-  challengedNickname: string | null;
   streams: ArenaStreamRecord[];
   /** Athletes whose video members reported until it was hidden. */
   hiddenUserIds: readonly string[];
@@ -43,10 +44,9 @@ export type ArenaLiveNowRecord = {
   id: string;
   ruleSet: ArenaChallengeRuleSet;
   amount: number | null;
+  title: string | null;
   challengerUserId: string;
   challengedUserId: string;
-  challengerNickname: string | null;
-  challengedNickname: string | null;
   voting: boolean;
 };
 

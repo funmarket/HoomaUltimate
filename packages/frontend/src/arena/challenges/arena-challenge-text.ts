@@ -1,4 +1,6 @@
 import {
+  ARENA_OFFERED_RULE_SETS,
+  arenaIsTimed,
   arenaRules,
   type ArenaChallenge,
   type ArenaPublicChallenge,
@@ -8,45 +10,79 @@ import {
 import { ARENA_MIN_VOTES, type ArenaTally } from "@hooma/contracts/arena-vote";
 import { shortName } from "../athlete-name";
 
-const NAMES: Record<ArenaRuleSet, string> = {
-  PUSH_UPS_60_SECONDS_V1: "Push-ups",
-  PULL_UPS_V1: "Pull-ups",
-  RUN_V1: "Run",
-  CYCLE_V1: "Bike",
-  SWIM_V1: "Swim",
-  TENNIS_MATCH_V1: "Tennis",
-  BOXING_MATCH_V1: "Boxing",
-  MMA_MATCH_V1: "MMA",
-  DANCE_BATTLE_V1: "Dance battle",
+/** A challenge as it is chosen: one of HOOMA's, or one the athletes name themselves. */
+export type ChallengeType = ArenaRuleSet | "OWN";
+
+type Words = {
+  readonly name: string;
+  readonly rule: string;
+  /** What one is, in as few words as a tile has room for. */
+  readonly size: string;
 };
-const RULES: Record<ArenaRuleSet, string> = {
-  PUSH_UPS_60_SECONDS_V1: "Most in 60 seconds wins",
-  PULL_UPS_V1: "Most without letting go wins",
-  RUN_V1: "Fastest time wins",
-  CYCLE_V1: "Fastest time wins",
-  SWIM_V1: "Fastest time wins",
-  TENNIS_MATCH_V1: "The winner of the match",
-  BOXING_MATCH_V1: "The winner of the fight, or a draw",
-  MMA_MATCH_V1: "The winner of the fight, or a draw",
-  DANCE_BATTLE_V1: "One against one. The better dancer wins",
+const reps = (name: string, rule: string, size: string): Words => ({ name, rule, size });
+const timed = (name: string, size: string): Words => ({ name, rule: "Fastest time wins", size });
+const scored = (name: string, rule = "Most points wins"): Words => ({
+  name,
+  rule,
+  size: "Write the score",
+});
+const fight = (name: string, size: string): Words => ({
+  name,
+  rule: "The winner of the fight, or a draw",
+  size,
+});
+const own = (rule: string): Words => ({ name: "Own challenge", rule, size: "You name it" });
+
+const WORDS: Record<ChallengeType, Words> = {
+  OWN: { ...own("Name it, and say how you win"), name: "Your own" },
+  PUSH_UPS_60_SECONDS_V1: reps("Push-ups", "Most in 60 seconds wins", "60 seconds"),
+  PULL_UPS_V1: reps("Pull-ups", "Most without letting go wins", "Most reps"),
+  RUN_V1: timed("Run", "1, 3, 5 or 10 km"),
+  CYCLE_V1: timed("Bike", "5 to 40 km"),
+  SWIM_V1: timed("Swim", "50 to 1000 m"),
+  TENNIS_MATCH_V1: reps("Tennis", "The winner of the match", "One match"),
+  TENNIS_MATCH_V2: scored("Tennis"),
+  BOXING_MATCH_V1: fight("Boxing", "3, 4 or 6 rounds"),
+  MMA_MATCH_V1: fight("MMA", "1, 3 or 5 rounds"),
+  DANCE_BATTLE_V1: reps(
+    "Dance battle",
+    "One against one. The better dancer wins",
+    "1, 2 or 3 rounds",
+  ),
+  FOOTBALL_MATCH_V1: scored("Football", "Most goals wins"),
+  BASKETBALL_MATCH_V1: scored("Basketball"),
+  HANDBALL_MATCH_V1: scored("Handball"),
+  PADEL_MATCH_V1: scored("Padel"),
+  BADMINTON_MATCH_V1: scored("Badminton"),
+  OWN_HIGHEST_V1: own("Highest score"),
+  OWN_FASTEST_V1: own("Fastest time"),
+  OWN_LONGEST_V1: own("Longest time"),
+  OWN_BEST_V1: own("Best one wins"),
 };
 
-/** What one is, in as few words as a tile has room for. */
-const SIZES: Record<ArenaRuleSet, string> = {
-  PUSH_UPS_60_SECONDS_V1: "60 seconds",
-  PULL_UPS_V1: "Most reps",
-  RUN_V1: "1, 3, 5 or 10 km",
-  CYCLE_V1: "5 to 40 km",
-  SWIM_V1: "50 to 1000 m",
-  TENNIS_MATCH_V1: "One match",
-  BOXING_MATCH_V1: "3, 4 or 6 rounds",
-  MMA_MATCH_V1: "1, 3 or 5 rounds",
-  DANCE_BATTLE_V1: "1, 2 or 3 rounds",
-};
+/** Everything a new challenge can be, the athletes' own first. */
+export const CHALLENGE_TYPES: readonly ChallengeType[] = [
+  "OWN",
+  ...ARENA_OFFERED_RULE_SETS.filter((ruleSet) => !arenaRules(ruleSet).own),
+];
+/** The ways to win a challenge the athletes name themselves. */
+export const OWN_WAYS_TO_WIN: readonly ArenaRuleSet[] = ARENA_OFFERED_RULE_SETS.filter(
+  (ruleSet) => arenaRules(ruleSet).own,
+);
+/** What a challenge under these rules is offered as today. */
+export const typeOf = (ruleSet: ArenaRuleSet): ChallengeType =>
+  arenaRules(ruleSet).own
+    ? "OWN"
+    : (CHALLENGE_TYPES.find((type) => challengeName(type) === challengeName(ruleSet)) ?? ruleSet);
 
-export const challengeName = (ruleSet: ArenaRuleSet) => NAMES[ruleSet];
-export const challengeRule = (ruleSet: ArenaRuleSet) => RULES[ruleSet];
-export const challengeSize = (ruleSet: ArenaRuleSet) => SIZES[ruleSet];
+export const challengeName = (type: ChallengeType) => WORDS[type].name;
+export const challengeRule = (type: ChallengeType) => WORDS[type].rule;
+export const challengeSize = (type: ChallengeType) => WORDS[type].size;
+
+type Agreed = Pick<ArenaChallenge, "ruleSet" | "amount" | "title">;
+/** What it is called: the athletes' own name for it, or HOOMA's. */
+export const titleText = ({ ruleSet, title }: Omit<Agreed, "amount">) =>
+  title ?? challengeName(ruleSet);
 
 export function amountText(ruleSet: ArenaRuleSet, amount: number): string {
   if (arenaRules(ruleSet).unit === "ROUNDS") return amount === 1 ? "1 round" : `${amount} rounds`;
@@ -54,21 +90,21 @@ export function amountText(ruleSet: ArenaRuleSet, amount: number): string {
 }
 
 /** "Run · 5 km": what both athletes agreed on. */
-export function agreedText({ ruleSet, amount }: Pick<ArenaChallenge, "ruleSet" | "amount">) {
+export function agreedText({ ruleSet, amount, title }: Agreed) {
   const size =
     amount !== null
       ? amountText(ruleSet, amount)
       : ruleSet === "PUSH_UPS_60_SECONDS_V1"
         ? "60 sec"
         : "";
-  return [challengeName(ruleSet), size].filter(Boolean).join(" · ");
+  return [titleText({ ruleSet, title }), size].filter(Boolean).join(" · ");
 }
 
 /** One athlete's result: "24", "21:05", or "Won" and "Lost" where only the winner is written. */
 export function scoreText(ruleSet: ArenaRuleSet, score: number, other: number): string {
   const { measure } = arenaRules(ruleSet);
   if (measure === "REPS") return String(score);
-  if (measure === "TIME") {
+  if (arenaIsTimed(ruleSet)) {
     const seconds = String(score % 60).padStart(2, "0");
     const minutes = Math.floor(score / 60);
     return minutes < 60

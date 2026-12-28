@@ -10,9 +10,14 @@ import {
   type ArenaOwnStream,
 } from "@hooma/contracts/arena-live";
 import type { ArenaSide } from "@hooma/contracts/arena-vote";
-import type { ArenaChallengeIdentityReader } from "../../identity/application/arena-challenge-identity.reader.js";
-import { ArenaChallengeError, liveIsForAdults } from "../domain/arena-challenge-error.js";
+import {
+  ArenaChallengeError,
+  liveIsForAdults,
+  streamLinkInvalid,
+} from "../domain/arena-challenge-error.js";
+import { LIVE_FOR_MS } from "../domain/arena-live-window.js";
 import type { ArenaAgeReader } from "./arena-age.reader.js";
+import type { ArenaPeople } from "./arena-people.js";
 import type {
   ArenaLiveChallengeRecord,
   ArenaLiveRepository,
@@ -20,9 +25,6 @@ import type {
 } from "./arena-live.repository.js";
 
 const WATCHABLE = new Set(["ACCEPTED", "COMPLETED"]);
-
-/** A stream nobody finished stops counting as live after this long. */
-const LIVE_FOR_MS = 3 * 60 * 60_000;
 
 const notFound = () =>
   new ArenaChallengeError(404, "ARENA_CHALLENGE_NOT_FOUND", "Challenge not found");
@@ -35,7 +37,7 @@ const sideOf = (record: ArenaLiveChallengeRecord, userId: string): ArenaSide =>
 export class ArenaLiveService {
   constructor(
     private readonly repository: ArenaLiveRepository,
-    private readonly identity: ArenaChallengeIdentityReader,
+    private readonly people: Pick<ArenaPeople, "read">,
     private readonly ages: ArenaAgeReader,
     private readonly now: () => Date = () => new Date(),
   ) {}
@@ -59,13 +61,7 @@ export class ArenaLiveService {
   async setStream(userId: string, challengeId: string, value: string): Promise<ArenaOwnStream> {
     const record = await this.canStream(userId, challengeId);
     const link = parseStreamLink(value);
-    if (!link) {
-      throw new ArenaChallengeError(
-        400,
-        "ARENA_STREAM_LINK_INVALID",
-        "Paste a YouTube video link or a Twitch channel link.",
-      );
-    }
+    if (!link) throw streamLinkInvalid();
     const own = record.streams.find((stream) => stream.userId === userId);
     const same = own?.provider === link.provider && own.ref === link.ref;
     // Once the vote runs, a restarted stream is a new address, not a way out of the vote.
@@ -102,22 +98,16 @@ export class ArenaLiveService {
 
   async listLive(): Promise<ArenaLiveList> {
     const rows = await this.repository.listLive(new Date(this.now().getTime() - LIVE_FOR_MS));
-    const people = await this.identity.readPublicAthletes(
+    const people = await this.people.read(
       rows.flatMap((row) => [row.challengerUserId, row.challengedUserId]),
     );
-    const athlete = (userId: string, nickname: string | null) => {
-      const found = people.find((person) => person.userId === userId);
-      if (!found) return null;
-      const { username, displayName, photoUrl } = found;
-      return { username, displayName, photoUrl, nickname };
-    };
     return arenaLiveListSchema.parse({
       items: rows.flatMap((row) => {
-        const challenger = athlete(row.challengerUserId, row.challengerNickname);
-        const challenged = athlete(row.challengedUserId, row.challengedNickname);
+        const challenger = people.get(row.challengerUserId);
+        const challenged = people.get(row.challengedUserId);
         if (!challenger || !challenged) return [];
-        const { id, ruleSet, amount, voting } = row;
-        return [{ id, ruleSet, amount, voting, challenger, challenged }];
+        const { id, ruleSet, amount, title, voting } = row;
+        return [{ id, ruleSet, amount, title, voting, challenger, challenged }];
       }),
     });
   }
@@ -143,22 +133,18 @@ export class ArenaLiveService {
 
   async getPublic(challengeId: string): Promise<ArenaLiveChallenge> {
     const record = await this.asWatchable(challengeId);
-    const people = await this.identity.readPublicAthletes([
-      record.challengerUserId,
-      record.challengedUserId,
-    ]);
-    const athlete = (userId: string, nickname: string | null) => {
-      const found = people.find((person) => person.userId === userId);
-      if (!found) throw notFound();
-      const { username, displayName, photoUrl } = found;
-      return { username, displayName, photoUrl, nickname };
-    };
+    const people = await this.people.read([record.challengerUserId, record.challengedUserId]);
+    const challenger = people.get(record.challengerUserId);
+    const challenged = people.get(record.challengedUserId);
+    if (!challenger || !challenged) throw notFound();
     return arenaLiveChallengeSchema.parse({
       id: record.id,
       ruleSet: record.ruleSet,
       amount: record.amount,
-      challenger: athlete(record.challengerUserId, record.challengerNickname),
-      challenged: athlete(record.challengedUserId, record.challengedNickname),
+      // A reported name is gone, but the vote people came for goes on.
+      title: record.hiddenAt ? null : record.title,
+      challenger,
+      challenged,
       startsAt: record.startsAt?.toISOString() ?? null,
       streams: record.streams
         .filter((stream) => stream.liveAt && !record.hiddenUserIds.includes(stream.userId))

@@ -3,8 +3,10 @@ import { createTeamActivityNotificationHandler } from "./notifications/team-acti
 import {
   ARENA_CHALLENGE_NOTIFICATION_TOPIC,
   ARENA_LIVE_NOTIFICATION_TOPIC,
+  ARENA_OPEN_NOTIFICATION_TOPIC,
 } from "@hooma/contracts/notifications";
 import { createArenaLiveNotificationHandler } from "./notifications/arena-live-notification.js";
+import { createArenaOpenNotificationHandler } from "./notifications/arena-open-notification.js";
 import { settleClosedArenaVotes } from "./arena/arena-live-vote.js";
 import { createArenaChallengeNotificationHandler } from "./notifications/arena-challenge-notification.js";
 import { expireDueArenaChallenges } from "./arena/arena-challenge-expiry.js";
@@ -163,6 +165,7 @@ outboxHandlers.set(
   createArenaChallengeNotificationHandler(database),
 );
 outboxHandlers.set(ARENA_LIVE_NOTIFICATION_TOPIC, createArenaLiveNotificationHandler(database));
+outboxHandlers.set(ARENA_OPEN_NOTIFICATION_TOPIC, createArenaOpenNotificationHandler(database));
 outboxHandlers.set(
   TEAM_ACTIVITY_NOTIFICATION_TOPIC,
   createTeamActivityNotificationHandler(database),

@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { arenaRules, arenaScoresAllowed, type ArenaChallenge } from "@hooma/contracts/arena";
+import {
+  arenaIsTimed,
+  arenaRules,
+  arenaScoresAllowed,
+  type ArenaChallenge,
+} from "@hooma/contracts/arena";
 import { PlayChoices } from "../../events/PlayChoices";
 import { PlayStep } from "../../events/PlayStepFlow";
 import { PlayNumber } from "../../events/PlayStepper";
@@ -20,7 +25,8 @@ export function ScoreForm({
   onDone,
 }: ArenaFormProps & { readonly challenge: ArenaChallenge }) {
   const { ruleSet, viewerRole } = challenge;
-  const { measure } = arenaRules(ruleSet);
+  const { measure, counted } = arenaRules(ruleSet);
+  const timed = arenaIsTimed(ruleSet);
   const { api, pending, error, setError, send } = useSendChallenge(
     onDone,
     "Unable to send this score",
@@ -38,7 +44,7 @@ export function ScoreForm({
   function submit() {
     const [own, other] = [score("mine", mine), score("theirs", theirs)];
     if (!arenaScoresAllowed(ruleSet, own, other))
-      return setError(measure === "TIME" ? "Enter a time for each of you" : "Check these scores");
+      return setError(timed ? "Enter a time for each of you" : "Check these scores");
     void send(() =>
       api.report(
         challenge.id,
@@ -78,8 +84,20 @@ export function ScoreForm({
           />
         ) : (
           <>
-            <ScoreField name="You" timed={measure === "TIME"} typed={mine} onType={setMine} />
-            <ScoreField name={name} timed={measure === "TIME"} typed={theirs} onType={setTheirs} />
+            <ScoreField
+              name="You"
+              counted={counted}
+              timed={timed}
+              typed={mine}
+              onType={setMine}
+            />
+            <ScoreField
+              name={name}
+              counted={counted}
+              timed={timed}
+              typed={theirs}
+              onType={setTheirs}
+            />
           </>
         )}
         <p className="play-hint">
@@ -93,11 +111,14 @@ export function ScoreForm({
 
 function ScoreField({
   name,
+  counted,
   timed,
   typed,
   onType,
 }: {
   readonly name: string;
+  /** What the number counts, where that needs saying. */
+  readonly counted: string | null;
   readonly timed: boolean;
   readonly typed: Typed;
   readonly onType: (typed: Typed) => void;
@@ -121,7 +142,10 @@ function ScoreField({
   );
   return (
     <div className="play-field">
-      <span>{name}</span>
+      <span>
+        {name}
+        {counted ? ` (${counted})` : ""}
+      </span>
       {timed ? (
         <div className="arena-form__time">
           {part("minutes", "minutes", 1439)}

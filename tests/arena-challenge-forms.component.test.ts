@@ -22,6 +22,7 @@ const challenge = (change: Partial<ArenaChallenge>) =>
     sport: "RUNNING",
     ruleSet: "RUN_V1",
     amount: 5000,
+    title: null,
     decidedBy: "ATHLETES",
     startsAt: null,
     place: null,
@@ -85,7 +86,10 @@ async function open(
       if (reply && typeof reply === "object" && "status" in reply) now = reply as ArenaChallenge;
       return reply ?? now;
     }
+    if (url.includes("/arena/athletes"))
+      return { items: [{ ...athlete("bo", "Bo"), sports: ["RUNNING"] }], nextCursor: null };
     if (url.includes("/public/")) return { items: [], nextCursor: null };
+    if (url.endsWith("/arena/open")) return { posted: [], takenIds: [] };
     if (url.endsWith("/challenges")) return { items: now ? [now] : [], nextCursor: null };
     if (url.endsWith("/enrollment"))
       return { enrolled: true, nickname: "Ann", sports: ["BOXING"], updatedAt: null };
@@ -107,15 +111,17 @@ async function open(
 
 test("a live challenge goes out one question at a time, and opens where it now stands", async () => {
   const created = challenge({ id: "new", status: "PENDING", decidedBy: "CROWD" });
-  const { view, rtl, sent, path, tap, pick, type, pickTomorrow } = await open(
+  const { view, rtl, sent, path, tap, pick, pickTomorrow } = await open(
     "/arena/catalogue/run",
     null,
     () => created,
   );
   await tap("CHALLENGE SOMEONE");
-  await type("Their HOOMA username", "@Bo");
-  await tap("Next");
-  assert.equal((await view.findByLabelText<HTMLInputElement>("Run")).checked, true);
+  await tap("Pick Bo");
+  assert.equal(
+    (await view.findByLabelText<HTMLSelectElement>("What's the challenge?")).value,
+    "RUN_V1",
+  );
   await pick("5 km");
   await tap("Next");
   await pick("The crowd, live");
@@ -127,9 +133,10 @@ test("a live challenge goes out one question at a time, and opens where it now s
   await view.findByRole("dialog", { name: "You vs Bo" });
   assert.equal(path(), "/arena/challenges/new");
   assert.deepEqual(sent[0]?.body, {
-    username: "Bo",
+    username: "bo",
     ruleSet: "RUN_V1",
     amount: 5000,
+    title: null,
     decidedBy: "CROWD",
     visibility: "PUBLIC",
     startsAt: tomorrowAt(20),
@@ -140,7 +147,7 @@ test("a live challenge goes out one question at a time, and opens where it now s
 
 test("a refused challenge is fixed in place, and nothing is sent without a tap", async () => {
   let joined = false;
-  const { view, rtl, sent, tap, pick, type } = await open(
+  const { view, rtl, sent, tap, pick } = await open(
     "/arena/catalogue/run",
     null,
     ({ url }) => {
@@ -157,9 +164,8 @@ test("a refused challenge is fixed in place, and nothing is sent without a tap",
     },
   );
   await tap("CHALLENGE SOMEONE");
-  await type("Their HOOMA username", "bo");
-  await tap("Next");
-  await view.findByLabelText("Run");
+  await tap("Pick Bo");
+  await view.findByLabelText("What's the challenge?");
   await tap("Next");
   await pick("You two");
   await tap("Next");
@@ -177,6 +183,40 @@ test("a refused challenge is fixed in place, and nothing is sent without a tap",
   assert.equal(sent.length, before + 1);
   assert.equal((sent.at(-1)?.body as { username: string }).username, "bo", "nothing typed is lost");
   rtl.cleanup();
+});
+
+test("an own challenge is named, says how it is won, and is written the way it is won", async () => {
+  const { view, rtl, sent, tap, pick, type } = await open("/arena/catalogue/own", null, () =>
+    challenge({ status: "PENDING" }),
+  );
+  await tap("CHALLENGE SOMEONE");
+  await tap("Pick Bo");
+  await type("Name your challenge", "Plank");
+  await pick("Longest time");
+  await tap("Next");
+  await pick("You two");
+  await tap("Next");
+  view.getByText(/Plank/);
+  await tap("Send challenge");
+  await view.findByRole("dialog", { name: "You vs Bo" });
+  const { ruleSet, title, amount } = sent[0]?.body as Record<string, unknown>;
+  assert.deepEqual([ruleSet, title, amount], ["OWN_LONGEST_V1", "Plank", null]);
+  rtl.cleanup();
+
+  const plank = await open(
+    "/arena/challenges/c1",
+    challenge({ ruleSet: "OWN_LONGEST_V1", title: "Plank", amount: null, sport: "OTHER" }),
+  );
+  await plank.tap("ADD SCORE");
+  await plank.view.findByLabelText("You, minutes");
+  plank.rtl.cleanup();
+  const ball = await open(
+    "/arena/challenges/c1",
+    challenge({ ruleSet: "FOOTBALL_MATCH_V1", amount: null, sport: "FOOTBALL" }),
+  );
+  await ball.tap("ADD SCORE");
+  await ball.view.findByText("You (goals)");
+  ball.rtl.cleanup();
 });
 
 test("one athlete writes both scores, and the other is asked whether they are right", async () => {

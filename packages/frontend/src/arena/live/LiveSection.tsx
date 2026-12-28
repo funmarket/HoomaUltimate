@@ -6,7 +6,7 @@ import "../arena-parts.css";
 import { arenaPath } from "../arena-path";
 import { shortName } from "../athlete-name";
 import { agreedText } from "../challenges/arena-challenge-text";
-import { GladiatorFace } from "../gladiators/GladiatorCard";
+import { GladiatorFace } from "../gladiators/GladiatorFace";
 import { PublicListFoot } from "../PublicListFoot";
 import type { ArenaVisit } from "../use-athlete-actions";
 import { usePublicList } from "../use-public-list";

@@ -11,13 +11,12 @@ import {
 } from "@hooma/contracts/arena";
 import type { ArenaChallengeIdentityReader } from "../../identity/application/arena-challenge-identity.reader.js";
 import { ArenaChallengeError, liveIsForAdults } from "../domain/arena-challenge-error.js";
+import { arenaMeeting } from "../domain/arena-meeting.js";
 import type { ArenaAgeReader } from "./arena-age.reader.js";
 import type {
   ArenaChallengeRecord,
   ArenaChallengeRepository,
 } from "./arena-challenge.repository.js";
-
-const PENDING_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export class ArenaChallengeService {
   constructor(
@@ -46,6 +45,7 @@ export class ArenaChallengeService {
       sport: record.sport,
       ruleSet: record.ruleSet,
       amount: record.amount,
+      title: record.title,
       startsAt: record.startsAt?.toISOString() ?? null,
       place: record.place,
       status: record.status,
@@ -58,6 +58,7 @@ export class ArenaChallengeService {
         photoUrl: challenger.photoUrl,
         nickname: record.challengerNickname,
         enrolled: record.challengerEnrolled,
+        cardOpen: record.challengerCardOpen,
       },
       challenged: {
         username: challenged.username,
@@ -65,6 +66,7 @@ export class ArenaChallengeService {
         photoUrl: challenged.photoUrl,
         nickname: record.challengedNickname,
         enrolled: record.challengedEnrolled,
+        cardOpen: record.challengedCardOpen,
       },
       resultProposals: record.resultProposals.map(({ submittedByUserId, ...proposal }) => ({
         ...proposal,
@@ -132,28 +134,6 @@ export class ArenaChallengeService {
     return arenaRivalrySummarySchema.parse(summary);
   }
 
-  /** When and where, and until when the invitation can be answered. */
-  private meeting({ startsAt: time, place }: ArenaChallengeCounter) {
-    const now = this.now();
-    const startsAt = time ? new Date(time) : null;
-    if (startsAt && startsAt <= now) {
-      throw new ArenaChallengeError(
-        400,
-        "ARENA_CHALLENGE_IN_PAST",
-        "Pick a time that has not passed",
-      );
-    }
-    return {
-      startsAt,
-      place,
-      now,
-      // An invitation is worth nothing once its own time has passed.
-      expiresAt: new Date(
-        Math.min(now.getTime() + PENDING_TTL_MS, startsAt?.getTime() ?? Infinity),
-      ),
-    };
-  }
-
   async challenge(viewerId: string, input: ArenaChallengeCreate): Promise<ArenaChallenge> {
     const challengedId = await this.identity.findUserIdByUsername(input.username);
     if (!challengedId || challengedId === viewerId) {
@@ -171,9 +151,10 @@ export class ArenaChallengeService {
       sport,
       ruleSet: input.ruleSet,
       amount: input.amount,
+      title: input.title,
       visibility: input.visibility,
       decidedBy: input.decidedBy,
-      ...this.meeting(input),
+      ...arenaMeeting(input, this.now()),
     });
     if (record === "SPORT_MISSING") {
       throw new ArenaChallengeError(
@@ -217,6 +198,17 @@ export class ArenaChallengeService {
     return this.serialize(record, viewerId);
   }
 
+  /** A member says the athletes' own name for a public challenge does not belong here. */
+  async report(viewerId: string, challengeId: string): Promise<void> {
+    if (!(await this.repository.report(challengeId, viewerId, this.now()))) {
+      throw new ArenaChallengeError(
+        409,
+        "ARENA_CHALLENGE_STATE_CONFLICT",
+        "There is nothing to report here.",
+      );
+    }
+  }
+
   async makePrivate(viewerId: string, challengeId: string) {
     const record = await this.repository.makePrivate(challengeId, viewerId);
     if (!record)
@@ -242,7 +234,7 @@ export class ArenaChallengeService {
     const record = await this.repository.counterPending({
       challengeId,
       actorUserId: viewerId,
-      ...this.meeting(input),
+      ...arenaMeeting(input, this.now()),
     });
     if (!record)
       throw new ArenaChallengeError(

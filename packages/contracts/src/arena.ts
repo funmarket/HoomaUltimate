@@ -47,6 +47,8 @@ export const arenaAthleteSchema = z
     sports: z.array(athletesSportSchema),
     /** The Gladiator card opens this athlete's Passport only when true. */
     passportOpen: z.boolean().optional(),
+    /** Whether they show a Gladiator card anyone can open. Always so where cards are listed. */
+    cardOpen: z.boolean().optional(),
   })
   .strict();
 export const arenaAthletePageSchema = z.object({
@@ -82,6 +84,9 @@ export const arenaDeciderSchema = z.enum(["CROWD", "ATHLETES"]);
 /** PUBLIC shows the two athletes, the challenge and its result. Never the place. */
 export const arenaChallengeVisibilitySchema = z.enum(["PRIVATE", "PUBLIC"]);
 export const arenaChallengeRuleSetSchema = z.enum(ARENA_RULE_SET_IDS);
+export const ARENA_TITLE_MAX = 40;
+/** What the athletes call their own challenge; null for every other kind. */
+export const arenaTitleSchema = z.string().min(1).max(ARENA_TITLE_MAX).nullable().default(null);
 export const arenaChallengeStatusSchema = z.enum([
   "PENDING",
   "ACCEPTED",
@@ -98,12 +103,15 @@ export const arenaChallengeParticipantSchema = z.object({
   photoUrl: z.string().nullable(),
   nickname: z.string().max(100).nullable(),
   enrolled: z.boolean(),
+  /** Whether they show a Gladiator card anyone can open. */
+  cardOpen: z.boolean().default(false),
 });
 export const arenaChallengeSchema = z.object({
   id: z.string().min(1),
   sport: athletesSportSchema,
   ruleSet: arenaChallengeRuleSetSchema,
   amount: z.number().int().positive().nullable(),
+  title: arenaTitleSchema,
   startsAt: z.string().datetime().nullable(),
   place: z.string().max(120).nullable(),
   status: arenaChallengeStatusSchema,
@@ -149,6 +157,7 @@ export const arenaPublicChallengeSchema = z
     id: z.string().min(1),
     ruleSet: arenaChallengeRuleSetSchema,
     amount: z.number().int().positive().nullable(),
+    title: arenaTitleSchema,
     decidedBy: arenaDeciderSchema,
     state: z.enum(["ACCEPTED", "COMPLETED"]),
     startsAt: z.string().datetime().nullable(),
@@ -181,30 +190,46 @@ const arenaMeetingFields = {
     .nullable()
     .transform((value) => value || null),
 };
+/** One line of text, however it was typed. */
+export const arenaLineSchema = (max: number) =>
+  z
+    .string()
+    .transform((value) => value.replace(/[\s\p{Cc}]+/gu, " ").trim())
+    .pipe(z.string().min(1).max(max));
+
+/** What is played, how it is decided and when: the same for every way to find an opponent. */
+export const arenaTermsFields = {
+  ruleSet: arenaChallengeRuleSetSchema.refine((ruleSet) => !arenaRules(ruleSet).retired, {
+    message: "This challenge has new rules. Reload HOOMA and choose it again",
+  }),
+  amount: z.number().int().positive().nullable(),
+  title: arenaLineSchema(ARENA_TITLE_MAX).nullable().default(null),
+  decidedBy: arenaDeciderSchema.default("ATHLETES"),
+  visibility: arenaChallengeVisibilitySchema.default("PRIVATE"),
+  ...arenaMeetingFields,
+};
+type ArenaTerms = z.infer<z.ZodObject<typeof arenaTermsFields>>;
+
+/** What must fit together in those terms. */
+export function checkArenaTerms(terms: ArenaTerms, context: z.RefinementCtx) {
+  const { amounts, own } = arenaRules(terms.ruleSet);
+  const live = terms.decidedBy === "CROWD";
+  const refuse = (field: keyof ArenaTerms, message: string) =>
+    context.addIssue({ code: "custom", path: [field], message });
+  if (live && terms.startsAt === null) refuse("startsAt", "Choose when you both go live");
+  if (live && terms.visibility !== "PUBLIC")
+    refuse("visibility", "Everyone can see a challenge the crowd decides");
+  const fits = amounts.length
+    ? terms.amount !== null && amounts.includes(terms.amount)
+    : terms.amount === null;
+  if (!fits) refuse("amount", "Choose one of the offered distances or rounds");
+  if (own !== (terms.title !== null))
+    refuse("title", own ? "Name your challenge" : "Only your own challenge has a name");
+}
+
 export const arenaChallengeCreateSchema = z
-  .object({
-    username: z.string().trim().min(1).max(32),
-    ruleSet: arenaChallengeRuleSetSchema,
-    amount: z.number().int().positive().nullable(),
-    decidedBy: arenaDeciderSchema.default("ATHLETES"),
-    visibility: arenaChallengeVisibilitySchema.default("PRIVATE"),
-    ...arenaMeetingFields,
-  })
-  .refine(({ decidedBy, startsAt }) => decidedBy === "ATHLETES" || startsAt !== null, {
-    path: ["startsAt"],
-    message: "Choose when you both go live",
-  })
-  .refine(({ decidedBy, visibility }) => decidedBy === "ATHLETES" || visibility === "PUBLIC", {
-    path: ["visibility"],
-    message: "Everyone can see a challenge the crowd decides",
-  })
-  .refine(
-    ({ ruleSet, amount }) => {
-      const { amounts } = arenaRules(ruleSet);
-      return amounts.length ? amount !== null && amounts.includes(amount) : amount === null;
-    },
-    { path: ["amount"], message: "Choose one of the offered distances or rounds" },
-  );
+  .object({ username: z.string().trim().min(1).max(32), ...arenaTermsFields })
+  .superRefine(checkArenaTerms);
 /** The invited athlete's own choice. Saying nothing keeps the challenge between the two. */
 export const arenaChallengeAcceptSchema = z.object({
   visibility: arenaChallengeVisibilitySchema.default("PRIVATE"),

@@ -25,6 +25,7 @@ export type ArenaChallengeRecord = {
   sport: AthletesSport;
   ruleSet: ArenaChallengeRuleSet;
   amount: number | null;
+  title: string | null;
   startsAt: Date | null;
   place: string | null;
   challengerUserId: string;
@@ -36,6 +37,8 @@ export type ArenaChallengeRecord = {
   challengedNickname: string | null;
   challengerEnrolled: boolean;
   challengedEnrolled: boolean;
+  challengerCardOpen: boolean;
+  challengedCardOpen: boolean;
   expiresAt: Date;
   respondedAt: Date | null;
   cancelledAt: Date | null;
@@ -62,6 +65,7 @@ export interface ArenaChallengeRepository {
     sport: AthletesSport;
     ruleSet: ArenaChallengeRuleSet;
     amount: number | null;
+    title: string | null;
     visibility: ArenaChallengeVisibility;
     decidedBy: ArenaDecider;
     startsAt: Date | null;
@@ -99,6 +103,11 @@ export interface ArenaChallengeRepository {
     visibility: ArenaChallengeVisibility;
     now: Date;
   }): Promise<ArenaChallengeRecord | null>;
+  /**
+   * One report per member of a public challenge its athletes named; enough of them take it off
+   * the public pages. False when it is not one, or the member plays in it.
+   */
+  report(challengeId: string, reporterUserId: string, now: Date): Promise<boolean>;
   /** One way, by either athlete, but not while the crowd is still to decide it. */
   makePrivate(challengeId: string, actorUserId: string): Promise<ArenaChallengeRecord | null>;
 }
