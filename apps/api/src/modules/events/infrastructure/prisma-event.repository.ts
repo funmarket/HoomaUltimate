@@ -1,3 +1,9 @@
+import {
+  openPlayFilterSql,
+  openPlayFilterWhere,
+  readMatchOrganisers,
+  readOpenPlayCalendar,
+} from "./prisma-open-play.reader.js";
 import { readWatchCulturalDetails } from "./prisma-watch-cultural-details.js";
 import { occupiedPlayRsvpStatuses, openPlayCapacitySql } from "@hooma/database";
 import {
@@ -487,6 +493,26 @@ export class PrismaEventRepository implements EventRepository {
   }
 
   async listOpenPlay(input: EventOpenPlayListInput) {
+    const page = await this.openPlayPage(input);
+    if (!input.organiser) return page;
+    const organisers = await readMatchOrganisers(
+      this.db,
+      page.items.map(({ id }) => id),
+    );
+    return {
+      ...page,
+      items: page.items.map((item) => {
+        const organiser = organisers.get(item.id);
+        return organiser ? { ...item, organiser } : item;
+      }),
+    };
+  }
+
+  openPlayCalendar(availableOnly: boolean) {
+    return readOpenPlayCalendar(this.db, availableOnly);
+  }
+
+  private async openPlayPage(input: EventOpenPlayListInput) {
     // Other callers, such as Ride's destination picker, can still link to a full future game.
     if (!input.availableOnly) {
       const rows = await this.db.event.findMany({
@@ -495,6 +521,7 @@ export class PrismaEventRepository implements EventRepository {
           playDetails: { is: { visibility: "OPEN" } },
           status: "PUBLISHED",
           startsAt: { gt: input.from },
+          ...openPlayFilterWhere(input),
         },
         orderBy: [{ startsAt: "asc" }, { id: "asc" }],
         take: input.limit + 1,
@@ -520,6 +547,7 @@ export class PrismaEventRepository implements EventRepository {
         WHERE e.type = 'PLAY' AND e.status = 'PUBLISHED' AND play.visibility = 'OPEN'
           AND e."startsAt" > CAST(${from.toISOString()} AS timestamp)
           AND ${openPlayCapacitySql}
+          AND ${openPlayFilterSql(input)}
           ${cursor ? Prisma.sql`AND (e."startsAt", e.id) > (CAST(${cursor.startsAt.toISOString()} AS timestamp), ${cursor.id})` : Prisma.empty}
         ORDER BY e."startsAt", e.id
         LIMIT ${input.limit + 1}

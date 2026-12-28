@@ -386,3 +386,126 @@ test("Open Matches are account-only and independent from Community privacy", asy
     await resetDatabase();
   }
 });
+
+test("Open Matches filter by size, HOOMA and time, with an opt-in organiser and a calendar", async () => {
+  await resetDatabase();
+  const app = createApp(config, createContainer(config));
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const get = async (path: string) => {
+    const response = await fetch(`${base}/api/public/v1/play/${path}`);
+    return { status: response.status, body: (await response.json()) as any };
+  };
+
+  try {
+    const founder = await register(base, "open_filter_founder");
+    const post = async (path: string, body: unknown) => {
+      const response = await fetch(`${base}/api/v1/${path}`, {
+        method: "POST",
+        headers: memberHeaders(founder.cookie),
+        body: JSON.stringify(body),
+      });
+      assert.equal(response.status, 201);
+      return (await response.json()) as { id: string };
+    };
+    const hooma = await post("communities", { name: "Filter Club" });
+    const hour = 60 * 60_000;
+    const game = (title: string, hours: number, format: string, extra: object = {}) =>
+      post("events", {
+        communityId: null,
+        type: "PLAY",
+        title,
+        startsAt: new Date(Date.now() + hours * hour).toISOString(),
+        timezone: "Africa/Tunis",
+        capacity: 10,
+        waitlistEnabled: true,
+        entryFeeMinor: 0,
+        venueName: "Court",
+        play: {
+          pitchType: "FIVE_A_SIDE",
+          skillLevel: "MIXED",
+          format,
+          visibility: "OPEN",
+        },
+        ...extra,
+      });
+    const five = await game("Five", 2, "FIVE_V_FIVE", { communityId: hooma.id });
+    const seven = await game("Seven", 30, "SEVEN_V_SEVEN");
+    const hidden = await game("Hidden", 3, "FIVE_V_FIVE");
+    await db.playEventDetails.update({
+      where: { eventId: hidden.id },
+      data: { visibility: "PRIVATE" },
+    });
+    const cancelled = await game("Cancelled", 4, "FIVE_V_FIVE");
+    await db.event.update({ where: { id: cancelled.id }, data: { status: "CANCELLED" } });
+    const full = await game("Full", 5, "FIVE_V_FIVE", { capacity: 1 });
+    await db.eventRsvp.deleteMany({ where: { eventId: full.id } });
+    await db.eventRsvp.create({
+      data: { eventId: full.id, userId: founder.userId, status: "CONFIRMED" },
+    });
+
+    const titles = (body: any) => body.items.map((item: any) => item.title);
+    for (const available of ["", "&available=1"]) {
+      const only = await get(`open-matches?format=SEVEN_V_SEVEN${available}`);
+      assert.deepEqual(titles(only.body), ["Seven"]);
+      const club = await get(`open-matches?community=${hooma.id}${available}`);
+      assert.deepEqual(titles(club.body), ["Five"]);
+      const window = await get(
+        `open-matches?from=${new Date(Date.now() + 29 * hour).toISOString()}&to=${new Date(Date.now() + 31 * hour).toISOString()}${available}`,
+      );
+      assert.deepEqual(titles(window.body), ["Seven"]);
+      const past = await get(
+        `open-matches?from=2000-01-01T00:00:00.000Z&to=${new Date(Date.now() - hour).toISOString()}${available}`,
+      );
+      assert.deepEqual(titles(past.body), []);
+    }
+
+    const plain = await get("open-matches?available=1");
+    assert.deepEqual(titles(plain.body), ["Five", "Seven"]);
+    assert.ok(plain.body.items.every((item: any) => !("organiser" in item)));
+    const named = await get("open-matches?available=1&organiser=1");
+    assert.deepEqual(named.body.items[0].organiser, {
+      username: "open_filter_founder",
+      displayName: "open_filter_founder",
+      photoUrl: null,
+    });
+
+    const first = await get("open-matches?format=FIVE_V_FIVE&limit=1");
+    const second = await get(
+      `open-matches?format=FIVE_V_FIVE&limit=1&cursor=${first.body.nextCursor}`,
+    );
+    assert.deepEqual([...titles(first.body), ...titles(second.body)], ["Five", "Full"]);
+    assert.equal((await get("open-matches?format=NOPE")).status, 400);
+    assert.equal((await get("open-matches?from=yesterday")).status, 400);
+
+    const calendar = await get("open-matches/calendar?available=1");
+    assert.equal(calendar.status, 200);
+    assert.equal(calendar.body.truncated, false);
+    assert.deepEqual(
+      calendar.body.items.map((item: any) => [item.format, item.community?.name ?? null]),
+      [
+        ["FIVE_V_FIVE", "Filter Club"],
+        ["SEVEN_V_SEVEN", null],
+      ],
+    );
+    assert.deepEqual(Object.keys(calendar.body.items[0]).sort(), [
+      "community",
+      "format",
+      "startsAt",
+    ]);
+    assert.equal((await get("open-matches/calendar")).body.items.length, 3);
+    const member = await fetch(`${base}/api/v1/play/open-matches/calendar?available=1`, {
+      headers: { cookie: founder.cookie },
+    });
+    assert.equal(member.status, 200);
+    assert.ok(five.id && seven.id);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+    await resetDatabase();
+  }
+});

@@ -1,4 +1,5 @@
 import type {
+  OpenPlayFilterInput,
   PlayEventInviteInput,
   PlayLookingFor,
   PlayPlayerAvailabilityInput,
@@ -53,12 +54,28 @@ export class PlayService {
     };
   }
 
-  openMatches(limit = 50, cursor?: string, availableOnly = false) {
+  openMatches(
+    limit = 50,
+    cursor?: string,
+    availableOnly = false,
+    filters: OpenPlayFilterInput = {},
+  ) {
+    const now = Date.now();
     return this.events.listOpenPlay({
       limit: Math.min(Math.max(limit, 1), 100),
       ...(cursor ? { cursor } : {}),
       ...(availableOnly ? { availableOnly } : {}),
+      // A day filter never reaches back into games that have started.
+      ...(filters.from ? { from: new Date(Math.max(now, Date.parse(filters.from))) } : {}),
+      ...(filters.to ? { before: new Date(filters.to) } : {}),
+      ...(filters.format ? { format: filters.format } : {}),
+      ...(filters.community ? { communityId: filters.community } : {}),
+      ...(filters.organiser ? { organiser: true } : {}),
     });
+  }
+
+  openMatchCalendar(availableOnly = false) {
+    return this.events.openPlayCalendar(availableOnly);
   }
 
   matchDetail(userId: string | null, eventId: string) {

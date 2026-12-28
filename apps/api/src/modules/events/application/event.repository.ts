@@ -7,6 +7,7 @@ import type {
 import type {
   GroupPlayBoardMatch,
   GroupPlayMatch,
+  OpenPlayCalendar,
   PlayShareGroup,
   PlayShareTarget,
   PublicEvent,
@@ -28,6 +29,11 @@ export interface EventOpenPlayListInput {
   readonly from: Date;
   readonly limit: number;
   readonly cursor?: string;
+  readonly format?: FootballFormatInput;
+  readonly communityId?: string;
+  /** Only games starting before this instant. */
+  readonly before?: Date;
+  readonly organiser?: boolean;
 }
 
 export interface EventAccessRecord {
@@ -134,6 +140,7 @@ export interface EventRepository {
   ): Promise<SharedPlayBoardRead[]>;
   listPublic(input: EventPublicListInput): Promise<PublicEventPage>;
   listOpenPlay(input: EventOpenPlayListInput): Promise<PublicEventPage>;
+  openPlayCalendar(availableOnly: boolean): Promise<OpenPlayCalendar>;
   getPublic(
     eventId: string,
     includeCancelled?: boolean,

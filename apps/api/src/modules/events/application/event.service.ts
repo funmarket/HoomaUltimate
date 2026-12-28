@@ -112,6 +112,10 @@ export class EventService {
     });
   }
 
+  openPlayCalendar(availableOnly: boolean) {
+    return this.repository.openPlayCalendar(availableOnly);
+  }
+
   async getPublic(eventId: string) {
     const event = await this.repository.getPublic(eventId);
     if (!event) throw new EventError("EVENT_NOT_FOUND", "Event not found");

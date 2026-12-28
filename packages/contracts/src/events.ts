@@ -234,7 +234,18 @@ export type PlayMatchCreator = {
   readonly photoUrl: string | null;
 };
 
+export type OpenPlayCalendar = {
+  readonly items: ReadonlyArray<{
+    readonly startsAt: string;
+    readonly format: NonNullable<PublicEventPlayDetails["format"]> | null;
+    readonly community: { readonly id: string; readonly name: string } | null;
+  }>;
+  readonly truncated: boolean;
+};
+
 export type PublicEvent = {
+  /** Present only on the open-matches list when asked for with `organiser=1`. */
+  readonly organiser?: PlayMatchCreator | undefined;
   /** Present only on the authorized Play match detail, never on public shares. */
   readonly creator?: PlayMatchCreator | null;
   /** Exact pin of an Other location Play game; present only on the signed-in Play read. */
