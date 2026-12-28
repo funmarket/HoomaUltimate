@@ -51,7 +51,7 @@
 
 .ride-trip-card__from {
   color: var(--ride-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--hooma-ui-meta);
 }
 
 .ride-trip-card__to {
@@ -100,7 +100,7 @@
   flex-wrap: wrap;
   gap: 8px;
   color: var(--ride-text-muted);
-  font-size: 0.8rem;
+  font-size: var(--hooma-ui-meta);
 }
 
 .ride-trip-card__status {

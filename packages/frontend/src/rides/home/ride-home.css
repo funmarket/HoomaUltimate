@@ -21,7 +21,7 @@
   align-items: center;
   gap: 14px;
   padding-inline: 20px;
-  font-size: 1rem;
+  font-size: var(--hooma-ui-body);
   font-weight: 600;
 }
 
@@ -74,7 +74,7 @@
   display: grid;
   min-width: 0;
   text-align: left;
-  font-size: 0.75rem;
+  font-size: var(--hooma-ui-eyebrow);
   line-height: 1.3;
 }
 
@@ -87,7 +87,7 @@
 
 .ride-past__text > strong {
   color: var(--ride-text-strong);
-  font-size: 0.875rem;
+  font-size: var(--hooma-ui-meta);
   font-weight: 600;
 }
 
@@ -97,7 +97,7 @@
   gap: 8px;
   border: 0;
   padding: 0;
-  font-size: 1rem;
+  font-size: var(--hooma-ui-body);
 }
 
 .ride-feature-card {
@@ -182,7 +182,7 @@
 
 .ride-feature-card__title {
   color: var(--ride-text-strong);
-  font-size: 0.9375rem;
+  font-size: var(--hooma-ui-meta);
   font-weight: 600;
   line-height: 1.2;
   overflow-wrap: anywhere;
@@ -190,7 +190,7 @@
 
 .ride-feature-card__copy {
   color: var(--ride-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--hooma-ui-meta);
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
@@ -198,12 +198,12 @@
 .ride-feature-card--matchday .ride-feature-card__title {
   color: var(--hooma-on-artwork);
   font-family: var(--ride-pridi);
-  font-size: 1.4375rem;
+  font-size: var(--hooma-ui-page-title);
 }
 
 .ride-feature-card--matchday .ride-feature-card__copy {
   color: color-mix(in srgb, var(--hooma-on-artwork) 78%, transparent);
-  font-size: 0.9375rem;
+  font-size: var(--hooma-ui-meta);
 }
 
 .ride-banner {
@@ -233,11 +233,11 @@
   }
 
   .ride-feature-card__title {
-    font-size: 0.875rem;
+    font-size: var(--hooma-ui-meta);
   }
 
   .ride-feature-card__copy {
-    font-size: 0.75rem;
+    font-size: var(--hooma-ui-eyebrow);
   }
 }
 
@@ -247,14 +247,14 @@
   }
 
   .ride-feature-card__title {
-    font-size: 0.75rem;
+    font-size: var(--hooma-ui-eyebrow);
   }
 
   .ride-feature-card__copy {
-    font-size: 0.6875rem;
+    font-size: var(--hooma-ui-eyebrow);
   }
 
   .ride-feature-card--matchday .ride-feature-card__title {
-    font-size: 1.125rem;
+    font-size: var(--hooma-ui-card-title);
   }
 }

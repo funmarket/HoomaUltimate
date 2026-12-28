@@ -49,13 +49,13 @@ button.home-routines__about {
 }
 
 .home-routines__about > strong {
-  font-size: 19px;
+  font-size: var(--hooma-ui-section-title);
 }
 
 .home-routines__about > small,
 .home-routines__about > strong + span {
   color: var(--play-muted);
-  font-size: 15px;
+  font-size: var(--hooma-ui-meta);
 }
 
 .home-routines__figures {
@@ -84,7 +84,7 @@ button.home-routines__about {
   background: var(--play-accent);
   color: var(--play-on-accent);
   font: inherit;
-  font-size: 17px;
+  font-size: var(--hooma-ui-card-title);
   font-weight: 700;
   cursor: pointer;
 }

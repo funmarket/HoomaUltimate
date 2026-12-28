@@ -181,7 +181,7 @@
   border: 1px solid var(--admin-border-soft);
   border-radius: 999px;
   color: var(--hooma-palette-muted);
-  font-size: 0.78rem;
+  font-size: var(--hooma-ui-eyebrow);
   font-weight: 800;
 }
 
@@ -253,10 +253,10 @@
 
 .page-banner-preview figcaption {
   color: var(--app-muted);
-  font-size: 0.85rem;
+  font-size: var(--hooma-ui-meta);
 }
 
 .page-banner-set-heading {
   margin: 4px 0 0;
-  font-size: 0.95rem;
+  font-size: var(--hooma-ui-meta);
 }

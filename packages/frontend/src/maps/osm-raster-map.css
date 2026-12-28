@@ -124,7 +124,7 @@
   border-radius: 10px;
   color: var(--app-text-strong);
   background: var(--app-surface);
-  font-size: 24px;
+  font-size: var(--hooma-ui-page-title);
   cursor: pointer;
 }
 
@@ -186,7 +186,7 @@
 .osm-credit {
   margin: 4px 0 0;
   color: var(--app-text-secondary);
-  font-size: 11px;
+  font-size: var(--hooma-ui-eyebrow);
   text-align: end;
 }
 
@@ -305,7 +305,7 @@
   border-width: 2px;
   color: #222;
   background: #fff;
-  font-size: 11px;
+  font-size: var(--hooma-ui-eyebrow);
 }
 /* A stop is picked out at a glance: larger than a kilometre, white on the route's blue. */
 .osm-track-mark--stop {
@@ -313,7 +313,7 @@
   height: 32px;
   color: #fff;
   background: #005fcc;
-  font-size: 16px;
+  font-size: var(--hooma-ui-body);
 }
 .osm-track-mark--here[data-heading]::before {
   content: "";

@@ -230,7 +230,7 @@
   border: 1px solid currentColor;
   border-radius: 12px;
   background: color-mix(in srgb, #050505 86%, transparent);
-  font-size: 0.78rem;
+  font-size: var(--hooma-ui-eyebrow);
   font-weight: 900;
   letter-spacing: 0.08em;
   text-align: center;
@@ -265,14 +265,14 @@
 
 .place-detail-category {
   color: var(--app-text-secondary);
-  font-size: clamp(1rem, 2.2vw, 1.28rem);
+  font-size: var(--hooma-ui-card-title);
   font-weight: 700;
 }
 
 .place-detail-description {
   max-width: 52ch;
   color: var(--app-text-secondary);
-  font-size: 1.04rem;
+  font-size: var(--hooma-ui-card-title);
   line-height: 1.55;
 }
 
@@ -317,7 +317,7 @@
   gap: 10px;
   border-radius: 15px;
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--hooma-ui-body);
   font-weight: 900;
   cursor: pointer;
 }
@@ -401,7 +401,7 @@
 
 .place-info-card__secondary {
   color: var(--app-text-secondary);
-  font-size: 0.92rem;
+  font-size: var(--hooma-ui-meta);
   line-height: 1.35;
 }
 
@@ -415,7 +415,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--app-text);
-  font-size: 0.94rem;
+  font-size: var(--hooma-ui-meta);
   font-weight: 650;
   line-height: 1.35;
   text-decoration: none;
@@ -437,7 +437,7 @@
   border: 1px solid var(--app-gold);
   border-radius: 10px;
   color: var(--app-gold);
-  font-size: 0.88rem;
+  font-size: var(--hooma-ui-meta);
   font-weight: 800;
   text-decoration: none;
 }
@@ -463,7 +463,7 @@
   gap: 10px;
   margin: 0;
   color: var(--app-lime);
-  font-size: clamp(1.25rem, 3vw, 1.7rem);
+  font-size: var(--hooma-ui-page-title);
 }
 
 .place-section-heading button {
@@ -515,7 +515,7 @@
 
 .place-menu-preview span {
   color: var(--app-text-secondary);
-  font-size: 0.92rem;
+  font-size: var(--hooma-ui-meta);
 }
 
 .place-event-list {
@@ -550,13 +550,13 @@
 
 .place-event-row__date small {
   color: var(--app-lime);
-  font-size: 0.72rem;
+  font-size: var(--hooma-ui-eyebrow);
   font-weight: 900;
 }
 
 .place-event-row__date strong {
   margin-top: 4px;
-  font-size: 1.7rem;
+  font-size: var(--hooma-ui-page-title);
 }
 
 .place-event-row__teams {
@@ -629,7 +629,7 @@
 .place-event-row__matchup small {
   color: var(--app-text-secondary);
   font-family: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif;
-  font-size: 0.78rem;
+  font-size: var(--hooma-ui-eyebrow);
   font-weight: 900;
 }
 
@@ -818,18 +818,18 @@
   }
 
   .place-detail-category {
-    font-size: clamp(0.76rem, 2.5vw, 0.96rem);
+    font-size: var(--hooma-ui-meta);
   }
 
   .place-detail-description {
-    font-size: clamp(0.76rem, 2.7vw, 0.94rem);
+    font-size: var(--hooma-ui-meta);
     line-height: 1.35;
   }
 
   .place-event-summary {
     gap: 7px;
     padding-block: 8px;
-    font-size: clamp(0.72rem, 2.4vw, 0.9rem);
+    font-size: var(--hooma-ui-meta);
   }
 
   .place-event-summary svg {
@@ -844,7 +844,7 @@
   .place-watch-action {
     min-height: 46px;
     border-radius: 12px;
-    font-size: clamp(0.76rem, 2.6vw, 0.92rem);
+    font-size: var(--hooma-ui-meta);
   }
 
   .place-watch-action svg {
@@ -866,7 +866,7 @@
 
   .place-info-card__heading {
     gap: 6px;
-    font-size: 0.86rem;
+    font-size: var(--hooma-ui-meta);
   }
 
   .place-info-card__heading svg {
@@ -876,18 +876,18 @@
 
   .place-info-grid strong,
   .place-info-values a {
-    font-size: 0.86rem;
+    font-size: var(--hooma-ui-meta);
     line-height: 1.35;
   }
 
   .place-info-card__secondary {
-    font-size: 0.8rem;
+    font-size: var(--hooma-ui-meta);
   }
 
   .place-info-card__action {
     min-height: 32px;
     padding: 0 9px;
-    font-size: 0.76rem;
+    font-size: var(--hooma-ui-eyebrow);
   }
 
   .place-menu-preview {
@@ -914,7 +914,7 @@
   }
 
   .place-event-row__date strong {
-    font-size: 1.4rem;
+    font-size: var(--hooma-ui-section-title);
   }
 
   .place-event-row__teams {
@@ -935,7 +935,7 @@
   .place-event-row__matchup small,
   .place-event-row__attendance,
   .place-event-row__time {
-    font-size: 0.76rem;
+    font-size: var(--hooma-ui-eyebrow);
   }
 }
 
@@ -953,7 +953,7 @@
   }
 
   .place-owner-edit {
-    font-size: 0.82rem;
+    font-size: var(--hooma-ui-meta);
   }
 
   .place-detail-hero {
@@ -968,12 +968,12 @@
     max-width: calc(100% - 16px);
     padding: 0 7px;
     border-radius: 8px;
-    font-size: 0.55rem;
+    font-size: var(--hooma-ui-eyebrow);
     letter-spacing: 0.045em;
   }
 
   .place-detail-hero__copy h1 {
-    font-size: clamp(1.45rem, 6.3vw, 2rem);
+    font-size: var(--hooma-ui-page-title);
   }
 
   .place-detail-description {
@@ -987,7 +987,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 5px;
-    font-size: 0.7rem;
+    font-size: var(--hooma-ui-eyebrow);
   }
 
   .place-event-summary__divider {
@@ -1006,7 +1006,7 @@
 
   .place-watch-action {
     min-height: 40px;
-    font-size: 0.76rem;
+    font-size: var(--hooma-ui-eyebrow);
   }
 
   .place-info-grid {
@@ -1019,11 +1019,11 @@
 
   .place-section-heading h2 {
     gap: 7px;
-    font-size: 1rem;
+    font-size: var(--hooma-ui-body);
   }
 
   .place-section-heading button {
-    font-size: 0.76rem;
+    font-size: var(--hooma-ui-eyebrow);
   }
 
   .place-menu-preview {
@@ -1043,11 +1043,11 @@
   }
 
   .place-menu-preview strong {
-    font-size: 0.82rem;
+    font-size: var(--hooma-ui-meta);
   }
 
   .place-menu-preview span {
-    font-size: 0.74rem;
+    font-size: var(--hooma-ui-eyebrow);
   }
 
   .place-event-row {
@@ -1062,11 +1062,11 @@
   }
 
   .place-event-row__date small {
-    font-size: 0.62rem;
+    font-size: var(--hooma-ui-eyebrow);
   }
 
   .place-event-row__date strong {
-    font-size: 1.25rem;
+    font-size: var(--hooma-ui-section-title);
   }
 
   .place-event-row__teams {
@@ -1085,12 +1085,12 @@
   }
 
   .place-event-row__matchup small {
-    font-size: 0.66rem;
+    font-size: var(--hooma-ui-eyebrow);
   }
 
   .place-event-row__attendance,
   .place-event-row__time {
-    font-size: 0.7rem;
+    font-size: var(--hooma-ui-eyebrow);
   }
 
   .place-event-row__attendance svg {

@@ -42,7 +42,7 @@
   inline-size: 170px;
   overflow: hidden;
   color: var(--play-text);
-  font-size: 16px;
+  font-size: var(--hooma-ui-body);
   font-weight: 500;
   line-height: 20px;
   text-align: center;
@@ -139,7 +139,7 @@
   background: transparent;
   color: var(--play-text);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--hooma-ui-meta);
   text-align: start;
   cursor: pointer;
 }
@@ -157,7 +157,7 @@
   background: var(--play-tint);
   color: var(--play-accent);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--hooma-ui-meta);
   cursor: pointer;
 }
 

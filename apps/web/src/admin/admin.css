@@ -121,7 +121,7 @@
 
 .admin-home-header h1,
 .admin-workspace-title h1 {
-  font-size: clamp(1.35rem, 5.4vw, 1.9rem);
+  font-size: var(--hooma-ui-page-title);
   line-height: 1.15;
 }
 
@@ -135,7 +135,7 @@
 .admin-attention h2,
 .admin-tools-title {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--hooma-ui-body);
   letter-spacing: 0.01em;
 }
 
@@ -176,7 +176,7 @@
   background: var(--app-warning);
   color: #111827;
   text-align: center;
-  font-size: 0.95rem;
+  font-size: var(--hooma-ui-meta);
 }
 
 .admin-attention-row-error {
@@ -216,7 +216,7 @@
 }
 
 .admin-tool-card strong {
-  font-size: 1rem;
+  font-size: var(--hooma-ui-body);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -248,7 +248,7 @@
   margin-top: 4px;
   padding: 2px 9px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: var(--hooma-ui-eyebrow);
   font-weight: 800;
 }
 
@@ -346,7 +346,7 @@
 
 .admin-segment span {
   color: var(--hooma-palette-muted);
-  font-size: 0.85rem;
+  font-size: var(--hooma-ui-meta);
 }
 
 @media (min-width: 720px) {
@@ -395,7 +395,7 @@
 }
 
 .admin-snapshot dd {
-  font-size: 1.7rem;
+  font-size: var(--hooma-ui-page-title);
   line-height: 1;
   font-weight: 900;
 }
@@ -481,7 +481,7 @@
   padding: 5px 10px;
   background: color-mix(in srgb, var(--admin-panel-strong) 86%, #020617 14%);
   color: var(--app-text);
-  font-size: 0.82rem;
+  font-size: var(--hooma-ui-meta);
   font-weight: 800;
 }
 
@@ -725,7 +725,7 @@
 .admin-table-header {
   background: color-mix(in srgb, var(--admin-panel-strong) 70%, #020617 30%);
   color: var(--app-muted);
-  font-size: 0.78rem;
+  font-size: var(--hooma-ui-eyebrow);
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -828,7 +828,7 @@
   border: 1px solid var(--admin-border-soft);
   border-radius: 999px;
   padding: 7px 12px;
-  font-size: 0.9rem;
+  font-size: var(--hooma-ui-meta);
   font-weight: 900;
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
 }
@@ -1081,7 +1081,7 @@
 .ride-admin-evidence-grid figcaption {
   display: grid;
   gap: 0.35rem;
-  font-size: 0.82rem;
+  font-size: var(--hooma-ui-meta);
 }
 .ride-admin-evidence-grid input[type="file"] {
   display: none;

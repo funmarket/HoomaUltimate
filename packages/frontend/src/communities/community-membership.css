@@ -15,7 +15,7 @@
   grid-column: 1 / -1;
   margin-bottom: 7px;
   color: var(--hooma-cream, #f2ead7);
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
   font-weight: 800;
 }
 
@@ -66,7 +66,7 @@
 
 .hooma-pending-membership > span {
   color: var(--hooma-lime, #c4dc43);
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
   font-weight: 800;
 }
 
@@ -89,7 +89,7 @@
 
 .hooma-member-add .field > span {
   color: var(--hooma-cream, #f2ead7);
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
   font-weight: 800;
 }
 

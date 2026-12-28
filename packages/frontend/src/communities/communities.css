@@ -112,7 +112,7 @@
 }
 .hooma-create-form .field span {
   color: var(--hooma-palette-muted);
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
   font-weight: 800;
 }
 .hooma-create-form :is(input, select, textarea) {
@@ -134,7 +134,7 @@
 }
 .hooma-create-callout strong {
   color: var(--hooma-cream);
-  font-size: 20px;
+  font-size: var(--hooma-ui-section-title);
 }
 .hooma-create-callout span {
   color: var(--hooma-palette-muted);
@@ -178,14 +178,14 @@
 }
 .hooma-community-row div span {
   color: var(--hooma-muted);
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
 }
 .hooma-role-chip {
   border: 1px solid rgba(196, 220, 67, 0.4);
   color: var(--hooma-lime);
   border-radius: 999px;
   padding: 6px 9px;
-  font-size: 11px;
+  font-size: var(--hooma-ui-eyebrow);
   font-weight: 900;
 }
 
@@ -227,7 +227,7 @@
   place-items: center;
   color: var(--hooma-on-artwork);
   font:
-    800 22px Georgia,
+    800 var(--hooma-ui-section-title) Georgia,
     serif;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
@@ -259,7 +259,7 @@
 .hooma-card-copy h3 {
   color: var(--hooma-cream);
   margin: 6px 0;
-  font-size: 22px;
+  font-size: var(--hooma-ui-section-title);
 }
 .hooma-card-copy p {
   color: var(--hooma-palette-muted);
@@ -404,7 +404,7 @@
   border: 1px solid var(--hooma-palette-outline);
   border-radius: 999px;
   padding: 6px 10px;
-  font-size: 12px;
+  font-size: var(--hooma-ui-eyebrow);
 }
 .hooma-hq-grid {
   display: grid;
@@ -433,7 +433,7 @@
   border-radius: 999px;
   padding: 8px 11px;
   text-decoration: none;
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
   font-weight: 800;
 }
 .whistle-module {
@@ -446,7 +446,7 @@
 .whistle-status {
   margin-top: auto;
   color: var(--hooma-lime);
-  font-size: 10px;
+  font-size: var(--hooma-ui-eyebrow);
   font-weight: 900;
   letter-spacing: 0.12em;
 }
@@ -462,7 +462,7 @@
     gap: 10px;
   }
   .hooma-create-callout strong {
-    font-size: 18px;
+    font-size: var(--hooma-ui-card-title);
   }
   .hooma-create-action {
     width: 100%;

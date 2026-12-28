@@ -15,5 +15,5 @@
 
 .ride-mine-panel__count {
   color: var(--ride-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--hooma-ui-meta);
 }

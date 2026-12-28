@@ -27,6 +27,6 @@
   place-items: center;
   color: inherit;
   font:
-    800 22px Georgia,
+    800 var(--hooma-ui-section-title) Georgia,
     serif;
 }

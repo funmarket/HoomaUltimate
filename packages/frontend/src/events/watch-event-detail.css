@@ -21,7 +21,7 @@
 
 .watch-event-detail__kicker {
   color: var(--app-lime);
-  font-size: 0.68rem;
+  font-size: var(--hooma-ui-eyebrow);
   font-weight: 950;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -49,7 +49,7 @@
 .watch-event-detail__subtitle {
   margin: 8px 0 0;
   color: var(--app-text-secondary);
-  font-size: clamp(0.9rem, 3.8cqw, 1.05rem);
+  font-size: var(--hooma-ui-body);
   line-height: 1.35;
 }
 
@@ -105,12 +105,12 @@
 
 .watch-event-detail__meta-item strong {
   color: var(--app-text-strong);
-  font-size: clamp(0.78rem, 3.3cqw, 0.95rem);
+  font-size: var(--hooma-ui-meta);
 }
 
 .watch-event-detail__meta-item small {
   color: var(--app-text-secondary);
-  font-size: clamp(0.7rem, 2.7cqw, 0.82rem);
+  font-size: var(--hooma-ui-eyebrow);
 }
 
 .watch-event-detail__venue {
@@ -153,7 +153,7 @@
 
 .watch-event-detail__venue-label {
   color: var(--app-text-caption);
-  font-size: 0.64rem;
+  font-size: var(--hooma-ui-eyebrow);
   font-weight: 850;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -164,7 +164,7 @@
   overflow: hidden;
   color: var(--app-text-strong);
   font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(1.25rem, 5cqw, 1.65rem);
+  font-size: var(--hooma-ui-page-title);
   line-height: 1.05;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -174,7 +174,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--app-text-secondary);
-  font-size: clamp(0.75rem, 3cqw, 0.9rem);
+  font-size: var(--hooma-ui-meta);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -193,7 +193,7 @@
 
 .watch-event-detail__authority {
   padding: 7px 10px;
-  font-size: clamp(0.66rem, 2.7cqw, 0.78rem);
+  font-size: var(--hooma-ui-eyebrow);
 }
 
 .watch-event-detail__actions {
@@ -215,7 +215,7 @@
   color: var(--app-text-strong);
   background: #11120f;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--hooma-ui-meta);
   font-weight: 900;
   line-height: 1;
   text-decoration: none;
@@ -258,7 +258,7 @@
 
 .watch-event-detail__rsvp-state {
   padding: 8px 11px;
-  font-size: 0.72rem;
+  font-size: var(--hooma-ui-eyebrow);
   letter-spacing: 0.04em;
 }
 
@@ -269,7 +269,7 @@
   color: var(--app-text-secondary);
   background: transparent;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--hooma-ui-meta);
   font-weight: 800;
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--app-gold) 42%, transparent);
@@ -280,7 +280,7 @@
 .watch-event-detail > .success,
 .watch-event-detail > .error {
   margin: 12px 0 0;
-  font-size: 0.82rem;
+  font-size: var(--hooma-ui-meta);
 }
 
 @media (max-width: 520px) {
@@ -313,7 +313,7 @@
 
 @media (max-width: 360px) {
   .watch-event-detail h1 {
-    font-size: clamp(1.55rem, 8cqw, 1.9rem);
+    font-size: var(--hooma-ui-page-title);
   }
 
   .watch-event-detail__meta {

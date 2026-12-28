@@ -10,7 +10,7 @@
   color: var(--ride-text);
   margin: 0;
   padding: 12px;
-  font-size: 0.8125rem;
+  font-size: var(--hooma-ui-meta);
   line-height: 1.4;
 }
 
@@ -20,7 +20,7 @@
 
 .ride-card h2:not(.ride-heading) {
   color: var(--ride-text-strong);
-  font-size: 1rem;
+  font-size: var(--hooma-ui-body);
   font-weight: 600;
 }
 
@@ -61,14 +61,14 @@
 
 .ride-card__title h3 {
   color: var(--ride-text-strong);
-  font-size: 0.875rem;
+  font-size: var(--hooma-ui-meta);
   font-weight: 600;
   line-height: 1.25;
 }
 
 .ride-card__title p {
   color: var(--ride-text-muted);
-  font-size: 0.75rem;
+  font-size: var(--hooma-ui-eyebrow);
   line-height: 1.35;
 }
 
@@ -82,7 +82,7 @@
   background: color-mix(in srgb, var(--tone) 12%, transparent);
   color: var(--ride-text-strong);
   padding: 3px 8px;
-  font-size: 0.6875rem;
+  font-size: var(--hooma-ui-eyebrow);
   white-space: nowrap;
 }
 
@@ -120,7 +120,7 @@
   color: var(--ride-text-strong);
   padding-left: 30px;
   text-align: left;
-  font-size: 0.8125rem;
+  font-size: var(--hooma-ui-meta);
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -171,7 +171,7 @@
   flex: 1 0 auto;
   gap: 8px;
   color: var(--ride-text);
-  font-size: 0.75rem;
+  font-size: var(--hooma-ui-eyebrow);
   white-space: nowrap;
 }
 
@@ -195,7 +195,7 @@
   align-items: center;
   gap: 6px 12px;
   color: var(--ride-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--hooma-ui-meta);
 }
 
 .ride-card > p,
@@ -259,7 +259,7 @@
 
 .ride-coordination__facts dt {
   color: var(--ride-text-muted);
-  font-size: 0.75rem;
+  font-size: var(--hooma-ui-eyebrow);
 }
 
 .ride-coordination__facts dd {
@@ -308,7 +308,7 @@
   color: var(--ride-text-muted);
   padding: 0;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--hooma-ui-meta);
   text-decoration: none;
   cursor: pointer;
 }
@@ -316,7 +316,7 @@
 @media (max-width: 359px) {
   .ride-card__facts > span {
     gap: 5px;
-    font-size: 0.6875rem;
+    font-size: var(--hooma-ui-eyebrow);
   }
 
   .ride-card__facts > span:not(:last-child) {

@@ -1346,7 +1346,7 @@ a.gear-up-chip {
 .gear-up-results__limit {
   margin: 8px 0 0;
   color: var(--hooma-ui-muted);
-  font-size: 0.85rem;
+  font-size: var(--hooma-ui-meta);
   text-align: center;
 }
 

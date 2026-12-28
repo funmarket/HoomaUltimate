@@ -15,7 +15,7 @@
   color: var(--app-text-strong);
   background: transparent;
   font: inherit;
-  font-size: clamp(1rem, 2.2vw, 1.2rem);
+  font-size: var(--hooma-ui-card-title);
   font-weight: 900;
   cursor: pointer;
 }

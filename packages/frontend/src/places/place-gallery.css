@@ -46,7 +46,7 @@
   color: var(--app-gold);
   background: color-mix(in srgb, #050505 84%, transparent);
   font: inherit;
-  font-size: 1.8rem;
+  font-size: var(--hooma-ui-page-title);
   line-height: 1;
   cursor: pointer;
   transform: translateY(-50%);
@@ -139,7 +139,7 @@
   .place-gallery__arrow {
     width: 36px;
     height: 36px;
-    font-size: 1.45rem;
+    font-size: var(--hooma-ui-page-title);
   }
 
   .place-gallery__arrow--previous {
