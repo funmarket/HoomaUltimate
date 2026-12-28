@@ -78,15 +78,31 @@ async function open(
 
 const answer = (items: unknown[]) => ({ items, nextCursor: null });
 
-test("the fight card leads with who is live, then what is coming up", async () => {
+test("the fight card is one menu: open, tonight's events, coming up", async () => {
   const { view, rtl, asked } = await open(null, "/arena/challenges", (url) => {
     if (url.endsWith("/public/v1/arena/live"))
       return { items: [{ ...card("on", "eve", "flo"), voting: true }] };
     return url.includes("state=ACCEPTED") ? answer([card("mine", "ana", "bo")]) : undefined;
   });
-  const main = await view.findByRole("region", { name: "Tonight's main event" });
+  const menu = await view.findByRole("group", { name: "Challenges" });
+  const part = (name: string) => rtl.within(menu).getByRole("button", { name });
+  assert.deepEqual(
+    rtl
+      .within(menu)
+      .getAllByRole("button")
+      .map((one) => one.textContent),
+    ["Open", "Tonight's events", "Coming up"],
+  );
+  assert.equal(part("Open").getAttribute("aria-pressed"), "true");
+  assert.ok(
+    view.queryByRole("region", { name: "Tonight's events" }) === null,
+    "one part at a time",
+  );
+  rtl.fireEvent.click(part("Tonight's events"));
+  const main = await view.findByRole("region", { name: "Tonight's events" });
   const watch = await rtl.within(main).findByRole("link", { name: "WATCH LIVE" });
   assert.equal(watch.getAttribute("href"), "/arena/live/on");
+  rtl.fireEvent.click(part("Coming up"));
   const coming = view.getByRole("region", { name: "Coming up" });
   await rtl.within(coming).findByRole("img", { name: "ANA against BO, Run · 5 km" });
   assert.equal(
@@ -114,10 +130,11 @@ test("Mine counts what waits for you, and a failed public list leaves it working
     if (url.includes("/public/")) throw new Error("offline");
     return undefined;
   });
-  // Who is live, what is coming and the open challenges each say so.
-  await rtl.waitFor(() =>
-    assert.equal(view.getAllByRole("button", { name: "Try again" }).length, 3),
-  );
+  // The open challenges, tonight's events and what is coming each say so in their own part.
+  for (const part of ["Open", "Tonight's events", "Coming up"]) {
+    rtl.fireEvent.click(await view.findByRole("button", { name: part }));
+    await view.findByRole("button", { name: "Try again" });
+  }
   await view.findByLabelText("1 waiting for you");
   rtl.fireEvent.click(view.getByRole("link", { name: /^Mine/ }));
   const row = await view.findByRole("link", { name: "Add score: BO, Run · 5 km" });
