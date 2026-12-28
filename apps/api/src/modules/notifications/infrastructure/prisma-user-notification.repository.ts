@@ -1,4 +1,5 @@
 import {
+  arenaContextNotificationTypes,
   notificationTypesForView,
   teamContextNotificationTypes,
   tournamentInvitationNotificationTypes,
@@ -94,7 +95,7 @@ function toRecord(row: {
   return row;
 }
 
-const categoryTypes = {
+export const categoryTypes = {
   whistle: ["DIRECT_USER_WHISTLE", "RIDE_WHISTLE"],
   rides: [
     "RIDE_RESPONSE_RECEIVED",
@@ -119,6 +120,15 @@ const categoryTypes = {
     "PITCH_APPLICATION_REJECTED",
     "PITCH_UPDATE_REJECTED",
   ],
+  arena: [...arenaContextNotificationTypes],
+  teams: [...teamContextNotificationTypes],
+  games: [
+    "EVENT_RECONFIRMATION_REMINDER",
+    "EVENT_CANCELLED",
+    "EVENT_WAITLIST_PROMOTED",
+    "EVENT_INVITATION_RECEIVED",
+  ],
+  tournaments: [...tournamentInvitationNotificationTypes],
   moderation: [
     "MODERATION_YELLOW_CARD",
     "MODERATION_SECOND_YELLOW_CARD",
