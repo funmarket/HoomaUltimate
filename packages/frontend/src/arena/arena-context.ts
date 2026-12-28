@@ -1,4 +1,4 @@
-import { createContext, useContext, type ComponentType } from "react";
+import { createContext, useContext, type ComponentType, type ReactNode } from "react";
 import type { MeResponse } from "@hooma/contracts";
 import type { ArenaAthlete } from "@hooma/contracts/arena";
 import type { ChallengeType } from "./challenges/arena-challenge-text";
@@ -44,6 +44,19 @@ type Arena = {
   readonly actionsFor: (person: Person, choice?: Choice) => AthleteActions;
   /** Opens a person's Gladiator card; one not given whole is read first. */
   readonly openCard: (person: Person | ArenaAthlete, choice?: Choice) => void;
+  /** The one way anything in Arena is sent elsewhere. */
+  readonly share: (what: Shared) => void;
+};
+
+export type Shared = {
+  readonly heading?: string | undefined;
+  readonly note?: string | undefined;
+  /** What goes along with the link. */
+  readonly message: string;
+  /** Where it opens in HOOMA. */
+  readonly path: string;
+  /** The picture, drawn on the sheet and saved from there. */
+  readonly card: ReactNode;
 };
 
 /** A new challenge with nobody named yet. */

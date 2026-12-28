@@ -61,6 +61,8 @@ async function open(
     asked.push(url);
     const special = respond(url);
     if (special !== undefined) return special;
+    if (url.includes("/public/v1/arena/open")) return { items: [], nextCursor: null };
+    if (url.endsWith("/arena/open")) return { posted: [], takenIds: [] };
     if (url.includes("/public/v1/arena/challenges"))
       return {
         items: [card("mine", "ana", "bo"), card("theirs", "cy", "dee", [1200, 1300])],
@@ -112,7 +114,10 @@ test("Mine counts what waits for you, and a failed public list leaves it working
     if (url.includes("/public/")) throw new Error("offline");
     return undefined;
   });
-  assert.equal((await view.findAllByRole("button", { name: "Try again" })).length, 2);
+  // Who is live, what is coming and the open challenges each say so.
+  await rtl.waitFor(() =>
+    assert.equal(view.getAllByRole("button", { name: "Try again" }).length, 3),
+  );
   await view.findByLabelText("1 waiting for you");
   rtl.fireEvent.click(view.getByRole("link", { name: /^Mine/ }));
   const row = await view.findByRole("link", { name: "Add score: BO, Run · 5 km" });

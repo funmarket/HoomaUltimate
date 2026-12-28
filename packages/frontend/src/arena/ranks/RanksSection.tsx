@@ -60,13 +60,13 @@ export function RanksSection({ me }: { readonly me: MeResponse | null }) {
             return (
               <li key={athlete.username} aria-label={name}>
                 <b className="ranks__place">{athlete.winPercent === null ? "–" : index + 1}</b>
-                <PersonButton person={athlete}>
+                <PersonButton person={athlete} className="arena-rows__person">
                   <GladiatorFace athlete={athlete} />
+                  <span className="arena-rows__who">
+                    <b dir="auto">{name}</b>
+                    <small>{recordText(athlete)}</small>
+                  </span>
                 </PersonButton>
-                <div className="arena-rows__who">
-                  <b dir="auto">{name}</b>
-                  <small>{recordText(athlete)}</small>
-                </div>
                 {athlete.username === me?.presentation.username ? (
                   <small className="ranks__you">You</small>
                 ) : (

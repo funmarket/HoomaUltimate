@@ -34,6 +34,8 @@ const fan = member("fan");
 const answering = (one: () => unknown, own: (url: string, init?: RequestInit) => unknown) => {
   return (url: string, init?: RequestInit) => {
     if (url.endsWith("/public/v1/arena/live")) return { items: [] };
+    if (url.includes("/public/v1/arena/open")) return { items: [], nextCursor: null };
+    if (url.endsWith("/arena/open")) return { posted: [], takenIds: [] };
     if (url.includes("/public/")) return one();
     if (url.endsWith("/arena/challenges")) return { items: [], nextCursor: null };
     return own(url, init);

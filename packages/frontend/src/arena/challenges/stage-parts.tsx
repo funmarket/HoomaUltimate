@@ -29,7 +29,9 @@ export function FaceOff({
   return <ChallengePoster left={viewer} right={opponent} label={label} />;
 }
 
-export function Facts({ challenge }: { readonly challenge: ArenaChallenge }) {
+type Terms = Pick<ArenaChallenge, "settle" | "visibility" | "place" | "decidedBy" | "startsAt">;
+
+export function Facts({ challenge }: { readonly challenge: Terms }) {
   const { settle, visibility, place } = challenge;
   const live = challenge.decidedBy === "CROWD" || settle !== null;
   const startsAt = settle?.startsAt ?? challenge.startsAt;

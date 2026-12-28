@@ -32,6 +32,9 @@ const MyChallenges = lazyWithReload(() =>
 const PublicChallenges = lazyWithReload(() =>
   import("./challenges/PublicChallenges").then((module) => ({ default: module.PublicChallenges })),
 );
+const OpenChallengePage = lazyWithReload(() =>
+  import("./open/OpenChallengePage").then((module) => ({ default: module.OpenChallengePage })),
+);
 const CatalogueSection = lazyWithReload(() =>
   import("./catalogue/CatalogueSection").then((module) => ({ default: module.CatalogueSection })),
 );
@@ -119,6 +122,15 @@ export function ArenaPage({
           <Route element={<BattlesFrame userId={me?.id ?? null} />}>
             <Route path="challenges" element={<FightCard />} />
             <Route path="challenges/mine" element={mine} />
+            <Route
+              path="open/:openId"
+              element={
+                <>
+                  <FightCard />
+                  <OpenChallengePage />
+                </>
+              }
+            />
             <Route
               path="challenges/results"
               element={

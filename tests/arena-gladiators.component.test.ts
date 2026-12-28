@@ -331,3 +331,21 @@ test("Ranks show the percentage won, and a duel with anyone but yourself", async
   assert.equal(calls.filter((call) => call.url.includes("/ranks")).length, 3);
   rtl.cleanup();
 });
+
+test("a tap on a Gladiator's name opens their card, on the wall and in Ranks", async () => {
+  const wall = await open(me, "/arena");
+  const bo = await wall.view.findByRole("article", { name: "BO" });
+  wall.rtl.fireEvent.click(wall.rtl.within(bo).getByRole("button", { name: "BO" }));
+  await wall.view.findByRole("dialog", { name: "BO" });
+  wall.rtl.cleanup();
+
+  const ranks = await open(me, "/arena/ranks", (url) =>
+    url.includes("/ranks")
+      ? { items: [{ ...person("bo", ["BOXING"]), wins: 1, losses: 0, draws: 0, winPercent: 100 }] }
+      : undefined,
+  );
+  const row = await ranks.view.findByRole("listitem", { name: "BO" });
+  ranks.rtl.fireEvent.click(ranks.rtl.within(row).getByText("BO", { selector: "b" }));
+  await ranks.view.findByRole("dialog", { name: "BO" });
+  ranks.rtl.cleanup();
+});

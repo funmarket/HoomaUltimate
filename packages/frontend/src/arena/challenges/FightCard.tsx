@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import type { ArenaPublicChallenge } from "@hooma/contracts/arena";
 import type { ArenaLiveList } from "@hooma/contracts/arena-live";
 import { useHoomaFrontend } from "../../context";
@@ -12,6 +12,8 @@ import { usePublicList } from "../use-public-list";
 import { agreedText } from "./arena-challenge-text";
 import { ChallengePoster } from "./ChallengePoster";
 import { PosterCard } from "./PosterCard";
+import { OpenChallenges } from "../open/OpenChallenges";
+import type { BattlesContext } from "../open/use-my-open";
 
 type LiveNow = ArenaLiveList["items"][number];
 
@@ -20,6 +22,7 @@ const isToday = (time: string) => new Date(time).toDateString() === new Date().t
 /** What there is to watch: who is live, then the challenges to come. */
 export function FightCard() {
   const { transport } = useHoomaFrontend();
+  const { open } = useOutletContext<BattlesContext>();
   const live = useMemo(() => createArenaLiveApi(transport), [transport]);
   const api = useMemo(() => createArenaPublicApi(transport), [transport]);
   const onNow = usePublicList<LiveNow>(
@@ -82,6 +85,7 @@ export function FightCard() {
           empty={running.length || tonight ? null : "Nobody goes live tonight yet."}
         />
       </section>
+      <OpenChallenges takenIds={open.takenIds} />
       <section aria-label="Coming up">
         <header className="arena-head arena-canvas">
           <h2>Coming up</h2>

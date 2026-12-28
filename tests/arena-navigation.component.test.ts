@@ -39,6 +39,7 @@ const challenge = (id: string) => ({
   cancelledAt: null,
 });
 const respond = (url: string) => {
+  if (url.endsWith("/arena/open")) return { posted: [], takenIds: [] };
   if (url.endsWith("/arena/enrollment"))
     return { enrolled: true, nickname: null, sports: ["BOXING"], shown: false, updatedAt: null };
   if (url.endsWith("/arena/challenges"))

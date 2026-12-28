@@ -4,13 +4,17 @@ import { arenaPath } from "./arena-path";
 import { CHALLENGE_TYPES } from "./challenges/arena-challenge-text";
 import { challengeRow } from "./challenges/challenge-stage";
 import { useMyChallenges } from "./challenges/use-my-challenges";
+import { useMyOpen } from "./open/use-my-open";
 
 /** Battles: the challenges and who is live. The member's own are read once for all its pages. */
 export function BattlesFrame({ userId }: { readonly userId: string | null }) {
   const { pathname } = useLocation();
   const mine = useMyChallenges(userId);
+  const open = useMyOpen(userId);
   const live = pathname.startsWith(arenaPath.live());
-  const waiting = mine.items?.filter((one) => challengeRow(one).mine).length ?? 0;
+  const waiting =
+    (mine.items?.filter((one) => challengeRow(one).mine).length ?? 0) +
+    open.posted.filter((one) => one.takerCount).length;
   const inMine =
     pathname.startsWith(`${arenaPath.challenges()}/`) && pathname !== arenaPath.results();
   return (
@@ -45,7 +49,7 @@ export function BattlesFrame({ userId }: { readonly userId: string | null }) {
           </p>
         }
       >
-        <Outlet context={mine} />
+        <Outlet context={{ ...mine, open }} />
       </Suspense>
     </div>
   );

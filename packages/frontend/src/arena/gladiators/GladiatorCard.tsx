@@ -25,6 +25,7 @@ export function GladiatorCard({
       name={name}
       line={sportsText(athlete)}
       photo={<OpenFace athlete={athlete} onOpen={onOpen} />}
+      onOpen={onOpen}
     >
       <DuelButton name={name} action={actions.challenge} />
       {actions.whistle ? (
@@ -71,6 +72,7 @@ export function OwnGladiatorCard({
       line={sportsText(athlete)}
       tag={shown ? "You" : "Hidden"}
       photo={<OpenFace athlete={athlete} onOpen={onOpen} />}
+      onOpen={onOpen}
     >
       <Link className="arena-quiet" to={passportHref}>
         My Passport
@@ -125,19 +127,30 @@ function GladiatorFrame({
   line,
   tag,
   photo,
+  onOpen,
   children,
 }: {
   readonly name: string;
   readonly line: string;
   readonly tag?: string;
   readonly photo: ReactNode;
+  /** Set when there is a person behind the name. */
+  readonly onOpen?: () => void;
   readonly children: ReactNode;
 }) {
   return (
     <article className="gladiator-card" aria-label={name}>
       {photo}
       {tag ? <small className="gladiator-card__tag">{tag}</small> : null}
-      <h3 dir="auto">{name}</h3>
+      <h3 dir="auto">
+        {onOpen ? (
+          <button type="button" className="gladiator-card__name" onClick={onOpen}>
+            {name}
+          </button>
+        ) : (
+          name
+        )}
+      </h3>
       <p>{line}</p>
       <div className="gladiator-card__row">{children}</div>
     </article>

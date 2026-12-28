@@ -8,13 +8,14 @@ import { GladiatorFace } from "../gladiators/GladiatorFace";
 import { agreedText } from "./arena-challenge-text";
 import { challengeRow, sidesOf } from "./challenge-stage";
 import { ChallengeSheet } from "./ChallengeSheet";
-import type { MyChallengeList } from "./use-my-challenges";
+import type { BattlesContext } from "../open/use-my-open";
+import { MyPosts } from "../open/MyPosts";
 
 /** The member's own challenges, one clear step on each. The one in the address stands open. */
 export function MyChallenges({ signedIn }: { readonly signedIn: boolean }) {
   const { authenticationHref } = useHoomaFrontend();
   const { challengeId } = useParams();
-  const list = useOutletContext<MyChallengeList>();
+  const list = useOutletContext<BattlesContext>();
   return (
     <section aria-label="My challenges">
       <header className="arena-head arena-canvas">
@@ -40,13 +41,7 @@ export function MyChallenges({ signedIn }: { readonly signedIn: boolean }) {
   );
 }
 
-function Rows({
-  list,
-  openId,
-}: {
-  readonly list: MyChallengeList;
-  readonly openId: string | null;
-}) {
+function Rows({ list, openId }: { readonly list: BattlesContext; readonly openId: string | null }) {
   const navigate = useNavigate();
   const { api, items, keep, error } = list;
   const [missingId, setMissingId] = useState<string | null>(null);
@@ -89,6 +84,7 @@ function Rows({
           That challenge is not here any more, or it is not yours.
         </p>
       ) : null}
+      <MyPosts open={list.open} />
       {items?.length ? (
         <ul className="arena-rows gladiator-tones">
           {items.map((challenge) => {
@@ -127,7 +123,7 @@ function Rows({
         <p className="arena-canvas arena-note" role="status">
           Loading your challenges…
         </p>
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && !list.open.posted.length ? (
         <>
           <p className="arena-canvas arena-note">No challenges yet. Call someone out.</p>
           <div className="arena-actions">

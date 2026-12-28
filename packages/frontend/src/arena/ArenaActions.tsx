@@ -14,12 +14,14 @@ import {
   type Person,
   type WhistleWindow,
   type AthleteActions,
+  type Shared,
 } from "./arena-context";
 import type { ArenaFormStart } from "./challenges/ArenaForm";
 import { CHALLENGE_TYPES, type ChallengeType } from "./challenges/arena-challenge-text";
 import { NewChallengeSheet } from "./challenges/NewChallengeSheet";
 import { useArenaForm } from "./challenges/use-arena-form";
 import { GladiatorSheet } from "./gladiators/GladiatorSheet";
+import { ShareSheet } from "./share/ShareSheet";
 
 const isWhole = (person: Person | ArenaAthlete): person is ArenaAthlete => "sports" in person;
 /** Someone only known by the address: HOOMA checks they are in Arena when the form is sent. */
@@ -58,6 +60,8 @@ export function ArenaActions({
       }),
     onPosted: (post) => void navigate(arenaPath.open(post.id), { state: { share: true } }),
   });
+
+  const [shared, share] = useState<Shared | null>(null);
 
   function begin(start: ArenaFormStart | NewStart) {
     if (start.kind === "NEW") setAsking(start);
@@ -114,7 +118,7 @@ export function ArenaActions({
   }, [me, wanted]);
 
   return (
-    <ArenaContext.Provider value={{ me, begin, actionsFor, openCard }}>
+    <ArenaContext.Provider value={{ me, begin, actionsFor, openCard, share }}>
       {children}
       {asking ? (
         <NewChallengeSheet
@@ -135,6 +139,7 @@ export function ArenaActions({
         />
       ) : null}
       {forms.form}
+      {shared ? <ShareSheet what={shared} onClose={() => share(null)} /> : null}
       {whistled && Whistle ? (
         <Suspense fallback={null}>
           <Whistle

@@ -303,6 +303,7 @@ test("an athlete adds their live link, goes live, and says when they finished", 
       if (url.endsWith("/finished")) stream = "FINISHED";
       return {};
     }
+    if (url.endsWith("/arena/open")) return { posted: [], takenIds: [] };
     const now = challenge({ ...live, viewerStream: stream });
     return url.endsWith("/challenges") ? { items: [now], nextCursor: null } : now;
   });
@@ -334,6 +335,7 @@ test("a result says who won and why, how the two stand, and offers a rematch", a
     tally: { challenger: 1, challenged: 3 },
   });
   const { view, rtl } = await openArena(me, "/arena/challenges/c1", (url) => {
+    if (url.endsWith("/arena/open")) return { posted: [], takenIds: [] };
     if (url.endsWith("/rivalry")) return { meetings: 4, wins: 2, draws: 1, losses: 1 };
     return url.endsWith("/challenges") ? { items: [won], nextCursor: null } : won;
   });
