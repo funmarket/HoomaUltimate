@@ -16,37 +16,37 @@ export function AppearanceOptions({ mode, choices, onChange }: AppearanceProps) 
   const { t } = useHoomaTranslation("common");
   return (
     <div
-        className="hooma-settings-options"
-        role="radiogroup"
-        aria-label={t("settings.appearance.ariaLabel")}
-      >
-        {choices.map((choice) => (
-          <button
-            key={choice.value}
-            type="button"
-            className="hooma-settings-option hooma-outline-control"
-            role="radio"
-            aria-checked={mode === choice.value}
-            onClick={() => onChange(choice.value)}
-          >
-            <span>
-              <strong>
-                {t(`settings.appearance.choices.${choice.value}.label`, {
-                  defaultValue: choice.label,
-                })}
-              </strong>
-              <small>
-                {t(`settings.appearance.choices.${choice.value}.description`, {
-                  defaultValue: choice.description,
-                })}
-              </small>
-            </span>
-            <span className="hooma-settings-option__check" aria-hidden="true">
-              {mode === choice.value ? "✓" : ""}
-            </span>
-          </button>
-        ))}
-      </div>
+      className="hooma-settings-options"
+      role="radiogroup"
+      aria-label={t("settings.appearance.ariaLabel")}
+    >
+      {choices.map((choice) => (
+        <button
+          key={choice.value}
+          type="button"
+          className="hooma-settings-option hooma-outline-control"
+          role="radio"
+          aria-checked={mode === choice.value}
+          onClick={() => onChange(choice.value)}
+        >
+          <span>
+            <strong>
+              {t(`settings.appearance.choices.${choice.value}.label`, {
+                defaultValue: choice.label,
+              })}
+            </strong>
+            <small>
+              {t(`settings.appearance.choices.${choice.value}.description`, {
+                defaultValue: choice.description,
+              })}
+            </small>
+          </span>
+          <span className="hooma-settings-option__check" aria-hidden="true">
+            {mode === choice.value ? "✓" : ""}
+          </span>
+        </button>
+      ))}
+    </div>
   );
 }
 

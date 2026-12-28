@@ -39,6 +39,11 @@
   pointer-events: auto;
 }
 
+/* Like a native tab bar, the labels stop growing before a word would have to break. */
+.hooma-bottom-nav {
+  --hooma-ui-eyebrow: min(0.75rem, max(12px, 3.75vw));
+}
+
 .hooma-bottom-nav__item {
   position: relative;
   display: flex;
@@ -143,7 +148,7 @@
 
 .hooma-bottom-nav__label {
   max-width: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* Room for the bar, only on pages that show it. */

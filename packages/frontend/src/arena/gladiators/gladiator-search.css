@@ -39,7 +39,7 @@
   background: none;
   color: var(--hooma-palette-text);
   font: inherit;
-  font-size: 16px;
+  font-size: max(1rem, 16px);
 }
 
 .gladiator-search__field > input::placeholder {

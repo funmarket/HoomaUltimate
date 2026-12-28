@@ -71,7 +71,7 @@ test("html has no px font-size and includes the iPhone Safari Dynamic Type opt-i
 
   assert.match(
     typography,
-    /@supports\s*\(\s*font:\s*-apple-system-body\s*\)\s*\{\s*html\s*\{[^}]*font:\s*-apple-system-body;/s,
+    /@supports\s*\(\s*font:\s*-apple-system-body\s*\)\s*and\s*\(\s*-webkit-touch-callout:\s*none\s*\)\s*\{\s*html\s*\{[^}]*font:\s*-apple-system-body;/s,
   );
 });
 

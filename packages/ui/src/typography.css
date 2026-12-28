@@ -19,8 +19,8 @@
   --hooma-ui-readable-min: 0.75rem;
 }
 
-/* iPhone Safari Dynamic Type opt-in: lets rem follow the phone's text size. */
-@supports (font: -apple-system-body) {
+/* iPhone and iPad only (Mac Safari would shrink the app): lets rem follow the phone's text size. */
+@supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
   html {
     font: -apple-system-body;
   }

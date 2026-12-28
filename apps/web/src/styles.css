@@ -186,11 +186,13 @@ nav {
 }
 .auth-card form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   margin-top: 18px;
 }
 .auth-card label {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   color: var(--app-text-secondary);
   font-size: var(--hooma-ui-meta);
