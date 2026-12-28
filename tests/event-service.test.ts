@@ -81,6 +81,7 @@ const watchInput: EventCreateInput = {
 const playInput: EventCreateInput = {
   communityId: "community-1",
   placeId: null,
+  address: "1 Test Street, Tunis",
   type: "PLAY",
   repeatWeeks: 0,
   title: "Friday football",
