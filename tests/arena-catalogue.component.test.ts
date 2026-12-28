@@ -133,6 +133,15 @@ test("a challenge has its own page, and Back returns to the catalogue", async ()
   const { view, rtl, asked, path, back } = await open(me, "/arena/catalogue");
   const list = await view.findByRole("region", { name: "15 types" });
   assert.equal(rtl.within(list).getAllByRole("link").length, 15);
+  assert.deepEqual(
+    rtl
+      .within(list)
+      .getAllByRole("link")
+      .slice(8, 11)
+      .map((link) => link.querySelector("b")!.textContent),
+    ["Dance battle", "Your own", "Football"],
+    "the tiles stand in the approved order",
+  );
   rtl.fireEvent.click(rtl.within(list).getByRole("link", { name: /Run 1, 3, 5/ }));
   assert.equal(path(), "/arena/catalogue/run");
   await view.findByRole("heading", { name: "Run" });

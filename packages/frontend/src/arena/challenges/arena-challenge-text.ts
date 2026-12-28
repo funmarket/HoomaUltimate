@@ -65,6 +65,13 @@ export const CHALLENGE_TYPES: readonly ChallengeType[] = [
   "OWN",
   ...ARENA_OFFERED_RULE_SETS.filter((ruleSet) => !arenaRules(ruleSet).own),
 ];
+const AFTER_DANCE = CHALLENGE_TYPES.indexOf("DANCE_BATTLE_V1") + 1;
+/** The order of the tiles: the athletes' own stands after the dance battle. */
+export const TYPE_TILES: readonly ChallengeType[] = [
+  ...CHALLENGE_TYPES.slice(1, AFTER_DANCE),
+  "OWN",
+  ...CHALLENGE_TYPES.slice(AFTER_DANCE),
+];
 /** The ways to win a challenge the athletes name themselves. */
 export const OWN_WAYS_TO_WIN: readonly ArenaRuleSet[] = ARENA_OFFERED_RULE_SETS.filter(
   (ruleSet) => arenaRules(ruleSet).own,

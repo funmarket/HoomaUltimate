@@ -4,6 +4,7 @@ import "../arena-parts.css";
 import { arenaPath } from "../arena-path";
 import {
   CHALLENGE_TYPES,
+  TYPE_TILES,
   challengeName,
   challengeSize,
   type ChallengeType,
@@ -42,7 +43,7 @@ export function CatalogueSection() {
   return (
     <section aria-label={`${CHALLENGE_TYPES.length} types`}>
       <ul className="challenge-types">
-        {CHALLENGE_TYPES.map((type) => (
+        {TYPE_TILES.map((type) => (
           <li key={type}>
             <Link to={arenaPath.catalogue(type)} data-tone={LOOKS[type].tone}>
               <HoomaGSay preset={LOOKS[type].face} />
