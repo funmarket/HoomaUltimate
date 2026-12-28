@@ -107,9 +107,21 @@ test("all registered routes share the permanent shell with only vertical present
     CHROME_FREE: "chrome-free",
     PAGE_BAR: "page-bar",
   });
-  // The only pages without the ordinary bars: the Ride home, My Rides and the driver registration.
+  // Banner-first directories and existing special bar presentations.
   const ownPresentation: Record<string, string> = {
+    "/": "media-first",
+    "/telegram": "media-first",
+    "/play": "media-first",
+    "/watch": "media-first",
+    "/hooma": "media-first",
     "/athletes": "media-first",
+    "/teams": "media-first",
+    "/pitch": "media-first",
+    "/places": "media-first",
+    "/requests": "media-first",
+    "/requests/fundme": "media-first",
+    "/requests/donations": "media-first",
+    "/athletes/gear-up": "media-first",
     "/rides": "chrome-free",
     "/rides/matchday": "chrome-free",
     "/rides/anywhere": "chrome-free",
