@@ -97,7 +97,7 @@ export function TrainingLives() {
       <PublicListFoot
         list={list}
         what="who is training"
-        empty={own ? null : "Nobody is training live right now."}
+        empty={own || others.length ? null : "Nobody is training live right now."}
       />
       {own ? null : <GoSoloButton returnTo={arenaPath.liveTraining()} />}
     </section>

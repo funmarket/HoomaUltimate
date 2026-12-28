@@ -135,44 +135,48 @@ export function SoloLiveSheet() {
               </button>
             </div>
           ) : (
-            <div className="arena-actions">
-              <Act action={actionsFor(live.athlete).challenge} className="arena-cta">
-                DUEL
-              </Act>
-              {actionsFor(live.athlete).whistle ? (
-                <Act action={actionsFor(live.athlete).whistle!} className="arena-quiet">
-                  Ask a question
+            <>
+              <div className="arena-actions">
+                <Act action={actionsFor(live.athlete).challenge} className="arena-cta">
+                  DUEL
                 </Act>
-              ) : null}
-              {live.kind === "JAM_CYPHER" && live.live ? (
-                me ? (
-                  <button
-                    type="button"
-                    className="arena-quiet"
-                    disabled={pending}
-                    onClick={() =>
-                      act(
-                        () => (inCircle ? api.stepOut(live.id) : api.stepIn(live.id)),
-                        (next) => setLive(next as ArenaSoloLive),
-                        "The circle did not change.",
-                      )
-                    }
-                  >
-                    {inCircle ? "Step out" : "Join"}
-                  </button>
-                ) : (
-                  <a
-                    className="arena-quiet"
-                    href={authenticationHref(arenaPath.liveTraining(live.id)) ?? undefined}
-                  >
-                    Join
-                  </a>
-                )
-              ) : null}
-              <button type="button" className="arena-quiet" onClick={() => shareIt(live)}>
-                Share
-              </button>
-            </div>
+                {actionsFor(live.athlete).whistle ? (
+                  <Act action={actionsFor(live.athlete).whistle!} className="arena-quiet">
+                    Ask a question
+                  </Act>
+                ) : null}
+              </div>
+              <div className="arena-actions">
+                {live.kind === "JAM_CYPHER" && live.live ? (
+                  me ? (
+                    <button
+                      type="button"
+                      className="arena-quiet"
+                      disabled={pending}
+                      onClick={() =>
+                        act(
+                          () => (inCircle ? api.stepOut(live.id) : api.stepIn(live.id)),
+                          (next) => setLive(next as ArenaSoloLive),
+                          "The circle did not change.",
+                        )
+                      }
+                    >
+                      {inCircle ? "Step out" : "Join"}
+                    </button>
+                  ) : (
+                    <a
+                      className="arena-quiet"
+                      href={authenticationHref(arenaPath.liveTraining(live.id)) ?? undefined}
+                    >
+                      Join
+                    </a>
+                  )
+                ) : null}
+                <button type="button" className="arena-quiet" onClick={() => shareIt(live)}>
+                  Share
+                </button>
+              </div>
+            </>
           )}
           <p className="arena-note">{NO_VOTES}</p>
         </>

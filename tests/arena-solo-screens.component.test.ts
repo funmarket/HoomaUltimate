@@ -60,6 +60,7 @@ test("Live filters battles and training, and a training live opens", async () =>
   await rtl.within(list).findByText("Striking drills");
   rtl.within(list).getByText("INES · Lesson");
   rtl.within(list).getByText("IT · Jam Cypher · no votes");
+  assert.equal(rtl.within(list).queryByText("Nobody is training live right now."), null);
   const filter = view.getByRole("navigation", { name: "What is live" });
   assert.deepEqual(
     rtl

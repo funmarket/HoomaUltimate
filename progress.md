@@ -1212,4 +1212,3 @@ Engineering observation: registering a feature catalog must not make that catalo
 - Built to the Product Owner's test page: own challenges, five new sports and point-scored tennis, sport dropdowns, open challenges and friend links, sharing, solo lives with Jam Cypher, the Gladiator card (dark and light) from any face or name, and Train in its new cards with a Live block beneath. ADR-103.
 - PostgreSQL tests cover own challenges, open challenges and solo lives; component tests cover their screens, sharing and the notices. Phone screens were checked in Chromium with stand-in data, dark and light.
 - Not verified: real YouTube and Twitch playback, a real phone, Telegram, hosted storage and the hosted migration.
-
