@@ -42,8 +42,9 @@ export function ChallengeSheet({
     onair: "You are live",
     over: "Result",
   };
+  // The sheet is drawn above everything, so it steps aside while its form is open.
   return (
-    <>
+    form ?? (
       <ArenaSheet title={titles[stage] ?? `You vs ${name}`} onClose={onClose}>
         <Stage stage={stage} {...stageProps} />
         {error ? (
@@ -52,8 +53,7 @@ export function ChallengeSheet({
           </p>
         ) : null}
       </ArenaSheet>
-      {form}
-    </>
+    )
   );
 }
 

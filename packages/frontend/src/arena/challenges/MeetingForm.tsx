@@ -8,35 +8,40 @@ import { sidesOf } from "./challenge-stage";
 import { PlaceField, readMeeting, StartTimeField, TIME_PASSED } from "./meeting";
 import { useSendChallenge } from "./use-send-challenge";
 
-/** Another time for a challenge you received, or the live time that settles one. */
+/** Another time: for an invitation, for an agreed challenge, or to settle a score live. */
 export function MeetingForm({
   challenge,
-  settle,
+  purpose,
   onClose,
   onDone,
-}: ArenaFormProps & { readonly challenge: ArenaChallenge; readonly settle: boolean }) {
+}: ArenaFormProps & {
+  readonly challenge: ArenaChallenge;
+  readonly purpose: "COUNTER" | "MOVE" | "SETTLE";
+}) {
+  const settle = purpose === "SETTLE";
+  const counter = purpose === "COUNTER";
   const { api, pending, error, setError, send } = useSendChallenge(
     onDone,
-    settle ? "Unable to send this time" : "Unable to send this suggestion",
+    counter ? "Unable to send this suggestion" : "Unable to send this time",
   );
   const name = shortName(sidesOf(challenge).opponent);
   const live = settle || challenge.decidedBy === "CROWD";
-  const before = settle ? null : challenge.startsAt;
 
   function submit(data: FormData) {
     const meeting = readMeeting(data);
     if (!meeting) return setError(TIME_PASSED);
     const { startsAt } = meeting;
-    void send(() =>
-      settle && startsAt ? api.settle(challenge.id, startsAt) : api.counter(challenge.id, meeting),
-    );
+    void send(() => {
+      if (counter) return api.counter(challenge.id, meeting);
+      return settle ? api.settle(challenge.id, startsAt) : api.move(challenge.id, startsAt);
+    });
   }
 
-  const title = settle ? "When do you go live?" : "When suits you?";
+  const title = settle ? "When do you go live?" : counter ? "When suits you?" : "New time";
   return (
     <ArenaForm
       label={title}
-      publish={settle ? `Send to ${name}` : "Send suggestion"}
+      publish={counter ? "Send suggestion" : `Send to ${name}`}
       pending={pending}
       alert={error}
       describe={() => [agreedText(challenge)]}
@@ -44,12 +49,14 @@ export function MeetingForm({
       onSubmit={submit}
     >
       <PlayStep id="when" title={title}>
-        <StartTimeField optional={!live} start={before ? localDateTime(new Date(before)) : ""} />
-        {live ? null : <PlaceField place={challenge.place ?? ""} />}
+        <StartTimeField start={settle ? "" : localDateTime(new Date(challenge.startsAt))} />
+        {counter && !live ? <PlaceField place={challenge.place ?? ""} /> : null}
         <p className="play-hint">
           {settle
             ? `${name} has to agree to the time. If one of you doesn't go live, the other wins.`
-            : `${name} then accepts or declines it.`}
+            : counter
+              ? `${name} then accepts or declines it.`
+              : `The time changes only if ${name} agrees.`}
         </p>
       </PlayStep>
     </ArenaForm>

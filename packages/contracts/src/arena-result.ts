@@ -38,6 +38,9 @@ export const arenaResultAnswerSchema = z
   .object({ revision: z.number().int().positive(), correct: z.boolean() })
   .strict();
 
+/** After the start, a score nobody sent in this long means the challenge never happened. */
+export const ARENA_SCORE_WITHIN_MS = 24 * 60 * 60 * 1000;
+
 /** When a score both athletes do not agree on is settled live. */
 export const arenaSettleSchema = z.object({ startsAt: z.string().datetime() }).strict();
 

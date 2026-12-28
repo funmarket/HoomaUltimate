@@ -34,15 +34,18 @@ export function FaceOff({
 type Terms = Pick<
   ArenaChallenge,
   "settle" | "visibility" | "place" | "decidedBy" | "startsAt" | "ruleSet" | "winRule" | "rules"
->;
+> &
+  Partial<Pick<ArenaChallenge, "status">>;
 
 export function Facts({ challenge }: { readonly challenge: Terms }) {
-  const { settle, visibility, place } = challenge;
-  const live = challenge.decidedBy === "CROWD" || settle !== null;
-  const startsAt = settle?.startsAt ?? challenge.startsAt;
+  const { visibility, place } = challenge;
+  // A time proposed to settle a refused score; a move of an agreed challenge is shown apart.
+  const settling = challenge.status === "DISPUTED" ? challenge.settle : null;
+  const live = challenge.decidedBy === "CROWD" || settling !== null;
+  const startsAt = settling?.startsAt ?? challenge.startsAt;
   const facts = [
     ["Settled by", live ? "The crowd, live" : "Your two scores"],
-    ["When", startsAt ? whenText(startsAt) : "You agree later"],
+    ["When", whenText(startsAt)],
     ["Place", live ? null : place],
     ["Seen by", live || visibility === "PUBLIC" ? "Everyone" : "Only you two"],
   ] as const;

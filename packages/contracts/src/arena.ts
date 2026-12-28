@@ -121,7 +121,7 @@ export const arenaChallengeSchema = z.object({
   amount: z.number().int().positive().nullable(),
   title: arenaTitleSchema,
   ...writtenRules,
-  startsAt: z.string().datetime().nullable(),
+  startsAt: z.string().datetime(),
   place: z.string().max(120).nullable(),
   status: arenaChallengeStatusSchema,
   visibility: arenaChallengeVisibilitySchema.default("PRIVATE"),
@@ -170,7 +170,7 @@ export const arenaPublicChallengeSchema = z
     ...writtenRules,
     decidedBy: arenaDeciderSchema,
     state: z.enum(["ACCEPTED", "COMPLETED"]),
-    startsAt: z.string().datetime().nullable(),
+    startsAt: z.string().datetime(),
     challenger: arenaAthleteSchema.omit({ sports: true }),
     challenged: arenaAthleteSchema.omit({ sports: true }),
     resolution: arenaResultResolutionSchema.nullable(),
@@ -192,7 +192,7 @@ export const arenaPublicChallengeQuerySchema = z.object({
   cursor: z.string().max(512).optional(),
 });
 const arenaMeetingFields = {
-  startsAt: z.string().datetime().nullable(),
+  startsAt: z.string().datetime(),
   place: z
     .string()
     .trim()
@@ -228,7 +228,6 @@ export function checkArenaTerms(terms: ArenaTerms, context: z.RefinementCtx) {
   const live = terms.decidedBy === "CROWD";
   const refuse = (field: keyof ArenaTerms, message: string) =>
     context.addIssue({ code: "custom", path: [field], message });
-  if (live && terms.startsAt === null) refuse("startsAt", "Choose when you both go live");
   if (live && terms.visibility !== "PUBLIC")
     refuse("visibility", "Everyone can see a challenge the crowd decides");
   const fits = amounts.length
@@ -249,11 +248,7 @@ export const arenaChallengeAcceptSchema = z.object({
   visibility: arenaChallengeVisibilitySchema.default("PRIVATE"),
 });
 /** Another time or place for a challenge you received. Sport and amount stay as they were. */
-export const arenaChallengeCounterSchema = z
-  .object(arenaMeetingFields)
-  .refine(({ startsAt, place }) => startsAt !== null || place !== null, {
-    message: "Suggest a time or a place",
-  });
+export const arenaChallengeCounterSchema = z.object(arenaMeetingFields);
 export type ArenaChallengeRuleSet = z.infer<typeof arenaChallengeRuleSetSchema>;
 export type ArenaDecider = z.infer<typeof arenaDeciderSchema>;
 export type ArenaChallengeVisibility = z.infer<typeof arenaChallengeVisibilitySchema>;

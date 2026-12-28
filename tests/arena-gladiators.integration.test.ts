@@ -6,6 +6,9 @@ import { getDatabaseClient } from "@hooma/database";
 import { createApp } from "../apps/api/src/bootstrap/app.js";
 import { createContainer } from "../apps/api/src/bootstrap/container.js";
 
+/** Every challenge has an exact time: two days from now unless a test says otherwise. */
+const later = new Date(Date.now() + 2 * 86_400_000).toISOString();
+
 const config = loadApiConfig({
   ...process.env,
   NODE_ENV: "test",
@@ -169,7 +172,7 @@ test("a challenge is public only when both athletes chose it", async () => {
       username: dan.username,
       ruleSet: "PULL_UPS_V1",
       amount: null,
-      startsAt: null,
+      startsAt: later,
       place,
       ...(visibility && { visibility }),
     });
@@ -203,7 +206,7 @@ test("a challenge is public only when both athletes chose it", async () => {
 
   const offered = await send("PUBLIC");
   const countered = await answer(dan.cookie, offered.id, "counter", {
-    startsAt: null,
+    startsAt: later,
     place: "Gym",
   });
   assert.equal(countered.visibility, "PUBLIC", "another time keeps what was chosen");
@@ -257,7 +260,7 @@ test("everyone sees a public challenge and its confirmed result, and nothing els
     ruleSet: "RUN_V1",
     amount: 5000,
     visibility: "PUBLIC",
-    startsAt: null,
+    startsAt: later,
     place: "Secret lake",
   });
   assert.deepEqual(await cards(), [], "waiting for an answer");
@@ -270,7 +273,7 @@ test("everyone sees a public challenge and its confirmed result, and nothing els
     challenger: person("fay"),
     challenged: person("gus"),
     decidedBy: "ATHLETES",
-    startsAt: null,
+    startsAt: later,
     resolution: null,
     winner: null,
     result: null,
@@ -337,6 +340,7 @@ test("public challenges answered at the same instant are each listed once", asyn
       pairKey: [hal.userId, ivy.userId].sort().join(":"),
       status: "ACCEPTED" as const,
       visibility: "PUBLIC" as const,
+      startsAt: respondedAt,
       expiresAt: respondedAt,
       respondedAt,
     })),
@@ -398,6 +402,7 @@ test("Ranks order athletes by the share of their public confirmed challenges the
         challengerUserId: one.userId,
         challengedUserId: other.userId,
         pairKey: [one.userId, other.userId].sort().join(":"),
+        startsAt: at,
         status: more.status ?? "COMPLETED",
         visibility: more.visibility ?? "PUBLIC",
         expiresAt: at,

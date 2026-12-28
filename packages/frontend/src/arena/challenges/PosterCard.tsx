@@ -27,7 +27,8 @@ export function PosterCard({
   const { challenger, challenged, tally, startsAt } = challenge;
   const over = challenge.state === "COMPLETED";
   const [left, right] = [shortName(challenger), shortName(challenged)];
-  const coming = startsAt ? `${whenText(startsAt)} · live` : "They confirm the score themselves";
+  const live = challenge.decidedBy === "CROWD";
+  const coming = `${whenText(startsAt)}${live ? " · live" : ""}`;
   return (
     <article aria-label={`${left} against ${right}`}>
       <ChallengePoster

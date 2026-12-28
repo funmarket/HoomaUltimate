@@ -146,7 +146,7 @@ export class ArenaPublicService {
         const challenged = people.get(challengedUserId);
         // Both or nothing: a card never stands with one of its athletes missing.
         if (!challenger || !challenged) return [];
-        return [{ ...row, startsAt: row.startsAt?.toISOString() ?? null, challenger, challenged }];
+        return [{ ...row, startsAt: row.startsAt.toISOString(), challenger, challenged }];
       }),
       nextCursor,
     });

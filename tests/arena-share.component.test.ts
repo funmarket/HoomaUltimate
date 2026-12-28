@@ -13,7 +13,7 @@ const card = (id: string, one: string, other: string, seconds?: readonly [number
   ruleSet: "RUN_V1",
   amount: 5000,
   decidedBy: "ATHLETES",
-  startsAt: null,
+  startsAt: "2030-01-01T18:00:00.000Z",
   state: seconds ? "COMPLETED" : "ACCEPTED",
   challenger: person(one),
   challenged: person(other),
@@ -33,7 +33,7 @@ const own = {
   resolution: null,
   winner: null,
   tally: null,
-  startsAt: null,
+  startsAt: "2030-01-01T18:00:00.000Z",
   place: null,
   status: "ACCEPTED",
   visibility: "PUBLIC",
@@ -91,11 +91,7 @@ async function sharedPath(page: Awaited<ReturnType<typeof open>>, name = "Share"
 
 for (const [where, item, path] of [
   ["coming up", card("c1", "ana", "bo"), "/arena/challenges"],
-  [
-    "coming up live",
-    { ...card("c2", "ana", "bo"), startsAt: "2030-01-01T18:00:00.000Z" },
-    "/arena/live/c2",
-  ],
+  ["coming up live", { ...card("c2", "ana", "bo"), decidedBy: "CROWD" }, "/arena/live/c2"],
   ["decided", card("c3", "cy", "dee", [1200, 1300]), "/arena/challenges/results"],
 ] as const)
   test(`a public challenge ${where} is shared with where to see it`, async () => {

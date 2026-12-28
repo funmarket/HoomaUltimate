@@ -72,7 +72,7 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
   async counterPending(input: {
     challengeId: string;
     actorUserId: string;
-    startsAt: Date | null;
+    startsAt: Date;
     place: string | null;
     now: Date;
     expiresAt: Date;

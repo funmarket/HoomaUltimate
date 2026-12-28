@@ -22,4 +22,9 @@ export interface ArenaResultRepository {
   acceptSettle(input: Attempt & { startsAt: Date }): Promise<ArenaChallengeRecord | null>;
   /** Either athlete ends a refused score without a result. */
   leave(input: Attempt): Promise<ArenaChallengeRecord | null>;
+  /** A new time for an agreed challenge nobody has started on. */
+  proposeTime(input: Attempt & { startsAt: Date }): Promise<ArenaChallengeRecord | null>;
+  /** The other athlete agrees to exactly that time, or keeps the old one. */
+  acceptTime(input: Attempt & { startsAt: Date }): Promise<ArenaChallengeRecord | null>;
+  refuseTime(input: Attempt): Promise<ArenaChallengeRecord | null>;
 }

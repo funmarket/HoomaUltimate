@@ -36,6 +36,13 @@ export function createArenaResultRouter(service: ArenaResultService): Router {
   on("settle/accept", (userId, id, { body }) =>
     service.acceptSettle(userId, id, arenaSettleSchema.parse(body).startsAt),
   );
+  on("time", (userId, id, { body }) =>
+    service.proposeTime(userId, id, arenaSettleSchema.parse(body).startsAt),
+  );
+  on("time/accept", (userId, id, { body }) =>
+    service.acceptTime(userId, id, arenaSettleSchema.parse(body).startsAt),
+  );
+  on("time/refuse", (userId, id) => service.refuseTime(userId, id));
   on("settle/leave", (userId, id) => service.leave(userId, id));
   return router;
 }

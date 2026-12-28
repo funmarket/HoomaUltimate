@@ -28,7 +28,7 @@ export type ArenaChallengeRecord = {
   title: string | null;
   winRule: string | null;
   rules: string[];
-  startsAt: Date | null;
+  startsAt: Date;
   place: string | null;
   challengerUserId: string;
   challengedUserId: string;
@@ -72,7 +72,7 @@ export interface ArenaChallengeRepository {
     rules: string[];
     visibility: ArenaChallengeVisibility;
     decidedBy: ArenaDecider;
-    startsAt: Date | null;
+    startsAt: Date;
     place: string | null;
     now: Date;
     expiresAt: Date;
@@ -81,7 +81,7 @@ export interface ArenaChallengeRepository {
   counterPending(input: {
     challengeId: string;
     actorUserId: string;
-    startsAt: Date | null;
+    startsAt: Date;
     place: string | null;
     now: Date;
     expiresAt: Date;

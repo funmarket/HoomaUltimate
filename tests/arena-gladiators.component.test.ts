@@ -4,6 +4,13 @@ import { createElement } from "react";
 import { ATHLETES_SPORTS } from "@hooma/contracts/athletes";
 import { openArena } from "./helpers/arena-page";
 
+const tomorrowAt = (hour: number) => {
+  const time = new Date();
+  time.setDate(time.getDate() + 1);
+  time.setHours(hour, 0, 0, 0);
+  return time.toISOString();
+};
+
 const person = (username: string, sports: string[]) => ({
   cardOpen: true,
   username,
@@ -128,7 +135,11 @@ test("an athlete finds another, whistles them and challenges them from their car
   rtl.fireEvent.click(await view.findByLabelText("You two"));
   view.getByText("It goes on the fight card, and the result counts in Ranks.");
   next();
-  await view.findByText("Leave both empty to agree later. Only you two ever see the place.");
+  await view.findByText(
+    "Everyone who sees the challenge sees the time. Only you two see the place.",
+  );
+  rtl.fireEvent.click(view.getByRole("button", { name: /^Tomorrow/ }));
+  rtl.fireEvent.click(view.getByRole("button", { name: "20:00" }));
   rtl.fireEvent.click(view.getByRole("button", { name: "Send challenge" }));
   await rtl.waitFor(() =>
     assert.deepEqual(
@@ -142,7 +153,7 @@ test("an athlete finds another, whistles them and challenges them from their car
         rules: [],
         decidedBy: "ATHLETES",
         visibility: "PUBLIC",
-        startsAt: null,
+        startsAt: tomorrowAt(20),
         place: null,
       },
     ),
@@ -231,6 +242,8 @@ test("the plus asks who first, and any Gladiator can be picked", async () => {
   next();
   rtl.fireEvent.click(await view.findByLabelText("You two"));
   next();
+  rtl.fireEvent.click(view.getByRole("button", { name: /^Tomorrow/ }));
+  rtl.fireEvent.click(view.getByRole("button", { name: "20:00" }));
   rtl.fireEvent.click(await view.findByRole("button", { name: "Send challenge" }));
   await rtl.waitFor(() => {
     const sent = calls.find((call) => call.method === "POST" && call.url.endsWith("/challenges"));

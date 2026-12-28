@@ -51,7 +51,7 @@ export function PublicChallenges({
             <ShareChallenge
               challenge={{
                 ...one,
-                live: one.state !== "COMPLETED" && one.startsAt !== null,
+                live: one.state !== "COMPLETED" && one.decidedBy === "CROWD",
                 over: one.state === "COMPLETED",
               }}
             />

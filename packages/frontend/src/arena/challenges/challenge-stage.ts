@@ -26,9 +26,9 @@ export function challengeStage(challenge: ArenaChallenge, now = Date.now()): Cha
       return viewerRole === "CHALLENGED" ? "incoming" : "sent";
     case "ACCEPTED": {
       if (challenge.decidedBy === "ATHLETES")
-        return startsAt && Date.parse(startsAt) > now ? "accepted" : "report";
+        return Date.parse(startsAt) > now ? "accepted" : "report";
       if (challenge.viewerStream) return challenge.viewerStream === "LIVE" ? "onair" : "closing";
-      return startsAt && Date.parse(startsAt) - now > ARENA_LIVE_EARLY_MS ? "accepted" : "golive";
+      return Date.parse(startsAt) - now > ARENA_LIVE_EARLY_MS ? "accepted" : "golive";
     }
     case "RESULT_PENDING":
       return challenge.resultProposals.at(-1)?.submittedByRole === viewerRole
@@ -76,6 +76,9 @@ export function challengeRow(challenge: ArenaChallenge): Row {
       challenge.winner === challenge.viewerRole ? "You won" : outcomeText(challenge),
       "See",
     );
+  const { status, settle, viewerRole } = challenge;
+  if (status === "ACCEPTED" && settle && settle.proposedByRole !== viewerRole)
+    return row("New time proposed", "Answer", true);
   return ROWS[stage];
 }
 

@@ -4,17 +4,12 @@ import { useHoomaFrontend } from "../../context";
 import { arenaPath } from "../arena-path";
 import { createArenaLiveApi } from "../live/arena-live-api";
 import type { ChallengeStage } from "./challenge-stage";
+import { MoveTime } from "./MoveTime";
 import { FaceOff, Facts, Note, ShareStage, type StageProps } from "./stage-parts";
 
 /** An agreed challenge until it is decided: to come, about to go live, or live. */
-export function AgreedStage({
-  stage,
-  api,
-  challenge,
-  busy,
-  act,
-  begin,
-}: StageProps & { readonly stage: ChallengeStage }) {
+export function AgreedStage({ stage, ...props }: StageProps & { readonly stage: ChallengeStage }) {
+  const { api, challenge, busy, act, begin } = props;
   const { transport } = useHoomaFrontend();
   const live = useMemo(() => createArenaLiveApi(transport), [transport]);
   const { id } = challenge;
@@ -78,7 +73,7 @@ export function AgreedStage({
           ? "Get ready. Voting opens when you are both live."
           : crowd
             ? "It's on. Go live when it starts."
-            : "It's on. Come back after and add the score."}
+            : "It's on. Add the score within 24 hours of the start, or the challenge is removed."}
       </Note>
       <div className="arena-actions">
         {stage === "golive" ? (
@@ -101,6 +96,7 @@ export function AgreedStage({
         {crowd ? livePage : null}
         <ShareStage challenge={challenge} />
       </div>
+      <MoveTime {...props} />
     </>
   );
 }

@@ -214,7 +214,7 @@ export class ArenaOpenService {
         {
           ...{ id, audience, ruleSet, amount, title, winRule, rules },
           ...{ decidedBy, visibility, challenger },
-          startsAt: record.startsAt?.toISOString() ?? null,
+          startsAt: record.startsAt.toISOString(),
           open: !record.closedAt && !record.hiddenAt && record.expiresAt > now,
           expiresAt: record.expiresAt.toISOString(),
         },

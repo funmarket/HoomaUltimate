@@ -15,7 +15,7 @@ export type ArenaOpenRecord = {
   readonly title: string | null;
   readonly winRule: string | null;
   readonly rules: string[];
-  readonly startsAt: Date | null;
+  readonly startsAt: Date;
   readonly place: string | null;
   readonly decidedBy: ArenaDecider;
   readonly visibility: ArenaChallengeVisibility;

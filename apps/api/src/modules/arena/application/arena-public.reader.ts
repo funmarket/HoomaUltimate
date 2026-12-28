@@ -40,7 +40,7 @@ export type ArenaPublicChallengeRecord = {
   readonly decidedBy: ArenaDecider;
   readonly state: "ACCEPTED" | "COMPLETED";
   /** Only for one that is live: people come and watch then. */
-  readonly startsAt: Date | null;
+  readonly startsAt: Date;
   readonly resolution: ArenaResultResolution | null;
   readonly winner: ArenaSide | null;
   /** Set once both athletes confirmed it. */

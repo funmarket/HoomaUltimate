@@ -61,7 +61,7 @@ function publicChallenge(
     amount: row.amount,
     decidedBy: row.decidedBy,
     state: over ? "COMPLETED" : "ACCEPTED",
-    startsAt: row.decidedBy === "CROWD" ? row.startsAt : null,
+    startsAt: row.startsAt,
     title: row.title,
     winRule: row.winRule,
     rules: row.rules,

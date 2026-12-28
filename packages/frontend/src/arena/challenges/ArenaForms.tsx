@@ -22,8 +22,6 @@ export function ArenaForms({
     case "LIVE":
       return <GoLiveForm challenge={start.challenge} {...props} />;
     default:
-      return (
-        <MeetingForm challenge={start.challenge} settle={start.kind === "SETTLE"} {...props} />
-      );
+      return <MeetingForm challenge={start.challenge} purpose={start.kind} {...props} />;
   }
 }

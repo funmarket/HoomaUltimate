@@ -1,17 +1,11 @@
 import type { ChallengeStage } from "./challenge-stage";
 import { currentScore } from "./challenge-stage";
+import { MoveTime } from "./MoveTime";
 import { FaceOff, Facts, Note, Scores, ShareStage, type StageProps } from "./stage-parts";
 
 /** The two athletes settling it themselves, or handing it to the crowd. */
-export function ScoreStage({
-  stage,
-  api,
-  challenge,
-  name,
-  busy,
-  act,
-  begin,
-}: StageProps & { readonly stage: ChallengeStage }) {
+export function ScoreStage({ stage, ...props }: StageProps & { readonly stage: ChallengeStage }) {
+  const { api, challenge, name, busy, act, begin } = props;
   const { id, settle } = challenge;
   const leave = (
     <button
@@ -39,6 +33,8 @@ export function ScoreStage({
             </button>
             <ShareStage challenge={challenge} />
           </div>
+          <Note>Add it within 24 hours of the start, or the challenge is removed.</Note>
+          <MoveTime {...props} />
         </>
       );
     case "waiting":

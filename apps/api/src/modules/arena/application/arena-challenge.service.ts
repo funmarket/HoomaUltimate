@@ -48,7 +48,7 @@ export class ArenaChallengeService {
       title: record.title,
       winRule: record.winRule,
       rules: record.rules,
-      startsAt: record.startsAt?.toISOString() ?? null,
+      startsAt: record.startsAt.toISOString(),
       place: record.place,
       status: record.status,
       visibility: record.visibility,

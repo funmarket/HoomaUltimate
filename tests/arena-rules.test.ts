@@ -63,7 +63,7 @@ test("an athlete's own challenge has a name and one of four ways to win", () => 
       username: "ben",
       ruleSet: "OWN_LONGEST_V1",
       amount: null,
-      startsAt: null,
+      startsAt: "2099-01-01T18:00:00.000Z",
       place: null,
       title: "  Plank   hold ",
       ...more,
@@ -86,7 +86,7 @@ test("athletes add their own rules, and their own way to win where the winner is
       ruleSet: "OWN_BEST_V1",
       title: "Arm wrestling",
       amount: null,
-      startsAt: null,
+      startsAt: "2099-01-01T18:00:00.000Z",
       place: null,
       ...more,
     });

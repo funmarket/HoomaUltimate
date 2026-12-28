@@ -24,7 +24,7 @@ const challenge = (change: Partial<ArenaChallenge>) =>
     amount: 5000,
     title: null,
     decidedBy: "ATHLETES",
-    startsAt: null,
+    startsAt: "2026-01-01T18:00:00.000Z",
     place: null,
     challenger: athlete("ana", "Ana"),
     challenged: athlete("bo", "Bo"),
@@ -149,24 +149,29 @@ test("a live challenge goes out one question at a time, and opens where it now s
 
 test("a refused challenge is fixed in place, and nothing is sent without a tap", async () => {
   let joined = false;
-  const { view, rtl, sent, tap, pick } = await open("/arena/catalogue/run", null, ({ url }) => {
-    if (url.endsWith("/enrollment")) {
-      joined = true;
-      return { enrolled: true, nickname: "Ann", sports: ["BOXING", "RUNNING"], updatedAt: null };
-    }
-    return joined
-      ? challenge({ status: "PENDING" })
-      : Response.json(
-          { error: { code: "ARENA_SPORT_MISSING", message: "Join Arena first." } },
-          { status: 409 },
-        );
-  });
+  const { view, rtl, sent, tap, pick, pickTomorrow } = await open(
+    "/arena/catalogue/run",
+    null,
+    ({ url }) => {
+      if (url.endsWith("/enrollment")) {
+        joined = true;
+        return { enrolled: true, nickname: "Ann", sports: ["BOXING", "RUNNING"], updatedAt: null };
+      }
+      return joined
+        ? challenge({ status: "PENDING" })
+        : Response.json(
+            { error: { code: "ARENA_SPORT_MISSING", message: "Join Arena first." } },
+            { status: 409 },
+          );
+    },
+  );
   await tap("CHALLENGE SOMEONE");
   await tap("Pick Bo");
   await view.findByLabelText("What's the challenge?");
   await tap("Next");
   await pick("You two");
   await tap("Next");
+  await pickTomorrow("20:00");
   await tap("Send challenge");
   await tap("Join Arena");
   await view.findByText(/You are in Arena now/);
@@ -184,8 +189,10 @@ test("a refused challenge is fixed in place, and nothing is sent without a tap",
 });
 
 test("an own challenge is named, says how it is won, and is written the way it is won", async () => {
-  const { view, rtl, sent, tap, pick, type } = await open("/arena/catalogue/own", null, () =>
-    challenge({ status: "PENDING" }),
+  const { view, rtl, sent, tap, pick, type, pickTomorrow } = await open(
+    "/arena/catalogue/own",
+    null,
+    () => challenge({ status: "PENDING" }),
   );
   await tap("CHALLENGE SOMEONE");
   await tap("Pick Bo");
@@ -195,6 +202,7 @@ test("an own challenge is named, says how it is won, and is written the way it i
   await pick("You two");
   await tap("Next");
   view.getByText(/Plank/);
+  await pickTomorrow("20:00");
   await tap("Send challenge");
   await view.findByRole("dialog", { name: "You vs Bo" });
   const { ruleSet, title, amount } = sent[0]?.body as Record<string, unknown>;
@@ -354,8 +362,10 @@ test("a result says who won and why, how the two stand, and offers a rematch", a
 });
 
 test("athletes add their own way to win and their own rules, one line at a time", async () => {
-  const { view, rtl, sent, tap, pick, type } = await open("/arena/catalogue/own", null, () =>
-    challenge({ status: "PENDING" }),
+  const { view, rtl, sent, tap, pick, type, pickTomorrow } = await open(
+    "/arena/catalogue/own",
+    null,
+    () => challenge({ status: "PENDING" }),
   );
   await tap("CHALLENGE SOMEONE");
   await tap("Pick Bo");
@@ -371,6 +381,7 @@ test("athletes add their own way to win and their own rules, one line at a time"
   await tap("Next");
   await pick("You two");
   await tap("Next");
+  await pickTomorrow("20:00");
   await tap("Send challenge");
   await view.findByRole("dialog", { name: "You vs Bo" });
   const { ruleSet, winRule, rules } = sent[0]?.body as Record<string, unknown>;
@@ -394,5 +405,48 @@ test("the invited athlete reads how it is won and the added rules before answeri
   );
   await view.findByText("The most goals at full time wins.");
   view.getByText("Five a side");
+  rtl.cleanup();
+});
+
+test("an agreed challenge's time moves only when the other athlete agrees", async () => {
+  const startsAt = tomorrowAt(18);
+  const later = tomorrowAt(21);
+  const agreed = (change: Partial<ArenaChallenge> = {}) => challenge({ startsAt, ...change });
+
+  const mine = await open("/arena/challenges/c1", agreed());
+  await mine.tap("Change the time");
+  await mine.pickTomorrow("21:00");
+  await mine.tap("Send to Bo");
+  await mine.rtl.waitFor(() =>
+    assert.deepEqual(mine.sent[0], {
+      url: "/api/v1/arena/challenges/c1/time",
+      body: { startsAt: later },
+    }),
+  );
+  mine.rtl.cleanup();
+
+  const theirs = await open(
+    "/arena/challenges/c1",
+    agreed({ settle: { startsAt: later, proposedByRole: "CHALLENGED" } }),
+  );
+  await theirs.view.findByText(/Bo proposes a new time/);
+  await theirs.tap("AGREE");
+  await theirs.rtl.waitFor(() =>
+    assert.deepEqual(theirs.sent[0], {
+      url: "/api/v1/arena/challenges/c1/time/accept",
+      body: { startsAt: later },
+    }),
+  );
+  theirs.rtl.cleanup();
+});
+
+test("a form opened from a challenge takes the sheet's place, and Back brings it back", async () => {
+  const { view, rtl, tap } = await open("/arena/challenges/c1", challenge({ status: "ACCEPTED" }));
+  await tap("ADD SCORE");
+  await view.findByRole("button", { name: "Send score" });
+  // A sheet left open is drawn above everything, the form included.
+  assert.ok(view.queryByRole("dialog", { name: "You vs Bo" }) === null, "the sheet is away");
+  await tap("Back");
+  await view.findByRole("dialog", { name: "You vs Bo" });
   rtl.cleanup();
 });

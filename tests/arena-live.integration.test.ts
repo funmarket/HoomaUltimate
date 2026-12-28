@@ -3,6 +3,7 @@ import test, { after, before } from "node:test";
 import type { ArenaChallenge, ArenaPublicChallengePage } from "@hooma/contracts/arena";
 import type { ArenaLiveChallenge, ArenaLiveList } from "@hooma/contracts/arena-live";
 import { settleClosedArenaVotes } from "../apps/worker/src/arena/arena-live-vote.js";
+import { removeExpiredArenaChallenges } from "../apps/worker/src/arena/arena-expired.js";
 import { settleArenaNoShows } from "../apps/worker/src/arena/arena-no-show.js";
 import { createArenaLiveNotificationHandler } from "../apps/worker/src/notifications/arena-live-notification.js";
 import { startArena, type Athlete } from "./helpers/arena-api.js";
@@ -193,7 +194,7 @@ test("going live opens half an hour before the time and closes half an hour afte
   assert.equal(await status(ana, `${id}/stream/live`), 200);
 });
 
-test("who does not go live in time loses, and when nobody does there is no result", async () => {
+test("who does not go live in time loses, and when nobody does it is removed", async () => {
   const [one, none, on] = [await agreed(), await agreed(), await bothLive()];
   await goLive(ben, one);
   await settleArenaNoShows(arena.db);
@@ -205,11 +206,9 @@ test("who does not go live in time loses, and when nobody does there is no resul
     resolution: "NO_SHOW",
     winner: "CHALLENGED",
   });
-  assert.partialDeepStrictEqual(await see(none), {
-    status: "COMPLETED",
-    resolution: "NO_RESULT",
-    winner: null,
-  });
+  // Nobody came, so it never happened: the worker's clean-up removes it.
+  await removeExpiredArenaChallenges(arena.db);
+  assert.equal(await status(ana, none, "GET"), 404);
   assert.equal((await see(on)).status, "ACCEPTED", "both came, the vote decides");
   assert.equal(await status(ana, `${one}/stream/live`), 409);
 });

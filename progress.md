@@ -1213,3 +1213,4 @@ Engineering observation: registering a feature catalog must not make that catalo
 - Added 28 December: usual winning rules for each sport, an own way to win, and up to 10 rules or notes on any challenge (`20261231000000_arena_written_rules`).
 - PostgreSQL tests cover own challenges, open challenges and solo lives; component tests cover their screens, sharing and the notices. Phone screens were checked in Chromium with stand-in data, dark and light.
 - Not verified: real YouTube and Twitch playback, a real phone, Telegram, hosted storage and the hosted migration.
+- Added 28 December: every Arena challenge has an exact time, what never happened is removed when it passes, accepted challenges can be moved by agreement, and forms opened from a challenge now show in front of it (`20261231010000_arena_dated_challenges`).

@@ -48,8 +48,8 @@ export function FightCard() {
   const tonight =
     onNow.items && !running.length
       ? coming
-          .filter(({ startsAt }) => startsAt && isToday(startsAt))
-          .sort((one, other) => one.startsAt!.localeCompare(other.startsAt!))[0]
+          .filter(({ decidedBy, startsAt }) => decidedBy === "CROWD" && isToday(startsAt))
+          .sort((one, other) => one.startsAt.localeCompare(other.startsAt))[0]
       : undefined;
   const rest = coming.filter((one) => one !== tonight);
   return (
@@ -96,7 +96,9 @@ export function FightCard() {
         {rest.map((one) => (
           <PosterCard key={one.id} challenge={one}>
             <div className="arena-actions">
-              <ShareChallenge challenge={{ ...one, live: one.startsAt !== null, over: false }} />
+              <ShareChallenge
+                challenge={{ ...one, live: one.decidedBy === "CROWD", over: false }}
+              />
             </div>
           </PosterCard>
         ))}

@@ -246,6 +246,7 @@ test("Play discovery preserves Event privacy and Event-free listings", async (t)
         challengedUserId: other.userId,
         status,
         createdAt: new Date(now - age),
+        startsAt: new Date(now + 60_000),
         expiresAt,
       });
       const accepted = make("ACCEPTED", 60_000);

@@ -45,15 +45,36 @@ export class ArenaResultService {
     );
   }
 
+  async proposeTime(viewerId: string, challengeId: string, time: string) {
+    const startsAt = this.ahead(time);
+    await this.challenges.getMine(viewerId, challengeId);
+    return this.done(
+      viewerId,
+      await this.repository.proposeTime({ ...this.attempt(viewerId, challengeId), startsAt }),
+    );
+  }
+
+  async acceptTime(viewerId: string, challengeId: string, time: string) {
+    await this.challenges.getMine(viewerId, challengeId);
+    return this.done(
+      viewerId,
+      await this.repository.acceptTime({
+        ...this.attempt(viewerId, challengeId),
+        startsAt: new Date(time),
+      }),
+    );
+  }
+
+  async refuseTime(viewerId: string, challengeId: string) {
+    await this.challenges.getMine(viewerId, challengeId);
+    return this.done(
+      viewerId,
+      await this.repository.refuseTime(this.attempt(viewerId, challengeId)),
+    );
+  }
+
   async proposeSettle(viewerId: string, challengeId: string, time: string) {
-    const startsAt = new Date(time);
-    if (startsAt <= this.now()) {
-      throw new ArenaChallengeError(
-        400,
-        "ARENA_CHALLENGE_IN_PAST",
-        "Pick a time that has not passed",
-      );
-    }
+    const startsAt = this.ahead(time);
     await this.adultsOnly(viewerId, challengeId);
     return this.done(
       viewerId,
@@ -75,6 +96,16 @@ export class ArenaResultService {
   async leave(viewerId: string, challengeId: string) {
     await this.challenges.getMine(viewerId, challengeId);
     return this.done(viewerId, await this.repository.leave(this.attempt(viewerId, challengeId)));
+  }
+
+  private ahead(time: string) {
+    const startsAt = new Date(time);
+    if (startsAt > this.now()) return startsAt;
+    throw new ArenaChallengeError(
+      400,
+      "ARENA_CHALLENGE_IN_PAST",
+      "Pick a time that has not passed",
+    );
   }
 
   private attempt(actorUserId: string, challengeId: string) {

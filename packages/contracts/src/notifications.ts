@@ -252,7 +252,12 @@ export const arenaChallengeNotificationTypes = [
   "ARENA_RESULT_DISPUTED",
 ] as const;
 /** Added in inbox view 18; released views above stay fixed. */
-export const arenaOutcomeNotificationTypes = ["ARENA_SETTLE_PROPOSED", "ARENA_NO_RESULT"] as const;
+export const arenaOutcomeNotificationTypes = [
+  "ARENA_SETTLE_PROPOSED",
+  "ARENA_NO_RESULT",
+  "ARENA_TIME_PROPOSED",
+  "ARENA_TIME_CHANGED",
+] as const;
 /** Added in inbox view 19: a challenge posted without an opponent finds one. */
 export const arenaOpenNotificationTypes = ["ARENA_OPEN_TAKEN", "ARENA_OPEN_CHOSEN"] as const;
 export const arenaChallengeNotificationSchema = z
@@ -456,6 +461,8 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "ARENA_RESULT_CONFIRMED":
     case "ARENA_RESULT_DISPUTED":
     case "ARENA_SETTLE_PROPOSED":
+    case "ARENA_TIME_PROPOSED":
+    case "ARENA_TIME_CHANGED":
     case "ARENA_NO_RESULT":
     case "ARENA_OPEN_CHOSEN":
       return [{ context: "ARENA", prefix: "/arena/challenges/" }];

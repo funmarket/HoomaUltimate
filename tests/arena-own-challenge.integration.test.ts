@@ -8,6 +8,9 @@ import type {
 } from "@hooma/contracts/arena";
 import { startArena, type Athlete } from "./helpers/arena-api.js";
 
+/** Every challenge has an exact time: two days from now unless a test says otherwise. */
+const later = new Date(Date.now() + 2 * 86_400_000).toISOString();
+
 let arena: Awaited<ReturnType<typeof startArena>>;
 let ana: Athlete;
 let ben: Athlete;
@@ -32,7 +35,7 @@ test("an own challenge is played by its name, and three reports take it off the 
     ruleSet: "OWN_LONGEST_V1",
     title: "Plank",
     amount: null,
-    startsAt: null,
+    startsAt: later,
     place: null,
     visibility: "PUBLIC",
   });
@@ -76,12 +79,12 @@ test("another time keeps the name; a plain challenge has none to report", async 
     ruleSet: "OWN_BEST_V1",
     title: "Arm wrestling",
     amount: null,
-    startsAt: null,
+    startsAt: later,
     place: null,
   };
   const sent = await arena.read<ArenaChallenge>(ana, path, "POST", own);
   const back = await arena.read<ArenaChallenge>(ben, `${path}/${sent.id}/counter`, "POST", {
-    startsAt: null,
+    startsAt: later,
     place: "The gym",
   });
   assert.equal(back.title, "Arm wrestling");
@@ -105,7 +108,7 @@ test("a Gladiator card opens by username only while it is shown", async () => {
 
 test("rules and an own way to win travel with the challenge, and can be reported", async () => {
   const added = { winRule: "First to pin twice", rules: ["Elbows stay down"] };
-  const terms = { amount: null, startsAt: null, place: null, visibility: "PUBLIC" };
+  const terms = { amount: null, startsAt: later, place: null, visibility: "PUBLIC" };
   const sent = await arena.read<ArenaChallenge>(ana, path, "POST", {
     username: ben.username,
     ruleSet: "OWN_BEST_V1",
@@ -115,7 +118,7 @@ test("rules and an own way to win travel with the challenge, and can be reported
   });
   assert.deepEqual([sent.winRule, sent.rules], [added.winRule, added.rules]);
   const back = await arena.read<ArenaChallenge>(ben, `${path}/${sent.id}/counter`, "POST", {
-    startsAt: null,
+    startsAt: later,
     place: "The gym",
   });
   assert.deepEqual([back.winRule, back.rules], [added.winRule, added.rules]);

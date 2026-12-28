@@ -18,9 +18,9 @@ export type ArenaFormStart =
       readonly rules?: readonly string[] | undefined;
       readonly amount?: number | null;
     } & Against)
-  /** Another time or place, a live time for a score they do not agree on, the score, going live. */
+  /** Another time or place, moving an agreed one, a live time to settle, the score, going live. */
   | {
-      readonly kind: "COUNTER" | "SETTLE" | "SCORE" | "LIVE";
+      readonly kind: "COUNTER" | "MOVE" | "SETTLE" | "SCORE" | "LIVE";
       readonly challenge: ArenaChallenge;
     };
 

@@ -28,7 +28,7 @@ export type ArenaLiveChallengeRecord = {
   status: ArenaChallengeStatus;
   visibility: ArenaChallengeVisibility;
   decidedBy: ArenaDecider;
-  startsAt: Date | null;
+  startsAt: Date;
   challengerUserId: string;
   challengedUserId: string;
   streams: ArenaStreamRecord[];

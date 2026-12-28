@@ -147,7 +147,7 @@ export class ArenaLiveService {
       rules: record.hiddenAt ? [] : record.rules,
       challenger,
       challenged,
-      startsAt: record.startsAt?.toISOString() ?? null,
+      startsAt: record.startsAt.toISOString(),
       streams: record.streams
         .filter((stream) => stream.liveAt && !record.hiddenUserIds.includes(stream.userId))
         .map((stream) => ({
@@ -191,8 +191,7 @@ export class ArenaLiveService {
     }
   }
 
-  private assertInTime(startsAt: Date | null) {
-    if (!startsAt) return;
+  private assertInTime(startsAt: Date) {
     const late = this.now().getTime() - startsAt.getTime();
     if (late < -ARENA_LIVE_EARLY_MS) {
       throw unavailable("You can go live from 30 minutes before the start.");

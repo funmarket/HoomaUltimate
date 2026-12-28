@@ -182,8 +182,8 @@ model ArenaChallenge {
   rules              String[]            @default([])
   /// Set when enough members reported it: gone from public pages, its result untouched.
   hiddenAt           DateTime?
-  /// The agreed time and place, when they were chosen. Only the two participants read them.
-  startsAt           DateTime?
+  /// The agreed time, and the place when one was chosen. Only the two participants read them.
+  startsAt           DateTime
   place              String?
   challengerUserId   String
   challengedUserId   String
@@ -328,7 +328,7 @@ model ArenaOpenChallenge {
   title       String?
   winRule            String?
   rules              String[]            @default([])
-  startsAt    DateTime?
+  startsAt    DateTime
   /// Read by its owner, then by the opponent once there is one.
   place       String?
   decidedBy   ArenaChallengeDecider

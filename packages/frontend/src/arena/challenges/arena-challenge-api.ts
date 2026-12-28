@@ -41,6 +41,10 @@ export function createArenaChallengeApi(transport: HoomaTransport) {
       post(id, "accept", { visibility }),
     transition: (id: string, action: "decline" | "cancel" | "make-private") => post(id, action),
     counter: (id: string, input: ArenaChallengeCounter) => post(id, "counter", input),
+    /** A new time for an agreed challenge: one proposes, the other agrees or keeps the old one. */
+    move: (id: string, startsAt: string) => post(id, "time", { startsAt }),
+    acceptMove: (id: string, startsAt: string) => post(id, "time/accept", { startsAt }),
+    refuseMove: (id: string) => post(id, "time/refuse"),
     /** One athlete writes both scores; the other says whether they are right. */
     report: (id: string, scores: ArenaScores) => post(id, "results", scores),
     answer: (id: string, answer: ArenaResultAnswer) => post(id, "results/answer", answer),

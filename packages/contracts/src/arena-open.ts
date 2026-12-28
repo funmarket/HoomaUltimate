@@ -32,7 +32,7 @@ export const arenaOpenChallengeSchema = z
     rules: z.array(z.string()).default([]),
     decidedBy: arenaDeciderSchema,
     visibility: arenaChallengeVisibilitySchema,
-    startsAt: z.string().datetime().nullable(),
+    startsAt: z.string().datetime(),
     challenger: arenaAthleteSchema.omit({ sports: true }),
     /** False once it has its opponent, was taken down, or its time ran out. */
     open: z.boolean(),

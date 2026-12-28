@@ -38,6 +38,8 @@ function notificationTitle(item: UserNotificationItem, t: InboxText): string {
     return t("titleArenaResultDisputed", "Arena result disputed");
   if (item.type === "ARENA_SETTLE_PROPOSED")
     return t("titleArenaSettleProposed", "Settle it live?");
+  if (item.type === "ARENA_TIME_PROPOSED") return t("titleArenaTimeProposed", "A new time?");
+  if (item.type === "ARENA_TIME_CHANGED") return t("titleArenaTimeChanged", "New time agreed");
   if (item.type === "ARENA_NO_RESULT") return t("titleArenaNoResult", "Arena: no result");
   if (item.type === "ARENA_OPEN_TAKEN")
     return t("titleArenaOpenTaken", "Someone wants your challenge");
@@ -202,6 +204,10 @@ function notificationDetail(
     return t("detailArenaResultConfirmed", "The result of your challenge is confirmed.");
   if (item.type === "ARENA_RESULT_DISPUTED")
     return t("detailArenaResultDisputed", "You two don't agree on the score. Settle it live.");
+  if (item.type === "ARENA_TIME_PROPOSED")
+    return t("detailArenaTimeProposed", "The other athlete proposed a new time. Do you agree?");
+  if (item.type === "ARENA_TIME_CHANGED")
+    return t("detailArenaTimeChanged", "Your challenge has a new time.");
   if (item.type === "ARENA_SETTLE_PROPOSED")
     return t(
       "detailArenaSettleProposed",

@@ -23,7 +23,7 @@ const post = (change: Record<string, unknown> = {}) => ({
   title: null,
   decidedBy: "ATHLETES",
   visibility: "PUBLIC",
-  startsAt: null,
+  startsAt: "2030-01-01T18:00:00.000Z",
   challenger: athlete("bo", "Bo"),
   open: true,
   expiresAt: "2099-01-01T00:00:00.000Z",

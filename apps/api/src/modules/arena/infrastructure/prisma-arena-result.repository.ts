@@ -16,6 +16,17 @@ const over = (now: Date) => ({
 });
 const noResult = (now: Date) => ({ ...over(now), resolution: "NO_RESULT" as const });
 
+/** Agreed, with no score yet and neither athlete live: the time can still move. */
+async function notStarted(
+  tx: Prisma.TransactionClient,
+  { id, status, voteClosesAt }: { id: string; status: string; voteClosesAt: Date | null },
+) {
+  if (status !== "ACCEPTED" || voteClosesAt) return false;
+  return !(await tx.arenaChallengeStream.count({
+    where: { challengeId: id, liveAt: { not: null } },
+  }));
+}
+
 type Input<K extends keyof ArenaResultRepository> = Parameters<ArenaResultRepository[K]>[0];
 
 export class PrismaArenaResultRepository implements ArenaResultRepository {
@@ -48,6 +59,8 @@ export class PrismaArenaResultRepository implements ArenaResultRepository {
       });
       return this.change(tx, input, opponentUserId, "ARENA_RESULT_PROPOSED", {
         status: "RESULT_PENDING",
+        settleAt: null,
+        settleByUserId: null,
         // A correction does not restart the other athlete's time.
         resultDueAt: challenge.resultDueAt ?? silenceAfter(now),
       });
@@ -90,6 +103,48 @@ export class PrismaArenaResultRepository implements ArenaResultRepository {
         winnerUserId:
           lead === 0 ? null : lead > 0 ? challenge.challengerUserId : challenge.challengedUserId,
       });
+    });
+  }
+
+  proposeTime(input: Input<"proposeTime">) {
+    const { actorUserId, startsAt } = input;
+    return changeAgreedChallenge(this.database, input, async (tx, challenge, opponentUserId) => {
+      if (!(await notStarted(tx, challenge))) return false;
+      return this.change(tx, input, opponentUserId, "ARENA_TIME_PROPOSED", {
+        settleAt: startsAt,
+        settleByUserId: actorUserId,
+      });
+    });
+  }
+
+  acceptTime(input: Input<"acceptTime">) {
+    const { startsAt, now } = input;
+    return changeAgreedChallenge(this.database, input, async (tx, challenge, opponentUserId) => {
+      if (
+        !(await notStarted(tx, challenge)) ||
+        challenge.settleByUserId !== opponentUserId ||
+        challenge.settleAt?.getTime() !== startsAt.getTime() ||
+        startsAt <= now
+      ) {
+        return false;
+      }
+      return this.change(tx, input, opponentUserId, "ARENA_TIME_CHANGED", {
+        startsAt,
+        settleAt: null,
+        settleByUserId: null,
+      });
+    });
+  }
+
+  refuseTime(input: Input<"refuseTime">) {
+    return changeAgreedChallenge(this.database, input, async (tx, challenge, opponentUserId) => {
+      if (challenge.status !== "ACCEPTED" || challenge.settleByUserId !== opponentUserId)
+        return false;
+      await tx.arenaChallenge.update({
+        where: { id: challenge.id },
+        data: { settleAt: null, settleByUserId: null, updatedAt: input.now },
+      });
+      return true;
     });
   }
 

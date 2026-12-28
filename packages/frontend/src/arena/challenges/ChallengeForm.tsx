@@ -303,7 +303,7 @@ export function ChallengeForm({
         ) : null}
       </PlayStep>
       <PlayStep id="when" title={live ? "When do you go live?" : "When and where?"}>
-        <StartTimeField key={decidedBy} active={step === "when"} optional={!live} />
+        <StartTimeField key={decidedBy} active={step === "when"} />
         {live ? (
           <p className="play-hint">
             Everyone sees the time and can come and watch. If one of you doesn't go live, the other
@@ -313,7 +313,7 @@ export function ChallengeForm({
           <>
             <PlaceField />
             <p className="play-hint">
-              Leave both empty to agree later. Only you two ever see the place.
+              Everyone who sees the challenge sees the time. Only you two see the place.
             </p>
           </>
         )}

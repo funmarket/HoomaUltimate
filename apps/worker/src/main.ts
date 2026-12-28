@@ -10,6 +10,7 @@ import { createArenaOpenNotificationHandler } from "./notifications/arena-open-n
 import { settleClosedArenaVotes } from "./arena/arena-live-vote.js";
 import { createArenaChallengeNotificationHandler } from "./notifications/arena-challenge-notification.js";
 import { expireDueArenaChallenges } from "./arena/arena-challenge-expiry.js";
+import { removeExpiredArenaChallenges } from "./arena/arena-expired.js";
 import { settleArenaNoShows } from "./arena/arena-no-show.js";
 import { endSilentArenaChallenges } from "./arena/arena-silence.js";
 import {
@@ -403,6 +404,7 @@ async function runDueArenaChallenges(): Promise<void> {
   dueArenaChallengesRunning = true;
   try {
     const ended = {
+      removed: await removeExpiredArenaChallenges(database),
       expiredInvitations: await expireDueArenaChallenges(database),
       silentResults: await endSilentArenaChallenges(database),
       noShows: await settleArenaNoShows(database),

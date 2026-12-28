@@ -13,6 +13,9 @@ import {
   type ArenaChallengeNotification,
 } from "@hooma/contracts/notifications";
 
+/** Every challenge has an exact time: two days from now unless a test says otherwise. */
+const later = new Date(Date.now() + 2 * 86_400_000).toISOString();
+
 const config = loadApiConfig({
   ...process.env,
   NODE_ENV: "test",
@@ -21,7 +24,7 @@ const config = loadApiConfig({
   TELEGRAM_BOT_TOKEN: "integration-test-token",
 });
 const db = getDatabaseClient();
-const pushUps = { ruleSet: "PUSH_UPS_60_SECONDS_V1", amount: null, startsAt: null, place: null };
+const pushUps = { ruleSet: "PUSH_UPS_60_SECONDS_V1", amount: null, startsAt: later, place: null };
 const json = { "content-type": "application/json", origin: config.WEB_ORIGIN };
 
 test("two participants complete, refuse, pause and read private Arena challenge history", async () => {
@@ -394,7 +397,7 @@ test("athletes agree on a run or a fight, and each is won by its own rule", asyn
     const alice = await join(usernames[0], ["RUNNING", "BOXING", "MMA"]);
     const bob = await join(usernames[1], ["RUNNING", "BOXING"]);
     const propose = (input: object) =>
-      send(path, "POST", { username: usernames[1], startsAt: null, place: null, ...input }, alice);
+      send(path, "POST", { username: usernames[1], startsAt: later, place: null, ...input }, alice);
 
     const soon = new Date(Date.now() + 86_400_000).toISOString();
     const passed = new Date(Date.now() - 60_000).toISOString();
@@ -499,7 +502,7 @@ test("anyone in Arena can challenge anyone in Arena, and an invitation can go ba
     const bob = await join(usernames[1], ["RUNNING", "SWIMMING"]);
     const newcomer = await join(usernames[2], []);
     const propose = (cookie: string, username: string, input: object) =>
-      send(path, "POST", { username, startsAt: null, place: null, ...input }, cookie);
+      send(path, "POST", { username, startsAt: later, place: null, ...input }, cookie);
     const refusal = async (response: Response) => {
       const { error } = (await response.json()) as { error: { code: string; message: string } };
       return { status: response.status, code: error.code, message: error.message };
@@ -537,7 +540,7 @@ test("anyone in Arena can challenge anyone in Arena, and an invitation can go ba
     const passed = new Date(Date.now() - 60_000).toISOString();
     assert.equal((await counter(alice, invitation.id)).status, 409, "not your own invitation");
     assert.equal((await counter(newcomer, invitation.id)).status, 409, "nor a stranger's");
-    const nothing = { startsAt: null, place: "  " };
+    const nothing = { startsAt: null, place: null };
     assert.equal((await counter(bob, invitation.id, nothing)).status, 400);
     assert.equal((await counter(bob, invitation.id, { ...other, startsAt: passed })).status, 400);
     assert.equal(await status(invitation.id), "PENDING", "a refused suggestion changes nothing");

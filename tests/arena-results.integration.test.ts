@@ -5,6 +5,9 @@ import { endSilentArenaChallenges } from "../apps/worker/src/arena/arena-silence
 import { createArenaChallengeNotificationHandler } from "../apps/worker/src/notifications/arena-challenge-notification.js";
 import { startArena, type Athlete } from "./helpers/arena-api.js";
 
+/** Every challenge has an exact time: two days from now unless a test says otherwise. */
+const later = new Date(Date.now() + 2 * 86_400_000).toISOString();
+
 let arena: Awaited<ReturnType<typeof startArena>>;
 let ana: Athlete;
 let ben: Athlete;
@@ -39,7 +42,7 @@ async function accepted(input: object = {}) {
     username: ben.username,
     ruleSet: "PULL_UPS_V1",
     amount: null,
-    startsAt: null,
+    startsAt: later,
     place: null,
     ...input,
   });
@@ -177,7 +180,7 @@ test("an athlete known to be under 18 never goes live: a refused score is no res
       username: kid.username,
       ruleSet: "PULL_UPS_V1",
       amount: null,
-      startsAt: null,
+      startsAt: later,
       place: null,
       ...more,
     });

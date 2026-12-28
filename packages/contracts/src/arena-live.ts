@@ -84,7 +84,7 @@ export const arenaLiveChallengeSchema = z
     rules: z.array(z.string()).default([]),
     challenger: arenaAthleteSchema.omit({ sports: true }),
     challenged: arenaAthleteSchema.omit({ sports: true }),
-    startsAt: z.string().datetime().nullable(),
+    startsAt: z.string().datetime(),
     streams: z.array(stream.extend({ role, liveAt: z.string().datetime() })).max(2),
     /** Athletes whose video members reported until it was hidden. */
     hiddenStreams: z.array(role).max(2),
