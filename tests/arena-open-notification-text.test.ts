@@ -20,8 +20,7 @@ const card = (type: string) =>
       recovery: undefined,
       telegramRuntime: false,
       recoveryResolved: false,
-      onSelect: () => undefined,
-      onOpen: () => undefined,
+      onActivate: () => undefined,
       t: (_key: string, words: string) => words,
     }),
   );
@@ -34,6 +33,7 @@ for (const [type, title, detail] of [
     const html = card(type);
     assert.ok(html.includes(title), html);
     assert.ok(html.includes(detail), html);
-    assert.ok(html.includes("View challenge"), html);
+    // The whole card is the way in; the chevron says it leads somewhere.
+    assert.ok(html.includes("hooma-notification-chevron"), html);
     assert.ok(!html.includes("whistle"), html);
   });

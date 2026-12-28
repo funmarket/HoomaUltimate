@@ -22,10 +22,14 @@ const inboxStatusFilters = [
   { key: "all", label: "All" },
   { key: "unread", label: "Unread" },
 ] as const;
-const inboxCategories = [
+export const inboxCategories = [
   { key: "whistle", label: "Whistle" },
   { key: "rides", label: "Rides" },
   { key: "bookings", label: "Bookings" },
+  { key: "arena", label: "Arena" },
+  { key: "teams", label: "Teams" },
+  { key: "games", label: "Games" },
+  { key: "tournaments", label: "Tournaments" },
   { key: "moderation", label: "Moderation" },
   { key: "security", label: "Security" },
 ] as const;
@@ -262,6 +266,7 @@ export function UserNotificationControl({
     hasLoadedOlder.current = false;
     readAllPending.current = false;
     setReadingAll(false);
+    closeConversation();
     if (!enabled) {
       setItems([]);
       setUnreadCount(0);
@@ -294,7 +299,7 @@ export function UserNotificationControl({
       window.removeEventListener("focus", refreshIfVisible);
       if (requestGeneration.current === generation) requestGeneration.current += 1;
     };
-  }, [api, enabled]);
+  }, [api, enabled, closeConversation]);
 
   function selectFilter(next: InboxFilter) {
     if (next === filterRef.current) return;
@@ -410,16 +415,22 @@ export function UserNotificationControl({
     }
   }
 
-  async function selectNotification(item: UserNotificationItem) {
+  async function activateNotification(item: UserNotificationItem) {
     setActionError(undefined);
     const generation = requestGeneration.current;
+    if (item.type === "DIRECT_USER_WHISTLE" || item.type === "RIDE_WHISTLE") {
+      await openWhistle(item);
+      return;
+    }
     if (item.type !== "PASSWORD_RECOVERY") {
-      if (item.actionHref && (await markRead(item))) {
+      if (!itemsRef.current.some((entry) => entry.id === item.id)) return;
+      void markRead(item);
+      if (item.actionHref) {
         if (generation !== requestGeneration.current) return;
         closePanel();
         if (onNavigate) onNavigate(item.actionHref);
         else window.location.assign(item.actionHref);
-      } else if (!item.actionHref) await markRead(item);
+      }
       return;
     }
     if (
@@ -599,8 +610,7 @@ export function UserNotificationControl({
                   recovery={recoveryCodes[item.id]}
                   telegramRuntime={telegramRuntime}
                   recoveryResolved={recoveryResolved.current.has(item.id)}
-                  onSelect={() => void selectNotification(item)}
-                  onOpen={() => void openWhistle(item)}
+                  onActivate={() => void activateNotification(item)}
                 />
               ))
             ) : (

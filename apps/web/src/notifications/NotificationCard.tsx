@@ -354,22 +354,21 @@ export function NotificationCard({
   recovery,
   telegramRuntime,
   recoveryResolved,
-  onSelect,
-  onOpen,
+  onActivate,
   t,
 }: {
   readonly item: UserNotificationItem;
   readonly recovery: PasswordRecoveryCodeResponse | undefined;
   readonly telegramRuntime: boolean;
   readonly recoveryResolved: boolean;
-  readonly onSelect: () => void;
-  readonly onOpen: () => void;
+  readonly onActivate: () => void;
   readonly t: InboxText;
 }) {
   const whistle = item.type === "DIRECT_USER_WHISTLE" || item.type === "RIDE_WHISTLE";
   const pitch = item.type.startsWith("PITCH_");
   const ride = item.type.startsWith("RIDE_") && !whistle;
   const unread = item.readAt === null;
+  const hasDestination = whistle || Boolean(item.actionHref);
   const details = whistle
     ? item.type === "RIDE_WHISTLE"
       ? t("rideRequest", "Ride request")
@@ -377,119 +376,48 @@ export function NotificationCard({
     : notificationDetail(item, recovery, telegramRuntime, recoveryResolved, t);
   const title = notificationTitle(item, t);
   const descriptionId = useId();
-  const content = (
-    <>
-      <span className="hooma-notification-card-icon" aria-hidden="true">
-        {whistle ? (
-          <AccountMenuWhistleIcon />
-        ) : pitch ? (
-          <svg aria-hidden="true" viewBox="0 0 24 24">
-            <rect x="4" y="6" width="16" height="15" rx="2" />
-            <path d="M8 3v6m8-6v6M4 11h16" />
-          </svg>
-        ) : ride ? (
-          <svg aria-hidden="true" viewBox="0 0 24 24">
-            <path d="M5 11 7 6h10l2 5m1 0H4a2 2 0 0 0-2 2v3h2m16 0h2v-3a2 2 0 0 0-2-2ZM6 16h12M6 16v2m12-2v2" />
-            <circle cx="6.5" cy="14" r="1" />
-            <circle cx="17.5" cy="14" r="1" />
-          </svg>
-        ) : (
-          <AccountMenuShieldIcon />
-        )}
-      </span>
-      <span className="hooma-notification-copy">
-        <strong>{title}</strong>
-        <span className="hooma-notification-meta" id={descriptionId}>
-          {details ? <span>{details}</span> : null}
-          <ActivityTime dateTime={item.createdAt} />
-        </span>
-      </span>
-    </>
-  );
-  const rowIsOnlyAction = !whistle && !item.actionHref;
   return (
     <article className="hooma-notification-card" data-unread={unread ? "true" : "false"}>
-      {rowIsOnlyAction ? (
-        <button
-          className="hooma-notification-item"
-          type="button"
-          onClick={onSelect}
-          aria-label={unread ? t("titleUnread", "{{title}}, unread", { title }) : title}
-          aria-describedby={descriptionId}
-        >
-          {content}
-        </button>
-      ) : (
-        <div className="hooma-notification-item" aria-describedby={descriptionId}>
-          {content}
-        </div>
-      )}
-      {whistle || item.actionHref ? (
-        <div className="hooma-notification-card-actions">
+      <button
+        className="hooma-notification-item"
+        type="button"
+        onClick={onActivate}
+        aria-label={unread ? t("titleUnread", "{{title}}, unread", { title }) : title}
+        aria-describedby={descriptionId}
+      >
+        <span className="hooma-notification-card-icon" aria-hidden="true">
           {whistle ? (
-            <button className="hooma-inbox-action" type="button" onClick={onOpen}>
-              {t("openWhistle", "Open Whistle")}
-            </button>
-          ) : null}
-          {item.actionHref ? (
-            <button className="hooma-inbox-action" type="button" onClick={onSelect}>
-              {item.type.startsWith("TEAM_CHALLENGE_") || item.type.startsWith("ARENA_")
-                ? t("viewChallenge", "View challenge")
-                : item.type === "RIDE_TRIP_REQUESTED" ||
-                    item.type === "RIDE_RESPONSE_RECEIVED" ||
-                    item.type === "RIDE_DRIVER_SELECTED"
-                  ? t("viewRequest", "View request")
-                  : item.type === "RIDE_RESPONSE_REJECTED" ||
-                      item.type === "RIDE_REQUEST_FULFILLED" ||
-                      item.type === "RIDE_REQUEST_CANCELLED" ||
-                      item.type === "RIDE_REQUEST_EXPIRED"
-                    ? t("myRides", "View My Rides")
-                    : item.type === "RIDE_OFFER_PARTICIPATION_CHANGED"
-                      ? t("myRides", "View My Rides")
-                      : item.type === "TEAM_MEMBERSHIP_REMOVED"
-                        ? t("viewTeams", "View Teams")
-                        : item.type === "TEAM_OFFER_RECEIVED" ||
-                            item.type.startsWith("TOURNAMENT_TEAM_INVIT")
-                          ? t("viewInvitations", "View invitations")
-                          : item.type === "PITCH_SLOT_AVAILABLE"
-                            ? t("viewPitch", "View Pitch")
-                            : item.type === "PITCH_APPLICATION_APPROVED"
-                              ? t("viewPitch", "View Pitch")
-                              : item.type === "PITCH_UPDATE_REJECTED"
-                                ? t("managePitch", "Manage Pitch")
-                                : item.type === "PITCH_GAME_SHARED"
-                                  ? t("viewGroup", "View group")
-                                  : item.type === "EVENT_RECONFIRMATION_REMINDER" ||
-                                      item.type === "EVENT_CANCELLED" ||
-                                      item.type === "EVENT_WAITLIST_PROMOTED" ||
-                                      item.type === "EVENT_INVITATION_RECEIVED"
-                                    ? t("viewGame", "View game")
-                                    : item.type === "TEAM_GAME_GUEST_INVITED" ||
-                                        item.type === "TEAM_GAME_SCHEDULE_PROPOSED" ||
-                                        item.type === "TEAM_GAME_CANCELLED" ||
-                                        item.type === "TEAM_GAME_SCHEDULE_CONFIRMED" ||
-                                        item.type === "TEAM_GAME_SCHEDULE_DECLINED" ||
-                                        item.type === "TEAM_GAME_SQUAD_SELECTED" ||
-                                        item.type === "TEAM_GAME_SQUAD_REMOVED" ||
-                                        item.type === "TEAM_GAME_FORMATION_STARTER"
-                                      ? t("viewMatch", "View match")
-                                      : item.type === "TEAM_PLAYER_ADDED" ||
-                                          item.type === "TEAM_ASSISTANT_ASSIGNED" ||
-                                          item.type === "TEAM_ASSISTANT_REVOKED" ||
-                                          item.type === "TEAM_JOIN_REQUEST_RECEIVED" ||
-                                          item.type === "TEAM_JOIN_REQUEST_ACCEPTED" ||
-                                          item.type === "TEAM_JOIN_REQUEST_DECLINED" ||
-                                          item.type === "TEAM_YELLOW_CARD_ISSUED" ||
-                                          item.type === "TEAM_RED_CARD_ISSUED" ||
-                                          item.type === "TEAM_CARD_VOIDED"
-                                        ? t("viewTeam", "View Team")
-                                        : item.type === "TEAM_GAME_CHECK_IN_OPEN"
-                                          ? t("checkIn", "Check in")
-                                          : t("viewBooking", "View booking")}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+            <AccountMenuWhistleIcon />
+          ) : pitch ? (
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <rect x="4" y="6" width="16" height="15" rx="2" />
+              <path d="M8 3v6m8-6v6M4 11h16" />
+            </svg>
+          ) : ride ? (
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M5 11 7 6h10l2 5m1 0H4a2 2 0 0 0-2 2v3h2m16 0h2v-3a2 2 0 0 0-2-2ZM6 16h12M6 16v2m12-2v2" />
+              <circle cx="6.5" cy="14" r="1" />
+              <circle cx="17.5" cy="14" r="1" />
+            </svg>
+          ) : (
+            <AccountMenuShieldIcon />
+          )}
+        </span>
+        <span className="hooma-notification-copy">
+          <strong>{title}</strong>
+          <span className="hooma-notification-meta" id={descriptionId}>
+            {details ? <span>{details}</span> : null}
+            <ActivityTime dateTime={item.createdAt} />
+          </span>
+        </span>
+        {hasDestination ? (
+          <span className="hooma-notification-chevron" aria-hidden="true">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="m9 6 6 6-6 6" />
+            </svg>
+          </span>
+        ) : null}
+      </button>
     </article>
   );
 }

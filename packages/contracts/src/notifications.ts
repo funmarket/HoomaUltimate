@@ -8,7 +8,19 @@ export const notificationInboxViewQuerySchema = z.object({
 });
 
 export const notificationListQuerySchema = notificationInboxViewQuerySchema.extend({
-  category: z.enum(["whistle", "rides", "bookings", "moderation", "security"]).optional(),
+  category: z
+    .enum([
+      "whistle",
+      "rides",
+      "bookings",
+      "arena",
+      "teams",
+      "games",
+      "tournaments",
+      "moderation",
+      "security",
+    ])
+    .optional(),
   unread: z.enum(["true", "false"]).optional(),
   cursor: z.string().min(1).max(512).optional(),
 });

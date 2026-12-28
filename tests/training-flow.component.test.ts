@@ -122,7 +122,9 @@ test("a ready training starts with one tap, and Back never loses it", async () =
   );
   fireEvent.click(guest.getByRole("button", { name: /^At home/ }));
   await guest.findByRole("heading", { name: "Train at home" });
-  assert.ok(guest.getAllByText("Quiet floor").length > 0, "a guest sees the trainings");
+  // "New this week" rotates and can name the same training, so look in the trainings list only.
+  const trainings = rtl.within(guest.getByRole("list", { name: "Trainings" }));
+  assert.ok(trainings.getByText("Quiet floor"), "a guest sees the trainings");
   assert.equal(guest.queryByRole("button", { name: /^Start/ }), null);
   guest.unmount();
 });
