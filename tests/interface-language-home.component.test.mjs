@@ -118,7 +118,12 @@ test("Home journey: Language sits under HOOMA Passport, Arabic switches text, ba
     const view = render(React.createElement(Screen));
     const navLabels = () =>
       [...document.querySelectorAll(".hooma-bottom-nav__label")].map((node) => node.textContent);
-    const navBefore = navLabels();
+    const navHrefs = () =>
+      [...document.querySelectorAll(".hooma-bottom-nav a")].map((node) =>
+        node.getAttribute("href"),
+      );
+    const navHrefsBefore = navHrefs();
+    assert.deepEqual(navLabels(), ["Accueil", "Jouer", "Arena", "Athlètes", "Regarder"]);
     assert.ok(view.getByText("Accès rapide"));
 
     fireEvent.click(view.getByRole("button", { name: /Profil et compte/ }));
@@ -138,8 +143,8 @@ test("Home journey: Language sits under HOOMA Passport, Arabic switches text, ba
     assert.equal(document.documentElement.lang, "ar");
     assert.equal(document.documentElement.dataset.hoomaTextDirection, "rtl");
     assert.notEqual(document.documentElement.dir, "rtl", "the layout is never mirrored");
-    assert.deepEqual(navLabels(), navBefore, "bottom menu keeps its labels and order");
-    assert.deepEqual(navBefore, ["Home", "Play", "ARENA", "Athletes", "Watch"]);
+    assert.deepEqual(navHrefs(), navHrefsBefore, "bottom menu keeps its order and place");
+    assert.deepEqual(navLabels(), ["الرئيسية", "العب", "الساحة", "الرياضيون", "شاهد"]);
     assert.equal(Intl.DateTimeFormat().resolvedOptions().timeZone, timeZone);
     // Gateway names are BOSS's product names and stay as written.
     assert.ok(view.getByText("Teams"));

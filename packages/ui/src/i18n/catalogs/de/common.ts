@@ -26,12 +26,21 @@ const common: CommonCatalog = {
   playSharedMatches: "Geteilte Spiele",
   playSharedMatchesError: "Geteilte Spiele konnten nicht geladen werden.",
   goBack: "Zurück",
+  nav: {
+    primary: "Hauptnavigation",
+    home: "Start",
+    play: "Spielen",
+    arena: "Arena",
+    athletes: "Athleten",
+    watch: "Ansehen",
+  },
   account: {
     menuLabel: "HOOMA-Konto",
     loading: "Konto wird geladen",
     open: "Profil und Konto",
     guest: "Anmelden oder Konto erstellen",
     home: "HOOMA Startseite",
+    passport: "HOOMA Passport",
     signOut: "Abmelden",
     signOutFailed: "Wir konnten deine Abmeldung nicht bestätigen. Bitte versuch es nochmal.",
     sections: {
@@ -40,11 +49,83 @@ const common: CommonCatalog = {
       platform: "Plattform",
     },
     items: {
+      coachControlRoomTitle: "Coach Control Room",
       coachControlRoom: "Deine Teams verwalten",
+      whistleBoardTitle: "My Whistle Board",
       whistleBoard: "Deine aktiven Unterhaltungen",
       settingsTitle: "Einstellungen & Sicherheit",
       settings: "Konto, Login & Darstellung",
+      platformControlRoomTitle: "Platform Control Room",
       platformControlRoom: "Betrieb, Sicherheit & Verwaltung",
+    },
+  },
+  settings: {
+    appearance: {
+      eyebrow: "DARSTELLUNG",
+      heading: "Einstellungen",
+      ariaLabel: "Darstellung",
+      choices: {
+        system: {
+          label: "Systemdesign",
+        },
+        light: {
+          label: "Hell",
+        },
+        "evolve-green": {
+          label: "EVOLVE-Grün",
+        },
+        "pillars-dark": {
+          label: "Schiefer Dunkel",
+        },
+        "carbon-dark": {
+          label: "Carbon Dunkel",
+        },
+        graphite: {
+          label: "Graphit",
+        },
+      },
+    },
+    security: {
+      eyebrow: "ANMELDUNG & SICHERHEIT",
+      heading: "Anmeldemethoden",
+      intro:
+        "Web und Telegram können sich bei demselben HOOMA-Konto anmelden. Die Verknüpfung ist optional und erstellt oder vereint niemals Konten über den Benutzernamen.",
+      loading: "Konto wird geladen…",
+      webConnected: "Web-Login: Verbunden als {{username}}",
+      webNotAdded: "Web-Login: Nicht hinzugefügt",
+      telegramStatus: "Telegram: {{status}}",
+      connected: "Verbunden",
+      notConnected: "Nicht verbunden",
+      addWebHeading: "Web-Login hinzufügen",
+      loginUsername: "Anmeldename",
+      password: "Passwort",
+      emailOptional: "E-Mail (optional)",
+      adding: "Wird hinzugefügt…",
+      addWebAction: "Web-Login hinzufügen",
+      webAdded: "Web-Login wurde zu diesem HOOMA-Konto hinzugefügt.",
+      addWebError: "Web-Login konnte nicht hinzugefügt werden",
+      connectTelegramHeading: "Telegram verbinden",
+      connectTelegramIntro:
+        "Erstelle hier einen kurzlebigen Code, öffne dann die HOOMA-Einstellungen in Telegram und gib den Web-Anmeldenamen und den Code unten ein.",
+      creating: "Wird erstellt…",
+      createLinkCode: "Telegram-Verknüpfungscode erstellen",
+      createLinkCodeError: "Telegram-Verknüpfungscode konnte nicht erstellt werden",
+      linkCodeLogin: "Web-Login: {{username}}",
+      linkCodeValue: "Code: {{code}}",
+      linkCodeExpires: "Läuft ab: {{time}}",
+      claimHeading: "Dieses Telegram-Konto verbinden",
+      claimIntro:
+        "Gib den Web-Anmeldenamen und den Verknüpfungscode aus den HOOMA-Web-Einstellungen ein.",
+      webLoginUsername: "Web-Anmeldename",
+      linkCode: "Verknüpfungscode",
+      connecting: "Wird verbunden…",
+      connectTelegramAction: "Telegram verbinden",
+      telegramLinkedRefreshError:
+        "Telegram wurde verknüpft, aber das Konto konnte nicht aktualisiert werden",
+      telegramConnected: "Telegram wurde mit deinem bestehenden HOOMA-Konto verbunden.",
+      connectTelegramError: "Telegram konnte nicht verbunden werden",
+      signIn: "Melde dich an",
+      signInPrompt: "um deine Anmeldemethoden zu verwalten.",
     },
   },
   language: {

@@ -552,3 +552,122 @@ test("the canonical avatar falls back after image errors and retries for a chang
     context.dom.window.close();
   }
 });
+
+test("in Arabic, menu titles, Passport label and Settings headings contain no Latin words except brand names", async () => {
+  const context = await setup();
+  const { changeInterfaceLanguage, translate } = await import("@hooma/ui");
+  const { HoomaFrontendProvider } = await import("@hooma/frontend");
+  const { AccountProvider } = await import("../apps/web/src/account/AccountProvider.tsx");
+  const { SettingsPage } = await import("../apps/web/src/settings/SettingsPage.tsx");
+  const shellSource = await readFile(
+    new URL("../apps/web/src/app/shell/HoomaShell.tsx", import.meta.url),
+    "utf8",
+  );
+  const originalFetch = globalThis.fetch;
+  const brandNames = new Set(["HOOMA", "Whistle", "Telegram", "EVOLVE", "Passport", "Teams"]);
+  const ownerNames = new Set(["HOOMA Passport"]);
+  const assertNoNonBrandLatin = (text, label) => {
+    const latinWords = text.match(/[A-Za-z]+/g) ?? [];
+    const nonBrand = latinWords.filter((word) => !brandNames.has(word));
+    assert.deepEqual(
+      nonBrand,
+      [],
+      `${label} ("${text}") contains non-brand Latin words: ${nonBrand.join(", ")}`,
+    );
+    // The owner's own names stay as written in every language (requirements.md).
+    if (!ownerNames.has(text.replace(/\u200F/g, ""))) {
+      assert.match(text, /[\u0600-\u06FF]/, `${label} ("${text}") must include Arabic text`);
+    }
+  };
+
+  try {
+    assert.doesNotMatch(
+      shellSource,
+      /identityAction=\{\{\s*label:\s*"HOOMA Passport"/,
+      "HoomaShell must translate the HOOMA Passport identity action label",
+    );
+
+    await changeInterfaceLanguage("ar", { explicit: false });
+
+    const sections = context.buildAccountMenuSections({
+      hasManagedTeams: true,
+      hasPlatformControlAccess: true,
+      onCoachControlRoom: () => undefined,
+      onSettings: () => undefined,
+      onWhistleBoard: () => undefined,
+      onPlatformControlRoom: () => undefined,
+    });
+    const titles = sections.flatMap((section) => section.items.map((item) => item.title));
+    assert.deepEqual(titles, [
+      "لوحة المدرّبTeams",
+      "لوحة صفارة",
+      "الإعدادات والأمان",
+      "إدارة المنصّة",
+    ]);
+    for (const title of titles) {
+      assertNoNonBrandLatin(title, "Account menu item title");
+    }
+
+    const passportLabel = translate("common", "account.passport");
+    assert.notEqual(passportLabel, "account.passport");
+    assertNoNonBrandLatin(passportLabel, "HOOMA Passport label");
+
+    globalThis.fetch = async (input) => {
+      const url = new URL(String(input), "https://hooma.test");
+      if (url.pathname === "/api/public/v1/auth/session" || url.pathname === "/api/v1/me") {
+        return new Response(
+          JSON.stringify({
+            id: "u1",
+            transports: ["web"],
+            interfaceLanguage: "ar",
+            platformRoles: [],
+            communities: [],
+            athletesCommunities: [],
+            teams: [],
+            presentation: { displayName: "Sam", username: "sam", photoUrl: null, bio: null },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.pathname === "/api/v1/me/login-methods") {
+        return new Response(JSON.stringify({ web: null, telegram: null }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ error: { message: "not found" } }), {
+        status: 404,
+        headers: { "content-type": "application/json" },
+      });
+    };
+
+    const view = context.render(
+      context.React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://api.test" } },
+        context.React.createElement(
+          AccountProvider,
+          null,
+          context.React.createElement(SettingsPage),
+        ),
+      ),
+    );
+
+    await context.waitFor(() => {
+      assert.ok(view.container.querySelectorAll("h2, h3").length >= 4);
+    });
+
+    const headings = [...view.container.querySelectorAll("h1, h2, h3, .eyebrow")].map(
+      (node) => node.textContent?.trim() ?? "",
+    );
+    assert.ok(headings.length >= 6);
+    for (const heading of headings) {
+      assertNoNonBrandLatin(heading, "Settings heading");
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+    context.cleanup();
+    await changeInterfaceLanguage("en", { explicit: false });
+    context.dom.window.close();
+  }
+});

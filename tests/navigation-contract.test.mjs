@@ -60,6 +60,10 @@ test("fixed navigation consumes canonical NAV spacing while preserving its mecha
     /\.hooma-bottom-nav__item--active\s*\{[\s\S]*color:\s*var\(--hooma-palette-accent\)/,
   );
   assert.match(css, /padding-bottom:\s*calc\(88px \+ env\(safe-area-inset-bottom, 0px\)\)/);
+  const label = css.match(/\.hooma-bottom-nav__label\s*\{([^{}]*)\}/)?.[1] ?? "";
+  assert.match(label, /white-space:\s*normal/);
+  assert.match(label, /overflow-wrap:\s*anywhere/);
+  assert.doesNotMatch(label, /text-overflow:\s*ellipsis|overflow:\s*hidden/);
 });
 
 test("Home gateway cards expose visible labels and disable unavailable destinations", async () => {

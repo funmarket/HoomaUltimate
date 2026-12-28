@@ -197,7 +197,7 @@ export function HoomaShell({
           user={user}
           loading={loading}
           sections={accountSections}
-          identityAction={{ label: "HOOMA Passport", onSelect: () => navigate("/profile") }}
+          identityAction={{ label: t("account.passport"), onSelect: () => navigate("/profile") }}
           language={languageControl}
           notificationControl={notificationControl}
           onHome={() => openPrimaryPage("/")}
@@ -208,7 +208,9 @@ export function HoomaShell({
                 : `/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`,
             )
           }
-          onMenuOpen={() => void loadAccountAuthority()}
+          onMenuOpen={() => {
+            if (me) void loadAccountAuthority();
+          }}
           {...(!hasTelegramIdentity ? { onSignOut: () => void signOut() } : {})}
         />
       ) : null}

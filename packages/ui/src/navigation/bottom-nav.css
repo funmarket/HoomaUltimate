@@ -142,10 +142,9 @@
 }
 
 .hooma-bottom-nav__label {
-  overflow: hidden;
   max-width: 100%;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 /* Room for the bar, only on pages that show it. */
