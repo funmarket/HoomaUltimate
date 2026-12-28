@@ -33,11 +33,11 @@
 }
 
 .challenge-board h3 {
-  font-size: 22px;
+  font-size: var(--hooma-ui-section-title);
 }
 
 .challenge-setup__title {
-  font-size: 28px;
+  font-size: var(--hooma-ui-page-title);
 }
 
 .challenge-board p {

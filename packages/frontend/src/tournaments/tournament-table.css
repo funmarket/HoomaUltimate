@@ -27,7 +27,7 @@
 .tournament-table__head {
   min-block-size: 44px;
   color: var(--teams-muted);
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
   text-align: center;
 }
 
@@ -66,7 +66,7 @@
 }
 
 .tournament-table__rank {
-  font-size: 16px;
+  font-size: var(--hooma-ui-body);
 }
 
 [data-leader] .tournament-table__rank {
@@ -81,12 +81,12 @@
   border: 0;
   border-radius: 6px;
   box-shadow: none;
-  font-size: 12px;
+  font-size: var(--hooma-ui-eyebrow);
 }
 
 .tournament-table__name {
   padding-inline: 10px 4px;
-  font-size: 16px;
+  font-size: var(--hooma-ui-body);
   font-weight: 600;
   line-height: 1.15;
   overflow-wrap: anywhere;
@@ -94,7 +94,7 @@
 
 .tournament-table__figure {
   position: relative;
-  font-size: 16px;
+  font-size: var(--hooma-ui-body);
   text-align: center;
 }
 
@@ -108,7 +108,7 @@
 }
 
 .tournament-table__figure[data-figure="points"] {
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .tournament-table__record {
@@ -127,13 +127,13 @@
 
 .tournament-table__record dt {
   color: var(--teams-muted);
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
   overflow-wrap: anywhere;
 }
 
 .tournament-table__record dd {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--hooma-ui-card-title);
   font-weight: 700;
 }
 

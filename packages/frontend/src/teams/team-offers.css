@@ -18,8 +18,8 @@
   display: grid;
   gap: 7px;
   color: var(--hooma-palette-muted);
-  font-size: 13px;
-  font-weight: 800;
+  font-size: var(--hooma-ui-meta);
+  font-weight: 700;
 }
 
 .play-team-offer select,
@@ -74,7 +74,7 @@
 
 .team-offer-request__team span {
   color: var(--hooma-palette-muted);
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
 }
 
 .team-offer-request__message {

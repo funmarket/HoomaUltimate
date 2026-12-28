@@ -37,9 +37,9 @@
   background: rgba(7, 8, 8, 0.86);
   color: var(--hooma-on-artwork);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  font:
-    900 22px Georgia,
-    serif;
+  font-family: Georgia, serif;
+  font-size: var(--hooma-ui-section-title);
+  font-weight: 700;
 }
 
 .team-media-badge img {

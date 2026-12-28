@@ -18,7 +18,10 @@
   align-items: baseline;
   gap: 2px 10px;
   margin: 0;
-  font: 700 18px/1.2 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-size: var(--hooma-ui-card-title);
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 /* The artwork is dark in every theme, so its text keeps the on-artwork ink. */
@@ -27,7 +30,7 @@
 }
 
 .tournament-field__count strong {
-  font-size: 44px;
+  font-size: calc(var(--hooma-ui-page-title) * 1.8);
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -53,14 +56,14 @@
   place-items: center;
   inline-size: 48px;
   block-size: 48px;
-  font-size: 15px;
+  font-size: var(--hooma-ui-meta);
 }
 
 .tournament-field__open {
   border: 2px dashed color-mix(in srgb, var(--hooma-on-artwork) 60%, transparent);
   border-radius: 50%;
   background: var(--hooma-artwork-scrim);
-  font-size: 22px;
+  font-size: var(--hooma-ui-section-title);
 }
 
 .tournament-panel {
@@ -74,13 +77,16 @@
 
 .tournament-panel > h2 {
   margin: 0;
-  font: 700 22px/1.15 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-size: var(--hooma-ui-section-title);
+  font-weight: 700;
+  line-height: 1.15;
 }
 
 .tournament-panel p {
   margin: 0;
   color: var(--hooma-palette-muted);
-  font-size: 15px;
+  font-size: var(--hooma-ui-meta);
   line-height: 1.4;
 }
 
@@ -114,7 +120,7 @@
   background: var(--hooma-field-fill);
   color: var(--hooma-field-ink);
   font: inherit;
-  font-size: 16px;
+  font-size: max(1rem, 16px);
 }
 
 /* About five teams stay in view; the rest scroll inside, so the next step stays close. */
@@ -143,7 +149,7 @@
   inline-size: 44px;
   block-size: 44px;
   box-shadow: none;
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
 }
 
 .tournament-pick__name {
@@ -158,12 +164,15 @@
 }
 
 .tournament-pick__name > strong {
-  font: 700 18px/1.25 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-family: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  font-size: var(--hooma-ui-card-title);
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .tournament-pick__name > small {
   color: var(--hooma-palette-muted);
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
 }
 
 .tournament-cancel {

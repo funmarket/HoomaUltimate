@@ -13,7 +13,7 @@
   border-radius: 11px;
   background: transparent;
   color: var(--hooma-palette-muted);
-  font-weight: 900;
+  font-weight: 700;
   cursor: pointer;
 }
 .teams-tab.active {
@@ -30,6 +30,6 @@
 
 @media (max-width: 560px) {
   .teams-tab {
-    font-size: 12px;
+    font-size: var(--hooma-ui-eyebrow);
   }
 }

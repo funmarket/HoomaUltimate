@@ -47,7 +47,7 @@
 .team-profile-page .chip {
   border: 1px solid transparent;
   border-radius: 999px;
-  font-weight: 850;
+  font-weight: 700;
   text-decoration: none;
 }
 .teams-page .button,
@@ -82,8 +82,8 @@
 }
 .teams-page .field span,
 .team-profile-page .field span {
-  font-size: 13px;
-  font-weight: 800;
+  font-size: var(--hooma-ui-meta);
+  font-weight: 700;
   color: var(--teams-muted);
 }
 .teams-page input,
@@ -185,8 +185,8 @@
   border-radius: 999px;
   background: var(--hooma-palette-accent);
   color: var(--hooma-palette-canvas);
-  font-size: clamp(9px, 2.8cqw, 13px);
-  font-weight: 900;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   line-height: 1;
   white-space: nowrap;
   pointer-events: none;
@@ -234,7 +234,7 @@
   );
   color: var(--teams-text);
   font: inherit;
-  font-size: 1rem;
+  font-size: max(1rem, 16px);
 }
 .teams-search input::placeholder {
   color: var(--teams-muted);
@@ -252,7 +252,7 @@
   background: transparent;
   color: var(--discover-action);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: var(--hooma-ui-body);
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
@@ -276,7 +276,7 @@
 }
 .teams-filter-fields input {
   min-width: 0;
-  font-size: 1rem;
+  font-size: max(1rem, 16px);
 }
 .teams-filter-fields button {
   grid-column: 1 / -1;
@@ -294,7 +294,7 @@
   margin: 0;
   font-family: var(--font-ui);
   font-weight: 700;
-  font-size: 1.125rem;
+  font-size: var(--hooma-ui-card-title);
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
@@ -357,8 +357,8 @@
   border: 1px solid var(--teams-accent);
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.5);
-  font-size: 12px;
-  font-weight: 850;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   white-space: nowrap;
 }
 /* Text sits on Team artwork, so it keeps the artwork ink in every theme. */
@@ -367,7 +367,7 @@
 }
 .team-discovery-content h3 {
   margin: 0;
-  font-size: 26px;
+  font-size: var(--hooma-ui-page-title);
   line-height: 1.1;
   overflow-wrap: anywhere;
   display: -webkit-box;
@@ -391,7 +391,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
 }
 .team-discovery-places li,
 .team-discovery-meta {
@@ -407,15 +407,15 @@
 }
 .team-discovery-motto {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--hooma-ui-body);
   overflow-wrap: anywhere;
 }
 .team-discovery-meta {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
 }
 .team-discovery-meta b {
-  font-size: 16px;
+  font-size: var(--hooma-ui-body);
 }
 .team-discovery-stack {
   display: flex;
@@ -442,7 +442,7 @@
   width: auto;
   min-width: 28px;
   background: rgba(7, 8, 8, 0.86);
-  font-size: 12px;
+  font-size: var(--hooma-ui-eyebrow);
 }
 .team-discovery-actions {
   position: relative;
@@ -462,8 +462,8 @@
   border-radius: 14px;
   background: rgba(0, 0, 0, 0.45);
   color: var(--hooma-on-artwork);
-  font-size: 15px;
-  font-weight: 900;
+  font-size: var(--hooma-ui-body);
+  font-weight: 700;
   text-decoration: none;
 }
 .team-discovery-actions a.primary,
@@ -526,11 +526,11 @@
   color: inherit;
 }
 .team-profile-hero .team-profile-copy .eyebrow {
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0.1em;
 }
 .team-profile-hero h1 {
-  font-size: clamp(28px, 7vw, 44px);
+  font-size: calc(var(--hooma-ui-page-title) * 1.4);
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
@@ -540,7 +540,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
 }
 .team-profile-places li {
   display: flex;
@@ -561,8 +561,8 @@
   border-radius: 14px;
   background: rgba(0, 0, 0, 0.45);
   color: var(--hooma-on-artwork);
-  font-size: 15px;
-  font-weight: 900;
+  font-size: var(--hooma-ui-body);
+  font-weight: 700;
   text-align: center;
   text-decoration: none;
 }
@@ -601,7 +601,7 @@
   background: var(--hooma-palette-raised);
   border-color: var(--teams-line);
   color: var(--teams-text);
-  font-size: 12px;
+  font-size: var(--hooma-ui-eyebrow);
 }
 .team-profile-page .chip.selected {
   border-color: var(--teams-accent);
@@ -663,11 +663,11 @@
 }
 .team-matchday > h3 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--hooma-ui-card-title);
 }
 .team-matchday p {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
   line-height: 1.45;
 }
 .team-matchday .muted {
@@ -677,7 +677,7 @@
   display: grid;
   gap: 6px;
   color: var(--hooma-palette-muted);
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
   font-weight: 600;
 }
 .team-matchday .team-match__form button,
@@ -688,7 +688,7 @@
   border-radius: 10px;
   background: transparent;
   color: var(--hooma-palette-text);
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
   font-weight: 700;
 }
 .team-matchday .team-match__form button[type="submit"]:not(:disabled) {
@@ -738,7 +738,7 @@
 }
 .teams-flat__head h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--hooma-ui-section-title);
 }
 .teams-flat__head .hooma-action {
   min-height: 44px;
@@ -779,18 +779,18 @@
   min-width: 0;
 }
 .team-offer-card__eyebrow {
-  font-size: 12px;
-  font-weight: 850;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 .team-offer-card__copy strong {
-  font-size: 18px;
+  font-size: var(--hooma-ui-card-title);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
 .team-offer-card__message {
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
   overflow-wrap: anywhere;
 }
 .team-offer-card__actions {
@@ -814,14 +814,14 @@
 .challenge-list .team-match-card__side strong,
 .teams-games .team-match-card__side strong {
   font-family: "Saira Semi Condensed", var(--font-ui);
-  font-size: clamp(16px, 4.6vw, 18px);
+  font-size: var(--hooma-ui-card-title);
   font-weight: 700;
   color: var(--hooma-on-artwork);
 }
 .challenge-list .team-match-card__vs,
 .teams-games .team-match-card__vs {
   font-family: "Saira Semi Condensed", var(--font-ui);
-  font-size: clamp(22px, 6vw, 24px);
+  font-size: var(--hooma-ui-page-title);
   font-weight: 700;
   color: var(--hooma-on-artwork);
 }
