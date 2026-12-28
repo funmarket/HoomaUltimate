@@ -20,11 +20,8 @@ import { UserAvatar } from "@hooma/ui/media";
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
 import { PageBanner } from "../page-banner/PageBanner";
-import { TeamOffersPanel } from "../teams/TeamOffersPanel";
 import { createTeamOfferApi, type RecruitingTeam } from "../teams/team-offer-api";
 import type { PublicEvent } from "./api";
-import { EventInvitesPanel } from "./EventInvitesPanel";
-import { TeamGameGuestInvitesPanel } from "../teams/TeamGameGuestInvitesPanel";
 import {
   createPlayApi,
   type ManagedPlayEvent,
@@ -33,10 +30,11 @@ import {
   type PublicPlayPlayerListing,
 } from "./play-api";
 import { PlayPlayerCard, type PlayIntention } from "./PlayPlayerCard";
-import { formatName } from "./PlayAgainHistory";
+import { formatName } from "./play-format";
+import { PlayMine } from "./PlayMine";
+import { playAgainHref } from "./play-event-prefill";
 import { PlayRequestsPane } from "./PlayRequestsPane";
 import { RefereeDirectory } from "./RefereeDirectory";
-import { PlayAgainHistory } from "./PlayAgainHistory";
 import { OpenMatchFilters } from "./OpenMatchFilters";
 import { NO_MATCH_FILTERS, useOpenMatches } from "./use-open-matches";
 import { whenLabel } from "./open-match-days";
@@ -467,7 +465,7 @@ export function PlayPage({
   const pastGames = mineGames
     .filter((match) => Date.parse(match.startsAt) <= nowMs)
     .slice(0, PLAY_ORGANIZER_HISTORY_LIMIT);
-  const mineCard = (game: PublicEvent) => (
+  const mineCard = (game: PublicEvent, isPast: boolean) => (
     <PickupMatchCard
       key={game.id}
       title={game.title}
@@ -478,6 +476,18 @@ export function PlayPage({
       capacity={game.capacity}
       format="Organizer"
       href={`/events/${game.id}`}
+      {...(isPast
+        ? {
+            action: (
+              <Link
+                className="hooma-outline-control hooma-outline-control--primary"
+                to={playAgainHref(game.id)}
+              >
+                {t("playAgain")}
+              </Link>
+            ),
+          }
+        : {})}
     />
   );
 
@@ -536,6 +546,7 @@ export function PlayPage({
             type="button"
             role="tab"
             aria-selected={activeView === "mine"}
+            id="mine-title"
             onClick={() => {
               setActiveView("mine");
               void loadMineGames();
@@ -652,13 +663,6 @@ export function PlayPage({
                   <span>{t("firstGame")}</span>
                 </div>
               )
-            ) : null}
-            {PersonOverlay && organiser ? (
-              <PersonOverlay
-                key={organiser.username}
-                presentation={{ ...organiser, bio: null }}
-                onClose={() => setOrganiser(undefined)}
-              />
             ) : null}
           </section>
         </div>
@@ -976,12 +980,6 @@ export function PlayPage({
       {activeView === "mine" ? (
         <div className="hooma-lane--content">
           <section className="play-section play-mine" aria-labelledby="mine-title">
-            <div className="play-section-heading">
-              <div>
-                <p className="eyebrow">{t("mine")}</p>
-                <h2 id="mine-title">{t("yourBoard")}</h2>
-              </div>
-            </div>
             {!accountLoading && !me ? (
               <div className="play-state panel">
                 <strong>{t("loginMine")}</strong>
@@ -993,75 +991,29 @@ export function PlayPage({
               </div>
             ) : null}
             {me ? (
-              <>
-                <div className="play-mine-listing panel">
-                  {myListing?.isPublished ? (
-                    <>
-                      <span className="play-looking-badge">
-                        <i aria-hidden="true" /> {t("cardPublished")}
-                      </span>
-                      <strong>{t("myCardVisible")}</strong>
-                      <button
-                        className="play-action play-action--secondary"
-                        type="button"
-                        onClick={() => setActiveView("players")}
-                      >
-                        {t("managePlayers")}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <strong>{t("unlisted")}</strong>
-                      <span>{t("publishWhenReady")}</span>
-                      <button
-                        className="play-action play-action--primary"
-                        type="button"
-                        onClick={() => setActiveView("players")}
-                      >
-                        {t("goPlayers")}
-                      </button>
-                    </>
-                  )}
-                </div>
-                <h3 className="play-mine-heading">{t("yourGames")}</h3>
-                {mineError ? (
-                  <p className="error" role="alert">
-                    {mineError}{" "}
-                    <button type="button" onClick={() => void loadMineGames()}>
-                      {t("retry")}
-                    </button>
-                  </p>
-                ) : null}
-                {mineLoading ? <p className="play-mine-empty">{t("loadingGames")}</p> : null}
-                {upcomingGames.length ? (
-                  <div className="play-match-list">{upcomingGames.map(mineCard)}</div>
-                ) : null}
-                <PlayAgainHistory key={me.id} latestHistoryId={pastGames[0]?.id} />
-                {pastGames.length ? (
-                  <>
-                    <h3 className="play-mine-heading">{t("pastGames")}</h3>
-                    <div className="play-match-list">{pastGames.map(mineCard)}</div>
-                  </>
-                ) : null}
-                {mineNextCursor && (upcomingGames.length || pastGames.length) ? (
-                  <button
-                    type="button"
-                    disabled={mineLoading}
-                    onClick={() => void loadMoreMineGames()}
-                  >
-                    {t("loadMore")}
-                  </button>
-                ) : null}
-                {!upcomingGames.length && !pastGames.length && !mineError && !mineLoading ? (
-                  <p className="play-mine-empty">{t("emptyMine")}</p>
-                ) : null}
-                <h3 className="play-mine-heading">{t("waitingOnYou")}</h3>
-                <EventInvitesPanel />
-                <TeamOffersPanel />
-                <TeamGameGuestInvitesPanel />
-              </>
+              <PlayMine
+                key={me.id}
+                upcoming={upcomingGames}
+                past={pastGames}
+                renderGame={mineCard}
+                loading={mineLoading}
+                error={mineError}
+                onRetry={() => void loadMineGames()}
+                hasMore={Boolean(mineNextCursor && mineGames.length)}
+                onLoadMore={() => void loadMoreMineGames()}
+                {...(PersonOverlay ? { onOpenRecord: () => setOrganiser(me.presentation) } : {})}
+              />
             ) : null}
           </section>
+        </div>
+      ) : null}
+      {PersonOverlay && organiser ? (
+        <div className="hooma-lane--content">
+          <PersonOverlay
+            key={organiser.username}
+            presentation={{ ...organiser, bio: null }}
+            onClose={() => setOrganiser(undefined)}
+          />
         </div>
       ) : null}
     </section>

@@ -126,8 +126,6 @@ export function createPlayApi(transport: HoomaTransport) {
         transport,
         `/api/v1/play/managed-events?view=mine${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
       ),
-    replayHistory: (signal: AbortSignal) =>
-      request<PublicEvent[]>(transport, "/api/v1/play/managed-events?view=play-again", { signal }),
     sendTeamOffer: (listingId: string, input: PlayTeamOfferInput) =>
       request(
         transport,

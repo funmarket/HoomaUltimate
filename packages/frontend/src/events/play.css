@@ -374,59 +374,55 @@
   text-transform: uppercase;
 }
 
-.play-replay-history {
-  padding: 12px;
-  border: 1px solid var(--hooma-palette-metallic-action);
-  border-radius: var(--hooma-ui-radius-card);
-  background: var(--hooma-palette-surface);
-}
-
-.play-replay-history summary,
-.play-replay-history__fixtures strong {
-  font: 800 1.35rem var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
-}
-
-.play-replay-history summary {
-  min-block-size: 48px;
-  cursor: pointer;
-  padding: 8px;
-}
-
-.play-replay-history__fixtures {
-  display: grid;
-  gap: 12px;
-  padding: 0;
-  margin-block: 8px 0;
-  list-style: none;
-}
-
-.play-replay-history__fixtures li {
-  display: grid;
-  gap: 7px;
-  min-inline-size: 0;
-  padding: 12px;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: var(--hooma-ui-radius-control);
-  background: var(--hooma-palette-raised);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.play-replay-history__fixtures time {
-  justify-self: center;
-  padding-inline: 8px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  color: var(--app-gold);
-  font: 800 0.9rem var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
-}
-
-.play-replay-history__facts {
+.play-record {
+  min-height: 48px;
   display: flex;
-  justify-content: center;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hooma-palette-text);
+  font: 800 1.25rem var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-align: start;
+  cursor: pointer;
+}
+.play-record__chevron {
+  color: var(--app-gold);
+  font-size: 1.6rem;
+}
+.play-mine-tabs {
+  display: flex;
   flex-wrap: wrap;
-  gap: 6px 12px;
-  color: var(--hooma-palette-muted);
+  column-gap: 22px;
+  border-block-end: 1px solid var(--hooma-palette-outline);
+}
+.play-mine-tabs .play-view-tab {
+  padding-inline: 0;
+}
+.play-mine-tabs__dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-start: 5px;
+  border-radius: 50%;
+  background: var(--hooma-palette-accent);
+}
+.pickup-match-card-frame--action {
+  container-type: inline-size;
+}
+.pickup-match-card-action {
+  position: absolute;
+  inset-block-end: 14px;
+  inset-inline-end: 14px;
+  white-space: nowrap;
+}
+/* A narrow card gives the corner control its own room, under the going count. */
+@container (max-width: 20em) {
+  .pickup-match-card-frame--action .pickup-match-card-pro {
+    padding-block-end: 70px;
+  }
 }
 @media (max-width: 620px) {
   .play-view-tabs--four {

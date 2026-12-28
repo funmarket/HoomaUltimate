@@ -3,7 +3,13 @@ import { TeamOfferCard } from "@hooma/ui/team";
 import { useHoomaFrontend } from "../context";
 import { createTeamOfferApi, type TeamPlayerOffer } from "./team-offer-api";
 
-export function TeamOffersPanel({ onAccepted }: { onAccepted?: () => void | Promise<void> }) {
+export function TeamOffersPanel({
+  onAccepted,
+  onCount,
+}: {
+  onAccepted?: () => void | Promise<void>;
+  onCount?: (count: number) => void;
+}) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createTeamOfferApi(transport), [transport]);
   const [offers, setOffers] = useState<TeamPlayerOffer[]>([]);
@@ -62,6 +68,10 @@ export function TeamOffersPanel({ onAccepted }: { onAccepted?: () => void | Prom
       setBusyOfferId(null);
     }
   }
+
+  useEffect(() => {
+    if (!loading && !error) onCount?.(offers.length);
+  }, [loading, error, offers.length, onCount]);
 
   if (loading) return null;
   if (!offers.length && !error) return null;

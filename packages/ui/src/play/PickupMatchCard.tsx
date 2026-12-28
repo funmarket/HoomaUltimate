@@ -19,6 +19,8 @@ type PickupMatchCardProps = {
     readonly avatar: ReactNode;
     readonly onOpen: () => void;
   };
+  /** A control in the card's bottom corner, beside the card link rather than inside it. */
+  readonly action?: ReactNode;
   readonly labels?: {
     readonly pickup: string;
     readonly essentials: string;
@@ -177,6 +179,13 @@ export function PickupMatchCard(props: PickupMatchCardProps) {
       </div>
     </a>
   );
+  if (props.action)
+    return (
+      <div className="pickup-match-card-frame pickup-match-card-frame--action">
+        {card}
+        <div className="pickup-match-card-action">{props.action}</div>
+      </div>
+    );
   if (!props.organiser) return card;
   const { label, name, avatar, onOpen } = props.organiser;
   return (
