@@ -164,6 +164,51 @@
     #06130c;
   box-shadow: 0 0 0 6px rgba(34, 227, 90, 0.05);
 }
+.pickup-match-card-frame {
+  position: relative;
+  min-width: 0;
+}
+/* Level with the size label; the label sits beside the photo, centred on it. */
+.pickup-match-card-organiser {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 14px;
+  min-height: 44px;
+  max-width: 60%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hooma-palette-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.pickup-match-card-organiser > span:first-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pickup-match-card-organiser__photo {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 50%;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+}
+.pickup-match-card-organiser__photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .pickup-match-card-top {
   display: grid;
   gap: 5px;
@@ -229,6 +274,22 @@
 .pickup-match-card-meta__date,
 .pickup-match-card-meta__venue {
   grid-column: 1 / -1;
+}
+.pickup-match-card-meta .pickup-match-card-meta__date--large {
+  border-color: var(--app-gold);
+  color: var(--hooma-palette-text);
+  font-size: 17px;
+}
+.pickup-match-card-meta__date--large strong {
+  flex: 1;
+  min-width: 0;
+}
+.pickup-match-card-meta__date--large time {
+  color: var(--app-gold);
+  font-family: "Saira Semi Condensed", var(--font-ui);
+  font-size: 22px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 .pickup-match-card-meta__going {
   width: fit-content;

@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 type PickupMatchCardProps = {
   readonly title: string;
   readonly dateLabel: string;
@@ -8,6 +10,15 @@ type PickupMatchCardProps = {
   readonly capacity?: number | null;
   readonly format?: string | null;
   readonly href: string;
+  /** Shows the day and the time large, in place of the single date line. */
+  readonly when?: { readonly day: string; readonly time: string };
+  /** A photo button in the top corner; the name is only read out. */
+  readonly organiser?: {
+    readonly label: string;
+    readonly name: string;
+    readonly avatar: ReactNode;
+    readonly onOpen: () => void;
+  };
   readonly labels?: {
     readonly pickup: string;
     readonly essentials: string;
@@ -82,9 +93,11 @@ function UsersIcon({ color }: IconProps = {}) {
 const playYellow = "#f2c94c";
 
 export function PickupMatchCard(props: PickupMatchCardProps) {
-  return (
+  const card = (
     <a className="pickup-match-card-pro" href={props.href}>
-      <span className="pickup-match-card-pro__pitch-mark" aria-hidden="true" />
+      {props.organiser ? null : (
+        <span className="pickup-match-card-pro__pitch-mark" aria-hidden="true" />
+      )}
       <div className="pickup-match-card-top">
         <span className="pickup-match-card-format">
           {props.format?.replaceAll("_", " ") || props.labels?.pickup || "Pickup"}
@@ -99,10 +112,18 @@ export function PickupMatchCard(props: PickupMatchCardProps) {
         className="pickup-match-card-meta"
         aria-label={props.labels?.essentials ?? "Match essentials"}
       >
-        <span className="pickup-match-card-meta__date">
-          <CalendarIcon color={playYellow} />
-          {props.dateLabel}
-        </span>
+        {props.when ? (
+          <span className="pickup-match-card-meta__date pickup-match-card-meta__date--large">
+            <CalendarIcon color={playYellow} />
+            <strong>{props.when.day}</strong>
+            <time>{props.when.time}</time>
+          </span>
+        ) : (
+          <span className="pickup-match-card-meta__date">
+            <CalendarIcon color={playYellow} />
+            {props.dateLabel}
+          </span>
+        )}
         {props.venueName ? (
           <span className="pickup-match-card-meta__venue">
             <PinIcon color={playYellow} />
@@ -124,5 +145,23 @@ export function PickupMatchCard(props: PickupMatchCardProps) {
         <span data-light-action="view">{props.labels?.open ?? "Match page"}</span>
       </div>
     </a>
+  );
+  if (!props.organiser) return card;
+  const { label, name, avatar, onOpen } = props.organiser;
+  return (
+    <div className="pickup-match-card-frame">
+      {card}
+      <button
+        type="button"
+        className="pickup-match-card-organiser"
+        aria-label={`${label} ${name}`}
+        onClick={onOpen}
+      >
+        <span>{label}</span>
+        <span className="pickup-match-card-organiser__photo" aria-hidden="true">
+          {avatar}
+        </span>
+      </button>
+    </div>
   );
 }
