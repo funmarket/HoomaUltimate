@@ -76,7 +76,11 @@ test("Play keeps four section tabs aligned in one row on phones", async () => {
     /\.play-view-tabs--three\s*\{\s*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/,
   );
 
-  assert.match(playCss, /\.play-view-tabs\s*\{[^}]*border-radius:\s*999px;/);
+  assert.doesNotMatch(playCss, /\.play-view-tabs\s*\{[^}]*(?:border|background|padding)/);
+  assert.match(
+    playCss,
+    /\.play-view-tab\.is-active\s*\{[^}]*text-decoration:\s*underline 2px var\(--hooma-palette-accent\)/,
+  );
   assert.doesNotMatch(playerListingCss, /\.play-view-tabs[^{}]*\{/);
 });
 

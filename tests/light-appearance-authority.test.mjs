@@ -438,7 +438,7 @@ test("Play and HOOMA controls use the palette in all themes", async () => {
   assertLightRole(play, ".play-view-tab.is-active", "color", "var(--hooma-palette-text)");
   assert.match(
     play,
-    /\.play-view-tab\.is-active\s*\{[^}]*color-mix\(in srgb, var\(--hooma-palette-accent\)/,
+    /\.play-view-tab\.is-active\s*\{[^}]*text-decoration:\s*underline 2px var\(--hooma-palette-accent\)/,
   );
   const controls = await readFile(
     new URL("../packages/ui/src/appearance/controls.css", import.meta.url),

@@ -87,7 +87,7 @@ export function PlayAgainHistory({ latestHistoryId }: { latestHistoryId?: string
   );
 }
 
-function formatName(value: string) {
+export function formatName(value: string) {
   const format = footballFormatSchema.safeParse(value);
   return format.success ? footballFormatLabel(format.data) : value;
 }

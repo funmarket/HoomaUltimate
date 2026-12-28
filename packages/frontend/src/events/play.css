@@ -4,18 +4,13 @@
 
 .play-page {
   display: grid;
-  gap: 28px;
+  gap: 12px;
   color: var(--hooma-palette-text);
 }
 .play-view-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 999px;
-  overflow: visible;
-  background: var(--hooma-palette-raised);
-  gap: 6px;
-  padding: 6px;
+  gap: 4px;
 }
 .play-view-tabs--three {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -25,10 +20,11 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+/* Plain labels; the chosen one is underlined to the width of its word. */
 .play-view-tab {
   min-width: 0;
   min-height: 44px;
-  padding: 12px 14px;
+  padding: 8px 14px;
   border: 0;
   background: transparent;
   color: var(--hooma-palette-muted);
@@ -37,12 +33,11 @@
   font-weight: 800;
   letter-spacing: 0;
   cursor: pointer;
-  border-radius: 999px;
 }
 .play-view-tab.is-active {
-  background: color-mix(in srgb, var(--hooma-palette-accent) 14%, var(--hooma-palette-surface));
   color: var(--hooma-palette-text);
-  box-shadow: inset 0 0 0 1px var(--hooma-palette-accent);
+  text-decoration: underline 2px var(--hooma-palette-accent);
+  text-underline-offset: 0.6em;
 }
 .play-view-tab:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
@@ -168,16 +163,16 @@
   position: relative;
   min-width: 0;
 }
-/* Level with the size label; the label sits beside the photo, centred on it. */
+/* Just inside the pitch outline's corner; the label sits beside the photo, centred on it. */
 .pickup-match-card-organiser {
   position: absolute;
-  inset-block-start: 6px;
-  inset-inline-end: 14px;
+  inset-block-start: 13px;
+  inset-inline-end: 17px;
   min-height: 44px;
   max-width: 60%;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   padding: 0;
   border: 0;
   background: none;
@@ -193,9 +188,9 @@
   text-overflow: ellipsis;
 }
 .pickup-match-card-organiser__photo {
-  flex: 0 0 32px;
-  width: 32px;
-  height: 32px;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -225,6 +220,12 @@
   font-weight: 950;
   letter-spacing: 0.16em;
   text-transform: uppercase;
+}
+/* "5 v 5" keeps its small v. */
+.pickup-match-card-format--numbers {
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: none;
 }
 .pickup-match-card-top strong {
   display: block;
@@ -259,7 +260,9 @@
   font-size: 14px;
   font-weight: 750;
 }
-.pickup-match-card-meta span {
+.pickup-match-card-meta__date,
+.pickup-match-card-meta__venue,
+.pickup-match-card-meta__going {
   min-width: 0;
   min-height: 36px;
   display: flex;
@@ -285,11 +288,53 @@
   min-width: 0;
 }
 .pickup-match-card-meta__date--large time {
+  margin-inline-start: 7px;
+  padding-inline-start: 14px;
+  border-inline-start: 1px solid color-mix(in srgb, var(--app-gold) 55%, transparent);
   color: var(--app-gold);
   font-family: "Saira Semi Condensed", var(--font-ui);
   font-size: 22px;
   font-weight: 700;
   white-space: nowrap;
+}
+.pickup-match-card-meta .pickup-match-card-meta__venue--listed {
+  --venue-green: #5bb450;
+  border-color: color-mix(in srgb, var(--venue-green) 60%, transparent);
+  background: color-mix(in srgb, var(--venue-green) 10%, var(--hooma-palette-surface));
+  color: var(--venue-green);
+}
+/* The count sits on the card itself, with the fill bar starting under its first number. */
+.pickup-match-card-attendance {
+  display: grid;
+  gap: 4px;
+  padding-inline: 10px;
+}
+.pickup-match-card-attendance p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+}
+.pickup-match-card-attendance p,
+.pickup-match-card-attendance .pickup-match-card-meta__capacity {
+  font-size: 16px;
+}
+.pickup-match-card-attendance svg {
+  margin-inline-end: 2px;
+}
+.pickup-match-card-attendance__track {
+  --going-green: #b2e22a;
+  width: 72%;
+  height: 6px;
+  margin-inline-start: 25px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--going-green) 24%, var(--hooma-palette-surface));
+}
+.pickup-match-card-attendance__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--going-green);
 }
 .pickup-match-card-meta__going {
   width: fit-content;

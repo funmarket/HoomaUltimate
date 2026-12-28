@@ -33,6 +33,7 @@ import {
   type PublicPlayPlayerListing,
 } from "./play-api";
 import { PlayPlayerCard, type PlayIntention } from "./PlayPlayerCard";
+import { formatName } from "./PlayAgainHistory";
 import { PlayRequestsPane } from "./PlayRequestsPane";
 import { RefereeDirectory } from "./RefereeDirectory";
 import { PlayAgainHistory } from "./PlayAgainHistory";
@@ -508,7 +509,6 @@ export function PlayPage({
             type="button"
             role="tab"
             aria-selected={activeView === "games"}
-            data-light-tab="sport"
             onClick={() => setActiveView("games")}
           >
             {t("games")}
@@ -518,7 +518,6 @@ export function PlayPage({
             type="button"
             role="tab"
             aria-selected={activeView === "players"}
-            data-light-tab="people"
             onClick={() => setActiveView("players")}
           >
             {t("players")}
@@ -528,7 +527,6 @@ export function PlayPage({
             type="button"
             role="tab"
             aria-selected={activeView === "requests"}
-            data-light-tab="management"
             onClick={() => setActiveView("requests")}
           >
             Requests
@@ -538,7 +536,6 @@ export function PlayPage({
             type="button"
             role="tab"
             aria-selected={activeView === "mine"}
-            data-light-tab="neutral"
             onClick={() => {
               setActiveView("mine");
               void loadMineGames();
@@ -614,7 +611,7 @@ export function PlayPage({
                       communityName={event.community?.name ?? t("hoomaMatch")}
                       goingCount={event._count.rsvps}
                       capacity={event.capacity}
-                      format={event.playDetails?.format ?? null}
+                      format={event.playDetails ? formatName(event.playDetails.format) : null}
                       href={`/events/${event.id}`}
                       labels={{
                         pickup: t("pickupMatch"),

@@ -60,3 +60,33 @@ test("without the new details the card is as before", () => {
   assert.match(html, /Tue, Dec 29, 08:00 PM<\/span>/);
   assert.doesNotMatch(html, /<button/);
 });
+
+const listed = { ...base, when: { day: "Fri, Jan 1", time: "06:00 PM" } };
+
+test("a listed game shows its count on the card with a bar filled from the real numbers", () => {
+  const html = renderToStaticMarkup(
+    createElement(PickupMatchCard, { ...listed, goingCount: 15, capacity: 22 }),
+  );
+  assert.match(html, /class="pickup-match-card-attendance"/);
+  assert.match(html, /pickup-match-card-attendance__fill" style="width:68\.18%"/);
+  assert.doesNotMatch(html, /pickup-match-card-meta__going/);
+});
+
+test("the bar stays within the track and needs a known capacity", () => {
+  const render = (goingCount: number, capacity: number | null) =>
+    renderToStaticMarkup(createElement(PickupMatchCard, { ...listed, goingCount, capacity }));
+  assert.match(render(25, 22), /style="width:100\.00%"/);
+  assert.match(render(0, 22), /style="width:0\.00%"/);
+  for (const capacity of [null, 0]) {
+    const html = render(7, capacity);
+    assert.match(html, /pickup-match-card-meta__count">7</);
+    assert.doesNotMatch(html, /attendance__track/);
+  }
+});
+
+test("a numbered size is marked so the badge keeps its small v", () => {
+  const badge = (format: string) =>
+    renderToStaticMarkup(createElement(PickupMatchCard, { ...listed, format }));
+  assert.match(badge("5 v 5"), /pickup-match-card-format--numbers">5 v 5</);
+  assert.doesNotMatch(badge("Organizer"), /format--numbers/);
+});

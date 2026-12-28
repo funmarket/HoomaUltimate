@@ -10,7 +10,7 @@ type PickupMatchCardProps = {
   readonly capacity?: number | null;
   readonly format?: string | null;
   readonly href: string;
-  /** Shows the day and the time large, in place of the single date line. */
+  /** The listed card: day and time large, and a fill bar under the going count. */
   readonly when?: { readonly day: string; readonly time: string };
   /** A photo button in the top corner; the name is only read out. */
   readonly organiser?: {
@@ -92,14 +92,36 @@ function UsersIcon({ color }: IconProps = {}) {
 
 const playYellow = "#f2c94c";
 
+/** How full a game is, in percent; null when there is no capacity to measure against. */
+function filledPercent(going: number, capacity: number | null | undefined) {
+  return capacity ? Math.min(100, Math.max(0, (going / capacity) * 100)) : null;
+}
+
 export function PickupMatchCard(props: PickupMatchCardProps) {
+  const filled =
+    props.when && props.goingCount != null ? filledPercent(props.goingCount, props.capacity) : null;
+  const count =
+    props.goingCount == null ? null : (
+      <>
+        <UsersIcon color={playYellow} />
+        <strong className="pickup-match-card-meta__count">{props.goingCount}</strong>
+        {props.capacity ? (
+          <strong className="pickup-match-card-meta__capacity"> / {props.capacity}</strong>
+        ) : null}{" "}
+        {props.labels?.going ?? "going"}
+      </>
+    );
   const card = (
     <a className="pickup-match-card-pro" href={props.href}>
       {props.organiser ? null : (
         <span className="pickup-match-card-pro__pitch-mark" aria-hidden="true" />
       )}
       <div className="pickup-match-card-top">
-        <span className="pickup-match-card-format">
+        <span
+          className={`pickup-match-card-format${
+            /^\d/.test(props.format ?? "") ? " pickup-match-card-format--numbers" : ""
+          }`}
+        >
           {props.format?.replaceAll("_", " ") || props.labels?.pickup || "Pickup"}
         </span>
         <strong>{props.title}</strong>
@@ -125,20 +147,29 @@ export function PickupMatchCard(props: PickupMatchCardProps) {
           </span>
         )}
         {props.venueName ? (
-          <span className="pickup-match-card-meta__venue">
+          <span
+            className={`pickup-match-card-meta__venue${
+              props.when ? " pickup-match-card-meta__venue--listed" : ""
+            }`}
+          >
             <PinIcon color={playYellow} />
             {props.venueName}
           </span>
         ) : null}
-        {props.goingCount == null ? null : (
-          <span className="pickup-match-card-meta__going">
-            <UsersIcon color={playYellow} />
-            <strong className="pickup-match-card-meta__count">{props.goingCount}</strong>
-            {props.capacity ? (
-              <strong className="pickup-match-card-meta__capacity"> / {props.capacity}</strong>
-            ) : null}{" "}
-            {props.labels?.going ?? "going"}
-          </span>
+        {count == null ? null : props.when ? (
+          <div className="pickup-match-card-attendance">
+            <p>{count}</p>
+            {filled == null ? null : (
+              <div className="pickup-match-card-attendance__track" aria-hidden="true">
+                <div
+                  className="pickup-match-card-attendance__fill"
+                  style={{ width: `${filled.toFixed(2)}%` }}
+                />
+              </div>
+            )}
+          </div>
+        ) : (
+          <span className="pickup-match-card-meta__going">{count}</span>
         )}
       </div>
       <div className="pickup-match-card-cta">
