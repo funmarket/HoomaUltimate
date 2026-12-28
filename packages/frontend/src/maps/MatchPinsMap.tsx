@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Map as MapLibreMap, Marker, NavigationControl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./osm-raster-map.css";
@@ -22,12 +22,15 @@ export function MatchPinsMap({
   label,
   onSelect,
   onFail,
+  children,
 }: {
   readonly pins: readonly MapPin[];
   readonly selected: string;
   readonly label: string;
   readonly onSelect: (key: string) => void;
   readonly onFail: () => void;
+  /** Drawn over the map's lower edge. */
+  readonly children?: ReactNode;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
@@ -108,6 +111,12 @@ export function MatchPinsMap({
     return () => markers.forEach((marker) => marker.remove());
   }, [map, pins, selected]);
 
+  // Bring a tapped pin into the upper part of the map, clear of what opens over it.
+  useEffect(() => {
+    const pin = pins.find((item) => item.key === selected);
+    if (map && pin) map.easeTo({ center: [pin.longitude, pin.latitude], offset: [0, -70] });
+  }, [map, selected]);
+
   return (
     <div>
       <div className="osm-map-canvas-wrap">
@@ -117,6 +126,7 @@ export function MatchPinsMap({
           role="region"
           aria-label={label}
         />
+        {children}
       </div>
       <OsmCredit />
     </div>

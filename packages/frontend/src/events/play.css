@@ -424,6 +424,32 @@
   inset-inline-end: 14px;
   white-space: nowrap;
 }
+/* Level with the card's own bottom padding on wider cards. */
+@media (min-width: 521px) {
+  .pickup-match-card-action {
+    inset-block-end: 16px;
+    inset-inline-end: 16px;
+  }
+}
+/* As tall as the going count beside it; the tap area stays finger-sized. */
+.pickup-match-card-action > .hooma-outline-control {
+  position: relative;
+  block-size: 40px;
+  min-block-size: 40px;
+  padding-block: 0;
+}
+.pickup-match-card-action > .hooma-outline-control::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+/* The count keeps the near side, so it never runs under the corner control. */
+.pickup-match-card-frame--action .pickup-match-card-meta__going {
+  justify-self: start;
+  height: 40px;
+  min-height: 40px;
+  padding-block: 0;
+}
 /* A narrow card gives the corner control its own room, under the going count. */
 @container (max-width: 20em) {
   .pickup-match-card-frame--action .pickup-match-card-pro {
