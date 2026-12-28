@@ -80,3 +80,22 @@
 .play-popup .play-popup__error {
   color: var(--hooma-palette-danger);
 }
+
+.play-popup__away {
+  margin-inline-start: 12px;
+  color: var(--hooma-palette-muted);
+}
+
+/* A refused location, said on the map's upper edge. */
+.play-map-note {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 58px;
+  inset-inline: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  font-size: 0.875rem;
+}

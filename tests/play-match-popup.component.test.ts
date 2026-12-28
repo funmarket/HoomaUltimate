@@ -26,6 +26,7 @@ async function open(
   state: unknown,
   signedIn = true,
   joined: unknown = { status: "CONFIRMED" },
+  from?: { latitude: number; longitude: number },
 ) {
   const calls: string[] = [];
   const { React, rtl } = await openFlowDom((input, init) => {
@@ -58,6 +59,7 @@ async function open(
           matches: matches as never,
           approximate: false,
           signedIn,
+          from,
           onClose: () => undefined,
         }),
       ),
@@ -119,6 +121,19 @@ test("a refused join says why and leaves Join to try again", async () => {
     rtl.fireEvent.click(await view.findByRole("button", { name: "Join" }));
     assert.ok(await view.findByRole("alert"));
     assert.ok(view.getByRole("button", { name: "Join" }));
+  } finally {
+    rtl.cleanup();
+  }
+});
+
+test("with your location, each game says how far it is", async () => {
+  const near = { ...game("a"), mapLocation: { latitude: 36.838, longitude: 10.18 } };
+  const { view, rtl } = await open([near], answer(null), true, undefined, {
+    latitude: 36.8,
+    longitude: 10.18,
+  });
+  try {
+    assert.ok(await view.findByText(/4\.2\s?km away/));
   } finally {
     rtl.cleanup();
   }

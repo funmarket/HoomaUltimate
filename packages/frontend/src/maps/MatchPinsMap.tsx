@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Map as MapLibreMap, Marker, NavigationControl } from "maplibre-gl";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
+import { pointsToShow } from "../events/play-map-pins";
+import { CrosshairIcon } from "../ui/HoomaIcons";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./osm-raster-map.css";
 import { observeOsmMapFailure } from "./observe-osm-map-failure";
@@ -22,6 +25,11 @@ export function MatchPinsMap({
   label,
   onSelect,
   onFail,
+  you,
+  youLabel,
+  locateLabel,
+  recentre,
+  onLocate,
   children,
 }: {
   readonly pins: readonly MapPin[];
@@ -29,6 +37,13 @@ export function MatchPinsMap({
   readonly label: string;
   readonly onSelect: (key: string) => void;
   readonly onFail: () => void;
+  /** The person's own position, once known. */
+  readonly you: GeographicCoordinates | null;
+  readonly youLabel: string;
+  readonly locateLabel: string;
+  /** Raised by each tap on the locate button, to bring the view back. */
+  readonly recentre: number;
+  readonly onLocate: () => void;
   /** Drawn over the map's lower edge. */
   readonly children?: ReactNode;
 }) {
@@ -69,10 +84,16 @@ export function MatchPinsMap({
     };
   }, []);
 
+  // A location arriving late must not pull an opened pin from under its games.
+  const open = useRef(selected);
+  open.current = selected;
+  const here = you ? `${you.latitude},${you.longitude}` : "";
+
   useEffect(() => {
-    if (!map || !pins.length) return;
-    const longitudes = pins.map((pin) => pin.longitude);
-    const latitudes = pins.map((pin) => pin.latitude);
+    if (!map || !pins.length || open.current) return;
+    const points = pointsToShow(pins, you);
+    const longitudes = points.map((point) => point.longitude);
+    const latitudes = points.map((point) => point.latitude);
     map.fitBounds(
       [
         [Math.min(...longitudes), Math.min(...latitudes)],
@@ -81,7 +102,19 @@ export function MatchPinsMap({
       // Room above a point for the enlarged pin and its count.
       { padding: { top: 80, right: 60, bottom: 30, left: 45 }, maxZoom: 14, duration: 0 },
     );
-  }, [map, spots]);
+  }, [map, spots, here, recentre]);
+
+  useEffect(() => {
+    if (!map || !you) return;
+    const element = document.createElement("div");
+    element.className = "osm-map-marker--you";
+    element.setAttribute("role", "img");
+    element.setAttribute("aria-label", youLabel);
+    const marker = new Marker({ element }).setLngLat([you.longitude, you.latitude]).addTo(map);
+    return () => {
+      marker.remove();
+    };
+  }, [map, here, youLabel]);
 
   useEffect(() => {
     if (!map) return;
@@ -126,6 +159,14 @@ export function MatchPinsMap({
           role="region"
           aria-label={label}
         />
+        <button
+          type="button"
+          className="osm-map-locate"
+          aria-label={locateLabel}
+          onClick={onLocate}
+        >
+          <CrosshairIcon size={22} />
+        </button>
         {children}
       </div>
       <OsmCredit />

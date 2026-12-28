@@ -93,6 +93,11 @@ const play = {
   visitGame: "Voir le match",
   youreIn: "Tu en es",
   closeGame: "Fermer",
+  distanceAway: "à {{distance}}",
+  myLocation: "Ma position",
+  youAreHere: "Vous êtes ici",
+  locationOff:
+    "La localisation est désactivée. Autorisez-la pour HOOMA pour voir les matchs près de vous.",
   emptyMine: "Les matchs que tu organises s’affichent ici.",
   loadPlayersError: "Impossible de charger la liste des joueurs",
   checkAccountError: "Impossible de vérifier ton compte HOOMA",
