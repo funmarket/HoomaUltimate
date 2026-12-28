@@ -92,6 +92,7 @@ enum AthletesSport {
   BOXING
   MMA
   DANCE
+  ESPORTS
   OTHER
 }
 

@@ -11,7 +11,7 @@ export const ARENA_NO_SHOW_MS = 30 * MINUTE;
 /** This many members reporting one video, name or post hide it. */
 export const ARENA_REPORTS_TO_HIDE = 3;
 
-export const arenaStreamProviderSchema = z.enum(["YOUTUBE", "TWITCH"]);
+export const arenaStreamProviderSchema = z.enum(["YOUTUBE", "TWITCH", "KICK"]);
 export type ArenaStreamProvider = z.infer<typeof arenaStreamProviderSchema>;
 export type ArenaStreamLink = { readonly provider: ArenaStreamProvider; readonly ref: string };
 
@@ -20,7 +20,10 @@ const CHANNEL = /^[a-z0-9_]{4,25}$/;
 /** Twitch addresses that look like a channel and are not one. */
 const NOT_CHANNELS = new Set(["videos", "directory", "downloads", "settings", "subscriptions"]);
 
-/** One YouTube video or one Twitch channel; anything else is not a stream HOOMA can frame. */
+const KICK_CHANNEL = /^[a-z0-9_-]{3,25}$/;
+const NOT_KICK_CHANNELS = new Set(["browse", "categories", "search", "following", "settings"]);
+
+/** One YouTube video, or one Twitch or Kick channel; anything else is not a stream HOOMA can frame. */
 export function parseStreamLink(value: string): ArenaStreamLink | null {
   let url: URL;
   try {
@@ -36,6 +39,12 @@ export function parseStreamLink(value: string): ArenaStreamLink | null {
     if (parts.length !== 1 || !CHANNEL.test(channel) || NOT_CHANNELS.has(channel)) return null;
     return { provider: "TWITCH", ref: channel };
   }
+  if (host === "kick.com") {
+    const channel = parts[0]?.toLowerCase() ?? "";
+    if (parts.length !== 1 || !KICK_CHANNEL.test(channel) || NOT_KICK_CHANNELS.has(channel))
+      return null;
+    return { provider: "KICK", ref: channel };
+  }
   let id: string | null | undefined;
   if (host === "youtu.be" && parts.length === 1) id = parts[0];
   if (host === "youtube.com") {
@@ -47,7 +56,8 @@ export function parseStreamLink(value: string): ArenaStreamLink | null {
 
 /** The address a stored stream came from, so a second athlete can name the same one. */
 export function streamLinkAddress({ provider, ref }: ArenaStreamLink): string {
-  return provider === "YOUTUBE" ? `https://youtu.be/${ref}` : `https://www.twitch.tv/${ref}`;
+  if (provider === "YOUTUBE") return `https://youtu.be/${ref}`;
+  return provider === "TWITCH" ? `https://www.twitch.tv/${ref}` : `https://kick.com/${ref}`;
 }
 
 /** Whose video a member reports. */

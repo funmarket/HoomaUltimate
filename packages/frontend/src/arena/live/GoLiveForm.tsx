@@ -89,7 +89,7 @@ export function GoLiveForm({
               required
               autoComplete="off"
               maxLength={300}
-              placeholder="YouTube or Twitch link"
+              placeholder="YouTube, Twitch or Kick link"
             />
           </label>
         )}

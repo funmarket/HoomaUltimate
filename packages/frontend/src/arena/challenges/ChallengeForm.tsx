@@ -21,6 +21,7 @@ import {
   challengeRule,
   CHALLENGE_TYPES,
   OWN_WAYS_TO_WIN,
+  VIDEO_GAMES,
   typeOf,
   type ChallengeType,
 } from "./arena-challenge-text";
@@ -53,6 +54,9 @@ export function ChallengeForm({
     start.way && arenaRules(start.way).own ? start.way : "",
   );
   const [title, setTitle] = useState(start.title ?? "");
+  const [game, setGame] = useState(
+    start.way && arenaRules(start.way).asksGame ? (start.title ?? "") : "",
+  );
   // Null while one of HOOMA's four ways is used; the words once the athlete writes their own.
   const [winRule, setWinRule] = useState<string | null>(start.winRule ?? null);
   const [lines, setLines] = useState<readonly string[]>(start.rules ?? []);
@@ -75,6 +79,9 @@ export function ChallengeForm({
   const rules = ruleSet ? arenaRules(ruleSet) : null;
   const amounts = rules?.amounts ?? [];
   const sport = rules?.sport ?? null;
+  const asksGame = rules?.asksGame ?? false;
+  // What the athletes named: their own challenge, or the game they play.
+  const named = own ? title.trim() : asksGame ? game.trim() : "";
   const against = opponent
     ? `Challenge ${opponent.name}`
     : anyone
@@ -82,7 +89,7 @@ export function ChallengeForm({
       : "Challenge a friend";
   const publish = anyone ? "Post challenge" : audience ? "Get the link" : "Send challenge";
 
-  function choose(next: ChallengeType) {
+  function choose(next: ChallengeType | "") {
     setType(next);
     setAmount(firstAmount(rulesOf(next, way)));
     setError("");
@@ -99,7 +106,7 @@ export function ChallengeForm({
       over16: true as const,
       ruleSet,
       amount: amounts.length ? Number(amount) : null,
-      title: own ? title.trim() : null,
+      title: own || asksGame ? named : null,
       winRule: own && winRule !== null ? winRule.trim() : null,
       rules: lines.map((line) => line.trim()).filter(Boolean),
       decidedBy,
@@ -157,7 +164,7 @@ export function ChallengeForm({
           ? agreedText({
               ruleSet,
               amount: amounts.length ? Number(amount) : null,
-              title: own ? title.trim() || null : null,
+              title: named || null,
             })
           : "",
         live
@@ -168,24 +175,53 @@ export function ChallengeForm({
       ]}
     >
       <PlayStep id="challenge" title={against}>
-        <label className="play-field">
-          <span>What's the challenge?</span>
-          <select
-            className="arena-select"
-            required
-            value={type}
-            onChange={(event) => choose(event.target.value as ChallengeType)}
-          >
-            <option value="" disabled>
-              Choose a sport or challenge
-            </option>
-            {CHALLENGE_TYPES.map((one) => (
-              <option key={one} value={one}>
-                {one === "OWN" ? "+ Other sport or your own" : challengeName(one)}
+        {asksGame ? (
+          <>
+            <label className="play-field">
+              <span>What game?</span>
+              <input
+                className="play-input"
+                required
+                maxLength={ARENA_TITLE_MAX}
+                autoComplete="off"
+                dir="auto"
+                list="arena-games"
+                placeholder="EA Sports FC, Fortnite, Tekken…"
+                value={game}
+                onChange={(event) => setGame(event.target.value)}
+              />
+              <datalist id="arena-games">
+                {VIDEO_GAMES.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+            </label>
+            <div>
+              <button type="button" className="arena-link" onClick={() => choose("")}>
+                Not a video game?
+              </button>
+            </div>
+          </>
+        ) : (
+          <label className="play-field">
+            <span>What's the challenge?</span>
+            <select
+              className="arena-select"
+              required
+              value={type}
+              onChange={(event) => choose(event.target.value as ChallengeType)}
+            >
+              <option value="" disabled>
+                Choose a sport or challenge
               </option>
-            ))}
-          </select>
-        </label>
+              {CHALLENGE_TYPES.map((one) => (
+                <option key={one} value={one}>
+                  {one === "OWN" ? "+ Other sport or your own" : challengeName(one)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {own ? (
           <>
             <label className="play-field">

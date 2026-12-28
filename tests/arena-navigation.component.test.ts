@@ -66,7 +66,7 @@ test("the four tabs and the parts of Battles are pages of their own, and Back go
   assert.equal(view.queryByRole("link", { name: "Athletes" }), null, "Arena is a primary page");
   for (const [name, address, tab] of [
     ["Battles", "/arena/challenges", "Battles"],
-    ["15 types", "/arena/catalogue", "Battles"],
+    ["16 types", "/arena/catalogue", "Battles"],
     ["Mine", "/arena/challenges/mine", "Battles"],
     ["Results", "/arena/challenges/results", "Battles"],
     ["Live", "/arena/live", "Battles"],

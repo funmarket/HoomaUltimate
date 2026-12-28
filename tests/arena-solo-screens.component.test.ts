@@ -122,7 +122,9 @@ test("Train carries the Live block beneath it, for a guest a way to sign in", as
   const { view, rtl } = await open(null, "/arena/training");
   const block = await view.findByRole("region", { name: "Live" });
   rtl.within(block).getByText("Share your live");
-  rtl.within(block).getByText("Train, teach or give advice. Paste your YouTube or Twitch link.");
+  rtl
+    .within(block)
+    .getByText("Train, teach or give advice. Paste your YouTube, Twitch or Kick link.");
   rtl.within(block).getByText("Everyone can watch it in LIVE.");
   assert.match(
     rtl.within(block).getByRole("link", { name: "GO SOLO LIVE" }).getAttribute("href")!,

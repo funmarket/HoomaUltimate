@@ -118,3 +118,24 @@ test("every sport HOOMA offers says how it is usually won", () => {
   for (const ruleSet of ARENA_OFFERED_RULE_SETS.filter((id) => !arenaRules(id).own))
     assert.ok(usualRules(ruleSet).length >= 2, ruleSet);
 });
+
+test("an Esports challenge names its game, and the higher score wins", () => {
+  const terms = {
+    username: "bo",
+    over16: true,
+    ruleSet: "ESPORTS_MATCH_V1",
+    amount: null,
+    decidedBy: "ATHLETES",
+    startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+    place: null,
+  };
+  const named = arenaChallengeCreateSchema.safeParse({ ...terms, title: "Rocket League" });
+  assert.equal(named.success, true, JSON.stringify(named.error?.issues));
+  const nameless = arenaChallengeCreateSchema.safeParse({ ...terms, title: null });
+  assert.deepEqual(
+    nameless.error?.issues.map((issue) => issue.message),
+    ["Name the game"],
+  );
+  assert.equal(arenaRules("ESPORTS_MATCH_V1").sport, "ESPORTS");
+  assert.ok(arenaCompare("ESPORTS_MATCH_V1", 3, 1) > 0);
+});

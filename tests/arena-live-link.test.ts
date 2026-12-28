@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseStreamLink } from "../packages/contracts/src/arena-live.ts";
+import { parseStreamLink, streamLinkAddress } from "../packages/contracts/src/arena-live.ts";
 
 const youtube = { provider: "YOUTUBE", ref: "dQw4w9WgXcQ" };
 
@@ -22,6 +22,12 @@ test("a Twitch channel link is read down to the channel name", () => {
   });
 });
 
+test("a Kick channel link is read down to the channel name, and can be named again", () => {
+  const link = { provider: "KICK" as const, ref: "some-name_1" };
+  assert.deepEqual(parseStreamLink("https://kick.com/Some-Name_1"), link);
+  assert.deepEqual(parseStreamLink(streamLinkAddress(link)), link);
+});
+
 test("anything that is not one video or one channel is refused", () => {
   for (const link of [
     "https://www.youtube.com/@someone",
@@ -33,6 +39,10 @@ test("anything that is not one video or one channel is refused", () => {
     "https://www.twitch.tv/videos/123456",
     "https://www.twitch.tv/directory",
     "https://vimeo.com/123",
+    "https://kick.com/browse",
+    "https://kick.com/someone/videos/1",
+    "https://kick.com.example.org/someone",
+    "http://kick.com/someone",
     "javascript:alert(1)",
     "not a link",
     "",

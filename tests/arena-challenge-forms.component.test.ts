@@ -488,3 +488,32 @@ test("an agreed challenge offers no score until it starts", async () => {
   assert.ok(view.queryByRole("button", { name: "ADD SCORE" }) === null);
   rtl.cleanup();
 });
+
+test("Esports asks What game? in place of What's the challenge?", async () => {
+  const { view, rtl, sent, tap, pick, type, pickTomorrow, certify } = await open(
+    "/arena/catalogue/run",
+    null,
+    () => challenge({ status: "PENDING" }),
+  );
+  await tap("CHALLENGE SOMEONE");
+  await tap("Pick Bo");
+  await type("What's the challenge?", "ESPORTS_MATCH_V1");
+  assert.equal(view.queryByLabelText("What's the challenge?"), null);
+  await type("What game?", "Rocket League");
+  await tap("Not a video game?");
+  await type("What's the challenge?", "ESPORTS_MATCH_V1");
+  assert.equal((await view.findByLabelText<HTMLInputElement>("What game?")).value, "Rocket League");
+  await tap("Next");
+  await pick("You two");
+  await tap("Next");
+  await pickTomorrow("20:00");
+  await certify();
+  await tap("Send challenge");
+  await view.findByRole("dialog", { name: "You vs Bo" });
+  const { ruleSet, title, amount, winRule } = sent[0]?.body as Record<string, unknown>;
+  assert.deepEqual(
+    [ruleSet, title, amount, winRule],
+    ["ESPORTS_MATCH_V1", "Rocket League", null, null],
+  );
+  rtl.cleanup();
+});

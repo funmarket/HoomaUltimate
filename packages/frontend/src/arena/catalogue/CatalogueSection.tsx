@@ -32,6 +32,7 @@ const LOOKS: Record<ChallengeType, Look> = {
   HANDBALL_MATCH_V1: { face: "goal", tone: "amber" },
   PADEL_MATCH_V1: { face: "pass", tone: "purple" },
   BADMINTON_MATCH_V1: { face: "how", tone: "blue" },
+  ESPORTS_MATCH_V1: { face: "go", tone: "blue" },
   OWN_HIGHEST_V1: OWN,
   OWN_FASTEST_V1: OWN,
   OWN_LONGEST_V1: OWN,

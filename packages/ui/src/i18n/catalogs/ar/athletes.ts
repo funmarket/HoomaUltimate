@@ -182,6 +182,7 @@ const athletes = {
   sportBOXING: "ملاكمة",
   sportMMA: "MMA",
   sportDANCE: "رقص",
+  sportESPORTS: "الرياضات الإلكترونية",
   sportOTHER: "أخرى",
   categoryJERSEYS_KITS: "قمصان وأطقم",
   categoryTRAINING_WEAR: "ملابس التمرين",
