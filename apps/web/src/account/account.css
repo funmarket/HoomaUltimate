@@ -219,9 +219,9 @@
 .hooma-account-menu__avatar-fallback {
   display: grid;
   place-items: center;
-  font:
-    800 20px Georgia,
-    serif;
+  font-family: var(--font-display);
+  font-size: var(--hooma-ui-section-title);
+  font-weight: 700;
 }
 .hooma-account-menu__identity-copy {
   flex: 1;
@@ -244,7 +244,7 @@
   align-items: center;
   gap: 4px;
   color: var(--hooma-palette-muted);
-  font-size: 14px;
+  font-size: var(--hooma-ui-meta);
   white-space: nowrap;
 }
 .hooma-account-menu__identity-action svg {
@@ -261,8 +261,8 @@
   margin: 0;
   padding: 12px 18px 2px;
   color: var(--hooma-palette-muted);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -303,7 +303,7 @@
 .hooma-account-menu__row-copy small,
 .hooma-account-menu__row-copy span {
   color: var(--hooma-palette-muted);
-  font-size: 16px;
+  font-size: var(--hooma-ui-body);
 }
 .hooma-account-menu__row-trailing {
   display: flex;
@@ -317,7 +317,7 @@
   padding: 0 6px;
   border: 1px solid color-mix(in srgb, var(--hooma-palette-accent) 70%, transparent);
   border-radius: 999px;
-  font-size: 12px;
+  font-size: var(--hooma-ui-eyebrow);
   font-weight: 700;
   text-align: center;
 }
@@ -351,9 +351,10 @@
 .hooma-settings-panel h2 {
   margin-top: 6px;
   color: var(--app-text-strong);
-  font:
-    800 clamp(30px, 6vw, 48px)/1.05 Georgia,
-    serif;
+  font-family: var(--font-display);
+  font-size: var(--hooma-ui-page-title);
+  font-weight: 700;
+  line-height: 1.2;
 }
 .hooma-settings-options {
   display: grid;
@@ -374,7 +375,7 @@
 }
 .hooma-settings-option__check {
   color: var(--hooma-palette-accent);
-  font-weight: 900;
+  font-weight: 700;
 }
 
 @media (max-width: 700px) {
@@ -436,8 +437,8 @@
   border-radius: 999px;
   background: var(--hooma-notification-badge, var(--hooma-palette-danger));
   color: var(--hooma-palette-canvas);
-  font-size: 11px;
-  font-weight: 900;
+  font-size: var(--hooma-ui-eyebrow);
+  font-weight: 700;
 }
 .hooma-notification-popover {
   position: fixed;
@@ -474,25 +475,27 @@
   min-width: 0;
 }
 .hooma-notification-heading strong {
-  font-size: 16px;
+  font-family: var(--font-display);
+  font-size: var(--hooma-ui-card-title);
+  font-weight: 700;
   line-height: 1.2;
 }
 .hooma-notification-heading span {
   color: var(--hooma-palette-muted);
-  font-size: 12px;
+  font-size: var(--hooma-ui-eyebrow);
 }
 .hooma-inbox-action,
 .hooma-inbox-category {
   box-sizing: border-box;
-  min-height: 48px;
+  min-height: var(--hooma-ui-touch-target);
   border: 0;
   border-radius: 8px;
   padding: 0 8px;
   background: transparent;
   color: var(--hooma-palette-accent);
   font: inherit;
-  font-size: 13px;
-  font-weight: 650;
+  font-size: var(--hooma-ui-meta);
+  font-weight: 600;
 }
 .hooma-inbox-action {
   display: inline-flex;
@@ -588,7 +591,7 @@
 .hooma-inbox-category {
   min-width: 0;
   max-width: 100%;
-  min-height: 48px;
+  min-height: var(--hooma-ui-touch-target);
   padding-block: 0;
   padding-inline: 6px 22px;
   border: 0;
@@ -596,8 +599,8 @@
   background: transparent;
   color: var(--hooma-palette-accent);
   font: inherit;
-  font-size: 13px;
-  font-weight: 650;
+  font-size: var(--hooma-ui-meta);
+  font-weight: 600;
   color-scheme: inherit;
   cursor: pointer;
   text-overflow: ellipsis;
@@ -685,14 +688,16 @@
   overflow-wrap: anywhere;
 }
 .hooma-notification-copy strong {
-  font-size: 14px;
+  font-family: var(--font-display);
+  font-size: var(--hooma-ui-card-title);
+  font-weight: 700;
   line-height: 1.25;
 }
 .hooma-notification-meta {
   display: grid;
   gap: 3px;
   color: var(--hooma-palette-muted);
-  font-size: 12px;
+  font-size: var(--hooma-ui-eyebrow);
   line-height: 1.35;
 }
 .hooma-notification-card-icon {
@@ -732,20 +737,21 @@
 .hooma-my-whistle-board form label {
   flex: 1 1 200px;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
 }
 .hooma-my-whistle-board input {
   display: block;
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
-  min-height: 44px;
+  min-height: var(--hooma-ui-control-min-height);
   margin-block-start: 4px;
   padding-inline: 10px;
   border: 1px solid var(--hooma-field-outline);
   border-radius: 12px;
   background: var(--hooma-palette-raised);
   color: var(--hooma-palette-text);
+  font-size: max(1rem, 16px);
 }
 .hooma-my-whistle-board ul {
   margin: 0;
@@ -861,13 +867,14 @@
   display: block;
   box-sizing: border-box;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--hooma-ui-control-min-height);
   padding-inline: 10px;
   border: 1px solid var(--hooma-palette-outline);
   border-radius: 14px;
   background: var(--hooma-palette-raised);
   color: var(--hooma-palette-text);
   font: inherit;
+  font-size: max(1rem, 16px);
 }
 .hooma-notification-whistle-room input:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
@@ -883,7 +890,9 @@
 }
 .hooma-my-whistle-board h1 {
   margin-block: 0 10px;
-  font-size: clamp(1.35rem, 5vw, 1.6rem);
+  font-family: var(--font-display);
+  font-size: var(--hooma-ui-page-title);
+  font-weight: 700;
   line-height: 1.2;
 }
 .hooma-my-whistle-board > p {
@@ -914,7 +923,7 @@
   gap: 2px;
 }
 .hooma-account-menu__language-option {
-  min-height: 44px;
+  min-height: var(--hooma-ui-touch-target);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -924,7 +933,7 @@
   padding: 8px 12px;
   background: transparent;
   color: inherit;
-  font-size: 16px;
+  font-size: var(--hooma-ui-body);
   text-align: left;
   cursor: pointer;
 }
@@ -938,11 +947,11 @@
 }
 .hooma-account-menu__language-check {
   color: var(--hooma-palette-accent);
-  font-weight: 900;
+  font-weight: 700;
 }
 .hooma-account-menu__language-note {
   margin: 4px 12px 8px;
   color: var(--hooma-palette-muted);
-  font-size: 13px;
+  font-size: var(--hooma-ui-meta);
   line-height: 1.4;
 }

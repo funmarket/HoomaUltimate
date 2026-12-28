@@ -96,7 +96,7 @@ test("Telegram lifecycle retains viewport and both safe-area facts through updat
   let expanded = 0;
   // Synthetic host facts exercise runtime transport without inventing a Telegram identity.
   const host = {
-    initData: "",
+    initData: "query_id=synthetic-test-host",
     viewportHeight: 740,
     viewportStableHeight: 720,
     safeAreaInset: { top: 24, bottom: 20, left: 28, right: 12 },
@@ -145,6 +145,66 @@ test("Telegram lifecycle retains viewport and both safe-area facts through updat
     assert.equal(properties.size, 0);
     assert.equal(handlers.size, 0);
     assert.equal(root.dataset.telegramRuntime, undefined);
+  } finally {
+    disconnect?.();
+    if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+    else delete globalThis.window;
+    if (previousDocument) Object.defineProperty(globalThis, "document", previousDocument);
+    else delete globalThis.document;
+  }
+});
+
+test("a WebApp with empty initData does not set data-telegram-runtime", async () => {
+  const { createTelegramRuntime } = await import("../apps/web/src/telegram/runtime.ts");
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const properties = new Map();
+  const root = {
+    dataset: {},
+    style: {
+      setProperty: (name, value) => properties.set(name, value),
+      removeProperty: (name) => properties.delete(name),
+    },
+  };
+  let ready = 0;
+  let expanded = 0;
+  let subscribed = 0;
+  const browserStub = {
+    initData: "",
+    colorScheme: "dark",
+    viewportHeight: 740,
+    BackButton: {
+      show: () => undefined,
+      hide: () => undefined,
+      onClick: () => undefined,
+      offClick: () => undefined,
+    },
+    ready: () => ready++,
+    expand: () => expanded++,
+    onEvent: () => subscribed++,
+    offEvent: () => undefined,
+  };
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { innerHeight: 800, Telegram: { WebApp: browserStub } },
+  });
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { documentElement: root },
+  });
+  let disconnect;
+  try {
+    const runtime = createTelegramRuntime();
+    assert.equal(runtime.initData, "");
+    assert.equal(runtime.colorScheme, null);
+    assert.equal(runtime.backButton, null);
+    disconnect = runtime.connect();
+    assert.equal(root.dataset.telegramRuntime, undefined);
+    assert.equal(root.dataset.telegramColorScheme, undefined);
+    assert.equal(ready, 0);
+    assert.equal(expanded, 0);
+    assert.equal(subscribed, 0);
+    assert.equal(properties.size, 0);
   } finally {
     disconnect?.();
     if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);

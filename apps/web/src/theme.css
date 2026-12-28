@@ -1,17 +1,8 @@
 :root {
-  --font-display: "Fraunces", Georgia, serif;
-  --font-ui: "Source Sans 3", system-ui, sans-serif;
-  --type-title: 24px;
-  --type-section: 22px;
-  --type-card: 16px;
-  --type-body: 14px;
-  --type-subtitle: 14px;
-  --type-caption: 12px;
-  --type-nav: 11px;
-
   /*
    * Canonical HOOMA UI foundation. New surfaces consume these tokens first;
    * existing surfaces migrate deliberately instead of inventing page-local systems.
+   * Typography tokens live in packages/ui/src/typography.css (@hooma/ui/typography.css).
    */
   --hooma-ui-bg: #050605;
   --hooma-ui-surface: #0b0c0a;
@@ -26,14 +17,6 @@
   --hooma-ui-accent: #aef02f;
   --hooma-ui-radius-card: 18px;
   --hooma-ui-radius-control: 14px;
-  --hooma-ui-page-title: 24px;
-  --hooma-ui-section-title: 20px;
-  --hooma-ui-card-title: 17px;
-  --hooma-ui-body: 16px;
-  --hooma-ui-body-large: 17px;
-  --hooma-ui-meta: 14px;
-  --hooma-ui-eyebrow: 12px;
-  --hooma-ui-readable-min: 12px;
   --hooma-ui-page-inline: 16px;
   --hooma-ui-lane-media-inline: 8px;
   --hooma-ui-lane-nav-inline: 8px;
@@ -324,14 +307,18 @@ body {
 
 h1,
 .type-title {
-  font-size: var(--type-title);
+  font-size: var(--hooma-ui-page-title);
   color: var(--app-text-strong);
 }
 
 h2,
-h3,
 .type-section {
-  font-size: var(--type-section);
+  font-size: var(--hooma-ui-section-title);
+  color: var(--app-text-strong);
+}
+
+h3 {
+  font-size: var(--hooma-ui-card-title);
   color: var(--app-text-strong);
 }
 
@@ -343,18 +330,18 @@ p,
 
 .muted,
 .type-subtitle {
-  font-size: var(--type-subtitle);
+  font-size: var(--hooma-ui-meta);
   color: var(--app-text-secondary);
 }
 
 small,
 .eyebrow,
 .type-caption {
-  font-size: var(--type-caption);
+  font-size: var(--hooma-ui-eyebrow);
 }
 
 .hooma-bottom-nav__label {
-  font-size: var(--type-nav);
+  font-size: var(--hooma-ui-eyebrow);
 }
 
 .eyebrow {
