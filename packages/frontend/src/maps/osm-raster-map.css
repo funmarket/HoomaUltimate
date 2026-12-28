@@ -88,6 +88,10 @@
   height: clamp(280px, 42vw, 440px);
 }
 
+.osm-map-canvas--matches {
+  height: 300px;
+}
+
 .osm-map-skeleton {
   background: linear-gradient(
     110deg,
@@ -155,6 +159,36 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* The map library places the marker itself, so size and fade act on the artwork inside it. */
+.osm-map-marker--match img {
+  transition: scale 0.15s;
+  transform-origin: bottom;
+}
+
+.osm-map-marker--match.is-selected img {
+  scale: 1.3;
+}
+
+.osm-map-marker--match.is-selected {
+  z-index: 1;
+}
+
+.osm-map-marker--match.is-approximate img {
+  opacity: 0.65;
+}
+
+.osm-map-marker--match b {
+  position: absolute;
+  inset-block-start: -8px;
+  inset-inline-end: -8px;
+  min-width: 22px;
+  border-radius: 11px;
+  background: #fff;
+  color: #111;
+  font: 800 13px/22px sans-serif;
+  box-shadow: 0 1px 4px #0008;
 }
 
 .osm-map-message {

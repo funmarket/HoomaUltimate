@@ -5,8 +5,10 @@ import { createTeamGameGuestApi, type TeamGameGuestInvite } from "./team-game-gu
 /** The invitee's side of a guest invitation: accept to join the squad as a guest, or decline. */
 export function TeamGameGuestInvitesPanel({
   onAccepted,
+  onCount,
 }: {
   onAccepted?: () => void | Promise<void>;
+  onCount?: (count: number) => void;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createTeamGameGuestApi(transport), [transport]);
@@ -46,6 +48,10 @@ export function TeamGameGuestInvitesPanel({
       setBusyId(null);
     }
   }
+
+  useEffect(() => {
+    if (!loading && !error) onCount?.(invites.length);
+  }, [loading, error, invites.length, onCount]);
 
   if (loading || (!invites.length && !error)) return null;
 

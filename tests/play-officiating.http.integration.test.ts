@@ -92,6 +92,7 @@ test("Play creates, appoints and replaces referees under Event owner lock and fi
       body: JSON.stringify({
         communityId: community.id,
         type: "PLAY",
+        address: "1 Test Street, Tunis",
         title,
         startsAt,
         timezone: "UTC",

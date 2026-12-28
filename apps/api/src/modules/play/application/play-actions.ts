@@ -1,5 +1,6 @@
 import type { PlayAttendanceSummary } from "@hooma/contracts/play";
-import type { PublicEvent, PublicEventPage } from "@hooma/contracts/events";
+import type { FootballFormatInput } from "@hooma/contracts";
+import type { OpenPlayCalendar, PublicEvent, PublicEventPage } from "@hooma/contracts/events";
 
 export interface PlayTeamOfferRecord {
   readonly id: string;
@@ -42,7 +43,13 @@ export interface PlayEventGateway {
     limit: number;
     cursor?: string;
     availableOnly?: boolean;
+    from?: Date;
+    format?: FootballFormatInput;
+    communityId?: string;
+    before?: Date;
+    organiser?: boolean;
   }): Promise<PublicEventPage>;
+  openPlayCalendar(availableOnly: boolean): Promise<OpenPlayCalendar>;
   getVisiblePlay(eventId: string, viewerUserId: string | null): Promise<PublicEvent>;
   invitePlayer(actorUserId: string, eventId: string, targetUserId: string): Promise<unknown>;
   pendingPlayerInvitesForManager(actorUserId: string): Promise<PlayEventInviteRecord[]>;

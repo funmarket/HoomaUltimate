@@ -4,18 +4,13 @@
 
 .play-page {
   display: grid;
-  gap: 28px;
+  gap: 12px;
   color: var(--hooma-palette-text);
 }
 .play-view-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 999px;
-  overflow: visible;
-  background: var(--hooma-palette-raised);
-  gap: 6px;
-  padding: 6px;
+  gap: 4px;
 }
 .play-view-tabs--three {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -25,10 +20,11 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+/* Plain labels; the chosen one is underlined to the width of its word. */
 .play-view-tab {
   min-width: 0;
   min-height: 44px;
-  padding: 12px 14px;
+  padding: 8px 14px;
   border: 0;
   background: transparent;
   color: var(--hooma-palette-muted);
@@ -37,12 +33,11 @@
   font-weight: 800;
   letter-spacing: 0;
   cursor: pointer;
-  border-radius: 999px;
 }
 .play-view-tab.is-active {
-  background: color-mix(in srgb, var(--hooma-palette-accent) 14%, var(--hooma-palette-surface));
   color: var(--hooma-palette-text);
-  box-shadow: inset 0 0 0 1px var(--hooma-palette-accent);
+  text-decoration: underline 2px var(--hooma-palette-accent);
+  text-underline-offset: 0.6em;
 }
 .play-view-tab:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
@@ -164,6 +159,51 @@
     #06130c;
   box-shadow: 0 0 0 6px rgba(34, 227, 90, 0.05);
 }
+.pickup-match-card-frame {
+  position: relative;
+  min-width: 0;
+}
+/* Just inside the pitch outline's corner; the label sits beside the photo, centred on it. */
+.pickup-match-card-organiser {
+  position: absolute;
+  inset-block-start: 13px;
+  inset-inline-end: 17px;
+  min-height: 44px;
+  max-width: 60%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hooma-palette-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.pickup-match-card-organiser > span:first-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pickup-match-card-organiser__photo {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 50%;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+}
+.pickup-match-card-organiser__photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .pickup-match-card-top {
   display: grid;
   gap: 5px;
@@ -180,6 +220,12 @@
   font-weight: 950;
   letter-spacing: 0.16em;
   text-transform: uppercase;
+}
+/* "5 v 5" keeps its small v. */
+.pickup-match-card-format--numbers {
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: none;
 }
 .pickup-match-card-top strong {
   display: block;
@@ -214,7 +260,9 @@
   font-size: 14px;
   font-weight: 750;
 }
-.pickup-match-card-meta span {
+.pickup-match-card-meta__date,
+.pickup-match-card-meta__venue,
+.pickup-match-card-meta__going {
   min-width: 0;
   min-height: 36px;
   display: flex;
@@ -229,6 +277,64 @@
 .pickup-match-card-meta__date,
 .pickup-match-card-meta__venue {
   grid-column: 1 / -1;
+}
+.pickup-match-card-meta .pickup-match-card-meta__date--large {
+  border-color: var(--app-gold);
+  color: var(--hooma-palette-text);
+  font-size: 17px;
+}
+.pickup-match-card-meta__date--large strong {
+  flex: 1;
+  min-width: 0;
+}
+.pickup-match-card-meta__date--large time {
+  margin-inline-start: 7px;
+  padding-inline-start: 14px;
+  border-inline-start: 1px solid color-mix(in srgb, var(--app-gold) 55%, transparent);
+  color: var(--app-gold);
+  font-family: "Saira Semi Condensed", var(--font-ui);
+  font-size: 22px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pickup-match-card-meta .pickup-match-card-meta__venue--listed {
+  --venue-green: #5bb450;
+  border-color: color-mix(in srgb, var(--venue-green) 60%, transparent);
+  background: color-mix(in srgb, var(--venue-green) 10%, var(--hooma-palette-surface));
+  color: var(--venue-green);
+}
+/* The count sits on the card itself, with the fill bar starting under its first number. */
+.pickup-match-card-attendance {
+  display: grid;
+  gap: 4px;
+  padding-inline: 10px;
+}
+.pickup-match-card-attendance p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+}
+.pickup-match-card-attendance p,
+.pickup-match-card-attendance .pickup-match-card-meta__capacity {
+  font-size: 16px;
+}
+.pickup-match-card-attendance svg {
+  margin-inline-end: 2px;
+}
+.pickup-match-card-attendance__track {
+  --going-green: #b2e22a;
+  width: 72%;
+  height: 6px;
+  margin-inline-start: 25px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--going-green) 24%, var(--hooma-palette-surface));
+}
+.pickup-match-card-attendance__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--going-green);
 }
 .pickup-match-card-meta__going {
   width: fit-content;
@@ -268,59 +374,61 @@
   text-transform: uppercase;
 }
 
-.play-replay-history {
-  padding: 12px;
-  border: 1px solid var(--hooma-palette-metallic-action);
-  border-radius: var(--hooma-ui-radius-card);
-  background: var(--hooma-palette-surface);
-}
-
-.play-replay-history summary,
-.play-replay-history__fixtures strong {
-  font: 800 1.35rem var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
-}
-
-.play-replay-history summary {
-  min-block-size: 48px;
+.play-map-toggle {
+  align-self: flex-end;
+  min-height: 44px;
+  white-space: nowrap;
   cursor: pointer;
-  padding: 8px;
 }
-
-.play-replay-history__fixtures {
-  display: grid;
-  gap: 12px;
-  padding: 0;
-  margin-block: 8px 0;
-  list-style: none;
-}
-
-.play-replay-history__fixtures li {
-  display: grid;
-  gap: 7px;
-  min-inline-size: 0;
-  padding: 12px;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: var(--hooma-ui-radius-control);
-  background: var(--hooma-palette-raised);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.play-replay-history__fixtures time {
-  justify-self: center;
-  padding-inline: 8px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  color: var(--app-gold);
-  font: 800 0.9rem var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
-}
-
-.play-replay-history__facts {
+.play-record {
+  min-height: 48px;
   display: flex;
-  justify-content: center;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hooma-palette-text);
+  font: 800 1.25rem var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-align: start;
+  cursor: pointer;
+}
+.play-record__chevron {
+  color: var(--app-gold);
+  font-size: 1.6rem;
+}
+.play-mine-tabs {
+  display: flex;
   flex-wrap: wrap;
-  gap: 6px 12px;
-  color: var(--hooma-palette-muted);
+  column-gap: 22px;
+  border-block-end: 1px solid var(--hooma-palette-outline);
+}
+.play-mine-tabs .play-view-tab {
+  padding-inline: 0;
+}
+.play-mine-tabs__dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-start: 5px;
+  border-radius: 50%;
+  background: var(--hooma-palette-accent);
+}
+.pickup-match-card-frame--action {
+  container-type: inline-size;
+}
+.pickup-match-card-action {
+  position: absolute;
+  inset-block-end: 14px;
+  inset-inline-end: 14px;
+  white-space: nowrap;
+}
+/* A narrow card gives the corner control its own room, under the going count. */
+@container (max-width: 20em) {
+  .pickup-match-card-frame--action .pickup-match-card-pro {
+    padding-block-end: 70px;
+  }
 }
 @media (max-width: 620px) {
   .play-view-tabs--four {

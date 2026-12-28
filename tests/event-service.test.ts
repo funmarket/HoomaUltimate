@@ -18,6 +18,7 @@ function repositoryStub(onCreate: () => void): EventRepository {
   return {
     listPublic: async () => ({ items: [], nextCursor: null }),
     listOpenPlay: async () => ({ items: [], nextCursor: null }),
+    openPlayCalendar: async () => ({ items: [], truncated: false }),
     getPublic: async () => null,
     access: async () => null,
     canAccessPlay: async () => false,
@@ -80,6 +81,7 @@ const watchInput: EventCreateInput = {
 const playInput: EventCreateInput = {
   communityId: "community-1",
   placeId: null,
+  address: "1 Test Street, Tunis",
   type: "PLAY",
   repeatWeeks: 0,
   title: "Friday football",

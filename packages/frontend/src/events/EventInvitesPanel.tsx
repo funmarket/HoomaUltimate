@@ -5,7 +5,7 @@ import { useHoomaFrontend } from "../context";
 import type { EventPlayerInvite } from "./api";
 import { useEventApi } from "./useEventApi";
 
-export function EventInvitesPanel() {
+export function EventInvitesPanel({ onCount }: { onCount?: (count: number) => void } = {}) {
   const { t } = useHoomaTranslation("play");
   const eventApi = useEventApi();
   const { protectedError } = useHoomaFrontend();
@@ -63,6 +63,10 @@ export function EventInvitesPanel() {
       setBusyInviteId(null);
     }
   }
+
+  useEffect(() => {
+    if (!loading && !error) onCount?.(invites.length);
+  }, [loading, error, invites.length, onCount]);
 
   if (loading) return null;
   if (!invites.length && !error) return null;

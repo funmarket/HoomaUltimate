@@ -61,6 +61,7 @@ async function harness(t: test.TestContext) {
     const title = `Invite ${randomUUID().slice(0, 8)}`;
     const res = await call("v1/events", organizer, "POST", {
       type: "PLAY",
+      address: "1 Test Street, Tunis",
       title,
       startsAt: new Date(Date.now() + 3_600_000).toISOString(),
       timezone: "UTC",

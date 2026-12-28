@@ -20,11 +20,8 @@ import { UserAvatar } from "@hooma/ui/media";
 import { useHoomaFrontend } from "../context";
 import { useIdentityScope } from "../identity-scope";
 import { PageBanner } from "../page-banner/PageBanner";
-import { TeamOffersPanel } from "../teams/TeamOffersPanel";
 import { createTeamOfferApi, type RecruitingTeam } from "../teams/team-offer-api";
 import type { PublicEvent } from "./api";
-import { EventInvitesPanel } from "./EventInvitesPanel";
-import { TeamGameGuestInvitesPanel } from "../teams/TeamGameGuestInvitesPanel";
 import {
   createPlayApi,
   type ManagedPlayEvent,
@@ -33,9 +30,15 @@ import {
   type PublicPlayPlayerListing,
 } from "./play-api";
 import { PlayPlayerCard, type PlayIntention } from "./PlayPlayerCard";
+import { formatName } from "./play-format";
+import { PlayMatchMap } from "./PlayMatchMap";
+import { PlayMine } from "./PlayMine";
+import { playAgainHref } from "./play-event-prefill";
 import { PlayRequestsPane } from "./PlayRequestsPane";
 import { RefereeDirectory } from "./RefereeDirectory";
-import { PlayAgainHistory } from "./PlayAgainHistory";
+import { OpenMatchFilters } from "./OpenMatchFilters";
+import { NO_MATCH_FILTERS, useOpenMatches } from "./use-open-matches";
+import { whenLabel } from "./open-match-days";
 import { usePlayKickoffClock } from "./usePlayKickoffClock";
 import { PLAY_ORGANIZER_HISTORY_LIMIT } from "@hooma/contracts/events";
 
@@ -56,10 +59,17 @@ export type PlayPlayerOverlayProps = {
   actions?: { label: string; run: () => void }[] | undefined;
 };
 
+export type PlayPersonOverlayProps = {
+  presentation: NonNullable<PublicEvent["organiser"]> & { bio: null };
+  onClose: () => void;
+};
+
 export function PlayPage({
   PlayerOverlay,
+  PersonOverlay,
 }: {
   PlayerOverlay?: ComponentType<PlayPlayerOverlayProps>;
+  PersonOverlay?: ComponentType<PlayPersonOverlayProps>;
 }) {
   const { t, language, ready } = useHoomaTranslation("play");
   const accountId = useIdentityScope();
@@ -75,17 +85,15 @@ export function PlayPage({
   const inviteFormRef = useRef<HTMLFormElement>(null);
   const [activeView, setActiveView] = useState<PlayView>("games");
   const [peopleView, setPeopleView] = useState<"players" | "referees">("players");
-  const [events, setEvents] = useState<PublicEvent[]>([]);
-  const [eventsNextCursor, setEventsNextCursor] = useState<string | null>(null);
+  const [organiser, setOrganiser] = useState<PublicEvent["organiser"]>();
+  const [showMap, setShowMap] = useState(false);
   const [listings, setListings] = useState<PublicPlayPlayerListing[]>([]);
   const [me, setMe] = useState<MeResponse | null>(null);
   const [myListing, setMyListing] = useState<MyPlayPlayerListing | null>(null);
   const [actionState, setActionState] = useState<PlayActionState>(emptyActionState);
-  const [eventsLoading, setEventsLoading] = useState(true);
   const [playersLoading, setPlayersLoading] = useState(true);
   const [accountLoading, setAccountLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [eventsError, setEventsError] = useState("");
   const [playersError, setPlayersError] = useState("");
   const [memberError, setMemberError] = useState("");
   const [notice, setNotice] = useState("");
@@ -193,28 +201,19 @@ export function PlayPage({
     };
   }, [api]);
 
-  useEffect(() => {
-    if (accountLoading) return;
-    let active = true;
-    setEventsLoading(true);
-    setEventsError("");
-    void playApi
-      .openMatches({ limit: 50, availableOnly: true })
-      .then((page) => {
-        if (!active) return;
-        setEvents(page.items);
-        setEventsNextCursor(page.nextCursor);
-      })
-      .catch((reason) => {
-        if (active) setEventsError(playFailure(reason, "loadGamesError", protectedError));
-      })
-      .finally(() => {
-        if (active) setEventsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [accountLoading, me, playApi, protectedError]);
+  const {
+    filters,
+    setFilters,
+    matches: events,
+    calendar,
+    nextCursor: eventsNextCursor,
+    loading: eventsLoading,
+    error: eventsError,
+    loadMore: loadMoreMatches,
+  } = useOpenMatches(playApi, { ready: !accountLoading, me }, (reason) =>
+    playFailure(reason, "loadGamesError", protectedError),
+  );
+  const narrowed = Boolean(filters.day || filters.format || filters.community);
 
   useEffect(() => {
     if (!me) {
@@ -251,25 +250,6 @@ export function PlayPage({
     inviteFormRef.current?.scrollIntoView({ block: "nearest" });
     inviteFormRef.current?.focus({ preventScroll: true });
   }, [inviteListing]);
-
-  async function loadMoreMatches() {
-    if (!eventsNextCursor || eventsLoading) return;
-    setEventsLoading(true);
-    setEventsError("");
-    try {
-      const page = await playApi.openMatches({
-        limit: 50,
-        cursor: eventsNextCursor,
-        availableOnly: true,
-      });
-      setEvents((current) => [...current, ...page.items]);
-      setEventsNextCursor(page.nextCursor);
-    } catch (reason) {
-      setEventsError(playFailure(reason, "loadGamesError", protectedError));
-    } finally {
-      setEventsLoading(false);
-    }
-  }
 
   /**
    * Persists only the given availability fields. The card and badges change only from the saved
@@ -465,6 +445,7 @@ export function PlayPage({
 
   useEffect(() => {
     setOpenPlayer(null);
+    setOrganiser(undefined);
   }, [accountId, activeView, peopleView]);
 
   const visibleSchedule =
@@ -486,7 +467,7 @@ export function PlayPage({
   const pastGames = mineGames
     .filter((match) => Date.parse(match.startsAt) <= nowMs)
     .slice(0, PLAY_ORGANIZER_HISTORY_LIMIT);
-  const mineCard = (game: PublicEvent) => (
+  const mineCard = (game: PublicEvent, isPast: boolean) => (
     <PickupMatchCard
       key={game.id}
       title={game.title}
@@ -497,6 +478,55 @@ export function PlayPage({
       capacity={game.capacity}
       format="Organizer"
       href={`/events/${game.id}`}
+      {...(isPast
+        ? {
+            action: (
+              <Link
+                className="hooma-outline-control hooma-outline-control--primary"
+                to={playAgainHref(game.id)}
+              >
+                {t("playAgain")}
+              </Link>
+            ),
+          }
+        : {})}
+    />
+  );
+
+  const matchCard = (event: PublicEvent) => (
+    <PickupMatchCard
+      key={event.id}
+      title={event.title}
+      description={event.description}
+      dateLabel={formatDate(event.startsAt, language)}
+      when={whenLabel(event.startsAt, language, t("today"), t("tomorrow"))}
+      {...(PersonOverlay && event.organiser
+        ? {
+            organiser: {
+              label: t("organisedBy"),
+              name: event.organiser.displayName,
+              avatar: (
+                <UserAvatar
+                  src={resolveCanonicalUserPhotoUrl(event.organiser.photoUrl, transport.baseUrl)}
+                  displayName={event.organiser.displayName}
+                />
+              ),
+              onOpen: () => setOrganiser(event.organiser),
+            },
+          }
+        : {})}
+      venueName={event.place?.name || event.venueName || event.address}
+      communityName={event.community?.name ?? t("hoomaMatch")}
+      goingCount={event._count.rsvps}
+      capacity={event.capacity}
+      format={event.playDetails ? formatName(event.playDetails.format) : null}
+      href={`/events/${event.id}`}
+      labels={{
+        pickup: t("pickupMatch"),
+        essentials: t("matchEssentials"),
+        going: t("going"),
+        open: t("matchPage"),
+      }}
     />
   );
 
@@ -528,7 +558,6 @@ export function PlayPage({
             type="button"
             role="tab"
             aria-selected={activeView === "games"}
-            data-light-tab="sport"
             onClick={() => setActiveView("games")}
           >
             {t("games")}
@@ -538,7 +567,6 @@ export function PlayPage({
             type="button"
             role="tab"
             aria-selected={activeView === "players"}
-            data-light-tab="people"
             onClick={() => setActiveView("players")}
           >
             {t("players")}
@@ -548,7 +576,6 @@ export function PlayPage({
             type="button"
             role="tab"
             aria-selected={activeView === "requests"}
-            data-light-tab="management"
             onClick={() => setActiveView("requests")}
           >
             Requests
@@ -558,7 +585,7 @@ export function PlayPage({
             type="button"
             role="tab"
             aria-selected={activeView === "mine"}
-            data-light-tab="neutral"
+            id="mine-title"
             onClick={() => {
               setActiveView("mine");
               void loadMineGames();
@@ -594,7 +621,15 @@ export function PlayPage({
                 <p className="eyebrow">{t("games")}</p>
                 <h2 id="open-matches-title">{t("pickupGames")}</h2>
               </div>
+              <button
+                type="button"
+                className="play-view-tab is-active play-map-toggle"
+                onClick={() => setShowMap((shown) => !shown)}
+              >
+                {t(showMap ? "showList" : "showMap")}
+              </button>
             </div>
+            <OpenMatchFilters filters={filters} calendar={calendar} onChange={setFilters} />
             {eventsLoading ? <div className="play-state panel">{t("loadingGames")}</div> : null}
             {!eventsLoading && eventsError ? (
               <div className="play-state panel error">
@@ -603,28 +638,11 @@ export function PlayPage({
             ) : null}
             {!eventsError && (visibleEvents.length || eventsNextCursor) ? (
               <>
-                <div className="play-match-list">
-                  {visibleEvents.map((event) => (
-                    <PickupMatchCard
-                      key={event.id}
-                      title={event.title}
-                      description={event.description}
-                      dateLabel={formatDate(event.startsAt, language)}
-                      venueName={event.place?.name || event.venueName || event.address}
-                      communityName={event.community?.name ?? t("hoomaMatch")}
-                      goingCount={event._count.rsvps}
-                      capacity={event.capacity}
-                      format={event.playDetails?.format ?? null}
-                      href={`/events/${event.id}`}
-                      labels={{
-                        pickup: t("pickupMatch"),
-                        essentials: t("matchEssentials"),
-                        going: t("going"),
-                        open: t("matchPage"),
-                      }}
-                    />
-                  ))}
-                </div>
+                {showMap ? (
+                  <PlayMatchMap matches={visibleEvents} renderMatch={matchCard} />
+                ) : (
+                  <div className="play-match-list">{visibleEvents.map(matchCard)}</div>
+                )}
                 {eventsNextCursor ? (
                   <button
                     className="play-action play-action--secondary play-load-more"
@@ -638,10 +656,23 @@ export function PlayPage({
               </>
             ) : null}
             {!eventsLoading && !eventsError && !visibleEvents.length && !eventsNextCursor ? (
-              <div className="play-state panel">
-                <strong>{t("emptyGames")}</strong>
-                <span>{t("firstGame")}</span>
-              </div>
+              narrowed ? (
+                <div className="play-state panel">
+                  <strong>{t("noGamesMatch")}</strong>
+                  <button
+                    className="play-action play-action--secondary"
+                    type="button"
+                    onClick={() => setFilters({ ...NO_MATCH_FILTERS, showFull: filters.showFull })}
+                  >
+                    {t("clearFilters")}
+                  </button>
+                </div>
+              ) : (
+                <div className="play-state panel">
+                  <strong>{t("emptyGames")}</strong>
+                  <span>{t("firstGame")}</span>
+                </div>
+              )
             ) : null}
           </section>
         </div>
@@ -959,12 +990,6 @@ export function PlayPage({
       {activeView === "mine" ? (
         <div className="hooma-lane--content">
           <section className="play-section play-mine" aria-labelledby="mine-title">
-            <div className="play-section-heading">
-              <div>
-                <p className="eyebrow">{t("mine")}</p>
-                <h2 id="mine-title">{t("yourBoard")}</h2>
-              </div>
-            </div>
             {!accountLoading && !me ? (
               <div className="play-state panel">
                 <strong>{t("loginMine")}</strong>
@@ -976,75 +1001,29 @@ export function PlayPage({
               </div>
             ) : null}
             {me ? (
-              <>
-                <div className="play-mine-listing panel">
-                  {myListing?.isPublished ? (
-                    <>
-                      <span className="play-looking-badge">
-                        <i aria-hidden="true" /> {t("cardPublished")}
-                      </span>
-                      <strong>{t("myCardVisible")}</strong>
-                      <button
-                        className="play-action play-action--secondary"
-                        type="button"
-                        onClick={() => setActiveView("players")}
-                      >
-                        {t("managePlayers")}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <strong>{t("unlisted")}</strong>
-                      <span>{t("publishWhenReady")}</span>
-                      <button
-                        className="play-action play-action--primary"
-                        type="button"
-                        onClick={() => setActiveView("players")}
-                      >
-                        {t("goPlayers")}
-                      </button>
-                    </>
-                  )}
-                </div>
-                <h3 className="play-mine-heading">{t("yourGames")}</h3>
-                {mineError ? (
-                  <p className="error" role="alert">
-                    {mineError}{" "}
-                    <button type="button" onClick={() => void loadMineGames()}>
-                      {t("retry")}
-                    </button>
-                  </p>
-                ) : null}
-                {mineLoading ? <p className="play-mine-empty">{t("loadingGames")}</p> : null}
-                {upcomingGames.length ? (
-                  <div className="play-match-list">{upcomingGames.map(mineCard)}</div>
-                ) : null}
-                <PlayAgainHistory key={me.id} latestHistoryId={pastGames[0]?.id} />
-                {pastGames.length ? (
-                  <>
-                    <h3 className="play-mine-heading">{t("pastGames")}</h3>
-                    <div className="play-match-list">{pastGames.map(mineCard)}</div>
-                  </>
-                ) : null}
-                {mineNextCursor && (upcomingGames.length || pastGames.length) ? (
-                  <button
-                    type="button"
-                    disabled={mineLoading}
-                    onClick={() => void loadMoreMineGames()}
-                  >
-                    {t("loadMore")}
-                  </button>
-                ) : null}
-                {!upcomingGames.length && !pastGames.length && !mineError && !mineLoading ? (
-                  <p className="play-mine-empty">{t("emptyMine")}</p>
-                ) : null}
-                <h3 className="play-mine-heading">{t("waitingOnYou")}</h3>
-                <EventInvitesPanel />
-                <TeamOffersPanel />
-                <TeamGameGuestInvitesPanel />
-              </>
+              <PlayMine
+                key={me.id}
+                upcoming={upcomingGames}
+                past={pastGames}
+                renderGame={mineCard}
+                loading={mineLoading}
+                error={mineError}
+                onRetry={() => void loadMineGames()}
+                hasMore={Boolean(mineNextCursor && mineGames.length)}
+                onLoadMore={() => void loadMoreMineGames()}
+                {...(PersonOverlay ? { onOpenRecord: () => setOrganiser(me.presentation) } : {})}
+              />
             ) : null}
           </section>
+        </div>
+      ) : null}
+      {PersonOverlay && organiser ? (
+        <div className="hooma-lane--content">
+          <PersonOverlay
+            key={organiser.username}
+            presentation={{ ...organiser, bio: null }}
+            onClose={() => setOrganiser(undefined)}
+          />
         </div>
       ) : null}
     </section>

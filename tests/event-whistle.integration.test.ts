@@ -154,6 +154,7 @@ async function createEvent(base: string, cookie: string, communityId: string) {
     body: JSON.stringify({
       communityId,
       type: "PLAY",
+      address: "1 Test Street, Tunis",
       title: "Event Whistle Match",
       startsAt: new Date(Date.now() + 3_600_000).toISOString(),
       endsAt: new Date(Date.now() + 7_200_000).toISOString(),
