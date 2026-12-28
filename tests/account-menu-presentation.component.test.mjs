@@ -564,25 +564,8 @@ test("in Arabic, menu titles, Passport label and Settings headings contain no La
     "utf8",
   );
   const originalFetch = globalThis.fetch;
-  const brandNames = new Set([
-    "HOOMA",
-    "Whistle",
-    "Telegram",
-    "EVOLVE",
-    "Passport",
-    "Coach",
-    "Control",
-    "Room",
-    "My",
-    "Board",
-    "Platform",
-  ]);
-  const ownerNames = new Set([
-    "HOOMA Passport",
-    "Coach Control Room",
-    "My Whistle Board",
-    "Platform Control Room",
-  ]);
+  const brandNames = new Set(["HOOMA", "Whistle", "Telegram", "EVOLVE", "Passport"]);
+  const ownerNames = new Set(["HOOMA Passport"]);
   const assertNoNonBrandLatin = (text, label) => {
     const latinWords = text.match(/[A-Za-z]+/g) ?? [];
     const nonBrand = latinWords.filter((word) => !brandNames.has(word));
@@ -615,7 +598,12 @@ test("in Arabic, menu titles, Passport label and Settings headings contain no La
       onPlatformControlRoom: () => undefined,
     });
     const titles = sections.flatMap((section) => section.items.map((item) => item.title));
-    assert.equal(titles.length, 4);
+    assert.deepEqual(titles, [
+      "لوحة المدرّب",
+      "لوحة Whistle",
+      "الإعدادات والأمان",
+      "إدارة المنصّة",
+    ]);
     for (const title of titles) {
       assertNoNonBrandLatin(title, "Account menu item title");
     }
