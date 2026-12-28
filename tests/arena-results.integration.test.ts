@@ -40,13 +40,18 @@ const noticesOf = async (id: string, type: string) =>
 async function accepted(input: object = {}) {
   const { id } = await arena.read<ArenaChallenge>(ana, challenges, "POST", {
     username: ben.username,
+    over16: true,
     ruleSet: "PULL_UPS_V1",
     amount: null,
     startsAt: later,
     place: null,
     ...input,
   });
-  return (await act(ben, id, "accept", { visibility: "PUBLIC" })).id;
+  await act(ben, id, "accept", { visibility: "PUBLIC" });
+  // A score is taken only once the start has come; a live one still waits for its time.
+  if (!("decidedBy" in input))
+    await arena.db.arenaChallenge.update({ where: { id }, data: { startsAt: new Date() } });
+  return id;
 }
 /** A score Ben refused. */
 async function refused(input: object = {}) {
@@ -81,7 +86,7 @@ test("one athlete writes the score and the other confirms exactly that one", asy
 });
 
 test("a confirmed score names the winner by the challenge's own rule", async () => {
-  const id = await accepted({ ruleSet: "RUN_V1", amount: 1000 });
+  const id = await accepted({ over16: true, ruleSet: "RUN_V1", amount: 1000 });
   await act(ana, id, "results", score(300, 280));
   const over = await act(ben, id, "results/answer", { revision: 1, correct: true });
   assert.partialDeepStrictEqual(over, {
@@ -93,7 +98,7 @@ test("a confirmed score names the winner by the challenge's own rule", async () 
   });
   assert.equal(await status(ana, id, "results", score(200, 280)), 409, "over is over");
 
-  const draw = await accepted({ ruleSet: "DANCE_BATTLE_V1", amount: 2 });
+  const draw = await accepted({ over16: true, ruleSet: "DANCE_BATTLE_V1", amount: 2 });
   await act(ben, draw, "results", score(0, 0));
   const tie = await act(ana, draw, "results/answer", { revision: 1, correct: true });
   assert.deepEqual([tie.sport, tie.status, tie.winner], ["DANCE", "COMPLETED", null]);
@@ -173,11 +178,12 @@ test("leaving it, or saying nothing, ends a refused score without a result", asy
 test("an athlete known to be under 18 never goes live: a refused score is no result", async () => {
   const kid = await arena.athlete("kid");
   await arena.db.arenaAthletePassport.create({
-    data: { userId: kid.userId, birthDate: new Date(Date.now() - 15 * 365 * 86_400_000) },
+    data: { userId: kid.userId, birthDate: new Date(Date.now() - 17 * 365 * 86_400_000) },
   });
   const send = (more: object) =>
     arena.call(ana, challenges, "POST", {
       username: kid.username,
+      over16: true,
       ruleSet: "PULL_UPS_V1",
       amount: null,
       startsAt: later,
@@ -191,6 +197,7 @@ test("an athlete known to be under 18 never goes live: a refused score is no res
 
   const { id } = (await (await send({})).json()) as ArenaChallenge;
   await act(kid, id, "accept");
+  await arena.db.arenaChallenge.update({ where: { id }, data: { startsAt: new Date() } });
   await act(ana, id, "results", score(3, 2));
   const over = await act(kid, id, "results/answer", { revision: 1, correct: false });
   assert.deepEqual([over.status, over.resolution], ["COMPLETED", "NO_RESULT"]);

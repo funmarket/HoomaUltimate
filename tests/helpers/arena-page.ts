@@ -15,11 +15,15 @@ export async function openArena(
     tone?: "passport";
   }>,
   appearance?: ArenaAppearance,
+  /** What this phone answered to the age question before; null has never been asked. */
+  age: "16+" | "under" | null = "16+",
 ) {
   const { React, rtl } = await openFlowDom(respond);
   window.history.replaceState(null, "", address);
   for (const key of ["location", "history", "localStorage"] as const)
     Object.defineProperty(globalThis, key, { value: window[key], configurable: true });
+  if (age) window.localStorage.setItem("hooma.arena.age", age);
+  else window.localStorage.removeItem("hooma.arena.age");
   window.scrollTo = () => undefined;
   window.Element.prototype.scrollIntoView = () => undefined;
   const { Link, Route, Routes, useLocation, useNavigate } = await import("react-router-dom");

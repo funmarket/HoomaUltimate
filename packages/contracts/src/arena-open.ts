@@ -5,6 +5,7 @@ import {
   arenaChallengeVisibilitySchema,
   arenaDeciderSchema,
   arenaRankSchema,
+  arenaOver16,
   arenaTermsFields,
   arenaTitleSchema,
   checkArenaTerms,
@@ -15,7 +16,7 @@ export const arenaOpenAudienceSchema = z.enum(["EVERYONE", "LINK"]);
 
 const EVERYONE_SEES = { visibility: "PUBLIC" } as const;
 export const arenaOpenChallengeCreateSchema = z
-  .object({ audience: arenaOpenAudienceSchema, ...arenaTermsFields })
+  .object({ audience: arenaOpenAudienceSchema, over16: arenaOver16, ...arenaTermsFields })
   // A challenge posted for everyone is public by itself.
   .transform((input) => (input.audience === "EVERYONE" ? { ...input, ...EVERYONE_SEES } : input))
   .superRefine(checkArenaTerms);

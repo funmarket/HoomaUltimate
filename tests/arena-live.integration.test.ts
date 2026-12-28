@@ -34,6 +34,7 @@ const starts = (id: string, startsAt: Date) =>
 
 const invitation = (more: object = {}) => ({
   username: ben.username,
+  over16: true,
   ruleSet: "DANCE_BATTLE_V1",
   amount: 3,
   decidedBy: "CROWD",

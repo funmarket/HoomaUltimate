@@ -95,7 +95,12 @@ const publicPath = (username: string) => `/api/public/v1/arena/athletes/${userna
 const seen = async (username: string) =>
   read<ArenaPassport>(await call(null, publicPath(username)));
 const enrol = (cookie: string, sports: readonly string[]) =>
-  call(cookie, "/api/v1/arena/enrollment", "PUT", { privateConsent: true, nickname: null, sports });
+  call(cookie, "/api/v1/arena/enrollment", "PUT", {
+    privateConsent: true,
+    over16: true,
+    nickname: null,
+    sports,
+  });
 const show = (cookie: string, shown: boolean) =>
   call(cookie, "/api/v1/arena/enrollment/shown", "PUT", { shown });
 

@@ -25,6 +25,7 @@ import {
   type ChallengeType,
 } from "./arena-challenge-text";
 import { JoinArenaFix, useJoinArena } from "./JoinArenaFix";
+import { Over16Check } from "../Over16Check";
 import { PlaceField, readMeeting, StartTimeField, TIME_PASSED } from "./meeting";
 import { useSendChallenge } from "./use-send-challenge";
 import { ChallengeRules, RuleLines } from "./WrittenRules";
@@ -93,7 +94,9 @@ export function ChallengeForm({
     if (!meeting) return setError(TIME_PASSED);
     if (!ruleSet || !decidedBy) return;
     setFix(null);
+    if (data.get("over16") !== "on") return setError("Certify that you are 16 or older");
     const terms = {
+      over16: true as const,
       ruleSet,
       amount: amounts.length ? Number(amount) : null,
       title: own ? title.trim() : null,
@@ -133,7 +136,11 @@ export function ChallengeForm({
           <>
             {error}
             {fix === "JOIN" || fix === "JOINING" ? (
-              <JoinArenaFix busy={fix === "JOINING"} onJoin={() => sport && void join(sport)} />
+              <JoinArenaFix
+                certified
+                busy={fix === "JOINING"}
+                onJoin={() => sport && void join(sport)}
+              />
             ) : null}
           </>
         ) : null
@@ -317,6 +324,7 @@ export function ChallengeForm({
             </p>
           </>
         )}
+        <Over16Check />
       </PlayStep>
     </ArenaForm>
   );

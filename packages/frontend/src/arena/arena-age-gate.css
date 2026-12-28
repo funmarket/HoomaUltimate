@@ -1,0 +1,74 @@
+/* The owner's age screen: the same night and gold in either theme, as its artwork is. */
+.arena-age-gate {
+  position: fixed;
+  inset: 0;
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: 100dvh;
+  max-block-size: none;
+  margin: 0;
+  padding: 0 0 env(safe-area-inset-bottom);
+  border: 0;
+  /* Focus rests on the screen itself until they choose; the buttons keep their own ring. */
+  outline: none;
+  overflow-y: auto;
+  background: #140e09;
+  color: #f7e3c4;
+  text-align: center;
+}
+
+.arena-age-gate__hero {
+  display: block;
+  /* Short phones shrink the picture, so both answers stay on the screen. */
+  inline-size: min(100%, 430px, (100dvh - 270px) * 0.752);
+  block-size: auto;
+  margin-inline: auto;
+  /* Its edges melt into the night around it. */
+  mask-image:
+    linear-gradient(to right, transparent, #000 5% 95%, transparent),
+    linear-gradient(to bottom, #000 96%, transparent);
+  mask-composite: intersect;
+}
+
+.arena-age-gate__ask {
+  display: grid;
+  gap: 12px;
+  max-inline-size: 430px;
+  margin-inline: auto;
+  padding: 4px 18px 20px;
+}
+
+.arena-age-gate__ask h2 {
+  margin: 0;
+  color: #f2c57c;
+  font-family: inherit;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 36px;
+}
+
+.arena-age-gate__ask p {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.arena-age-gate__ask button {
+  min-block-size: 64px;
+  border: 2px solid #c87e20;
+  border-radius: 16px;
+  font: inherit;
+  font-size: 26px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.arena-age-gate__ask .arena-age-gate__yes {
+  background: linear-gradient(#ffd98a, #e8a53f 55%, #c87e20);
+  color: #140b03;
+}
+
+.arena-age-gate__ask .arena-age-gate__no {
+  background: #271f17;
+  color: #f7e3c4;
+}

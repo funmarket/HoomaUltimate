@@ -158,6 +158,8 @@ const profile = {
   imAnAthlete: "Sono un atleta",
   sportsIDo: "I miei sport",
   athleteSetupHelp: "I tuoi sport restano privati. Il tuo profilo mostra che sei un atleta.",
+  athleteOver16: "Dichiaro di avere almeno 16 anni",
+  athleteSetupAgeRequired: "Dichiara di avere almeno 16 anni o disattiva «Sono un atleta».",
   athletePrivateConsent: "Accetto di salvare i miei sport in privato.",
   athleteSetupSportRequired: "Scegli almeno uno sport.",
   athleteSetupConsentRequired:

@@ -61,6 +61,7 @@ export async function startArena() {
       if (sports.length) {
         const joined = await call(who, "/v1/arena/enrollment", "PUT", {
           privateConsent: true,
+          over16: true,
           nickname: null,
           sports,
         });

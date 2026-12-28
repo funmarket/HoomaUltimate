@@ -151,6 +151,7 @@ test("a friend who has not joined Arena joins and is then the opponent", async (
     },
   });
   await tap("ACCEPT");
+  rtl.fireEvent.click(await view.findByLabelText("I certify that I'm 16 or older"));
   await tap("Join Arena");
   await view.findByText(/You are in Arena now/);
   await tap("ACCEPT");

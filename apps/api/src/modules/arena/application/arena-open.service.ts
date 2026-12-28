@@ -22,6 +22,7 @@ import {
   joinArenaFirst,
   liveIsForAdults,
 } from "../domain/arena-challenge-error.js";
+import { tooYoungForArena } from "../domain/arena-age.js";
 import { arenaMeeting } from "../domain/arena-meeting.js";
 import type { ArenaAgeReader } from "./arena-age.reader.js";
 import type {
@@ -56,8 +57,10 @@ export class ArenaOpenService {
   ) {}
 
   async post(userId: string, input: ArenaOpenChallengeCreate): Promise<ArenaOpenChallenge> {
+    if (await this.ages.someoneIsUnder16([userId], this.now())) throw tooYoungForArena();
     if (input.decidedBy === "CROWD") await this.allowLive(userId);
-    const { startsAt, place, ...terms } = input;
+    const { startsAt, place, over16, ...terms } = input;
+    void over16; // The contract already required it; a post keeps no copy.
     // Nobody can guess it: for a link it is all a friend needs.
     const id = randomUUID();
     const created = await this.repository.create({
@@ -120,6 +123,7 @@ export class ArenaOpenService {
   }
 
   async take(userId: string, id: string): Promise<ArenaOpenChallengeView> {
+    if (await this.ages.someoneIsUnder16([userId], this.now())) throw tooYoungForArena();
     const record = await this.wanted(userId, id, "EVERYONE");
     if (record.decidedBy === "CROWD") await this.allowLive(userId);
     const why = await this.repository.take(id, userId, this.now());
@@ -146,6 +150,7 @@ export class ArenaOpenService {
     id: string,
     visibility: ArenaChallengeVisibility,
   ): Promise<ArenaChallenge> {
+    if (await this.ages.someoneIsUnder16([userId], this.now())) throw tooYoungForArena();
     const record = await this.wanted(userId, id, "LINK");
     // The crowd can only decide what it sees; any other challenge is public when both say so.
     const both = record.decidedBy === "CROWD" ? "PUBLIC" : visibility;

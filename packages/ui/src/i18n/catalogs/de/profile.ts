@@ -157,6 +157,9 @@ const profile = {
   imAnAthlete: "Ich mache Sport",
   sportsIDo: "Meine Sportarten",
   athleteSetupHelp: "Deine Sportarten bleiben privat. Dein Profil zeigt, dass du Athlet bist.",
+  athleteOver16: "Ich bestätige, dass ich mindestens 16 Jahre alt bin",
+  athleteSetupAgeRequired:
+    "Bestätige, dass du mindestens 16 bist, oder deaktiviere „Ich bin Sportler“.",
   athletePrivateConsent: "Ich stimme zu, meine Sportarten privat zu speichern.",
   athleteSetupSportRequired: "Wähle mindestens eine Sportart.",
   athleteSetupConsentRequired:

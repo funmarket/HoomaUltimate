@@ -61,6 +61,7 @@ test("an athlete's own challenge has a name and one of four ways to win", () => 
   const send = (more: object) =>
     arenaChallengeCreateSchema.safeParse({
       username: "ben",
+      over16: true,
       ruleSet: "OWN_LONGEST_V1",
       amount: null,
       startsAt: "2099-01-01T18:00:00.000Z",
@@ -83,6 +84,7 @@ test("athletes add their own rules, and their own way to win where the winner is
   const send = (more: object) =>
     arenaChallengeCreateSchema.safeParse({
       username: "ben",
+      over16: true,
       ruleSet: "OWN_BEST_V1",
       title: "Arm wrestling",
       amount: null,

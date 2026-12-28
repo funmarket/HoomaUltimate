@@ -60,7 +60,7 @@ async function athlete(name: string, sports: readonly string[] = []): Promise<At
 }
 
 async function save(cookie: string, sports: readonly string[]) {
-  const body = { privateConsent: true, nickname: "Lion", sports };
+  const body = { privateConsent: true, over16: true, nickname: "Lion", sports };
   const response = await call(cookie, "/api/v1/arena/enrollment", "PUT", body);
   assert.equal(response.status, 200, await response.clone().text());
 }
@@ -170,6 +170,7 @@ test("a challenge is public only when both athletes chose it", async () => {
   async function send(visibility?: string, place: string | null = null) {
     const response = await call(cleo.cookie, path, "POST", {
       username: dan.username,
+      over16: true,
       ruleSet: "PULL_UPS_V1",
       amount: null,
       startsAt: later,
@@ -257,6 +258,7 @@ test("everyone sees a public challenge and its confirmed result, and nothing els
 
   const { id } = await post(fay.cookie, "", {
     username: gus.username,
+    over16: true,
     ruleSet: "RUN_V1",
     amount: 5000,
     visibility: "PUBLIC",
@@ -286,6 +288,11 @@ test("everyone sees a public challenge and its confirmed result, and nothing els
 
   const report = (cookie: string, challengerScore: number, challengedScore: number) =>
     post(cookie, `/${id}/results`, { challengerScore, challengedScore });
+  // A score is taken only once the start has come.
+  await db.arenaChallenge.update({ where: { id }, data: { startsAt: new Date() } });
+  agreed.startsAt = (
+    await db.arenaChallenge.findUniqueOrThrow({ where: { id } })
+  ).startsAt.toISOString();
   await report(fay.cookie, 1200, 1300);
   assert.deepEqual(await cards(), [agreed], "an unconfirmed result is nobody else's business");
   // Corrected before it was confirmed: only the last one counts.
@@ -348,7 +355,10 @@ test("public challenges answered at the same instant are each listed once", asyn
   const seen: string[] = [];
   let cursor: string | null = null;
   do {
-    const query = new URLSearchParams({ ruleSet: "TENNIS_MATCH_V1", ...(cursor && { cursor }) });
+    const query = new URLSearchParams({
+      ruleSet: "TENNIS_MATCH_V1",
+      ...(cursor && { cursor }),
+    });
     const response = await call(null, `/api/public/v1/arena/challenges?${query}`);
     const page = (await response.json()) as Page;
     assert.ok(page.items.length <= 12);

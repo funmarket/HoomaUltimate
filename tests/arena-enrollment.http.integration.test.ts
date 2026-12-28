@@ -66,6 +66,7 @@ test("private Arena enrollment isolates reads, updates and withdrawal across two
     };
     const firstSaved = await enroll(first, "PUT", {
       privateConsent: true,
+      over16: true,
       nickname: "  Amine  ",
       sports: ["RUNNING", "TENNIS"],
     });
@@ -75,6 +76,7 @@ test("private Arena enrollment isolates reads, updates and withdrawal across two
 
     const secondSaved = await enroll(second, "PUT", {
       privateConsent: true,
+      over16: true,
       nickname: "Nadia",
       sports: ["SWIMMING"],
     });

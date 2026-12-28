@@ -11,8 +11,14 @@ import { arenaSideSchema, arenaTallySchema } from "./arena-vote.js";
 export * from "./arena-result.js";
 export * from "./arena-rules.js";
 
+/** Arena is for this age and over (owner decision, 28 December 2026). */
+export const ARENA_MIN_AGE = 16;
+/** The athlete's own certification that they are old enough, asked each time they put something out. */
+const over16 = z.literal(true, { error: "Certify that you are 16 or older" });
+
 export const arenaEnrollmentUpdateSchema = z.object({
   privateConsent: z.literal(true),
+  over16,
   nickname: z.string().trim().max(100).nullable().optional(),
   sports: z
     .array(athletesSportSchema)
@@ -207,6 +213,8 @@ export const arenaLineSchema = (max: number) =>
     .transform((value) => value.replace(/[\s\p{Cc}]+/gu, " ").trim())
     .pipe(z.string().min(1).max(max));
 
+export const arenaOver16 = over16;
+
 /** What is played, how it is decided and when: the same for every way to find an opponent. */
 export const arenaTermsFields = {
   ruleSet: arenaChallengeRuleSetSchema.refine((ruleSet) => !arenaRules(ruleSet).retired, {
@@ -241,7 +249,7 @@ export function checkArenaTerms(terms: ArenaTerms, context: z.RefinementCtx) {
 }
 
 export const arenaChallengeCreateSchema = z
-  .object({ username: z.string().trim().min(1).max(32), ...arenaTermsFields })
+  .object({ username: z.string().trim().min(1).max(32), over16, ...arenaTermsFields })
   .superRefine(checkArenaTerms);
 /** The invited athlete's own choice. Saying nothing keeps the challenge between the two. */
 export const arenaChallengeAcceptSchema = z.object({

@@ -51,3 +51,20 @@
 .arena-form__fix + small {
   color: var(--play-muted);
 }
+
+.arena-form__certify {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 48px;
+  margin-block-start: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.arena-form__certify input {
+  flex: none;
+  inline-size: 22px;
+  block-size: 22px;
+  accent-color: var(--play-accent, var(--hooma-palette-accent));
+}

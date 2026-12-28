@@ -37,6 +37,7 @@ const status = async (who: Athlete | null, route: string, method = "POST", body?
 const post = (who: Athlete, more: object = {}) =>
   arena.read<ArenaOpenChallenge>(who, path, "POST", {
     audience: "EVERYONE",
+    over16: true,
     ruleSet: "RUN_V1",
     amount: 5000,
     title: null,
@@ -141,7 +142,12 @@ test("a post can be taken down, runs out, and is hidden by three reports", async
   const { posted } = await arena.read<ArenaOwnOpenChallenges>(ana, path);
   assert.ok(!posted.some((one) => [id, late.id].includes(one.id)));
 
-  const named = await post(ana, { ruleSet: "OWN_BEST_V1", amount: null, title: "Rude words" });
+  const named = await post(ana, {
+    over16: true,
+    ruleSet: "OWN_BEST_V1",
+    amount: null,
+    title: "Rude words",
+  });
   for (const fan of fans) assert.equal(await status(fan, `${named.id}/report`), 200);
   assert.equal(await listed(named.id), false);
   assert.equal((await everyone(named.id)).status, 404);
@@ -160,7 +166,13 @@ test("leaving Arena takes posts down and steps out of others", async () => {
 });
 
 test("a live one is for adults, who say when", async () => {
-  const live = { decidedBy: "CROWD", ruleSet: "PULL_UPS_V1", amount: null };
+  const live = {
+    over16: true,
+    decidedBy: "CROWD",
+    over16: true,
+    ruleSet: "PULL_UPS_V1",
+    amount: null,
+  };
   const timeless = await arena.call(ana, path, "POST", {
     audience: "EVERYONE",
     title: null,
@@ -171,7 +183,7 @@ test("a live one is for adults, who say when", async () => {
   assert.equal(timeless.status, 400);
   const { id } = await post(ana, live);
   await arena.db.arenaAthletePassport.create({
-    data: { userId: ben.userId, birthDate: new Date(Date.now() - 15 * 365 * 86_400_000) },
+    data: { userId: ben.userId, birthDate: new Date(Date.now() - 17 * 365 * 86_400_000) },
   });
   assert.equal(await status(ben, `${id}/take`), 409);
 });

@@ -68,7 +68,7 @@ function setup(
           ]),
       ),
   };
-  const ages = { someoneIsUnder18: async () => young };
+  const ages = { someoneIsUnder18: async () => young, someoneIsUnder16: async () => false };
   return { record, service: new ArenaLiveService(repository, people, ages, () => NOW) };
 }
 

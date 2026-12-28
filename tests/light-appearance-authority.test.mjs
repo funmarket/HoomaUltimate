@@ -573,6 +573,8 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "directory.css: .athlete-row",
     "directory.css: .athlete-row__photo",
     "directory.css: .athlete-row__open",
+    // The owner's age screen keeps the night and gold of its artwork in every theme.
+    "arena-age-gate.css: .arena-age-gate",
     // DUEL is a white mark carved into dark metal in every theme.
     "gladiator-card.css: .gladiator-card__duel",
     // A live challenge keeps the approved pink and blue sides, and a dark video, in every theme.

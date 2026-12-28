@@ -16,6 +16,7 @@ after(() => arena.close());
 const path = "/v1/arena/challenges";
 const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000);
 const terms = (more: object = {}) => ({
+  over16: true,
   ruleSet: "PUSH_UPS_60_SECONDS_V1",
   amount: null,
   startsAt: inHours(48).toISOString(),

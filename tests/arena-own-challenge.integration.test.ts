@@ -32,6 +32,7 @@ test("an own challenge is played by its name, and three reports take it off the 
   await arena.read(ana, "/v1/arena/enrollment/shown", "PUT", { shown: true });
   const sent = await arena.read<ArenaChallenge>(ana, path, "POST", {
     username: ben.username,
+    over16: true,
     ruleSet: "OWN_LONGEST_V1",
     title: "Plank",
     amount: null,
@@ -42,6 +43,7 @@ test("an own challenge is played by its name, and three reports take it off the 
   assert.deepEqual([sent.title, sent.sport], ["Plank", "OTHER"]);
   const accept = { visibility: "PUBLIC" };
   await arena.read(ben, `${path}/${sent.id}/accept`, "POST", accept);
+  await arena.db.arenaChallenge.update({ where: { id: sent.id }, data: { startsAt: new Date() } });
   await arena.read(ana, `${path}/${sent.id}/results`, "POST", {
     challengerScore: 95,
     challengedScore: 80,
@@ -76,6 +78,7 @@ test("an own challenge is played by its name, and three reports take it off the 
 test("another time keeps the name; a plain challenge has none to report", async () => {
   const own = {
     username: ben.username,
+    over16: true,
     ruleSet: "OWN_BEST_V1",
     title: "Arm wrestling",
     amount: null,
@@ -90,6 +93,7 @@ test("another time keeps the name; a plain challenge has none to report", async 
   assert.equal(back.title, "Arm wrestling");
   const plain = await arena.read<ArenaChallenge>(ana, path, "POST", {
     ...own,
+    over16: true,
     ruleSet: "HANDBALL_MATCH_V1",
     title: null,
     visibility: "PUBLIC",
@@ -111,6 +115,7 @@ test("rules and an own way to win travel with the challenge, and can be reported
   const terms = { amount: null, startsAt: later, place: null, visibility: "PUBLIC" };
   const sent = await arena.read<ArenaChallenge>(ana, path, "POST", {
     username: ben.username,
+    over16: true,
     ruleSet: "OWN_BEST_V1",
     title: "Thumb war",
     ...terms,
@@ -129,6 +134,7 @@ test("rules and an own way to win travel with the challenge, and can be reported
   // Rules of the athletes' own words on one of HOOMA's sports can be reported too.
   const match = await arena.read<ArenaChallenge>(ana, path, "POST", {
     username: ben.username,
+    over16: true,
     ruleSet: "HANDBALL_MATCH_V1",
     title: null,
     ...terms,
@@ -140,6 +146,7 @@ test("rules and an own way to win travel with the challenge, and can be reported
   // A post for anyone keeps them when it becomes a challenge.
   const posted = await arena.read<{ id: string; rules: string[] }>(ana, "/v1/arena/open", "POST", {
     audience: "EVERYONE",
+    over16: true,
     ruleSet: "OWN_BEST_V1",
     title: "Staring",
     ...terms,

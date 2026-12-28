@@ -23,6 +23,10 @@ const GladiatorsSection = lazyWithReload(() =>
 const BattlesFrame = lazyWithReload(() =>
   import("./BattlesFrame").then((module) => ({ default: module.BattlesFrame })),
 );
+// Asked once ever, so only the first visit needs it.
+const ArenaAgeGate = lazyWithReload(() =>
+  import("./ArenaAgeGate").then((module) => ({ default: module.ArenaAgeGate })),
+);
 const FightCard = lazyWithReload(() =>
   import("./challenges/FightCard").then((module) => ({ default: module.FightCard })),
 );
@@ -228,6 +232,9 @@ function ArenaFrame({
         </nav>
       </div>
       <div className="hooma-lane--content">
+        <Suspense fallback={null}>
+          <ArenaAgeGate />
+        </Suspense>
         <Suspense fallback={loading}>
           <ArenaActions me={me} Whistle={Whistle}>
             <Outlet />
@@ -256,6 +263,9 @@ function BareLane({
   return (
     <>
       <div className="hooma-lane--content">
+        <Suspense fallback={null}>
+          <ArenaAgeGate />
+        </Suspense>
         <AccountStatus {...account} />
       </div>
       {account.accountLoading ? null : (

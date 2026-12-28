@@ -155,6 +155,8 @@ const profile = {
   imAnAthlete: "I’m an Athlete",
   sportsIDo: "Sports I do",
   athleteSetupHelp: "Your sports stay private. Your profile shows that you are an Athlete.",
+  athleteOver16: "I certify that I'm 16 or older",
+  athleteSetupAgeRequired: "Certify that you are 16 or older, or turn off “I’m an Athlete”.",
   athletePrivateConsent: "I agree to save my sports privately.",
   athleteSetupSportRequired: "Choose at least one sport.",
   athleteSetupConsentRequired: "Agree to save your sports privately, or turn off “I’m an Athlete”.",

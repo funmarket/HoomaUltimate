@@ -73,7 +73,7 @@ export function AgreedStage({ stage, ...props }: StageProps & { readonly stage: 
           ? "Get ready. Voting opens when you are both live."
           : crowd
             ? "It's on. Go live when it starts."
-            : "It's on. Add the score within 24 hours of the start, or the challenge is removed."}
+            : "It's on. Add the score from the start time. With none after 24 hours, it is removed."}
       </Note>
       <div className="arena-actions">
         {stage === "golive" ? (
@@ -84,15 +84,7 @@ export function AgreedStage({ stage, ...props }: StageProps & { readonly stage: 
           >
             GO LIVE
           </button>
-        ) : crowd ? null : (
-          <button
-            type="button"
-            className="arena-cta"
-            onClick={() => begin({ kind: "SCORE", challenge })}
-          >
-            ADD SCORE
-          </button>
-        )}
+        ) : null}
         {crowd ? livePage : null}
         <ShareStage challenge={challenge} />
       </div>

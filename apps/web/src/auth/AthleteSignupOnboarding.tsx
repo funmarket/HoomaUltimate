@@ -9,6 +9,7 @@ export type AthleteSignupSelection = {
   readonly enabled: boolean;
   readonly sports: readonly AthletesSport[];
   readonly privateConsent: boolean;
+  readonly over16: boolean;
 };
 
 export function useAthleteSignupSelection() {
@@ -16,6 +17,7 @@ export function useAthleteSignupSelection() {
     enabled: false,
     sports: [],
     privateConsent: false,
+    over16: false,
   });
 
   return {
@@ -23,6 +25,7 @@ export function useAthleteSignupSelection() {
     setEnabled: (enabled: boolean) => setSelection((current) => ({ ...current, enabled })),
     setPrivateConsent: (privateConsent: boolean) =>
       setSelection((current) => ({ ...current, privateConsent })),
+    setOver16: (over16: boolean) => setSelection((current) => ({ ...current, over16 })),
     toggleSport: (sport: AthletesSport) =>
       setSelection((current) => ({
         ...current,
@@ -39,7 +42,8 @@ export function validateAthleteSignupSelection(
 ): string | null {
   if (!selection.enabled) return null;
   if (selection.sports.length === 0) return t("athleteSetupSportRequired");
-  return selection.privateConsent ? null : t("athleteSetupConsentRequired");
+  if (!selection.privateConsent) return t("athleteSetupConsentRequired");
+  return selection.over16 ? null : t("athleteSetupAgeRequired");
 }
 
 export async function completeAthleteSignup(
@@ -89,6 +93,14 @@ export function AthleteSignupFields({
               onChange={(event) => onboarding.setPrivateConsent(event.target.checked)}
             />
             {t("athletePrivateConsent")}
+          </label>
+          <label className="athlete-signup__choice">
+            <input
+              type="checkbox"
+              checked={selection.over16}
+              onChange={(event) => onboarding.setOver16(event.target.checked)}
+            />
+            {t("athleteOver16")}
           </label>
           <p>{t("athleteSetupHelp")}</p>
         </fieldset>

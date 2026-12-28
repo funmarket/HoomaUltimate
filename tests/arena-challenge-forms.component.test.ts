@@ -102,16 +102,17 @@ async function open(
   const pick = async (label: string) => rtl.fireEvent.click(await view.findByLabelText(label));
   const type = async (label: string | RegExp, value: string) =>
     rtl.fireEvent.change(await view.findByLabelText(label), { target: { value } });
+  const certify = () => pick("I certify that I'm 16 or older");
   const pickTomorrow = async (hour: string) => {
     await tap(/^Tomorrow/);
     await tap(hour);
   };
-  return { ...page, sent, tap, pick, type, pickTomorrow };
+  return { ...page, sent, tap, pick, type, pickTomorrow, certify };
 }
 
 test("a live challenge goes out one question at a time, and opens where it now stands", async () => {
   const created = challenge({ id: "new", status: "PENDING", decidedBy: "CROWD" });
-  const { view, rtl, sent, path, tap, pick, pickTomorrow } = await open(
+  const { view, rtl, sent, path, tap, pick, pickTomorrow, certify } = await open(
     "/arena/catalogue/run",
     null,
     () => created,
@@ -129,11 +130,13 @@ test("a live challenge goes out one question at a time, and opens where it now s
   await tap("Next");
   assert.equal(view.queryByLabelText(/^Place/), null, "a live one never asks for a place");
   await pickTomorrow("20:00");
+  await certify();
   await tap("Send challenge");
   await view.findByRole("dialog", { name: "You vs Bo" });
   assert.equal(path(), "/arena/challenges/new");
   assert.deepEqual(sent[0]?.body, {
     username: "bo",
+    over16: true,
     ruleSet: "RUN_V1",
     amount: 5000,
     title: null,
@@ -149,7 +152,7 @@ test("a live challenge goes out one question at a time, and opens where it now s
 
 test("a refused challenge is fixed in place, and nothing is sent without a tap", async () => {
   let joined = false;
-  const { view, rtl, sent, tap, pick, pickTomorrow } = await open(
+  const { view, rtl, sent, tap, pick, pickTomorrow, certify } = await open(
     "/arena/catalogue/run",
     null,
     ({ url }) => {
@@ -172,11 +175,13 @@ test("a refused challenge is fixed in place, and nothing is sent without a tap",
   await pick("You two");
   await tap("Next");
   await pickTomorrow("20:00");
+  await certify();
   await tap("Send challenge");
   await tap("Join Arena");
   await view.findByText(/You are in Arena now/);
   assert.deepEqual(sent.at(-1)?.body, {
     privateConsent: true,
+    over16: true,
     nickname: "Ann",
     sports: ["BOXING", "RUNNING"],
   });
@@ -189,7 +194,7 @@ test("a refused challenge is fixed in place, and nothing is sent without a tap",
 });
 
 test("an own challenge is named, says how it is won, and is written the way it is won", async () => {
-  const { view, rtl, sent, tap, pick, type, pickTomorrow } = await open(
+  const { view, rtl, sent, tap, pick, type, pickTomorrow, certify } = await open(
     "/arena/catalogue/own",
     null,
     () => challenge({ status: "PENDING" }),
@@ -203,6 +208,7 @@ test("an own challenge is named, says how it is won, and is written the way it i
   await tap("Next");
   view.getByText(/Plank/);
   await pickTomorrow("20:00");
+  await certify();
   await tap("Send challenge");
   await view.findByRole("dialog", { name: "You vs Bo" });
   const { ruleSet, title, amount } = sent[0]?.body as Record<string, unknown>;
@@ -362,7 +368,7 @@ test("a result says who won and why, how the two stand, and offers a rematch", a
 });
 
 test("athletes add their own way to win and their own rules, one line at a time", async () => {
-  const { view, rtl, sent, tap, pick, type, pickTomorrow } = await open(
+  const { view, rtl, sent, tap, pick, type, pickTomorrow, certify } = await open(
     "/arena/catalogue/own",
     null,
     () => challenge({ status: "PENDING" }),
@@ -382,6 +388,7 @@ test("athletes add their own way to win and their own rules, one line at a time"
   await pick("You two");
   await tap("Next");
   await pickTomorrow("20:00");
+  await certify();
   await tap("Send challenge");
   await view.findByRole("dialog", { name: "You vs Bo" });
   const { ruleSet, winRule, rules } = sent[0]?.body as Record<string, unknown>;
@@ -448,5 +455,36 @@ test("a form opened from a challenge takes the sheet's place, and Back brings it
   assert.ok(view.queryByRole("dialog", { name: "You vs Bo" }) === null, "the sheet is away");
   await tap("Back");
   await view.findByRole("dialog", { name: "You vs Bo" });
+  rtl.cleanup();
+});
+
+test("nothing goes out, and nobody joins, without the 16+ box", async () => {
+  const { view, rtl, sent, tap, pick, pickTomorrow, certify } = await open(
+    "/arena/catalogue/run",
+    null,
+    () => challenge({ status: "PENDING" }),
+  );
+  await tap("CHALLENGE SOMEONE");
+  await tap("Pick Bo");
+  await view.findByLabelText("What's the challenge?");
+  await tap("Next");
+  await pick("You two");
+  await tap("Next");
+  await pickTomorrow("20:00");
+  await tap("Send challenge");
+  assert.equal(sent.length, 0, "not ticked, not sent");
+  await certify();
+  await tap("Send challenge");
+  await rtl.waitFor(() => assert.equal((sent[0]?.body as { over16: boolean }).over16, true));
+  rtl.cleanup();
+});
+
+test("an agreed challenge offers no score until it starts", async () => {
+  const { view, rtl } = await open(
+    "/arena/challenges/c1",
+    challenge({ status: "ACCEPTED", startsAt: tomorrowAt(18) }),
+  );
+  await view.findByText(/Add the score from the start time/);
+  assert.ok(view.queryByRole("button", { name: "ADD SCORE" }) === null);
   rtl.cleanup();
 });

@@ -155,6 +155,8 @@ const profile = {
   imAnAthlete: "أنا رياضي",
   sportsIDo: "الرياضات اللي أمارسها",
   athleteSetupHelp: "رياضاتك تبقى خاصة. ملفك يبيّن إنك رياضي.",
+  athleteOver16: "أقرّ بأن عمري 16 عامًا أو أكثر",
+  athleteSetupAgeRequired: "أقرّ بأن عمرك 16 عامًا أو أكثر، أو ألغِ «أنا رياضي».",
   athletePrivateConsent: "أوافق على حفظ رياضاتي بشكل خاص.",
   athleteSetupSportRequired: "اختَر رياضة واحدة على الأقل.",
   athleteSetupConsentRequired: "وافق على حفظ رياضاتك بشكل خاص، أو ألغِ «أنا رياضي».",

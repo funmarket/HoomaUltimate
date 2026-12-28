@@ -40,6 +40,7 @@ export class PrismaArenaResultRepository implements ArenaResultRepository {
       );
       const mayWrite =
         challenge.decidedBy === "ATHLETES" &&
+        challenge.startsAt <= now &&
         (challenge.status === "ACCEPTED" ||
           (challenge.status === "RESULT_PENDING" && waiting?.submittedByUserId === actorUserId));
       if (!mayWrite) return false;

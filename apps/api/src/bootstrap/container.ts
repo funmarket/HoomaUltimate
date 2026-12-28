@@ -593,6 +593,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   );
   const arenaEnrollmentService = new ArenaEnrollmentService(
     new PrismaArenaEnrollmentRepository(database),
+    new PrismaArenaAgeReader(database),
   );
   const trainingService = new TrainingService(new PrismaTrainingRepository(database));
   const arenaIdentityReader = new PrismaArenaChallengeIdentityReader(database);

@@ -140,12 +140,14 @@ test("an athlete finds another, whistles them and challenges them from their car
   );
   rtl.fireEvent.click(view.getByRole("button", { name: /^Tomorrow/ }));
   rtl.fireEvent.click(view.getByRole("button", { name: "20:00" }));
+  rtl.fireEvent.click(view.getByLabelText("I certify that I'm 16 or older"));
   rtl.fireEvent.click(view.getByRole("button", { name: "Send challenge" }));
   await rtl.waitFor(() =>
     assert.deepEqual(
       calls.find((call) => call.method === "POST" && call.url.endsWith("/challenges"))?.body,
       {
         username: "bo",
+        over16: true,
         ruleSet: "RUN_V1",
         amount: 5000,
         title: null,
@@ -244,6 +246,7 @@ test("the plus asks who first, and any Gladiator can be picked", async () => {
   next();
   rtl.fireEvent.click(view.getByRole("button", { name: /^Tomorrow/ }));
   rtl.fireEvent.click(view.getByRole("button", { name: "20:00" }));
+  rtl.fireEvent.click(await view.findByLabelText("I certify that I'm 16 or older"));
   rtl.fireEvent.click(await view.findByRole("button", { name: "Send challenge" }));
   await rtl.waitFor(() => {
     const sent = calls.find((call) => call.method === "POST" && call.url.endsWith("/challenges"));

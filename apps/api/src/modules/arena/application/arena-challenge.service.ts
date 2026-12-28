@@ -11,6 +11,7 @@ import {
 } from "@hooma/contracts/arena";
 import type { ArenaChallengeIdentityReader } from "../../identity/application/arena-challenge-identity.reader.js";
 import { ArenaChallengeError, liveIsForAdults } from "../domain/arena-challenge-error.js";
+import { tooYoungForArena } from "../domain/arena-age.js";
 import { arenaMeeting } from "../domain/arena-meeting.js";
 import type { ArenaAgeReader } from "./arena-age.reader.js";
 import type {
@@ -145,6 +146,7 @@ export class ArenaChallengeService {
         "Eligible opponent not found",
       );
     }
+    if (await this.ages.someoneIsUnder16([viewerId], this.now())) throw tooYoungForArena();
     if (input.decidedBy === "CROWD") await this.allowLive(viewerId);
     const sport = arenaRules(input.ruleSet).sport;
     const record = await this.repository.createPending({
@@ -183,6 +185,9 @@ export class ArenaChallengeService {
     action: "ACCEPT" | "DECLINE" | "CANCEL",
     visibility: ArenaChallengeVisibility = "PRIVATE",
   ) {
+    if (action === "ACCEPT" && (await this.ages.someoneIsUnder16([viewerId], this.now()))) {
+      throw tooYoungForArena();
+    }
     if (action === "ACCEPT" && (await this.isLive(viewerId, challengeId))) {
       await this.allowLive(viewerId);
     }

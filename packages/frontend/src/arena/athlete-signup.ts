@@ -5,12 +5,16 @@ import { createArenaEnrollmentApi } from "./arena-enrollment-api";
 
 export { sports as athleteSports } from "../athletes/sports";
 
-/** Saves the private Arena enrollment, then shows the member as an Athlete on their profile. */
+/** For a member who certified they are 16 or older: saves the private Arena enrollment, then shows the member as an Athlete on their profile. */
 export async function joinAsAthlete(
   transport: HoomaTransport,
   sports: readonly AthletesSport[],
 ): Promise<void> {
-  await createArenaEnrollmentApi(transport).save({ privateConsent: true, sports: [...sports] });
+  await createArenaEnrollmentApi(transport).save({
+    privateConsent: true,
+    over16: true,
+    sports: [...sports],
+  });
   await request<ProfileResponse>(transport, "/api/v1/me/profile/identities/athlete", {
     method: "POST",
   });

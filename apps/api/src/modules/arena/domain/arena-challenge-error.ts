@@ -14,13 +14,14 @@ export type ArenaChallengeErrorCode =
   | "ARENA_LIVE_UNAVAILABLE"
   | "ARENA_VOTE_REFUSED"
   | "ARENA_OPEN_UNAVAILABLE"
-  | "ARENA_SOLO_UNAVAILABLE";
+  | "ARENA_SOLO_UNAVAILABLE"
+  | "ARENA_UNDER_AGE";
 
 export class ArenaChallengeError extends Error {
   override readonly name = "ArenaChallengeError";
 
   constructor(
-    readonly status: 400 | 404 | 409,
+    readonly status: 400 | 403 | 404 | 409,
     readonly code: ArenaChallengeErrorCode,
     message: string,
   ) {

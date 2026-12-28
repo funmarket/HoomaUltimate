@@ -1214,3 +1214,5 @@ Engineering observation: registering a feature catalog must not make that catalo
 - PostgreSQL tests cover own challenges, open challenges and solo lives; component tests cover their screens, sharing and the notices. Phone screens were checked in Chromium with stand-in data, dark and light.
 - Not verified: real YouTube and Twitch playback, a real phone, Telegram, hosted storage and the hosted migration.
 - Added 28 December: every Arena challenge has an exact time, what never happened is removed when it passes, accepted challenges can be moved by agreement, and forms opened from a challenge now show in front of it (`20261231010000_arena_dated_challenges`).
+
+- 28 December 2026: Arena 16+ (first-entry age screen, certification box on card and challenge forms, server refusals) and no score before the start, in the open Arena PR. Not merged or deployed.
