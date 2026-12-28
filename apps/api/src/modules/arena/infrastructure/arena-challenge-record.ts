@@ -33,6 +33,8 @@ export function mapChallenge(row: ChallengeRow): ArenaChallengeRecord {
     ruleSet: row.ruleSet,
     amount: row.amount,
     title: row.title,
+    winRule: row.winRule,
+    rules: row.rules,
     startsAt: row.startsAt,
     place: row.place,
     challengerUserId: row.challengerUserId,

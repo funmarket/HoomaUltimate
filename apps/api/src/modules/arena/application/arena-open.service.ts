@@ -208,10 +208,12 @@ export class ArenaOpenService {
     return records.flatMap((record) => {
       const challenger = people.get(record.userId);
       if (!challenger) return [];
-      const { id, audience, ruleSet, amount, title, decidedBy, visibility } = record;
+      const { id, audience, ruleSet, amount, title, winRule, rules } = record;
+      const { decidedBy, visibility } = record;
       return [
         {
-          ...{ id, audience, ruleSet, amount, title, decidedBy, visibility, challenger },
+          ...{ id, audience, ruleSet, amount, title, winRule, rules },
+          ...{ decidedBy, visibility, challenger },
           startsAt: record.startsAt?.toISOString() ?? null,
           open: !record.closedAt && !record.hiddenAt && record.expiresAt > now,
           expiresAt: record.expiresAt.toISOString(),

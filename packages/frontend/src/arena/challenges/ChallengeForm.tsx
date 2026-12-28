@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   arenaRules,
+  ARENA_RULE_MAX,
   ARENA_TITLE_MAX,
   type ArenaChallengeVisibility,
   type ArenaDecider,
@@ -26,6 +27,7 @@ import {
 import { JoinArenaFix, useJoinArena } from "./JoinArenaFix";
 import { PlaceField, readMeeting, StartTimeField, TIME_PASSED } from "./meeting";
 import { useSendChallenge } from "./use-send-challenge";
+import { ChallengeRules, RuleLines } from "./WrittenRules";
 
 const rulesOf = (type: ChallengeType | "", way: ArenaRuleSet | "") => (type === "OWN" ? way : type);
 const firstAmount = (ruleSet: ArenaRuleSet | "") =>
@@ -50,6 +52,9 @@ export function ChallengeForm({
     start.way && arenaRules(start.way).own ? start.way : "",
   );
   const [title, setTitle] = useState(start.title ?? "");
+  // Null while one of HOOMA's four ways is used; the words once the athlete writes their own.
+  const [winRule, setWinRule] = useState<string | null>(start.winRule ?? null);
+  const [lines, setLines] = useState<readonly string[]>(start.rules ?? []);
   const [amount, setAmount] = useState(String(start.amount ?? firstAmount(rulesOf(type, way))));
   const [decidedBy, setDecidedBy] = useState<ArenaDecider | "">("");
   const [visibility, setVisibility] = useState<ArenaChallengeVisibility>("PUBLIC");
@@ -92,6 +97,8 @@ export function ChallengeForm({
       ruleSet,
       amount: amounts.length ? Number(amount) : null,
       title: own ? title.trim() : null,
+      winRule: own && winRule !== null ? winRule.trim() : null,
+      rules: lines.map((line) => line.trim()).filter(Boolean),
       decidedBy,
       visibility: live || anyone ? ("PUBLIC" as const) : visibility,
       startsAt: meeting.startsAt,
@@ -167,7 +174,7 @@ export function ChallengeForm({
             </option>
             {CHALLENGE_TYPES.map((one) => (
               <option key={one} value={one}>
-                {one === "OWN" ? "+ Your own challenge" : challengeName(one)}
+                {one === "OWN" ? "+ Other sport or your own" : challengeName(one)}
               </option>
             ))}
           </select>
@@ -191,11 +198,44 @@ export function ChallengeForm({
               legend="How do you win?"
               name="way"
               layout="pills"
-              required
-              value={way}
-              onChange={(value) => setWay(value as ArenaRuleSet)}
+              required={winRule === null}
+              value={winRule === null ? way : ""}
+              onChange={(value) => {
+                setWay(value as ArenaRuleSet);
+                setWinRule(null);
+              }}
               options={OWN_WAYS_TO_WIN.map((value) => ({ value, label: challengeRule(value) }))}
             />
+            {winRule === null ? (
+              <button
+                type="button"
+                className="arena-quiet"
+                onClick={() => {
+                  // In the athletes' own words only they, or the crowd, can say who won.
+                  setWay("OWN_BEST_V1");
+                  setWinRule("");
+                }}
+              >
+                <span>
+                  <span aria-hidden="true">+ </span>Add how you win
+                </span>
+              </button>
+            ) : (
+              <label className="play-field">
+                <span>Your way to win</span>
+                <input
+                  className="play-input"
+                  required
+                  autoFocus
+                  maxLength={ARENA_RULE_MAX}
+                  autoComplete="off"
+                  dir="auto"
+                  placeholder="First to pin twice…"
+                  value={winRule}
+                  onChange={(event) => setWinRule(event.target.value)}
+                />
+              </label>
+            )}
           </>
         ) : null}
         {ruleSet && amounts.length ? (
@@ -217,6 +257,8 @@ export function ChallengeForm({
             Fight only in a gym, with protection, and with a coach or referee in charge.
           </p>
         ) : null}
+        {ruleSet && !own ? <ChallengeRules ruleSet={ruleSet} /> : null}
+        {ruleSet ? <RuleLines lines={lines} onChange={setLines} /> : null}
       </PlayStep>
       <PlayStep id="decider" title="Who decides?">
         <PlayChoices

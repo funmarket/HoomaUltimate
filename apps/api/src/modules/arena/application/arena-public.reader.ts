@@ -33,6 +33,8 @@ export type ArenaPublicChallengeRecord = {
   readonly ruleSet: ArenaRuleSet;
   readonly amount: number | null;
   readonly title: string | null;
+  readonly winRule: string | null;
+  readonly rules: string[];
   readonly challengerUserId: string;
   readonly challengedUserId: string;
   readonly decidedBy: ArenaDecider;

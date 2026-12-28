@@ -1042,4 +1042,4 @@ Statistics count completed Ride Offers and fulfilled selected Requests once per 
 - **Context:** athletes could only challenge somebody already in Arena, only from a fixed list, and could be live only against somebody.
 - **Decision:** a challenge can be posted for anyone or sent to a friend as a link; athletes can name their own; football, basketball, handball, padel and badminton are added and tennis is scored by points; an athlete can be live alone, with no vote and no result. A post without an opponent is its own record and becomes a challenge only when both exist.
 - **Consequences:** one additive migration (`20261230000000_arena_open_and_solo`), which also adds `HANDBALL` and two notification types. Release the API first, then the Worker, then the web app.
-
+- **Amendment, 28 December 2026:** athletes may add their own rules and notes to any challenge, and write their own way to win one of their own. The words change nothing the server scores: a written way to win is decided like "Best one wins". Second additive migration `20261231000000_arena_written_rules`.

@@ -26,6 +26,8 @@ export type ArenaChallengeRecord = {
   ruleSet: ArenaChallengeRuleSet;
   amount: number | null;
   title: string | null;
+  winRule: string | null;
+  rules: string[];
   startsAt: Date | null;
   place: string | null;
   challengerUserId: string;
@@ -66,6 +68,8 @@ export interface ArenaChallengeRepository {
     ruleSet: ArenaChallengeRuleSet;
     amount: number | null;
     title: string | null;
+    winRule: string | null;
+    rules: string[];
     visibility: ArenaChallengeVisibility;
     decidedBy: ArenaDecider;
     startsAt: Date | null;

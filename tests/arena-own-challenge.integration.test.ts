@@ -102,3 +102,54 @@ test("a Gladiator card opens by username only while it is shown", async () => {
   assert.deepEqual([card.username, card.sports], [ana.username, ["HANDBALL"]]);
   assert.equal((await open(ben)).status, 404);
 });
+
+test("rules and an own way to win travel with the challenge, and can be reported", async () => {
+  const added = { winRule: "First to pin twice", rules: ["Elbows stay down"] };
+  const terms = { amount: null, startsAt: null, place: null, visibility: "PUBLIC" };
+  const sent = await arena.read<ArenaChallenge>(ana, path, "POST", {
+    username: ben.username,
+    ruleSet: "OWN_BEST_V1",
+    title: "Thumb war",
+    ...terms,
+    ...added,
+  });
+  assert.deepEqual([sent.winRule, sent.rules], [added.winRule, added.rules]);
+  const back = await arena.read<ArenaChallenge>(ben, `${path}/${sent.id}/counter`, "POST", {
+    startsAt: null,
+    place: "The gym",
+  });
+  assert.deepEqual([back.winRule, back.rules], [added.winRule, added.rules]);
+  await arena.read(ana, `${path}/${back.id}/accept`, "POST", { visibility: "PUBLIC" });
+  const card = await listed(back.id);
+  assert.deepEqual([card?.winRule, card?.rules], [added.winRule, added.rules]);
+
+  // Rules of the athletes' own words on one of HOOMA's sports can be reported too.
+  const match = await arena.read<ArenaChallenge>(ana, path, "POST", {
+    username: ben.username,
+    ruleSet: "HANDBALL_MATCH_V1",
+    title: null,
+    ...terms,
+    rules: ["Loser pays the court"],
+  });
+  await arena.read(ben, `${path}/${match.id}/accept`, "POST", { visibility: "PUBLIC" });
+  assert.equal((await arena.call(fans[0]!, `${path}/${match.id}/report`, "POST")).status, 200);
+
+  // A post for anyone keeps them when it becomes a challenge.
+  const posted = await arena.read<{ id: string; rules: string[] }>(ana, "/v1/arena/open", "POST", {
+    audience: "EVERYONE",
+    ruleSet: "OWN_BEST_V1",
+    title: "Staring",
+    ...terms,
+    ...added,
+  });
+  assert.deepEqual(posted.rules, added.rules);
+  await arena.read(ben, `/v1/arena/open/${posted.id}/take`, "POST");
+  const agreed = await arena.read<ArenaChallenge>(
+    ana,
+    `/v1/arena/open/${posted.id}/choose`,
+    "POST",
+    { username: ben.username },
+  );
+  const made = await arena.read<ArenaChallenge>(ben, `${path}/${agreed.id}`);
+  assert.deepEqual([made.winRule, made.rules], [added.winRule, added.rules]);
+});

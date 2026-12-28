@@ -7,6 +7,7 @@ import { currentScore, sidesOf } from "./challenge-stage";
 import { ChallengePoster } from "./ChallengePoster";
 import { ShareChallenge } from "./ShareChallenge";
 import "./challenge-sheet.css";
+import { ChallengeRules } from "./WrittenRules";
 
 export type StageProps = {
   readonly api: ArenaChallengeApi;
@@ -30,7 +31,10 @@ export function FaceOff({
   return <ChallengePoster left={viewer} right={opponent} label={label} />;
 }
 
-type Terms = Pick<ArenaChallenge, "settle" | "visibility" | "place" | "decidedBy" | "startsAt">;
+type Terms = Pick<
+  ArenaChallenge,
+  "settle" | "visibility" | "place" | "decidedBy" | "startsAt" | "ruleSet" | "winRule" | "rules"
+>;
 
 export function Facts({ challenge }: { readonly challenge: Terms }) {
   const { settle, visibility, place } = challenge;
@@ -43,16 +47,19 @@ export function Facts({ challenge }: { readonly challenge: Terms }) {
     ["Seen by", live || visibility === "PUBLIC" ? "Everyone" : "Only you two"],
   ] as const;
   return (
-    <dl className="challenge-facts">
-      {facts.map(([name, value]) =>
-        value ? (
-          <div key={name}>
-            <dt>{name}</dt>
-            <dd dir="auto">{value}</dd>
-          </div>
-        ) : null,
-      )}
-    </dl>
+    <>
+      <dl className="challenge-facts">
+        {facts.map(([name, value]) =>
+          value ? (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd dir="auto">{value}</dd>
+            </div>
+          ) : null,
+        )}
+      </dl>
+      <ChallengeRules {...challenge} />
+    </>
   );
 }
 

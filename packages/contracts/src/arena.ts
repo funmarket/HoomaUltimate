@@ -97,6 +97,14 @@ export const arenaChallengeStatusSchema = z.enum([
   "COMPLETED",
   "DISPUTED",
 ]);
+export const ARENA_RULES_MAX = 10;
+/** The longest one rule, or an own way to win, may be. */
+export const ARENA_RULE_MAX = 120;
+/** What the athletes wrote themselves: their rules, and how a challenge of their own is won. */
+const writtenRules = {
+  winRule: z.string().nullable().default(null),
+  rules: z.array(z.string()).default([]),
+};
 export const arenaChallengeParticipantSchema = z.object({
   username: z.string().min(1),
   displayName: z.string().min(1),
@@ -112,6 +120,7 @@ export const arenaChallengeSchema = z.object({
   ruleSet: arenaChallengeRuleSetSchema,
   amount: z.number().int().positive().nullable(),
   title: arenaTitleSchema,
+  ...writtenRules,
   startsAt: z.string().datetime().nullable(),
   place: z.string().max(120).nullable(),
   status: arenaChallengeStatusSchema,
@@ -158,6 +167,7 @@ export const arenaPublicChallengeSchema = z
     ruleSet: arenaChallengeRuleSetSchema,
     amount: z.number().int().positive().nullable(),
     title: arenaTitleSchema,
+    ...writtenRules,
     decidedBy: arenaDeciderSchema,
     state: z.enum(["ACCEPTED", "COMPLETED"]),
     startsAt: z.string().datetime().nullable(),
@@ -204,6 +214,8 @@ export const arenaTermsFields = {
   }),
   amount: z.number().int().positive().nullable(),
   title: arenaLineSchema(ARENA_TITLE_MAX).nullable().default(null),
+  winRule: arenaLineSchema(ARENA_RULE_MAX).nullable().default(null),
+  rules: z.array(arenaLineSchema(ARENA_RULE_MAX)).max(ARENA_RULES_MAX).default([]),
   decidedBy: arenaDeciderSchema.default("ATHLETES"),
   visibility: arenaChallengeVisibilitySchema.default("PRIVATE"),
   ...arenaMeetingFields,
@@ -225,6 +237,8 @@ export function checkArenaTerms(terms: ArenaTerms, context: z.RefinementCtx) {
   if (!fits) refuse("amount", "Choose one of the offered distances or rounds");
   if (own !== (terms.title !== null))
     refuse("title", own ? "Name your challenge" : "Only your own challenge has a name");
+  if (terms.winRule !== null && terms.ruleSet !== "OWN_BEST_V1")
+    refuse("winRule", "Your own way to win is for a challenge where the winner is picked");
 }
 
 export const arenaChallengeCreateSchema = z

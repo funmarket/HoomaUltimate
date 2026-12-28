@@ -276,6 +276,8 @@ test("everyone sees a public challenge and its confirmed result, and nothing els
     result: null,
     tally: null,
     title: null,
+    winRule: null,
+    rules: [],
   };
   assert.deepEqual(await cards(), [agreed], "no place or member id");
 

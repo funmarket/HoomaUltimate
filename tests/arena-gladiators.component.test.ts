@@ -138,6 +138,8 @@ test("an athlete finds another, whistles them and challenges them from their car
         ruleSet: "RUN_V1",
         amount: 5000,
         title: null,
+        winRule: null,
+        rules: [],
         decidedBy: "ATHLETES",
         visibility: "PUBLIC",
         startsAt: null,

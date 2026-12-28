@@ -1137,6 +1137,7 @@ packages/frontend/src/arena -> arena-path.ts writes every /arena address
 - `ArenaChallenge.title` is the name athletes gave their own challenge (`OWN_*` rule sets). `hiddenAt` is set once `ARENA_REPORTS_TO_HIDE` members report it; it then leaves every public read.
 - `ArenaOpenService` owns `ArenaOpenChallenge`, its takers and reports. Agreeing on an opponent closes the post and writes exactly one `ArenaChallenge` behind the post's row lock. A `LINK` post's random id is all a friend needs; no public read lists it or returns a place. A new taker writes an `arena.open.notification.requested` outbox event for the Worker.
 - `ArenaSoloService` owns `ArenaSoloLive`, its Jam Cypher circle and its reports. It stores a provider and video or channel name, never video. It writes no vote, result or rank, and counts as live for three hours at most.
+- `ArenaChallenge` and `ArenaOpenChallenge` hold the athletes' `winRule` and `rules`; agreeing on a post, or another time for an invitation, carries them over unchanged. The usual rules of each sport are interface text, not stored.
 - Tournament facts remain read-only and Tournament-owned.
 - Public sporting participant presentation must use an Identity-owned read that enforces visibility server-side. `IdentityService.publicProfile()` currently looks up by username and returns presentation data without applying a profile-wide visibility preference, so it is not sufficient authorization for Arena discovery or opponent presentation.
 

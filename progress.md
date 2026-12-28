@@ -1210,5 +1210,6 @@ Engineering observation: registering a feature catalog must not make that catalo
 ## Arena: open challenges, solo lives, sharing and the approved looks (step 3)
 
 - Built to the Product Owner's test page: own challenges, five new sports and point-scored tennis, sport dropdowns, open challenges and friend links, sharing, solo lives with Jam Cypher, the Gladiator card (dark and light) from any face or name, and Train in its new cards with a Live block beneath. ADR-103.
+- Added 28 December: usual winning rules for each sport, an own way to win, and up to 10 rules or notes on any challenge (`20261231000000_arena_written_rules`).
 - PostgreSQL tests cover own challenges, open challenges and solo lives; component tests cover their screens, sharing and the notices. Phone screens were checked in Chromium with stand-in data, dark and light.
 - Not verified: real YouTube and Twitch playback, a real phone, Telegram, hosted storage and the hosted migration.

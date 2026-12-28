@@ -178,6 +178,8 @@ model ArenaChallenge {
   amount             Int?
   /// What the athletes call their own challenge. Empty for every other rule set.
   title              String?
+  winRule            String?
+  rules              String[]            @default([])
   /// Set when enough members reported it: gone from public pages, its result untouched.
   hiddenAt           DateTime?
   /// The agreed time and place, when they were chosen. Only the two participants read them.
@@ -324,6 +326,8 @@ model ArenaOpenChallenge {
   ruleSet     ArenaChallengeRuleSet
   amount      Int?
   title       String?
+  winRule            String?
+  rules              String[]            @default([])
   startsAt    DateTime?
   /// Read by its owner, then by the opponent once there is one.
   place       String?

@@ -21,6 +21,8 @@ export type ArenaLiveChallengeRecord = {
   ruleSet: ArenaChallengeRuleSet;
   amount: number | null;
   title: string | null;
+  winRule: string | null;
+  rules: string[];
   /** Members reported its name until it was hidden. */
   hiddenAt: Date | null;
   status: ArenaChallengeStatus;
@@ -45,6 +47,8 @@ export type ArenaLiveNowRecord = {
   ruleSet: ArenaChallengeRuleSet;
   amount: number | null;
   title: string | null;
+  winRule: string | null;
+  rules: string[];
   challengerUserId: string;
   challengedUserId: string;
   voting: boolean;

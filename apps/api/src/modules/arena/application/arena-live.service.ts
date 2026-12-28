@@ -106,8 +106,8 @@ export class ArenaLiveService {
         const challenger = people.get(row.challengerUserId);
         const challenged = people.get(row.challengedUserId);
         if (!challenger || !challenged) return [];
-        const { id, ruleSet, amount, title, voting } = row;
-        return [{ id, ruleSet, amount, title, voting, challenger, challenged }];
+        const { id, ruleSet, amount, title, winRule, rules, voting } = row;
+        return [{ id, ruleSet, amount, title, winRule, rules, voting, challenger, challenged }];
       }),
     });
   }
@@ -143,6 +143,8 @@ export class ArenaLiveService {
       amount: record.amount,
       // A reported name is gone, but the vote people came for goes on.
       title: record.hiddenAt ? null : record.title,
+      winRule: record.hiddenAt ? null : record.winRule,
+      rules: record.hiddenAt ? [] : record.rules,
       challenger,
       challenged,
       startsAt: record.startsAt?.toISOString() ?? null,

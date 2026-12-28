@@ -157,6 +157,8 @@ export class PrismaArenaOpenRepository implements ArenaOpenRepository {
           ruleSet: true,
           amount: true,
           title: true,
+          winRule: true,
+          rules: true,
           startsAt: true,
           place: true,
           decidedBy: true,

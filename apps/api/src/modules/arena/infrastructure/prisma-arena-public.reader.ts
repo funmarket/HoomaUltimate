@@ -63,6 +63,8 @@ function publicChallenge(
     state: over ? "COMPLETED" : "ACCEPTED",
     startsAt: row.decidedBy === "CROWD" ? row.startsAt : null,
     title: row.title,
+    winRule: row.winRule,
+    rules: row.rules,
     challengerUserId: row.challengerUserId,
     challengedUserId: row.challengedUserId,
     resolution: row.resolution,

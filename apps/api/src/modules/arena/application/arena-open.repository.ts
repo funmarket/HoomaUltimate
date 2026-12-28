@@ -13,6 +13,8 @@ export type ArenaOpenRecord = {
   readonly ruleSet: ArenaChallengeRuleSet;
   readonly amount: number | null;
   readonly title: string | null;
+  readonly winRule: string | null;
+  readonly rules: string[];
   readonly startsAt: Date | null;
   readonly place: string | null;
   readonly decidedBy: ArenaDecider;

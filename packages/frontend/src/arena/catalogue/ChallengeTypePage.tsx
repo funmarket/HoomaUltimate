@@ -15,6 +15,7 @@ import {
 } from "../challenges/arena-challenge-text";
 import { PublicChallenges } from "../challenges/PublicChallenges";
 import { GladiatorWall } from "../gladiators/GladiatorWall";
+import { ChallengeRules } from "../challenges/WrittenRules";
 import "../arena-parts.css";
 
 /** The challenge named in the address. */
@@ -70,6 +71,7 @@ function ChallengeTypePage({
               <small>{challengeSize(type)}</small>
             </header>
             <p className="arena-note">{challengeRule(type)}</p>
+            {ruleSet ? <ChallengeRules ruleSet={ruleSet} /> : null}
           </div>
           <div className="arena-actions">
             {signInHref ? (

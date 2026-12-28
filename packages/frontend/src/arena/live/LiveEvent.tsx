@@ -6,6 +6,7 @@ import { useHoomaFrontend } from "../../context";
 import { arenaPath } from "../arena-path";
 import { shortName } from "../athlete-name";
 import { agreedText, whenText } from "../challenges/arena-challenge-text";
+import { ChallengeRules } from "../challenges/WrittenRules";
 import { ChallengePoster } from "../challenges/ChallengePoster";
 import { PosterCard } from "../challenges/PosterCard";
 import type { MeResponse } from "@hooma/contracts";
@@ -68,6 +69,7 @@ export function LiveEvent({
         <Person athlete={view.challenged} role="CHALLENGED" />
       </div>
       <p className="live-event__agreed">{agreedText(view)}</p>
+      <ChallengeRules {...view} />
       <Feeds api={api} view={view} mayReport={Boolean(me) && !live.takesPart} />
       {vote ? (
         <CrowdVote
@@ -175,6 +177,8 @@ const decided = (view: ArenaLiveChallenge) => ({
   ruleSet: view.ruleSet,
   amount: view.amount,
   title: view.title,
+  winRule: view.winRule,
+  rules: view.rules,
   decidedBy: "CROWD" as const,
   state: "COMPLETED" as const,
   startsAt: view.startsAt,

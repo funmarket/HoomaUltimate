@@ -14,6 +14,8 @@ export type ArenaFormStart =
       /** How an own challenge is won, its name, and the distance or rounds, for a rematch. */
       readonly way?: ArenaRuleSet | undefined;
       readonly title?: string | undefined;
+      readonly winRule?: string | null | undefined;
+      readonly rules?: readonly string[] | undefined;
       readonly amount?: number | null;
     } & Against)
   /** Another time or place, a live time for a score they do not agree on, the score, going live. */

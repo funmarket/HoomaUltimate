@@ -28,6 +28,8 @@ export const arenaOpenChallengeSchema = z
     ruleSet: arenaChallengeRuleSetSchema,
     amount: z.number().int().positive().nullable(),
     title: arenaTitleSchema,
+    winRule: z.string().nullable().default(null),
+    rules: z.array(z.string()).default([]),
     decidedBy: arenaDeciderSchema,
     visibility: arenaChallengeVisibilitySchema,
     startsAt: z.string().datetime().nullable(),

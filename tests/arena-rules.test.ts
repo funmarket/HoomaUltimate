@@ -12,6 +12,8 @@ import {
   scoreText,
 } from "../packages/frontend/src/arena/challenges/arena-challenge-text.js";
 
+import { usualRules } from "../packages/frontend/src/arena/challenges/winning-rules.ts";
+
 test("counts, times and matches each have their own winner and limits", () => {
   assert.ok(arenaCompare("PULL_UPS_V1", 12, 10) > 0);
   assert.ok(arenaCompare("RUN_V1", 1500, 1600) > 0);
@@ -75,4 +77,42 @@ test("an athlete's own challenge has a name and one of four ways to win", () => 
     { ruleSet: "TENNIS_MATCH_V1", title: null },
   ])
     assert.equal(send(refused).success, false, JSON.stringify(refused));
+});
+
+test("athletes add their own rules, and their own way to win where the winner is picked", () => {
+  const send = (more: object) =>
+    arenaChallengeCreateSchema.safeParse({
+      username: "ben",
+      ruleSet: "OWN_BEST_V1",
+      title: "Arm wrestling",
+      amount: null,
+      startsAt: null,
+      place: null,
+      ...more,
+    });
+  assert.deepEqual([send({}).data?.rules, send({}).data?.winRule], [[], null]);
+  const own = send({
+    winRule: "  First to pin   twice ",
+    rules: ["Elbows  stay down", "No straps"],
+  });
+  assert.deepEqual(
+    [own.data?.winRule, own.data?.rules],
+    ["First to pin twice", ["Elbows stay down", "No straps"]],
+  );
+  const football = { ruleSet: "FOOTBALL_MATCH_V1", title: null, rules: ["Five a side"] };
+  assert.deepEqual(send(football).data?.rules, ["Five a side"]);
+  for (const refused of [
+    { ...football, winRule: "Nicest goal" },
+    { ruleSet: "OWN_HIGHEST_V1", winRule: "Nicest goal" },
+    { rules: Array.from({ length: 11 }, () => "x") },
+    { rules: ["x".repeat(121)] },
+    { rules: ["   "] },
+    { winRule: "x".repeat(121) },
+  ])
+    assert.equal(send(refused).success, false, JSON.stringify(refused));
+});
+
+test("every sport HOOMA offers says how it is usually won", () => {
+  for (const ruleSet of ARENA_OFFERED_RULE_SETS.filter((id) => !arenaRules(id).own))
+    assert.ok(usualRules(ruleSet).length >= 2, ruleSet);
 });

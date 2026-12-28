@@ -23,6 +23,8 @@ export function OverStage({ api, challenge, name, busy, act, begin }: StageProps
             kind: "CHALLENGE",
             way: ruleSet,
             title: challenge.title ?? undefined,
+            winRule: challenge.winRule,
+            rules: challenge.rules,
             amount,
             opponent: { username: opponent.username, name },
           })

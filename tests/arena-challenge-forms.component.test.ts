@@ -137,6 +137,8 @@ test("a live challenge goes out one question at a time, and opens where it now s
     ruleSet: "RUN_V1",
     amount: 5000,
     title: null,
+    winRule: null,
+    rules: [],
     decidedBy: "CROWD",
     visibility: "PUBLIC",
     startsAt: tomorrowAt(20),
@@ -348,5 +350,49 @@ test("a result says who won and why, how the two stand, and offers a rematch", a
   rtl.fireEvent.click(view.getByRole("button", { name: "REMATCH" }));
   await view.findByRole("heading", { name: "Challenge Bo" });
   assert.equal(view.getByLabelText<HTMLInputElement>("5 km").checked, true);
+  rtl.cleanup();
+});
+
+test("athletes add their own way to win and their own rules, one line at a time", async () => {
+  const { view, rtl, sent, tap, pick, type } = await open("/arena/catalogue/own", null, () =>
+    challenge({ status: "PENDING" }),
+  );
+  await tap("CHALLENGE SOMEONE");
+  await tap("Pick Bo");
+  await type("Name your challenge", "Arm wrestling");
+  await tap("Add how you win");
+  await type("Your way to win", "First to pin twice");
+  await tap("Add a rule or note");
+  await type("Rule 1", "Elbows stay down");
+  await tap("Add a rule or note");
+  await type("Rule 2", "No straps");
+  await tap("Add a rule or note");
+  await tap("Remove rule 3");
+  await tap("Next");
+  await pick("You two");
+  await tap("Next");
+  await tap("Send challenge");
+  await view.findByRole("dialog", { name: "You vs Bo" });
+  const { ruleSet, winRule, rules } = sent[0]?.body as Record<string, unknown>;
+  assert.deepEqual(
+    [ruleSet, winRule, rules],
+    ["OWN_BEST_V1", "First to pin twice", ["Elbows stay down", "No straps"]],
+  );
+  rtl.cleanup();
+});
+
+test("the invited athlete reads how it is won and the added rules before answering", async () => {
+  const { view, rtl } = await open(
+    "/arena/challenges/c1",
+    challenge({
+      ...invited,
+      sport: "FOOTBALL",
+      ruleSet: "FOOTBALL_MATCH_V1",
+      amount: null,
+      rules: ["Five a side"],
+    }),
+  );
+  await view.findByText("The most goals at full time wins.");
+  view.getByText("Five a side");
   rtl.cleanup();
 });
