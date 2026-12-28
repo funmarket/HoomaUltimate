@@ -1,5 +1,5 @@
 import { Suspense, useEffect, type ReactNode } from "react";
-import { NavLink, Outlet, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import { Link, Outlet, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
 import type { ArenaChallenge } from "@hooma/contracts/arena";
 import { lazyWithReload } from "@hooma/ui/lazy";
@@ -7,7 +7,9 @@ import { useHoomaFrontend } from "../context";
 import { successNavigationState } from "../interaction-feedback";
 import { PageBanner } from "../page-banner/PageBanner";
 import { keepArena } from "../offline/keep-arena";
+import { DumbbellIcon, GladiatorsIcon, SwordsIcon, TrophyIcon } from "../ui/HoomaIcons";
 import { arenaPath } from "./arena-path";
+import { ArenaThemeButton, type ArenaAppearance } from "./ArenaThemeButton";
 import type { ArenaVisit, WhistleWindow } from "./use-athlete-actions";
 import "./arena-page.css";
 
@@ -15,6 +17,9 @@ const GladiatorsSection = lazyWithReload(() =>
   import("./gladiators/GladiatorsSection").then((module) => ({
     default: module.GladiatorsSection,
   })),
+);
+const BattlesFrame = lazyWithReload(() =>
+  import("./BattlesFrame").then((module) => ({ default: module.BattlesFrame })),
 );
 const ChallengesSection = lazyWithReload(() =>
   import("./challenges/ChallengesSection").then((module) => ({
@@ -29,6 +34,9 @@ const ChallengeTypeRoute = lazyWithReload(() =>
     default: module.ChallengeTypeRoute,
   })),
 );
+const RanksSection = lazyWithReload(() =>
+  import("./ranks/RanksSection").then((module) => ({ default: module.RanksSection })),
+);
 const TrainingSection = lazyWithReload(() =>
   import("../training/TrainingSection").then((module) => ({ default: module.TrainingSection })),
 );
@@ -42,10 +50,10 @@ const AthletePassportPage = lazyWithReload(() =>
 );
 
 const tabs = [
-  { label: "Gladiators", to: arenaPath.gladiators() },
-  { label: "Challenges", to: arenaPath.challenges() },
-  { label: "Catalogue", to: arenaPath.catalogue() },
-  { label: "Training", to: arenaPath.training() },
+  { label: "Gladiators", Icon: GladiatorsIcon, to: arenaPath.gladiators(), also: null },
+  { label: "Battles", Icon: SwordsIcon, to: arenaPath.challenges(), also: arenaPath.catalogue() },
+  { label: "Ranks", Icon: TrophyIcon, to: arenaPath.ranks(), also: null },
+  { label: "Train", Icon: DumbbellIcon, to: arenaPath.training(), also: null },
 ];
 
 type Account = {
@@ -63,10 +71,13 @@ export function ArenaPage({
   accountLoading,
   accountError,
   Whistle,
+  appearance,
   notFound,
 }: Account & {
   /** The app's own Whistle conversation with one person. */
   readonly Whistle?: WhistleWindow;
+  /** The app's themes, offered from the banner. */
+  readonly appearance?: ArenaAppearance | undefined;
   readonly notFound: ReactNode;
 }) {
   const navigate = useNavigate();
@@ -84,23 +95,28 @@ export function ArenaPage({
 
   return (
     <Routes>
-      <Route element={<ArenaFrame />}>
+      <Route element={<ArenaFrame appearance={appearance} />}>
         <Route
           path="training"
           element={
-            <TrainingSection
-              userId={me?.id ?? null}
-              offlineOwnerId={offlineOwnerId}
-              signInHref={accountLoading ? null : authenticationHref(arenaPath.training())}
-              accountError={accountError}
-            />
+            <div className="arena-canvas">
+              <TrainingSection
+                userId={me?.id ?? null}
+                offlineOwnerId={offlineOwnerId}
+                signInHref={accountLoading ? null : authenticationHref(arenaPath.training())}
+                accountError={accountError}
+              />
+            </div>
           }
         />
         <Route element={<WithAccount {...account} />}>
           <Route index element={<GladiatorsSection key={me?.id ?? "guest"} {...visit} />} />
-          <Route path="challenges" element={challenges} />
-          <Route path="challenges/:challengeId" element={challenges} />
-          <Route path="catalogue" element={<CatalogueSection />} />
+          <Route path="ranks" element={<RanksSection {...visit} />} />
+          <Route element={<BattlesFrame />}>
+            <Route path="challenges" element={challenges} />
+            <Route path="challenges/:challengeId" element={challenges} />
+            <Route path="catalogue" element={<CatalogueSection />} />
+          </Route>
           <Route path="catalogue/:challenge" element={<ChallengeTypeRoute {...visit} />} />
         </Route>
       </Route>
@@ -124,23 +140,43 @@ function PassportRoute(visit: ArenaVisit) {
   );
 }
 
-/** The banner and the four tabs, which stay while the part below changes. */
-function ArenaFrame() {
+const loading = (
+  <p className="arena-canvas" role="status">
+    Loading…
+  </p>
+);
+
+/** The banner and the tabs, which stay while the part below changes. */
+function ArenaFrame({ appearance }: { readonly appearance: ArenaAppearance | undefined }) {
+  const { pathname } = useLocation();
+  const under = (address: string) => pathname === address || pathname.startsWith(`${address}/`);
   return (
-    <div className="page arena-page">
-      <PageBanner placementId="ARENA_TOP" className="page-banner--arena" />
+    <div className="arena-page">
+      <div className="arena-top">
+        <PageBanner placementId="ARENA_TOP" className="page-banner--arena" />
+        {appearance ? (
+          <div className="arena-top__corner hooma-lane--media">
+            <ArenaThemeButton {...appearance} />
+          </div>
+        ) : null}
+      </div>
       <div className="hooma-lane--nav">
         <h1 className="arena-page__title">HOOMA Arena</h1>
         <nav className="arena-tabs" aria-label="Arena sections">
-          {tabs.map(({ label, to }) => (
-            <NavLink key={to} to={to} end={to === arenaPath.gladiators()}>
-              {label}
-            </NavLink>
-          ))}
+          {tabs.map(({ label, Icon, to, also }) => {
+            const open = to === arenaPath.gladiators() ? pathname === to : under(to);
+            const here = open || (also !== null && under(also));
+            return (
+              <Link key={to} to={to} aria-current={here ? "page" : undefined}>
+                <Icon size={22} />
+                {label}
+              </Link>
+            );
+          })}
         </nav>
       </div>
       <div className="hooma-lane--content">
-        <Suspense fallback={<p role="status">Loading…</p>}>
+        <Suspense fallback={loading}>
           <Outlet />
         </Suspense>
       </div>
@@ -160,18 +196,13 @@ function WithAccount(account: Account) {
 
 /** A Passport or a live challenge fills the screen, without the banner and the tabs. */
 function BareLane(account: Account) {
-  const loading = (
-    <div className="hooma-lane--content">
-      <p role="status">Loading…</p>
-    </div>
-  );
   return (
     <>
       <div className="hooma-lane--content">
         <AccountStatus {...account} />
       </div>
       {account.accountLoading ? null : (
-        <Suspense fallback={loading}>
+        <Suspense fallback={<div className="hooma-lane--content">{loading}</div>}>
           <div className="hooma-lane--bleed">
             <Outlet />
           </div>
@@ -182,6 +213,15 @@ function BareLane(account: Account) {
 }
 
 function AccountStatus({ me, accountLoading, accountError }: Account) {
-  if (accountLoading) return <p role="status">Checking your HOOMA account…</p>;
-  return accountError && !me ? <p role="alert">Unable to load your HOOMA account.</p> : null;
+  if (accountLoading)
+    return (
+      <p className="arena-canvas" role="status">
+        Checking your HOOMA account…
+      </p>
+    );
+  return accountError && !me ? (
+    <p className="arena-canvas" role="alert">
+      Unable to load your HOOMA account.
+    </p>
+  ) : null;
 }

@@ -573,9 +573,8 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "directory.css: .athlete-row",
     "directory.css: .athlete-row__photo",
     "directory.css: .athlete-row__open",
-    "gladiator-card.css: .gladiator-card",
-    "gladiator-card.css: .gladiator-card__photo",
-    "gladiator-card.css: .gladiator-card__action",
+    // DUEL is a white mark carved into dark metal in every theme.
+    "gladiator-card.css: .gladiator-card__duel",
     "passport.css: .passport",
     "passport.css: .passport__notice",
     "passport.css: .passport__photo",
@@ -586,7 +585,6 @@ test("Light owns application surfaces while media artwork stays domain-owned", a
     "passport-parts.css: .passport__cover > i",
     "passport-foot.css: .passport__foot",
     // The Athlete Passport is near black and red in both themes, with the windows it opens.
-    "passport-foot.css: .passport-card-window::backdrop",
     "passport-parts.css: .passport__tabs",
     "passport-parts.css: .passport__facts > div",
     "passport-parts.css: .passport__card > :is(h2, .passport__edit)",

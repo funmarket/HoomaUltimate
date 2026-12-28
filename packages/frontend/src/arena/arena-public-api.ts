@@ -1,6 +1,8 @@
 import type {
   ArenaAthletePage,
   ArenaPublicChallengePage,
+  ArenaRankList,
+  ArenaRanks,
   ArenaRuleSet,
 } from "@hooma/contracts/arena";
 import type { AthletesSport } from "@hooma/contracts/athletes";
@@ -22,9 +24,16 @@ export function createArenaPublicApi(transport: HoomaTransport) {
   };
   return {
     athletes: (
-      choice: { readonly sport: AthletesSport | null; readonly cursor?: string | undefined },
+      choice: {
+        readonly sport: AthletesSport | null;
+        /** Part of a name. */
+        readonly q: string;
+        readonly cursor?: string | undefined;
+      },
       signal: AbortSignal,
     ) => read<ArenaAthletePage>("athletes", choice, signal),
+    ranks: (list: ArenaRankList, signal: AbortSignal) =>
+      read<ArenaRanks>("ranks", { list }, signal),
     challenges: (
       choice: { readonly ruleSet: ArenaRuleSet | null; readonly cursor?: string | undefined },
       signal: AbortSignal,

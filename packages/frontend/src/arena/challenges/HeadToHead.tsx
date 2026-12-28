@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Swords } from "lucide-react";
 import { arenaRules, type ArenaRivalrySummary } from "@hooma/contracts/arena";
 import { useHoomaFrontend } from "../../context";
+import { SwordsIcon } from "../../ui/HoomaIcons";
 import { agreedText, scoreText } from "./arena-challenge-text";
 import { bothTakePart, type OwnChallenge } from "./own-challenge";
 
@@ -80,7 +80,7 @@ export function HeadToHead({
         disabled={busy || !canAct}
         onClick={() => begin({ kind: "CHALLENGE", ruleSet, amount, username: opponent })}
       >
-        <Swords aria-hidden="true" size={16} /> Rematch
+        <SwordsIcon size={16} /> Rematch
       </button>
       {canAct ? null : <p className="muted">You both need to be in Arena for a rematch.</p>}
     </section>

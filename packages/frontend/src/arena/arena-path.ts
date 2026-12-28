@@ -15,6 +15,7 @@ export const arenaPath = {
     id ? `/arena/challenges/${encodeURIComponent(id)}` : "/arena/challenges",
   catalogue: (ruleSet?: ArenaRuleSet) =>
     ruleSet ? `/arena/catalogue/${challengeSlug(ruleSet)}` : "/arena/catalogue",
+  ranks: () => "/arena/ranks",
   training: () => "/arena/training",
   live: (id: string) => `/arena/live/${encodeURIComponent(id)}`,
 };

@@ -49,23 +49,25 @@ test("each challenge has its own address, and no two share one", () => {
   for (const address of addresses) assert.match(address, /^\/arena\/catalogue\/[a-z0-9-]+$/);
 });
 
-test("the four parts are pages of their own, and Back goes through them", async () => {
+test("the four tabs and the parts of Battles are pages of their own, and Back goes through them", async () => {
   const { view, rtl, path, back } = await openArena(me, "/arena", respond);
   const tabs = view.getByRole("navigation", { name: "Arena sections" });
   const current = () => tabs.querySelector('[aria-current="page"]')?.textContent;
   assert.equal(current(), "Gladiators");
   assert.equal(view.queryByRole("link", { name: "Athletes" }), null, "Arena is a primary page");
-  for (const [name, address] of [
-    ["Challenges", "/arena/challenges"],
-    ["Catalogue", "/arena/catalogue"],
-    ["Training", "/arena/training"],
+  for (const [name, address, tab] of [
+    ["Battles", "/arena/challenges", "Battles"],
+    ["8 types", "/arena/catalogue", "Battles"],
+    ["Challenges", "/arena/challenges", "Battles"],
+    ["Ranks", "/arena/ranks", "Ranks"],
+    ["Train", "/arena/training", "Train"],
   ] as const) {
-    rtl.fireEvent.click(rtl.within(tabs).getByRole("link", { name }));
-    await rtl.waitFor(() => assert.deepEqual([path(), current()], [address, name]));
+    rtl.fireEvent.click(await view.findByRole("link", { name }));
+    await rtl.waitFor(() => assert.deepEqual([path(), current()], [address, tab]));
   }
   await view.findByRole("button", { name: /^At home/ });
   back();
-  await rtl.waitFor(() => assert.equal(current(), "Catalogue"));
+  await rtl.waitFor(() => assert.equal(current(), "Ranks"));
   rtl.cleanup();
 });
 
@@ -73,7 +75,7 @@ test("an address that is nothing in Arena says so, and is never sent elsewhere",
   for (const [address, words] of [
     ["/arena/nothing", "Page not found"],
     ["/arena/athletes", "Page not found"],
-    ["/arena/catalogue/chess", "This challenge is not in the Catalogue."],
+    ["/arena/catalogue/chess", "Arena has no such challenge."],
   ] as const) {
     const { view, rtl, path } = await openArena(me, address, respond);
     await view.findByText(words);
@@ -101,4 +103,25 @@ test("a notice opens its challenge, even one further back, and a missing one say
   await gone.view.findByText("That challenge is not here any more, or it is not yours.");
   assert.equal(gone.view.container.querySelectorAll("[data-challenge]").length, 2);
   gone.rtl.cleanup();
+});
+
+test("the theme button lists HOOMA's themes and switches between them", async () => {
+  const chosen: string[] = [];
+  const { view, rtl } = await openArena(me, "/arena", respond, undefined, {
+    choices: [
+      { value: "system", label: "System theme", description: "Black" },
+      { value: "light", label: "Light", description: "White surfaces" },
+    ],
+    current: () => chosen.at(-1) ?? "system",
+    choose: (value) => void chosen.push(value),
+  });
+  rtl.fireEvent.click(view.getByRole("button", { name: "Theme" }));
+  const themes = rtl.within(await view.findByRole("dialog", { name: "Theme" }));
+  const checked = () => themes.getAllByRole("radio").map((one) => one.getAttribute("aria-checked"));
+  assert.deepEqual(checked(), ["true", "false"]);
+  rtl.fireEvent.click(themes.getByRole("radio", { name: /^Light/ }));
+  assert.deepEqual([chosen, checked()], [["light"], ["false", "true"]]);
+  rtl.fireEvent.click(themes.getByRole("button", { name: "Close" }));
+  assert.ok(view.queryByRole("dialog") === null);
+  rtl.cleanup();
 });

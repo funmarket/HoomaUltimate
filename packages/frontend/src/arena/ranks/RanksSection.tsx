@@ -1,0 +1,97 @@
+import { useCallback, useMemo, useState } from "react";
+import type { ArenaRank, ArenaRankList } from "@hooma/contracts/arena";
+import { useHoomaFrontend } from "../../context";
+import { arenaPath } from "../arena-path";
+import { createArenaPublicApi } from "../arena-public-api";
+import { arenaSport } from "../arena-sport";
+import { athleteName } from "../athlete-name";
+import { DuelButton, GladiatorFace } from "../gladiators/GladiatorCard";
+import { PublicListFoot } from "../PublicListFoot";
+import { useArenaEnrollment } from "../use-arena-enrollment";
+import { useAthleteActions, type ArenaVisit } from "../use-athlete-actions";
+import { usePublicList } from "../use-public-list";
+import "../arena-list.css";
+import "./ranks.css";
+
+const LISTS: readonly { id: ArenaRankList; label: string; empty: string }[] = [
+  { id: "top", label: "Top", empty: "No confirmed public results yet." },
+  { id: "rising", label: "Rising", empty: "No confirmed public wins in the last 30 days." },
+  { id: "new", label: "New", empty: "No new Gladiators right now." },
+];
+
+/** Athletes by the share of their public confirmed challenges they won. */
+export function RanksSection(visit: ArenaVisit) {
+  const { transport } = useHoomaFrontend();
+  const api = useMemo(() => createArenaPublicApi(transport), [transport]);
+  const [open, setOpen] = useState(LISTS[0]!);
+  const load = useCallback(
+    async (_cursor: string | undefined, signal: AbortSignal) => ({
+      ...(await api.ranks(open.id, signal)),
+      nextCursor: null,
+    }),
+    [api, open],
+  );
+  const list = usePublicList<ArenaRank>(load);
+  const { enrollment, error } = useArenaEnrollment(visit.me?.id ?? null);
+  const { actionsFor, layer } = useAthleteActions({
+    ...visit,
+    address: arenaPath.ranks(),
+    known: list.items,
+    mySports: enrollment?.sports ?? (error ? [] : null),
+  });
+  return (
+    <section aria-labelledby="arena-ranks">
+      {layer}
+      <div className="arena-seg" role="group" aria-label="Ranks">
+        {LISTS.map((one) => (
+          <button
+            key={one.id}
+            type="button"
+            aria-pressed={open === one}
+            onClick={() => setOpen(one)}
+          >
+            {one.label}
+          </button>
+        ))}
+      </div>
+      <header className="ranks__head arena-canvas">
+        <h2 id="arena-ranks">Ranks</h2>
+        <small>CONFIRMED RESULTS ONLY</small>
+      </header>
+      {list.items?.length ? (
+        <ol className="ranks gladiator-tones">
+          {list.items.map((athlete, index) => {
+            const name = athleteName(athlete);
+            return (
+              <li key={athlete.username} aria-label={name}>
+                <b className="ranks__place">{athlete.winPercent === null ? "–" : index + 1}</b>
+                <GladiatorFace athlete={athlete} />
+                <div className="ranks__who">
+                  <b dir="auto">{name}</b>
+                  <small>{recordText(athlete)}</small>
+                </div>
+                {athlete.username === visit.me?.presentation.username ? (
+                  <small className="ranks__you">You</small>
+                ) : (
+                  <DuelButton name={name} action={actionsFor(athlete).challenge} />
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
+      <PublicListFoot list={list} what="ranks" empty={list.items?.length ? null : open.empty} />
+    </section>
+  );
+}
+
+/** Keeps 3W–1L together on a narrow phone. */
+const TOGETHER = "\u2060";
+
+function recordText({ sports, winPercent, wins, losses }: ArenaRank) {
+  const record =
+    winPercent === null
+      ? "No result yet"
+      : `${winPercent}% · ${wins}W${TOGETHER}–${TOGETHER}${losses}L`;
+  return sports[0] ? `${arenaSport(sports[0])} · ${record}` : record;
+}

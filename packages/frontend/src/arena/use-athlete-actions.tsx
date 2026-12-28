@@ -10,13 +10,9 @@ import {
 } from "@hooma/contracts/arena";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import { useHoomaFrontend } from "../context";
+import { CHALLENGE_SPORTS } from "./arena-sport";
 import { athleteName } from "./athlete-name";
 import { useArenaForm } from "./challenges/use-arena-form";
-
-/** The sports two athletes can meet in, each once. */
-export const CHALLENGE_SPORTS = [
-  ...new Set(ARENA_RULE_SET_IDS.map((ruleSet) => arenaRules(ruleSet).sport)),
-];
 
 export type WhistleWindow = ComponentType<{
   readonly username: string;
@@ -39,6 +35,12 @@ export type AthleteAction = {
   /** Set for a guest: signing in, then back to this athlete. */
   readonly href: string | null;
   readonly act: () => void;
+};
+
+export type AthleteActions = {
+  readonly challenge: AthleteAction;
+  /** Null where the app offers no Whistle window. */
+  readonly whistle: AthleteAction | null;
 };
 
 /** Challenge and Whistle with one athlete, the same from a card and from their Passport. */
@@ -92,7 +94,7 @@ export function useAthleteActions({
     });
   }
 
-  function actionsFor(athlete: ArenaAthlete) {
+  function actionsFor(athlete: ArenaAthlete): AthleteActions {
     const action = (name: "challenge" | "whistle", label: string, act: () => void) => ({
       label,
       href: me
@@ -101,7 +103,7 @@ export function useAthleteActions({
       act,
     });
     return {
-      challenge: action("challenge", "Challenge", () => challenge(athlete)),
+      challenge: action("challenge", "Duel", () => challenge(athlete)),
       whistle: Whistle ? action("whistle", "Whistle", () => setWhistled(athlete)) : null,
     };
   }
@@ -119,7 +121,7 @@ export function useAthleteActions({
       displayName: `@${wanted}`,
       photoUrl: null,
       nickname: null,
-      sports: sport ? [sport] : CHALLENGE_SPORTS,
+      sports: sport ? [sport] : [...CHALLENGE_SPORTS],
     };
     if (toWhistle) setWhistled(athlete);
     else challenge(athlete);

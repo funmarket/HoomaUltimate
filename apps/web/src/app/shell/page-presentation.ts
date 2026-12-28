@@ -24,5 +24,8 @@ export function shellPresentationForPath(pathname: string): ShellPresentation {
   const path = pathname.replace(/\/$/, "");
   // An Athlete Passport has its own bar above and its own buttons below.
   if (/^\/arena\/athletes\/[^/]+$/.test(path)) return SHELL_PRESENTATION.CHROME_FREE;
+  // Arena's tabs share one page, whose banner stands right under the account bar.
+  if (/^\/arena(\/(challenges|catalogue|ranks|training)(\/[^/]+)?)?$/.test(path))
+    return SHELL_PRESENTATION.MEDIA_FIRST;
   return presentationByPath[path] ?? SHELL_PRESENTATION.STANDARD;
 }

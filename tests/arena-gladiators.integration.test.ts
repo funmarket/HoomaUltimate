@@ -71,11 +71,15 @@ const shown = async (cookie: string) =>
 const show = (cookie: string, value: unknown) =>
   call(cookie, "/api/v1/arena/enrollment/shown", "PUT", { shown: value });
 /** Every listed athlete of this run, over all pages. */
-async function listed(sport?: string) {
+async function listed(sport?: string, q?: string) {
   const items: Page["items"] = [];
   let cursor: string | null = null;
   do {
-    const query = new URLSearchParams({ ...(sport && { sport }), ...(cursor && { cursor }) });
+    const query = new URLSearchParams({
+      ...(sport && { sport }),
+      ...(q && { q }),
+      ...(cursor && { cursor }),
+    });
     const response = await call(null, `/api/public/v1/arena/athletes?${query}`);
     assert.equal(response.status, 200, await response.clone().text());
     const page = (await response.json()) as Page;
@@ -345,4 +349,93 @@ test("public challenges answered at the same instant are each listed once", asyn
   } while (cursor);
   assert.equal(seen.length, 27);
   assert.equal(new Set(seen).size, 27);
+});
+
+test("a search finds shown athletes by name, username or Arena name, and nobody hidden", async () => {
+  const [mona, hidden] = await Promise.all([
+    athlete("mona", ["RUNNING"]),
+    athlete("monahid", ["RUNNING"]),
+  ]);
+  assert.equal((await show(mona.cookie, true)).status, 200);
+  const names = async (q: string, sport?: string) =>
+    (await listed(sport, q)).map((item) => item.username);
+  assert.deepEqual(await names("athlete MONA"), [mona.username], "by name, in any case");
+  assert.deepEqual(await names(mona.username), [mona.username], "by username");
+  assert.ok((await names("lio")).includes(mona.username), "by the name they use in Arena");
+  assert.deepEqual(await names(hidden.username), [], "hidden stays hidden");
+  assert.deepEqual(await names("mona", "BOXING"), [], "together with the sport");
+  assert.deepEqual(await names(`nobody-${suffix}`), []);
+  assert.equal((await call(null, `/api/public/v1/arena/athletes?q=${"x".repeat(61)}`)).status, 400);
+});
+
+test("Ranks order athletes by the share of their public confirmed challenges they won", async () => {
+  const names = ["ria", "sam", "tom", "una", "vic"] as const;
+  const [ria, sam, tom, una, vic] = await Promise.all(names.map((name) => athlete(name, ["MMA"])));
+  assert.ok(ria && sam && tom && una && vic);
+  for (const one of [ria, sam, tom, una]) await show(one.cookie, true);
+  const played = async (
+    [one, other]: readonly [Athlete, Athlete],
+    [challengerScore, challengedScore]: readonly [number, number],
+    more: {
+      ruleSet?: "RUN_V1";
+      visibility?: "PRIVATE";
+      status?: "DISPUTED";
+      daysAgo?: number;
+    } = {},
+  ) => {
+    const at = new Date(Date.now() - (more.daysAgo ?? 0) * 86_400_000);
+    const confirmed = more.status !== "DISPUTED";
+    await db.arenaChallenge.create({
+      data: {
+        sport: more.ruleSet ? "RUNNING" : "GYM_FITNESS",
+        ruleSet: more.ruleSet ?? "PULL_UPS_V1",
+        amount: more.ruleSet ? 1000 : null,
+        challengerUserId: one.userId,
+        challengedUserId: other.userId,
+        pairKey: [one.userId, other.userId].sort().join(":"),
+        status: more.status ?? "COMPLETED",
+        visibility: more.visibility ?? "PUBLIC",
+        expiresAt: at,
+        respondedAt: at,
+        resultProposals: {
+          create: {
+            revision: 1,
+            submittedByUserId: one.userId,
+            challengerScore,
+            challengedScore,
+            status: confirmed ? "CONFIRMED" : "DISPUTED",
+            respondedAt: at,
+          },
+        },
+      },
+    });
+  };
+  // Sam: 2 of 2. Ria: 2 of 3. Tom: 0 of 4, one of them a draw.
+  await played([ria, tom], [20, 10], { daysAgo: 40 });
+  await played([tom, ria], [300, 200], { ruleSet: "RUN_V1", daysAgo: 40 });
+  await played([ria, sam], [5, 9]);
+  await played([sam, tom], [9, 5], { daysAgo: 40 });
+  await played([tom, vic], [7, 7]);
+  // None of these count: private, not confirmed.
+  await played([una, sam], [9, 1], { visibility: "PRIVATE" });
+  await played([una, sam], [9, 1], { status: "DISPUTED" });
+
+  const ranks = async (list: string) => {
+    const response = await call(null, `/api/public/v1/arena/ranks?list=${list}`);
+    assert.equal(response.status, 200, await response.clone().text());
+    const { items } = (await response.json()) as Page;
+    return items
+      .filter((item) => names.some((name) => item.username === `${name}_${suffix}`))
+      .map((item) => [String(item.username).slice(0, 3), item.winPercent, item.wins, item.losses]);
+  };
+  assert.deepEqual(await ranks("top"), [
+    ["sam", 100, 2, 0],
+    ["ria", 67, 2, 1],
+  ]);
+  assert.deepEqual(await ranks("rising"), [["sam", 100, 1, 0]], "only the last 30 days");
+  assert.deepEqual(await ranks("new"), [["una", null, 0, 0]], "shown, and no public result yet");
+  assert.equal((await call(null, "/api/public/v1/arena/ranks?list=best")).status, 400);
+
+  await show(sam.cookie, false);
+  assert.deepEqual(await ranks("top"), [["ria", 67, 2, 1]], "who hides leaves the ranks");
 });

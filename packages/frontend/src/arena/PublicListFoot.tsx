@@ -14,7 +14,7 @@ export function PublicListFoot({
 }) {
   if (list.failed)
     return (
-      <div className="arena-note" role="alert">
+      <div className="arena-canvas arena-note" role="alert">
         <p>Unable to load {what}.</p>
         <button type="button" className="hooma-touch-action" onClick={list.retry}>
           Try again
@@ -23,20 +23,22 @@ export function PublicListFoot({
     );
   if (list.items === null)
     return (
-      <p className="arena-note" role="status">
+      <p className="arena-canvas arena-note" role="status">
         Loading {what}…
       </p>
     );
   if (list.more)
     return (
-      <button
-        type="button"
-        className="hooma-touch-action"
-        disabled={list.loadingMore}
-        onClick={list.more}
-      >
-        {list.loadingMore ? "Loading…" : `Show more ${what}`}
-      </button>
+      <div className="arena-canvas arena-note">
+        <button
+          type="button"
+          className="hooma-touch-action"
+          disabled={list.loadingMore}
+          onClick={list.more}
+        >
+          {list.loadingMore ? "Loading…" : `Show more ${what}`}
+        </button>
+      </div>
     );
-  return empty ? <p className="arena-note">{empty}</p> : null;
+  return empty ? <p className="arena-canvas arena-note">{empty}</p> : null;
 }
