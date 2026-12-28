@@ -130,7 +130,9 @@ body {
   );
 }
 
-.foundation-shell--media-first {
+/* Only close the gap when the account bar directly precedes the page.
+   Independent shell notices keep the standard spacing. */
+.foundation-shell--media-first:has(> .hooma-topbar + .shell-content) {
   align-content: start;
   row-gap: 0;
 }
