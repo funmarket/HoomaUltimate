@@ -1,5 +1,9 @@
 import { Router } from "express";
-import { arenaAthleteQuerySchema, arenaPublicChallengeQuerySchema } from "@hooma/contracts/arena";
+import {
+  arenaAthleteQuerySchema,
+  arenaPublicChallengeQuerySchema,
+  arenaRankQuerySchema,
+} from "@hooma/contracts/arena";
 import {
   arenaPassportListQuerySchema,
   arenaPublishedQuerySchema,
@@ -39,6 +43,18 @@ export function createArenaPublicRouter(
         response,
         await passports.getPublicPicture(String(username), String(mediaId)),
       );
+    }),
+  );
+  router.get(
+    "/gladiators/:username",
+    asyncHandler(async (request, response) => {
+      response.json(await service.gladiator(String(request.params.username)));
+    }),
+  );
+  router.get(
+    "/ranks",
+    asyncHandler(async (request, response) => {
+      response.json(await service.ranks(arenaRankQuerySchema.parse(request.query).list));
     }),
   );
   router.get(

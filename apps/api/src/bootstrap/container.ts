@@ -159,9 +159,16 @@ import { PrismaTrainingRepository } from "../modules/training/infrastructure/pri
 import { ArenaChallengeService } from "../modules/arena/application/arena-challenge.service.js";
 import { PrismaArenaChallengeRepository } from "../modules/arena/infrastructure/prisma-arena-challenge.repository.js";
 import { ArenaResultService } from "../modules/arena/application/arena-result.service.js";
+import { PrismaArenaAgeReader } from "../modules/arena/infrastructure/prisma-arena-age.reader.js";
 import { PrismaArenaResultRepository } from "../modules/arena/infrastructure/prisma-arena-result.repository.js";
 import { ArenaLiveService } from "../modules/arena/application/arena-live.service.js";
 import { PrismaArenaLiveRepository } from "../modules/arena/infrastructure/prisma-arena-live.repository.js";
+import { ArenaOpenService } from "../modules/arena/application/arena-open.service.js";
+import { PrismaArenaOpenRepository } from "../modules/arena/infrastructure/prisma-arena-open.repository.js";
+import { ArenaSoloService } from "../modules/arena/application/arena-solo.service.js";
+import { PrismaArenaSoloRepository } from "../modules/arena/infrastructure/prisma-arena-solo.repository.js";
+import { ArenaPeople } from "../modules/arena/application/arena-people.js";
+import { PrismaArenaPartyReader } from "../modules/arena/infrastructure/prisma-arena-party.reader.js";
 import { ArenaVoteService } from "../modules/arena/application/arena-vote.service.js";
 import { PrismaArenaVoteRepository } from "../modules/arena/infrastructure/prisma-arena-vote.repository.js";
 import { ArenaPublicService } from "../modules/arena/application/arena-public.service.js";
@@ -586,19 +593,21 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   );
   const arenaEnrollmentService = new ArenaEnrollmentService(
     new PrismaArenaEnrollmentRepository(database),
+    new PrismaArenaAgeReader(database),
   );
   const trainingService = new TrainingService(new PrismaTrainingRepository(database));
   const arenaIdentityReader = new PrismaArenaChallengeIdentityReader(database);
+  const arenaAgeReader = new PrismaArenaAgeReader(database);
+  const arenaPeople = new ArenaPeople(arenaIdentityReader, new PrismaArenaPartyReader(database));
   const arenaChallengeService = new ArenaChallengeService(
     new PrismaArenaChallengeRepository(database),
     arenaIdentityReader,
+    arenaAgeReader,
   );
   const arenaResultService = new ArenaResultService(
-    new PrismaArenaResultRepository(database, new PrismaAuditWriter(database)),
+    new PrismaArenaResultRepository(database),
     arenaChallengeService,
-    arenaIdentityReader,
-    storage,
-    platformAdminService,
+    arenaAgeReader,
   );
   const arenaPassportRepository = new PrismaArenaPassportRepository(database);
   const arenaPassportService = new ArenaPassportService(
@@ -609,11 +618,26 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
   const arenaVoteService = new ArenaVoteService(new PrismaArenaVoteRepository(database));
   const arenaLiveService = new ArenaLiveService(
     new PrismaArenaLiveRepository(database),
-    arenaIdentityReader,
+    arenaPeople,
+    arenaAgeReader,
   );
   const arenaPublicService = new ArenaPublicService(
     new PrismaArenaPublicReader(database),
     arenaIdentityReader,
+    arenaPeople,
+  );
+  const arenaOpenService = new ArenaOpenService(
+    new PrismaArenaOpenRepository(database),
+    arenaIdentityReader,
+    arenaPeople,
+    arenaAgeReader,
+    arenaPublicService,
+    arenaChallengeService,
+  );
+  const arenaSoloService = new ArenaSoloService(
+    new PrismaArenaSoloRepository(database),
+    arenaPeople,
+    arenaAgeReader,
   );
   const tournamentService = new TournamentService(
     tournamentRepository,
@@ -898,6 +922,8 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     arenaPublicService,
     arenaLiveService,
     arenaVoteService,
+    arenaOpenService,
+    arenaSoloService,
     playService,
     requestService,
     requestMediaService,

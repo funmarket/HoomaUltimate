@@ -1,0 +1,56 @@
+import { Suspense } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { arenaPath } from "./arena-path";
+import { CHALLENGE_TYPES } from "./challenges/arena-challenge-text";
+import { challengeRow } from "./challenges/challenge-stage";
+import { useMyChallenges } from "./challenges/use-my-challenges";
+import { useMyOpen } from "./open/use-my-open";
+
+/** Battles: the challenges and who is live. The member's own are read once for all its pages. */
+export function BattlesFrame({ userId }: { readonly userId: string | null }) {
+  const { pathname } = useLocation();
+  const mine = useMyChallenges(userId);
+  const open = useMyOpen(userId);
+  const live = pathname.startsWith(arenaPath.live());
+  const waiting =
+    (mine.items?.filter((one) => challengeRow(one).mine).length ?? 0) +
+    open.posted.filter((one) => one.takerCount).length;
+  const inMine =
+    pathname.startsWith(`${arenaPath.challenges()}/`) && pathname !== arenaPath.results();
+  return (
+    <div className="arena-battles">
+      <nav className="arena-seg" aria-label="Battles">
+        <Link to={arenaPath.challenges()} aria-current={live ? undefined : "page"}>
+          Challenges
+        </Link>
+        <NavLink to={arenaPath.live()}>Live</NavLink>
+      </nav>
+      {live ? null : (
+        <nav className="arena-chips" aria-label="Challenges">
+          <NavLink end to={arenaPath.challenges()}>
+            Fight card
+          </NavLink>
+          <Link to={arenaPath.mine()} aria-current={inMine ? "page" : undefined}>
+            Mine
+            {waiting ? (
+              <b className="arena-chips__count" aria-label={`${waiting} waiting for you`}>
+                {waiting}
+              </b>
+            ) : null}
+          </Link>
+          <NavLink to={arenaPath.results()}>Results</NavLink>
+          <NavLink to={arenaPath.catalogue()}>{CHALLENGE_TYPES.length} types</NavLink>
+        </nav>
+      )}
+      <Suspense
+        fallback={
+          <p className="arena-canvas" role="status">
+            Loading…
+          </p>
+        }
+      >
+        <Outlet context={{ ...mine, open }} />
+      </Suspense>
+    </div>
+  );
+}

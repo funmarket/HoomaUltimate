@@ -1,0 +1,76 @@
+/* The owner's age screen: the same night and gold in either theme, as its artwork is. */
+.arena-age-gate {
+  position: fixed;
+  inset: 0;
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: 100dvh;
+  max-block-size: none;
+  margin: 0;
+  padding: 0 0 env(safe-area-inset-bottom);
+  border: 0;
+  /* Focus rests on the screen itself until they choose; the buttons keep their own ring. */
+  outline: none;
+  overflow-y: auto;
+  background: #140e09;
+  color: #f7e3c4;
+  font-size: 16px;
+  text-align: center;
+}
+
+/*
+ * One column holds the picture and the answers, so they are always one width: the phone's own,
+ * whatever its text size. Only a screen too short for the picture at that width narrows it.
+ */
+.arena-age-gate__column {
+  display: grid;
+  gap: 0.625em;
+  inline-size: min(100% - 40px, 430px, (100dvh - 230px) * 0.752);
+  margin-inline: auto;
+  padding-block-end: 1em;
+}
+
+.arena-age-gate__column img {
+  inline-size: 100%;
+  block-size: auto;
+  /* Its edges melt into the night around it. */
+  mask-image:
+    linear-gradient(to right, transparent, #000 3% 97%, transparent),
+    linear-gradient(to bottom, #000 96%, transparent);
+  mask-composite: intersect;
+}
+
+.arena-age-gate__column h2 {
+  margin: 0;
+  color: #f2c57c;
+  font-family: inherit;
+  font-size: 1.5em;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.arena-age-gate__column p {
+  margin: 0;
+  font-size: 0.8125em;
+  line-height: 1.4;
+}
+
+.arena-age-gate__column button {
+  min-block-size: 48px;
+  border: 2px solid #c87e20;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 1.0625em;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.arena-age-gate__column .arena-age-gate__yes {
+  background: linear-gradient(#ffd98a, #e8a53f 55%, #c87e20);
+  color: #140b03;
+}
+
+.arena-age-gate__column .arena-age-gate__no {
+  background: #271f17;
+  color: #f7e3c4;
+}

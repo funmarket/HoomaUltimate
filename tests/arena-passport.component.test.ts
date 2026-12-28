@@ -120,12 +120,15 @@ test("a visitor reads a professional Passport: no Challenge on the page, Whistle
   await view.findByText("Whistle window bo passport");
 
   rtl.fireEvent.click(view.getByRole("button", { name: "Gladiator Card" }));
-  const card = await view.findByRole("article", { name: "BO THE BRAVE" });
+  const card = await view.findByRole("article", { name: "BO THE BRAVE, Gladiator card" });
   assert.ok(!rtl.within(card).queryByRole("link"), "already on this Passport");
-  rtl.fireEvent.click(rtl.within(card).getByRole("button", { name: "Challenge BO THE BRAVE" }));
-  assert.ok(!view.queryByRole("article", { name: "BO THE BRAVE" }), "one window at a time");
-  const boxing = await view.findByLabelText<HTMLInputElement>("Boxing match");
-  assert.equal(boxing.checked, true, "a sport you share comes first");
+  rtl.fireEvent.click(rtl.within(card).getByRole("button", { name: "Duel BO THE BRAVE" }));
+  assert.ok(
+    !view.queryByRole("article", { name: "BO THE BRAVE, Gladiator card" }),
+    "one window at a time",
+  );
+  await view.findByRole("heading", { name: "Challenge BO THE BRAVE" });
+  view.getByRole("combobox", { name: "What's the challenge?" });
   rtl.cleanup();
 });
 
@@ -152,8 +155,8 @@ test("a Passport that is hidden or gone says so without saying which", async () 
 test("a guest signs in and comes back to the same Passport", async () => {
   const { view, rtl } = await openArena(null, "/arena/athletes/bo", () => bo);
   rtl.fireEvent.click(await view.findByRole("button", { name: "Gladiator Card" }));
-  const card = await view.findByRole("article", { name: "BO THE BRAVE" });
-  const link = rtl.within(card).getByRole("link", { name: "Challenge BO THE BRAVE" });
+  const card = await view.findByRole("article", { name: "BO THE BRAVE, Gladiator card" });
+  const link = rtl.within(card).getByRole("link", { name: "Duel BO THE BRAVE" });
   assert.equal(
     decodeURIComponent(link.getAttribute("href") ?? ""),
     "/signin?returnTo=/arena/athletes/bo?challenge=bo",

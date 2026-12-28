@@ -6,11 +6,21 @@ export type ArenaSide = z.infer<typeof arenaSideSchema>;
 /** Fewer votes than this decide nothing. */
 export const ARENA_MIN_VOTES = 3;
 
-/** The side with more votes, or none when too few voted or they are level. */
-export function crowdWinner(challenger: number, challenged: number): ArenaSide | null {
-  if (challenger + challenged < ARENA_MIN_VOTES || challenger === challenged) return null;
+/** What a closed vote says: a side, a tie, or nothing because too few voted. */
+export function crowdVerdict(challenger: number, challenged: number): ArenaSide | "TIE" | null {
+  if (challenger + challenged < ARENA_MIN_VOTES) return null;
+  if (challenger === challenged) return "TIE";
   return challenger > challenged ? "CHALLENGER" : "CHALLENGED";
 }
+
+/** Votes for each side. Nobody is told before the vote is over. */
+export const arenaTallySchema = z
+  .object({
+    challenger: z.number().int().nonnegative(),
+    challenged: z.number().int().nonnegative(),
+  })
+  .strict();
+export type ArenaTally = z.infer<typeof arenaTallySchema>;
 
 export const arenaVoteSchema = z.object({ choice: arenaSideSchema }).strict();
 

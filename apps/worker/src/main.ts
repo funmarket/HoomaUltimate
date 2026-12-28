@@ -3,14 +3,16 @@ import { createTeamActivityNotificationHandler } from "./notifications/team-acti
 import {
   ARENA_CHALLENGE_NOTIFICATION_TOPIC,
   ARENA_LIVE_NOTIFICATION_TOPIC,
+  ARENA_OPEN_NOTIFICATION_TOPIC,
 } from "@hooma/contracts/notifications";
 import { createArenaLiveNotificationHandler } from "./notifications/arena-live-notification.js";
+import { createArenaOpenNotificationHandler } from "./notifications/arena-open-notification.js";
 import { settleClosedArenaVotes } from "./arena/arena-live-vote.js";
 import { createArenaChallengeNotificationHandler } from "./notifications/arena-challenge-notification.js";
-import {
-  expireDueArenaChallenges,
-  settleOverdueArenaResults,
-} from "./arena/arena-challenge-expiry.js";
+import { expireDueArenaChallenges } from "./arena/arena-challenge-expiry.js";
+import { removeExpiredArenaChallenges } from "./arena/arena-expired.js";
+import { settleArenaNoShows } from "./arena/arena-no-show.js";
+import { endSilentArenaChallenges } from "./arena/arena-silence.js";
 import {
   TEAM_GAME_CHECK_IN_REMINDER_TOPIC,
   TEAM_GAME_NOTIFICATION_TOPIC,
@@ -164,6 +166,7 @@ outboxHandlers.set(
   createArenaChallengeNotificationHandler(database),
 );
 outboxHandlers.set(ARENA_LIVE_NOTIFICATION_TOPIC, createArenaLiveNotificationHandler(database));
+outboxHandlers.set(ARENA_OPEN_NOTIFICATION_TOPIC, createArenaOpenNotificationHandler(database));
 outboxHandlers.set(
   TEAM_ACTIVITY_NOTIFICATION_TOPIC,
   createTeamActivityNotificationHandler(database),
@@ -327,7 +330,7 @@ const healthServer = createWorkerHealthServer({
 let cleanupRunning = false;
 let outboxRunning = false;
 let requestExpiryRunning = false;
-let arenaChallengeExpiryRunning = false;
+let dueArenaChallengesRunning = false;
 let rideExpiryRunning = false;
 let pitchBookingClosureRunning = false;
 let pitchAvailabilityWatchExpiryRunning = false;
@@ -396,20 +399,22 @@ async function runRequestExpiry(): Promise<void> {
   await requestExpiryPromise;
 }
 
-async function runArenaChallengeExpiry(): Promise<void> {
-  if (arenaChallengeExpiryRunning || shuttingDown) return;
-  arenaChallengeExpiryRunning = true;
+async function runDueArenaChallenges(): Promise<void> {
+  if (dueArenaChallengesRunning || shuttingDown) return;
+  dueArenaChallengesRunning = true;
   try {
-    const result = await expireDueArenaChallenges(database);
-    if (result.expiredChallenges > 0) console.log("Arena challenge expiry completed", result);
-    const reports = await settleOverdueArenaResults(database);
-    if (reports.settledResults > 0) console.log("Arena results settled", reports);
-    const votes = await settleClosedArenaVotes(database);
-    if (votes.settledVotes > 0) console.log("Arena live votes counted", votes);
+    const ended = {
+      removed: await removeExpiredArenaChallenges(database),
+      expiredInvitations: await expireDueArenaChallenges(database),
+      silentResults: await endSilentArenaChallenges(database),
+      noShows: await settleArenaNoShows(database),
+      countedVotes: await settleClosedArenaVotes(database),
+    };
+    if (Object.values(ended).some(Boolean)) console.log("Arena challenges ended", ended);
   } catch (error) {
-    console.error("Arena challenge expiry failed", error);
+    console.error("Ending due Arena challenges failed", error);
   } finally {
-    arenaChallengeExpiryRunning = false;
+    dueArenaChallengesRunning = false;
   }
 }
 
@@ -561,7 +566,7 @@ healthServer.listen(healthPort, "0.0.0.0", () => {
 });
 void runEventChatCleanup();
 void runRequestExpiry();
-void runArenaChallengeExpiry();
+void runDueArenaChallenges();
 void runRideExpiry();
 void runPitchBookingClosure();
 void runPitchAvailabilityWatchExpiry();
@@ -574,8 +579,8 @@ void runWhistleCleanup();
 void runOutbox();
 const cleanupTimer = setInterval(() => void runEventChatCleanup(), EVENT_CHAT_CLEANUP_INTERVAL_MS);
 const requestExpiryTimer = setInterval(() => void runRequestExpiry(), REQUEST_EXPIRY_INTERVAL_MS);
-const arenaChallengeExpiryTimer = setInterval(
-  () => void runArenaChallengeExpiry(),
+const dueArenaChallengesTimer = setInterval(
+  () => void runDueArenaChallenges(),
   REQUEST_EXPIRY_INTERVAL_MS,
 );
 const rideExpiryTimer = setInterval(() => void runRideExpiry(), RIDE_EXPIRY_INTERVAL_MS);
@@ -616,7 +621,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   console.log(`Received ${signal}; shutting down worker.`);
   clearInterval(cleanupTimer);
   clearInterval(requestExpiryTimer);
-  clearInterval(arenaChallengeExpiryTimer);
+  clearInterval(dueArenaChallengesTimer);
   clearInterval(rideExpiryTimer);
   clearInterval(pitchBookingClosureTimer);
   clearInterval(pitchAvailabilityWatchExpiryTimer);

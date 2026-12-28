@@ -1,6 +1,9 @@
 import type {
+  ArenaAthlete,
   ArenaAthletePage,
   ArenaPublicChallengePage,
+  ArenaRankList,
+  ArenaRanks,
   ArenaRuleSet,
 } from "@hooma/contracts/arena";
 import type { AthletesSport } from "@hooma/contracts/athletes";
@@ -22,11 +25,26 @@ export function createArenaPublicApi(transport: HoomaTransport) {
   };
   return {
     athletes: (
-      choice: { readonly sport: AthletesSport | null; readonly cursor?: string | undefined },
+      choice: {
+        readonly sport: AthletesSport | null;
+        /** Part of a name. */
+        readonly q: string;
+        readonly cursor?: string | undefined;
+      },
       signal: AbortSignal,
     ) => read<ArenaAthletePage>("athletes", choice, signal),
+    /** One athlete's card, when they show one. */
+    gladiator: (username: string, signal: AbortSignal) =>
+      read<ArenaAthlete>(`gladiators/${encodeURIComponent(username)}`, {}, signal),
+    ranks: (list: ArenaRankList, signal: AbortSignal) =>
+      read<ArenaRanks>("ranks", { list }, signal),
     challenges: (
-      choice: { readonly ruleSet: ArenaRuleSet | null; readonly cursor?: string | undefined },
+      choice: {
+        readonly ruleSet: ArenaRuleSet | null;
+        /** Agreed and still to come, or decided. */
+        readonly state: "ACCEPTED" | "COMPLETED" | null;
+        readonly cursor?: string | undefined;
+      },
       signal: AbortSignal,
     ) => read<ArenaPublicChallengePage>("challenges", choice, signal),
   };

@@ -54,6 +54,8 @@ test("signup offers Athlete, needs a sport and consent, and saves through Arena 
   fireEvent.click(view.getByLabelText("Tennis"));
   assert.equal(problem(), "athleteSetupConsentRequired");
   fireEvent.click(view.getByLabelText("I agree to save my sports privately."));
+  assert.equal(problem(), "athleteSetupAgeRequired");
+  fireEvent.click(view.getByLabelText("I certify that I'm 16 or older"));
   assert.equal(problem(), null);
 
   await finish();
@@ -61,7 +63,7 @@ test("signup offers Athlete, needs a sport and consent, and saves through Arena 
     {
       method: "PUT",
       path: "/api/v1/arena/enrollment",
-      body: { privateConsent: true, sports: ["RUNNING"] },
+      body: { privateConsent: true, over16: true, sports: ["RUNNING"] },
     },
     { method: "POST", path: "/api/v1/me/profile/identities/athlete", body: null },
   ]);

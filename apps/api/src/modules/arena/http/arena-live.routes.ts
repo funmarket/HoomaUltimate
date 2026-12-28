@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { arenaStreamUpdateSchema } from "@hooma/contracts/arena-live";
+import { arenaStreamReportSchema, arenaStreamUpdateSchema } from "@hooma/contracts/arena-live";
 import { arenaVoteSchema } from "@hooma/contracts/arena-vote";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
@@ -45,6 +45,14 @@ export function createArenaLiveRouter(service: ArenaLiveService, votes: ArenaVot
       response.json(
         await service.finish(getAuth(request).userId, String(request.params.challengeId)),
       );
+    }),
+  );
+  router.post(
+    `${path}/report`,
+    asyncHandler(async (request, response) => {
+      const { role } = arenaStreamReportSchema.parse(request.body);
+      await service.reportStream(getAuth(request).userId, String(request.params.challengeId), role);
+      response.json({ reported: true });
     }),
   );
   const vote = "/challenges/:challengeId/vote";

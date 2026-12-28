@@ -1,0 +1,59 @@
+/* A sheet over Arena, in the colours of the chosen theme. */
+.arena-sheet {
+  inline-size: min(100%, 430px);
+  max-inline-size: none;
+  max-block-size: 84dvh;
+  margin: auto auto 0;
+  padding: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border: 1.5px solid color-mix(in srgb, var(--hooma-palette-outline) 45%, transparent);
+  border-block-end: 0;
+  border-radius: 26px 26px 0 0;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+}
+
+.arena-sheet::backdrop {
+  background: var(--hooma-artwork-scrim);
+}
+
+.arena-sheet__panel {
+  padding: 8px 14px calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.arena-sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.arena-sheet__head > h2 {
+  min-inline-size: 0;
+  margin: 0;
+  overflow: hidden;
+  color: inherit;
+  font: italic 700 22px/1.3 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arena-sheet__head > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  margin-inline-end: -8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.arena-sheet__head > button:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: -4px;
+}

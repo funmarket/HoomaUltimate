@@ -1,6 +1,15 @@
 import { z } from "zod";
-import { arenaAthleteSchema, arenaChallengeRuleSetSchema } from "./arena.js";
-import { arenaSideSchema } from "./arena-vote.js";
+import { arenaAthleteSchema, arenaChallengeRuleSetSchema, arenaTitleSchema } from "./arena.js";
+import { arenaResultResolutionSchema } from "./arena-result.js";
+import { arenaSideSchema, arenaTallySchema } from "./arena-vote.js";
+
+const MINUTE = 60_000;
+/** How long before the agreed time an athlete can say they are live. */
+export const ARENA_LIVE_EARLY_MS = 30 * MINUTE;
+/** How long after it they can still come; after that they lose. */
+export const ARENA_NO_SHOW_MS = 30 * MINUTE;
+/** This many members reporting one video, name or post hide it. */
+export const ARENA_REPORTS_TO_HIDE = 3;
 
 export const arenaStreamProviderSchema = z.enum(["YOUTUBE", "TWITCH"]);
 export type ArenaStreamProvider = z.infer<typeof arenaStreamProviderSchema>;
@@ -41,6 +50,9 @@ export function streamLinkAddress({ provider, ref }: ArenaStreamLink): string {
   return provider === "YOUTUBE" ? `https://youtu.be/${ref}` : `https://www.twitch.tv/${ref}`;
 }
 
+/** Whose video a member reports. */
+export const arenaStreamReportSchema = z.object({ role: arenaSideSchema }).strict();
+
 export const arenaStreamUpdateSchema = z.object({ link: z.string().max(300) }).strict();
 
 const role = arenaSideSchema;
@@ -61,26 +73,34 @@ export const arenaOwnStreamSchema = z
   })
   .strict();
 
-/** What anyone may watch: a public challenge and its live streams. Never the time or place. */
+/** What anyone may watch: a public challenge the crowd decides. Never the place. */
 export const arenaLiveChallengeSchema = z
   .object({
     id: z.string().min(1),
     ruleSet: arenaChallengeRuleSetSchema,
     amount: z.number().int().positive().nullable(),
+    title: arenaTitleSchema,
+    winRule: z.string().nullable().default(null),
+    rules: z.array(z.string()).default([]),
     challenger: arenaAthleteSchema.omit({ sports: true }),
     challenged: arenaAthleteSchema.omit({ sports: true }),
+    startsAt: z.string().datetime(),
     streams: z.array(stream.extend({ role, liveAt: z.string().datetime() })).max(2),
+    /** Athletes whose video members reported until it was hidden. */
+    hiddenStreams: z.array(role).max(2),
     /** Null until both athletes are live. */
     vote: z
       .object({
-        challenger: z.number().int().nonnegative(),
-        challenged: z.number().int().nonnegative(),
+        /** How many voted. For whom stays unknown until it is over. */
+        total: z.number().int().nonnegative(),
         closesAt: z.string().datetime(),
         open: z.boolean(),
-        winner: role.nullable(),
+        tally: arenaTallySchema.nullable(),
       })
       .strict()
       .nullable(),
+    resolution: arenaResultResolutionSchema.nullable(),
+    winner: role.nullable(),
   })
   .strict();
 
@@ -95,6 +115,9 @@ export const arenaLiveListSchema = z
           id: z.string().min(1),
           ruleSet: arenaChallengeRuleSetSchema,
           amount: z.number().int().positive().nullable(),
+          title: arenaTitleSchema,
+          winRule: z.string().nullable().default(null),
+          rules: z.array(z.string()).default([]),
           challenger: athlete,
           challenged: athlete,
           voting: z.boolean(),

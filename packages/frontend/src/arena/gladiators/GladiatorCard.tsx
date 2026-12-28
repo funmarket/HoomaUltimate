@@ -1,154 +1,182 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { ArenaAthlete } from "@hooma/contracts/arena";
-import { sportLabel } from "../../athletes/sports";
-import { SportingHudPortrait } from "../../ui/SportingHudPortrait";
-import { SportingHudRail } from "../../ui/SportingHudRail";
+import { AccountMenuWhistleIcon } from "@hooma/ui/shell";
+import { arenaSport } from "../arena-sport";
 import { athleteName } from "../athlete-name";
-import { useArenaPicture } from "../use-arena-picture";
-import type { AthleteAction } from "../use-athlete-actions";
+import type { AthleteAction, AthleteActions } from "../arena-context";
+import { GladiatorFace } from "./GladiatorFace";
+import "../arena-parts.css";
 import "./gladiator-card.css";
 
-type CardProps = {
+/** One athlete in Arena, in short. The face opens their whole card. */
+export function GladiatorCard({
+  athlete,
+  actions,
+  onOpen,
+}: {
   readonly athlete: ArenaAthlete;
-  readonly passportHref: string;
-  /** Already on their Passport: the face leads nowhere. */
-  readonly here?: boolean;
-} & (
-  | {
-      readonly actions: {
-        readonly challenge: AthleteAction | null;
-        readonly whistle: AthleteAction | null;
-      };
-      readonly own?: never;
-    }
-  /** The member's own card: no actions on themselves, only the way to their Passport. */
-  | { readonly own: { readonly shown: boolean }; readonly actions?: never }
-);
-
-/** One athlete in Arena, in short. Tapping it opens their Athlete Passport. */
-export function GladiatorCard({ athlete, passportHref, here, own, actions }: CardProps) {
+  readonly actions: AthleteActions;
+  readonly onOpen: () => void;
+}) {
   const name = athleteName(athlete);
-  const whistle = own ? own.shown : Boolean(actions?.whistle);
   return (
     <GladiatorFrame
-      label={name}
-      athlete={athlete}
-      badge={
-        own && !own.shown ? (
-          <span className="gladiator-card__badge gladiator-card__badge--off">HIDDEN</span>
-        ) : whistle ? (
-          <span className="gladiator-card__badge">OPEN TO WHISTLE</span>
-        ) : null
-      }
-      // Another athlete's card opens their Passport only when they linked the two.
-      {...(here || !(own || athlete.passportOpen) ? {} : { to: passportHref })}
-      foot={
-        own ? (
-          <Link className="gladiator-card__action" to={passportHref}>
-            MY PASSPORT
-          </Link>
-        ) : actions?.challenge || actions?.whistle ? (
-          <>
-            {[actions.challenge, actions.whistle].map((action, index) =>
-              action ? (
-                <CardAction key={action.label} name={name} lead={index === 0} {...action} />
-              ) : null,
-            )}
-          </>
-        ) : null
-      }
+      name={name}
+      line={sportsText(athlete)}
+      photo={<OpenFace athlete={athlete} onOpen={onOpen} />}
+      onOpen={onOpen}
     >
-      <div className="gladiator-card__heading">
-        <span>{athlete.sports.map(sportLabel).join(" · ")}</span>
-        {own ? <small>YOUR CARD</small> : null}
-      </div>
-      <span className="gladiator-card__caption">ATHLETE NAME</span>
-      <h3 className="gladiator-card__name" dir="auto">
-        {name}
-      </h3>
-      <div className="gladiator-card__id">
-        <span className="gladiator-card__caption">HOOMA ID</span>
-        <strong dir="auto">{athlete.displayName}</strong>
-        <small>@{athlete.username}</small>
-      </div>
+      <DuelButton name={name} action={actions.challenge} />
+      {actions.whistle ? (
+        <CardAction className="arena-quiet" name={name} {...actions.whistle}>
+          <AccountMenuWhistleIcon />
+        </CardAction>
+      ) : null}
     </GladiatorFrame>
   );
 }
 
-function CardAction({
-  label,
+/** Challenges one athlete, from their card or their rank. */
+export function DuelButton({
   name,
-  lead,
-  href,
-  act,
-}: AthleteAction & { readonly name: string; readonly lead: boolean }) {
-  const shared = {
-    className: `gladiator-card__action${lead ? " gladiator-card__action--lead" : ""}`,
-    "aria-label": `${label} ${name}`,
-  };
-  return href ? (
-    <a {...shared} href={href}>
-      {label}
-    </a>
-  ) : (
-    <button {...shared} type="button" onClick={act}>
-      {label}
+  action,
+}: {
+  readonly name: string;
+  readonly action: AthleteAction;
+}) {
+  return (
+    <CardAction className="gladiator-card__duel" name={name} {...action}>
+      <span className="arena-helmet" aria-hidden="true" />
+      DUEL
+    </CardAction>
+  );
+}
+
+/** The member's own card: no actions on themselves, only the way to their Passport. */
+export function OwnGladiatorCard({
+  athlete,
+  shown,
+  passportHref,
+  onOpen,
+}: {
+  readonly athlete: ArenaAthlete;
+  readonly shown: boolean;
+  readonly passportHref: string;
+  readonly onOpen: () => void;
+}) {
+  const name = athleteName(athlete);
+  return (
+    <GladiatorFrame
+      name={name}
+      line={sportsText(athlete)}
+      tag={shown ? "You" : "Hidden"}
+      photo={<OpenFace athlete={athlete} onOpen={onOpen} />}
+      onOpen={onOpen}
+    >
+      <Link className="arena-quiet" to={passportHref}>
+        My Passport
+      </Link>
+    </GladiatorFrame>
+  );
+}
+
+function OpenFace({
+  athlete,
+  onOpen,
+}: {
+  readonly athlete: ArenaAthlete;
+  readonly onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="gladiator-card__photo"
+      aria-label={`Open ${athleteName(athlete)}'s card`}
+      onClick={onOpen}
+    >
+      <GladiatorFace athlete={athlete} />
     </button>
   );
 }
 
-/** The shape every card shares: the rail, the photo, the words, the stripes, and the buttons. */
-export function GladiatorFrame({
-  label,
-  athlete,
-  badge,
-  to,
-  foot,
+/** Where a card would stand for someone who has none yet. */
+export function JoinGladiatorCard({ children }: { readonly children: ReactNode }) {
+  return (
+    <GladiatorFrame
+      name="Your place"
+      line="Be a Gladiator"
+      photo={
+        <div className="gladiator-card__photo">
+          <span className="gladiator-card__face">
+            <span className="arena-helmet" aria-hidden="true" />
+          </span>
+        </div>
+      }
+    >
+      {children}
+    </GladiatorFrame>
+  );
+}
+
+const sportsText = (athlete: ArenaAthlete) => athlete.sports.map(arenaSport).join(", ");
+
+/** The shape every card shares: the round photo above its edge, the name, one line, one row. */
+function GladiatorFrame({
+  name,
+  line,
+  tag,
+  photo,
+  onOpen,
   children,
 }: {
-  readonly label: string;
-  readonly athlete: Pick<ArenaAthlete, "photoUrl" | "displayName"> | null;
-  readonly badge?: ReactNode;
-  /** The whole face leads here. */
-  readonly to?: string;
-  readonly foot: ReactNode;
+  readonly name: string;
+  readonly line: string;
+  readonly tag?: string;
+  readonly photo: ReactNode;
+  /** Set when there is a person behind the name. */
+  readonly onOpen?: () => void;
   readonly children: ReactNode;
 }) {
-  const photoUrl = useArenaPicture(athlete?.photoUrl ?? null);
-  const face = (
-    <>
-      <SportingHudPortrait
-        panelClass="gladiator-card__portrait"
-        portraitClass="gladiator-card__photo"
-        photoUrl={photoUrl}
-        fallback={athlete?.displayName.slice(0, 1).toUpperCase() ?? "?"}
-      >
-        {badge}
-      </SportingHudPortrait>
-      <div className="gladiator-card__copy">
-        {children}
-        <div className="gladiator-card__stripes" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-        </div>
-      </div>
-    </>
-  );
   return (
-    <article className="gladiator-card" aria-label={label}>
-      <SportingHudRail label="GLADIATOR" className="gladiator-card__rail" />
-      {to ? (
-        <Link className="gladiator-card__face" to={to} aria-label={`${label}, Athlete Passport`}>
-          {face}
-        </Link>
-      ) : (
-        <div className="gladiator-card__face">{face}</div>
-      )}
-      {foot ? <div className="gladiator-card__actions">{foot}</div> : null}
+    <article className="gladiator-card" aria-label={name}>
+      {photo}
+      {tag ? <small className="gladiator-card__tag">{tag}</small> : null}
+      <h3 dir="auto">
+        {onOpen ? (
+          <button type="button" className="gladiator-card__name" onClick={onOpen}>
+            {name}
+          </button>
+        ) : (
+          name
+        )}
+      </h3>
+      <p>{line}</p>
+      <div className="gladiator-card__row">{children}</div>
     </article>
+  );
+}
+
+function CardAction({
+  className,
+  label,
+  name,
+  href,
+  act,
+  children,
+}: AthleteAction & {
+  readonly className: string;
+  readonly name: string;
+  readonly children: ReactNode;
+}) {
+  const shared = { className, "aria-label": `${label} ${name}` };
+  return href ? (
+    <a {...shared} href={href}>
+      {children}
+    </a>
+  ) : (
+    <button {...shared} type="button" onClick={act}>
+      {children}
+    </button>
   );
 }

@@ -75,6 +75,13 @@ export function createArenaEnrollmentRouter(
     );
   }
   router.post(
+    "/challenges/:challengeId/report",
+    asyncHandler(async (request, response) => {
+      await challengeService.report(getAuth(request).userId, String(request.params.challengeId));
+      response.json({ reported: true });
+    }),
+  );
+  router.post(
     "/challenges/:challengeId/make-private",
     asyncHandler(async (request, response) => {
       response.json(

@@ -569,6 +569,9 @@ Core routes include:
 /teams
 /arena
 /arena/challenges
+/arena/open/:openId
+/arena/live
+/arena/ranks
 /arena/catalogue
 /arena/training
 /arena/athletes/:username

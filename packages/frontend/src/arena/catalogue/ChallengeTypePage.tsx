@@ -1,79 +1,107 @@
 import { useEffect, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ARENA_RULE_SET_IDS, arenaRules, type ArenaRuleSet } from "@hooma/contracts/arena";
-import { sportLabel } from "../../athletes/sports";
+import type { MeResponse } from "@hooma/contracts";
+import { arenaRules } from "@hooma/contracts/arena";
+import { useArena } from "../arena-context";
 import { useHoomaFrontend } from "../../context";
 import { arenaPath, challengeSlug } from "../arena-path";
-import { amountsText, challengeName, challengeRule } from "../challenges/arena-challenge-text";
+import { arenaSport } from "../arena-sport";
+import {
+  challengeName,
+  challengeRule,
+  challengeSize,
+  CHALLENGE_TYPES,
+  type ChallengeType,
+} from "../challenges/arena-challenge-text";
 import { PublicChallenges } from "../challenges/PublicChallenges";
 import { GladiatorWall } from "../gladiators/GladiatorWall";
-import type { ArenaVisit } from "../use-athlete-actions";
-import "../arena-list.css";
-import "./challenge-type.css";
+import { ChallengeRules } from "../challenges/WrittenRules";
+import "../arena-parts.css";
 
 /** The challenge named in the address. */
-export function ChallengeTypeRoute(visit: ArenaVisit) {
+export function ChallengeTypeRoute({ me }: { readonly me: MeResponse | null }) {
   const { challenge } = useParams();
-  const ruleSet = ARENA_RULE_SET_IDS.find((id) => challengeSlug(id) === challenge);
-  if (ruleSet) return <ChallengeTypePage key={ruleSet} ruleSet={ruleSet} {...visit} />;
+  const type = CHALLENGE_TYPES.find((one) => challengeSlug(one) === challenge);
+  if (type) return <ChallengeTypePage key={type} type={type} me={me} />;
   return (
-    <>
-      <p role="alert">This challenge is not in the Catalogue.</p>
+    <div className="arena-canvas">
+      <p role="alert">Arena has no such challenge.</p>
       <Link className="hooma-back-link" to={arenaPath.catalogue()}>
         All challenges
       </Link>
-    </>
+    </div>
   );
 }
 
 /** One challenge: its rule, the way to start it, who does the sport, and the public ones. */
-function ChallengeTypePage({ ruleSet, ...visit }: ArenaVisit & { readonly ruleSet: ArenaRuleSet }) {
+function ChallengeTypePage({
+  type,
+  me,
+}: {
+  readonly type: ChallengeType;
+  readonly me: MeResponse | null;
+}) {
   const { authenticationHref } = useHoomaFrontend();
+  const { begin } = useArena();
   const title = useRef<HTMLHeadingElement>(null);
   // The list it was chosen from is gone: start reading at the top of this page.
   useEffect(() => title.current?.focus(), []);
-  const { sport } = arenaRules(ruleSet);
-  const amounts = amountsText(ruleSet);
-  const address = arenaPath.catalogue(ruleSet);
-  const signInHref = visit.me ? null : authenticationHref(address);
-  const primary = "hooma-touch-action hooma-touch-action--primary";
+  // An own challenge belongs to no sport.
+  const ruleSet = type === "OWN" ? null : type;
+  const sport = ruleSet ? arenaRules(ruleSet).sport : null;
+  const address = arenaPath.catalogue(type);
+  const signInHref = me ? null : authenticationHref(address);
   return (
     <GladiatorWall
-      {...visit}
+      me={me}
       address={address}
       sport={sport}
-      mySports={[sport]}
-      ruleSet={ruleSet}
-      empty={`No one shown for ${sportLabel(sport)} yet.`}
-      above={(begin) => (
+      type={type}
+      empty={sport ? `No one shown for ${arenaSport(sport)} yet.` : "No athletes here yet."}
+      above={
         <>
-          <section className="challenge-type" aria-labelledby="challenge-title">
+          <div className="arena-canvas">
             <Link className="hooma-back-link" to={arenaPath.catalogue()}>
-              All challenges
+              All types
             </Link>
-            <h2 id="challenge-title" ref={title} tabIndex={-1}>
-              {challengeName(ruleSet)}
-            </h2>
-            <p>{challengeRule(ruleSet)}</p>
-            {amounts ? <p>{amounts}</p> : null}
+            <header className="arena-head">
+              <h2 ref={title} tabIndex={-1}>
+                {challengeName(type)}
+              </h2>
+              <small>{challengeSize(type)}</small>
+            </header>
+            <p className="arena-note">{challengeRule(type)}</p>
+            {ruleSet ? <ChallengeRules ruleSet={ruleSet} /> : null}
+          </div>
+          <div className="arena-actions">
             {signInHref ? (
-              <a className={primary} href={signInHref}>
-                Sign in to challenge
+              <a className="arena-cta" href={signInHref}>
+                SIGN IN TO CHALLENGE
               </a>
             ) : (
               <button
                 type="button"
-                className={primary}
-                onClick={() => begin({ kind: "CHALLENGE", ruleSet })}
+                className="arena-cta"
+                onClick={() => begin({ kind: "NEW", type })}
               >
-                Challenge by username
+                CHALLENGE SOMEONE
               </button>
             )}
-          </section>
-          <h2 className="arena-heading">Athletes</h2>
+          </div>
         </>
-      )}
-      below={<PublicChallenges title="Public challenges" ruleSet={ruleSet} />}
+      }
+      below={
+        ruleSet ? (
+          <PublicChallenges
+            me={me}
+            title="On HOOMA"
+            state={null}
+            ruleSet={ruleSet}
+            address={address}
+            empty="No public challenge of this type yet."
+          />
+        ) : null
+      }
     />
   );
 }

@@ -6,6 +6,7 @@ import { useHoomaFrontend } from "../context";
 import { PlayFlowDialog } from "../events/PlayFlowDialog";
 import { PlayStep, PlayStepFlow } from "../events/PlayStepFlow";
 import { createArenaEnrollmentApi } from "./arena-enrollment-api";
+import { Over16Check } from "./Over16Check";
 import "./arena-form.css";
 
 /** Which sports an athlete does: tap them, then save. */
@@ -34,6 +35,7 @@ export function ArenaSportsForm({
       onSaved(
         await api.save({
           privateConsent: true,
+          over16: true,
           nickname: nickname.trim() || null,
           sports: [...sports],
         }),
@@ -98,6 +100,7 @@ export function ArenaSportsForm({
               challenges you, sees your nickname and that you both do the sport. Others see it only
               if you switch on “Show me in Arena”.
             </p>
+            <Over16Check />
           </PlayStep>
         </PlayStepFlow>
       </form>

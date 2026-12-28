@@ -1,5 +1,5 @@
-import { ARENA_CHALLENGE_NOTIFICATION_TOPIC } from "@hooma/contracts/notifications";
 import type { ArenaChallengeVisibility, ArenaRivalrySummary } from "@hooma/contracts/arena";
+import { ARENA_REPORTS_TO_HIDE } from "@hooma/contracts/arena-live";
 import type { AthletesSport } from "@hooma/contracts/athletes";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type {
@@ -7,6 +7,8 @@ import type {
   ArenaChallengeRecord,
   ArenaChallengeRepository,
 } from "../application/arena-challenge.repository.js";
+import { challengeInclude, mapChallenge } from "./arena-challenge-record.js";
+import { lockArenaChallenge, lockArenaMembers, notify, pairKey } from "./arena-challenge-writes.js";
 import { decodeCursor, encodeCursor } from "./arena-cursor.js";
 
 const PAGE_SIZE = 25;
@@ -14,122 +16,7 @@ const EXPIRY_BATCH_SIZE = 100;
 const participantWhere = (userId: string): Prisma.ArenaChallengeWhereInput => ({
   OR: [{ challengerUserId: userId }, { challengedUserId: userId }],
 });
-export const challengeInclude = {
-  challenger: {
-    select: {
-      arenaEnrollment: {
-        select: { nickname: true, withdrawnAt: true },
-      },
-    },
-  },
-  challenged: {
-    select: {
-      arenaEnrollment: {
-        select: { nickname: true, withdrawnAt: true },
-      },
-    },
-  },
-  resultProposals: {
-    orderBy: { revision: "asc" as const },
-  },
-} as const;
-
-type ChallengeRow = Prisma.ArenaChallengeGetPayload<{ include: typeof challengeInclude }>;
-
-function currentNickname(enrollment: { nickname: string | null; withdrawnAt: Date | null } | null) {
-  return enrollment && !enrollment.withdrawnAt ? enrollment.nickname : null;
-}
-
-function isEnrolled(enrollment: { withdrawnAt: Date | null } | null) {
-  return Boolean(enrollment && !enrollment.withdrawnAt);
-}
-
-export function mapChallenge(row: ChallengeRow): ArenaChallengeRecord {
-  return {
-    id: row.id,
-    sport: row.sport as AthletesSport,
-    ruleSet: row.ruleSet,
-    amount: row.amount,
-    startsAt: row.startsAt,
-    place: row.place,
-    challengerUserId: row.challengerUserId,
-    challengedUserId: row.challengedUserId,
-    status: row.status,
-    visibility: row.visibility,
-    challengerNickname: currentNickname(row.challenger.arenaEnrollment),
-    challengedNickname: currentNickname(row.challenged.arenaEnrollment),
-    challengerEnrolled: isEnrolled(row.challenger.arenaEnrollment),
-    challengedEnrolled: isEnrolled(row.challenged.arenaEnrollment),
-    expiresAt: row.expiresAt,
-    respondedAt: row.respondedAt,
-    cancelledAt: row.cancelledAt,
-    resultDueAt: row.resultDueAt,
-    voteClosesAt: row.voteClosesAt,
-    voteSettledAt: row.voteSettledAt,
-    crowdWinnerUserId: row.crowdWinnerUserId,
-    resolution: row.resolution,
-    createdAt: row.createdAt,
-    resultProposals: row.resultProposals.map((proposal) => ({
-      id: proposal.id,
-      revision: proposal.revision,
-      submittedByUserId: proposal.submittedByUserId,
-      challengerScore: proposal.challengerScore,
-      challengedScore: proposal.challengedScore,
-      status: proposal.status,
-      respondedByUserId: proposal.respondedByUserId,
-      createdAt: proposal.createdAt,
-      respondedAt: proposal.respondedAt,
-    })),
-  };
-}
-
-export async function notify(
-  tx: Prisma.TransactionClient,
-  input: {
-    type: string;
-    challengeId: string;
-    recipientUserId: string;
-    actorUserId: string | null;
-    occurredAt: Date;
-  },
-) {
-  if (input.actorUserId !== null && input.recipientUserId === input.actorUserId) return;
-  await tx.outboxEvent.create({
-    data: {
-      topic: ARENA_CHALLENGE_NOTIFICATION_TOPIC,
-      aggregateType: "ArenaChallenge",
-      aggregateId: input.challengeId,
-      payload: {
-        ...input,
-        occurredAt: input.occurredAt.toISOString(),
-      },
-    },
-  });
-}
-
-/**
- * Which of these athletes are in Arena, whatever they do there. Their enrollment rows are locked
- * in stable user-id order, so withdrawal and challenge actions serialize.
- */
-export async function lockArenaMembers(
-  tx: Prisma.TransactionClient,
-  userIds: readonly string[],
-): Promise<readonly string[]> {
-  const uniqueIds = [...new Set(userIds)].sort();
-  const rows = await tx.$queryRaw<Array<{ userId: string }>>(Prisma.sql`
-    SELECT "userId"
-    FROM "ArenaEnrollment"
-    WHERE "userId" IN (${Prisma.join(uniqueIds)}) AND "withdrawnAt" IS NULL
-    ORDER BY "userId"
-    FOR UPDATE
-  `);
-  return rows.map(({ userId }) => userId);
-}
-
 type PendingChallenge = Parameters<ArenaChallengeRepository["createPending"]>[0];
-
-const pairKey = (pair: Pick<PendingChallenge, "challengerUserId" | "challengedUserId">) =>
-  [pair.challengerUserId, pair.challengedUserId].sort().join(":");
 
 export class PrismaArenaChallengeRepository implements ArenaChallengeRepository {
   constructor(private readonly database: PrismaClient) {}
@@ -185,7 +72,7 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
   async counterPending(input: {
     challengeId: string;
     actorUserId: string;
-    startsAt: Date | null;
+    startsAt: Date;
     place: string | null;
     now: Date;
     expiresAt: Date;
@@ -200,7 +87,11 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
           sport: true,
           ruleSet: true,
           amount: true,
+          title: true,
+          winRule: true,
+          rules: true,
           visibility: true,
+          decidedBy: true,
         },
       });
       if (!current || current.challengedUserId !== actorUserId) return null;
@@ -218,7 +109,11 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
         sport,
         ruleSet: current.ruleSet,
         amount: current.amount,
+        title: current.title,
+        winRule: current.winRule,
+        rules: current.rules,
         visibility: current.visibility,
+        decidedBy: current.decidedBy,
         challengerUserId: actorUserId,
         challengedUserId: current.challengerUserId,
       });
@@ -288,7 +183,7 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
           participantWhere(userId),
           {
             OR: [
-              { status: { in: ["ACCEPTED", "RESULT_PENDING"] } },
+              { status: { in: ["ACCEPTED", "RESULT_PENDING", "DISPUTED"] } },
               { status: "PENDING", expiresAt: { gt: now } },
             ],
           },
@@ -343,86 +238,40 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
     challengeId: string,
     userId: string,
     lowerWins: boolean,
-  ): Promise<ArenaRivalrySummary | null> {
-    type SummaryRow = {
-      meetings: number;
-      wins: number;
-      draws: number;
-      losses: number;
-      viewerBestScore: number | null;
-      opponentBestScore: number | null;
-      latestViewerScore: number | null;
-      latestOpponentScore: number | null;
-      latestConfirmedAt: Date | null;
-    };
-    const better = Prisma.raw(lowerWins ? "<" : ">");
-    const worse = Prisma.raw(lowerWins ? ">" : "<");
+  ): Promise<ArenaRivalrySummary> {
     const best = Prisma.raw(lowerWins ? "MIN" : "MAX");
-    const rows = await this.database.$queryRaw<SummaryRow[]>(Prisma.sql`
-      WITH anchor AS (
-        SELECT "pairKey", "sport", "ruleSet", "amount", "challengerUserId", "challengedUserId"
-        FROM "ArenaChallenge"
-        WHERE "id" = ${challengeId}
-          AND "status" = 'COMPLETED'
-          AND (${userId} = "challengerUserId" OR ${userId} = "challengedUserId")
-      ), confirmed AS (
-        SELECT challenge."id", proposal."respondedAt",
-          CASE WHEN challenge."challengerUserId" = ${userId}
-            THEN proposal."challengerRepetitions" ELSE proposal."challengedRepetitions" END
-            AS "viewerScore",
-          CASE WHEN challenge."challengerUserId" = ${userId}
-            THEN proposal."challengedRepetitions" ELSE proposal."challengerRepetitions" END
-            AS "opponentScore"
-        FROM anchor
+    const [summary] = await this.database.$queryRaw<ArenaRivalrySummary[]>(Prisma.sql`
+      WITH met AS (
+        SELECT challenge."crowdWinnerUserId" AS "winnerUserId", proposal."mine", proposal."theirs"
+        FROM (SELECT * FROM "ArenaChallenge" WHERE "id" = ${challengeId}) anchor
         JOIN "ArenaChallenge" challenge
           ON challenge."pairKey" = anchor."pairKey"
-          AND challenge."sport" = anchor."sport"
-          AND challenge."ruleSet" = anchor."ruleSet"
-          AND challenge."amount" IS NOT DISTINCT FROM anchor."amount"
           AND challenge."status" = 'COMPLETED'
-        JOIN "ArenaChallengeResultProposal" proposal
-          ON proposal."challengeId" = challenge."id"
-          AND proposal."status" = 'CONFIRMED'
+          AND challenge."resolution" <> 'NO_RESULT'
+        LEFT JOIN LATERAL (
+          SELECT
+            CASE WHEN challenge."challengerUserId" = ${userId}
+              THEN "challengerRepetitions" ELSE "challengedRepetitions" END AS "mine",
+            CASE WHEN challenge."challengerUserId" = ${userId}
+              THEN "challengedRepetitions" ELSE "challengerRepetitions" END AS "theirs"
+          FROM "ArenaChallengeResultProposal"
+          WHERE "challengeId" = challenge."id" AND "status" = 'CONFIRMED'
+            AND challenge."ruleSet" = anchor."ruleSet"
+            AND challenge."amount" IS NOT DISTINCT FROM anchor."amount"
+            AND lower(challenge."title") IS NOT DISTINCT FROM lower(anchor."title")
+          ORDER BY "revision" DESC LIMIT 1
+        ) proposal ON true
       )
       SELECT
-        COUNT(*)::int AS meetings,
-        COUNT(*) FILTER (WHERE "viewerScore" ${better} "opponentScore")::int AS wins,
-        COUNT(*) FILTER (WHERE "viewerScore" = "opponentScore")::int AS draws,
-        COUNT(*) FILTER (WHERE "viewerScore" ${worse} "opponentScore")::int AS losses,
-        ${best}("viewerScore")::int AS "viewerBestScore",
-        ${best}("opponentScore")::int AS "opponentBestScore",
-        (SELECT "viewerScore" FROM confirmed
-          ORDER BY "respondedAt" DESC NULLS LAST, "id" DESC LIMIT 1)::int
-          AS "latestViewerScore",
-        (SELECT "opponentScore" FROM confirmed
-          ORDER BY "respondedAt" DESC NULLS LAST, "id" DESC LIMIT 1)::int
-          AS "latestOpponentScore",
-        (SELECT "respondedAt" FROM confirmed
-          ORDER BY "respondedAt" DESC NULLS LAST, "id" DESC LIMIT 1)
-          AS "latestConfirmedAt"
-      FROM confirmed
+        COUNT(*)::int AS "meetings",
+        COUNT(*) FILTER (WHERE "winnerUserId" = ${userId})::int AS "wins",
+        COUNT(*) FILTER (WHERE "winnerUserId" IS NULL)::int AS "draws",
+        COUNT(*) FILTER (WHERE "winnerUserId" <> ${userId})::int AS "losses",
+        ${best}("mine")::int AS "viewerBestScore",
+        ${best}("theirs")::int AS "opponentBestScore"
+      FROM met
     `);
-    const row = rows[0];
-    if (
-      !row ||
-      row.meetings === 0 ||
-      row.latestViewerScore === null ||
-      row.latestOpponentScore === null ||
-      !row.latestConfirmedAt
-    ) {
-      return null;
-    }
-    return {
-      meetings: row.meetings,
-      wins: row.wins,
-      draws: row.draws,
-      losses: row.losses,
-      viewerBestScore: row.viewerBestScore,
-      opponentBestScore: row.opponentBestScore,
-      latestViewerScore: row.latestViewerScore,
-      latestOpponentScore: row.latestOpponentScore,
-      latestConfirmedAt: row.latestConfirmedAt.toISOString(),
-    };
+    return summary!;
   }
 
   async transitionPending(input: {
@@ -440,6 +289,7 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
           challengedUserId: true,
           sport: true,
           status: true,
+          decidedBy: true,
           expiresAt: true,
         },
       });
@@ -490,7 +340,9 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
         where: { id: input.challengeId, status: "PENDING", expiresAt: { gt: input.now } },
         data: {
           status,
-          ...(input.action === "ACCEPT" && input.visibility !== "PUBLIC"
+          ...(input.action === "ACCEPT" &&
+          input.visibility !== "PUBLIC" &&
+          current.decidedBy === "ATHLETES"
             ? { visibility: "PRIVATE" as const }
             : {}),
           ...(input.action === "CANCEL" ? { cancelledAt: input.now } : { respondedAt: input.now }),
@@ -516,10 +368,43 @@ export class PrismaArenaChallengeRepository implements ArenaChallengeRepository 
     });
   }
 
+  async report(challengeId: string, reporterUserId: string, now: Date) {
+    return this.database.$transaction(async (tx) => {
+      await lockArenaChallenge(tx, challengeId);
+      const named = await tx.arenaChallenge.count({
+        where: {
+          id: challengeId,
+          visibility: "PUBLIC",
+          OR: [{ title: { not: null } }, { rules: { isEmpty: false } }],
+          status: { in: ["ACCEPTED", "RESULT_PENDING", "COMPLETED"] },
+          NOT: participantWhere(reporterUserId),
+        },
+      });
+      if (!named) return false;
+      await tx.arenaChallengeReport.createMany({
+        data: { challengeId, reporterUserId },
+        skipDuplicates: true,
+      });
+      if (
+        (await tx.arenaChallengeReport.count({ where: { challengeId } })) >= ARENA_REPORTS_TO_HIDE
+      )
+        await tx.arenaChallenge.updateMany({
+          where: { id: challengeId, hiddenAt: null },
+          data: { hiddenAt: now },
+        });
+      return true;
+    });
+  }
+
   async makePrivate(challengeId: string, actorUserId: string) {
     return this.database.$transaction(async (tx) => {
       const changed = await tx.arenaChallenge.updateMany({
-        where: { id: challengeId, ...participantWhere(actorUserId) },
+        where: {
+          id: challengeId,
+          ...participantWhere(actorUserId),
+          // Nobody hides a live challenge from the people who are to decide it.
+          NOT: { decidedBy: "CROWD", status: { in: ["PENDING", "ACCEPTED"] } },
+        },
         data: { visibility: "PRIVATE" },
       });
       return changed.count === 1 ? this.getById(tx, challengeId) : null;

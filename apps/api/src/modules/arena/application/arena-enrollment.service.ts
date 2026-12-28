@@ -3,11 +3,13 @@ import {
   type ArenaEnrollment,
   type ArenaEnrollmentUpdate,
 } from "@hooma/contracts/arena";
+import type { ArenaAgeReader } from "./arena-age.reader.js";
 import type {
   ArenaEnrollmentRepository,
   ArenaEnrollmentRecord,
 } from "./arena-enrollment.repository.js";
 import { OWN_PICTURES_PATH } from "./arena-passport-pictures.js";
+import { tooYoungForArena } from "../domain/arena-age.js";
 import { ArenaChallengeError } from "../domain/arena-challenge-error.js";
 
 export function enrollmentResponse(record: ArenaEnrollmentRecord | null): ArenaEnrollment {
@@ -26,13 +28,18 @@ export function enrollmentResponse(record: ArenaEnrollmentRecord | null): ArenaE
 }
 
 export class ArenaEnrollmentService {
-  constructor(private readonly repository: ArenaEnrollmentRepository) {}
+  constructor(
+    private readonly repository: ArenaEnrollmentRepository,
+    private readonly ages: ArenaAgeReader,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
 
   async getMine(userId: string): Promise<ArenaEnrollment> {
     return enrollmentResponse(await this.repository.findActiveByUserId(userId));
   }
 
   async saveMine(userId: string, input: ArenaEnrollmentUpdate): Promise<ArenaEnrollment> {
+    if (await this.ages.someoneIsUnder16([userId], this.now())) throw tooYoungForArena();
     const sports = [...new Set(input.sports)];
     const nickname = input.nickname?.trim() || null;
     return enrollmentResponse(await this.repository.saveSports(userId, sports, nickname));

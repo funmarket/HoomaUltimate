@@ -251,9 +251,22 @@ export const arenaChallengeNotificationTypes = [
   "ARENA_RESULT_CONFIRMED",
   "ARENA_RESULT_DISPUTED",
 ] as const;
+/** Added in inbox view 18; released views above stay fixed. */
+export const arenaOutcomeNotificationTypes = [
+  "ARENA_SETTLE_PROPOSED",
+  "ARENA_NO_RESULT",
+  "ARENA_TIME_PROPOSED",
+  "ARENA_TIME_CHANGED",
+] as const;
+/** Added in inbox view 19: a challenge posted without an opponent finds one. */
+export const arenaOpenNotificationTypes = ["ARENA_OPEN_TAKEN", "ARENA_OPEN_CHOSEN"] as const;
 export const arenaChallengeNotificationSchema = z
   .object({
-    type: z.enum(arenaChallengeNotificationTypes),
+    type: z.enum([
+      ...arenaChallengeNotificationTypes,
+      ...arenaOutcomeNotificationTypes,
+      "ARENA_OPEN_CHOSEN",
+    ]),
     challengeId: z.string().min(1),
     recipientUserId: z.string().min(1),
     actorUserId: z.string().min(1).nullable(),
@@ -261,6 +274,16 @@ export const arenaChallengeNotificationSchema = z
   })
   .strict();
 export type ArenaChallengeNotification = z.infer<typeof arenaChallengeNotificationSchema>;
+
+/** Tells an athlete that somebody wants the challenge they posted. */
+export const ARENA_OPEN_NOTIFICATION_TOPIC = "arena.open.notification.requested";
+export const arenaOpenNotificationSchema = z
+  .object({
+    openChallengeId: z.string().min(1),
+    takerUserId: z.string().min(1),
+    occurredAt: z.string().datetime(),
+  })
+  .strict();
 
 // Keep previously released views fixed. Append a view for new notification types.
 export const TOURNAMENT_INVITATION_NOTIFICATION_TOPIC =
@@ -323,6 +346,8 @@ const notificationTypesByView = [
   tournamentInvitationNotificationTypes,
   rideTripNotificationTypes,
   arenaLiveNotificationTypes,
+  arenaOutcomeNotificationTypes,
+  arenaOpenNotificationTypes,
 ] as const;
 
 /**
@@ -344,6 +369,8 @@ export const teamContextNotificationTypes = [
 export const arenaContextNotificationTypes = [
   ...arenaChallengeNotificationTypes,
   ...arenaLiveNotificationTypes,
+  ...arenaOutcomeNotificationTypes,
+  ...arenaOpenNotificationTypes,
 ] as const;
 
 export const notificationInboxClientView = String(notificationTypesByView.length);
@@ -433,7 +460,14 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "ARENA_RESULT_PROPOSED":
     case "ARENA_RESULT_CONFIRMED":
     case "ARENA_RESULT_DISPUTED":
+    case "ARENA_SETTLE_PROPOSED":
+    case "ARENA_TIME_PROPOSED":
+    case "ARENA_TIME_CHANGED":
+    case "ARENA_NO_RESULT":
+    case "ARENA_OPEN_CHOSEN":
       return [{ context: "ARENA", prefix: "/arena/challenges/" }];
+    case "ARENA_OPEN_TAKEN":
+      return [{ context: "ARENA", prefix: "/arena/open/" }];
     case "ARENA_CHALLENGE_LIVE":
       return [{ context: "ARENA", prefix: "/arena/live/" }];
     case "TEAM_PLAYER_ADDED":
