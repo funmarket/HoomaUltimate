@@ -639,7 +639,11 @@ export function PlayPage({
             {!eventsError && (visibleEvents.length || eventsNextCursor) ? (
               <>
                 {showMap ? (
-                  <PlayMatchMap matches={visibleEvents} renderMatch={matchCard} />
+                  <PlayMatchMap
+                    matches={visibleEvents}
+                    signedIn={Boolean(me)}
+                    renderMatch={matchCard}
+                  />
                 ) : (
                   <div className="play-match-list">{visibleEvents.map(matchCard)}</div>
                 )}

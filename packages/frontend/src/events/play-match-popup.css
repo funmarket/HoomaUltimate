@@ -1,0 +1,82 @@
+/* Sits on the map's lower edge; the tapped pin is panned above it. */
+.play-popup {
+  position: absolute;
+  z-index: 3;
+  inset-inline: 8px;
+  inset-block-end: 8px;
+  max-height: 210px;
+  overflow-y: auto;
+  padding: 10px 14px 12px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 16px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  box-shadow: 0 6px 20px #0008;
+}
+
+.play-popup p,
+.play-popup h3 {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.play-popup h3 {
+  padding-inline-end: 40px;
+  font-size: 1.05rem;
+}
+
+.play-popup__game + .play-popup__game {
+  margin-block-start: 10px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--hooma-palette-outline);
+}
+
+.play-popup__close {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--hooma-palette-muted);
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+
+.play-popup .play-popup__when {
+  font-weight: 800;
+}
+
+.play-popup__venue {
+  overflow: hidden;
+  color: var(--venue-green, #5bb450);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.play-popup__approximate {
+  color: var(--hooma-palette-muted);
+}
+
+.play-popup__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-block-start: 6px;
+}
+
+.play-popup__actions strong {
+  margin-inline-end: auto;
+  font-size: 0.875rem;
+}
+
+.play-popup__actions .hooma-outline-control {
+  min-width: 96px;
+}
+
+.play-popup .play-popup__error {
+  color: var(--hooma-palette-danger);
+}

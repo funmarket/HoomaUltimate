@@ -3,17 +3,22 @@ import { useHoomaTranslation } from "@hooma/ui";
 import { lazyWithReload } from "@hooma/ui/lazy";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { groupMatchPins } from "./play-map-pins";
+import { PlayMatchPopup } from "./PlayMatchPopup";
+import "./play-match-popup.css";
 
 const MatchPinsMap = lazyWithReload(() =>
   import("../maps/MatchPinsMap").then((module) => ({ default: module.MatchPinsMap })),
 );
 
-/** The listed games on a map; the games at the tapped pin show under it as their usual cards. */
+/** The listed games on a map; a tapped pin opens its games on the map. */
 export function PlayMatchMap({
   matches,
+  signedIn,
   renderMatch,
 }: {
   readonly matches: readonly PublicEvent[];
+  readonly signedIn: boolean;
+  /** The usual card, for when the map cannot load. */
   readonly renderMatch: (match: PublicEvent) => ReactNode;
 }) {
   const { t } = useHoomaTranslation("play");
@@ -29,33 +34,39 @@ export function PlayMatchMap({
       })),
     [grouped],
   );
-  const selected = pins.find((pin) => pin.key === picked) ?? pins[0];
-  // Without a map there is nothing to tap, so every game stays in reach.
-  const shown = failed ? matches : (selected?.matches ?? []);
+  const selected = pins.find((pin) => pin.key === picked);
 
-  return (
-    <>
-      {failed ? (
+  // Without a map there is nothing to tap, so every game stays in reach.
+  if (failed)
+    return (
+      <>
         <p className="play-mine-empty" role="alert">
           {t("mapUnavailable")}
         </p>
-      ) : selected ? (
-        <Suspense fallback={<div className="play-state panel">{t("loadingGames")}</div>}>
-          <MatchPinsMap
-            pins={pins}
-            selected={selected.key}
-            label={t("gamesMap")}
-            onSelect={setPicked}
-            onFail={() => setFailed(true)}
+        <div className="play-match-list">{matches.map(renderMatch)}</div>
+      </>
+    );
+  if (!pins.length) return <p className="play-mine-empty">{t("noMapGames")}</p>;
+
+  return (
+    <Suspense fallback={<div className="play-state panel">{t("loadingGames")}</div>}>
+      <MatchPinsMap
+        pins={pins}
+        selected={selected?.key ?? ""}
+        label={t("gamesMap")}
+        onSelect={setPicked}
+        onFail={() => setFailed(true)}
+      >
+        {selected ? (
+          <PlayMatchPopup
+            key={selected.key}
+            matches={selected.matches}
+            approximate={selected.approximate}
+            signedIn={signedIn}
+            onClose={() => setPicked("")}
           />
-        </Suspense>
-      ) : (
-        <p className="play-mine-empty">{t("noMapGames")}</p>
-      )}
-      {!failed && selected?.approximate ? (
-        <p className="play-hint">{t("approximateArea")}</p>
-      ) : null}
-      {shown.length ? <div className="play-match-list">{shown.map(renderMatch)}</div> : null}
-    </>
+        ) : null}
+      </MatchPinsMap>
+    </Suspense>
   );
 }
