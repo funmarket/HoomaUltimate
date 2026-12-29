@@ -53,11 +53,11 @@ const profile = {
   signInToViewYourHoomaProfile: "Entre para ver seu perfil HOOMA.",
   tryAgain: "Tentar de novo",
   unableToLoadCanonicalProfileDetails: "Não foi possível carregar os dados do perfil",
-  loadingPassportDetails: "Carregando o passaporte…",
   editProfile: "Editar perfil",
-  myPassport: "Meu passaporte",
+  publicProfile: "Perfil",
+  namedPublicProfile: "Perfil de {{name}}",
   cancel: "Cancelar",
-  backToMyProfile: "Voltar ao meu passaporte",
+  backToMyProfile: "Voltar ao meu perfil",
   yourGameYourRideYourCommunity: "Seu jogo, sua carona, sua turma.",
   changeProfilePhoto: "Mudar a foto do perfil",
   editDisplayName: "Editar nome de exibição",
@@ -92,7 +92,11 @@ const profile = {
   thisHoomaProfileCouldNotBeFound: "Não encontramos este perfil HOOMA.",
   backToHooma: "Voltar à HOOMA",
   planATripWithMe: "Planeje uma viagem comigo",
-  showDriverCardOnPassport: "Mostre seu cartão de motorista no passaporte",
+  showDriverCardOnProfile: "Mostre seu cartão de motorista no seu perfil",
+  showMyDriverCardOnProfile: "Mostrar meu cartão de motorista no meu perfil",
+  driverCardOnProfile: "Seu cartão de motorista está no seu perfil.",
+  driverDisplayPolicy:
+    "Seu cartão de motorista aparece no seu perfil. Membros conectados e passageiros que você aceita veem seu nome, a selfie e a foto da frente do carro que você tirou, seu veículo, sua placa completa e suas viagens concluídas. Visitantes que não entraram na conta não veem sua placa e só veem fotos aprovadas pela administração do app. Seu número de telefone nunca aparece no cartão. A administração pode analisar suas fotos de cadastro. Você pode parar de exibir o cartão a qualquer momento.",
   chooseAProfilePhotoToUpload: "Escolha uma foto de perfil para enviar.",
   profilePhotoUploaded: "Foto de perfil enviada.",
   yourPhotoWasSavedRefreshTheUploadedPhotoBeforeSavingOtherEdits:
@@ -102,7 +106,7 @@ const profile = {
     "Envie ou limpe a seleção da foto antes de salvar as alterações.",
   chooseAFootballSkillLevelBeforeSavingThePlayerIdentity:
     "Escolha seu nível no futebol antes de salvar a identidade de Jogador.",
-  hoomaPassportUpdated: "HOOMA Passport atualizado.",
+  profileUpdated: "Perfil atualizado.",
   unableToUpdateProfile: "Não foi possível atualizar o perfil",
   makeItYoursShowYourGameYourPassionsYourRide:
     "Deixe com sua cara. Mostre seu futebol, suas paixões e sua carona.",

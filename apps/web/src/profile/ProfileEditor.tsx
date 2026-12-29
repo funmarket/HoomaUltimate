@@ -189,7 +189,7 @@ export function ProfileEditor({
       setSkillLevel(updated.player?.skillLevel ?? "");
       setPreferredPositions(updated.player ? [...updated.player.preferredPositions] : []);
       await onCommit(updated);
-      setStatus(t("hoomaPassportUpdated"));
+      setStatus(t("profileUpdated"));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t("unableToUpdateProfile"));
     } finally {

@@ -62,6 +62,7 @@ const ride = {
   perSeat: "{{amount}} للبلاصة",
   total: "{{amount}} الكل",
   offering: "يقترح {{amount}}",
+  backToDriverProfile: "العودة إلى الملف الشخصي للسائق",
 } satisfies RideCatalog;
 
 export default ride;

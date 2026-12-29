@@ -34,13 +34,28 @@ const common: CommonCatalog = {
     athletes: "Athleten",
     watch: "Ansehen",
   },
+  arenaLabels: {
+    challenges: "Herausforderungen",
+    challengeViews: "Ansichten für Herausforderungen",
+    leaderboard: "Bestenliste",
+    leaderboardLoading: "Bestenliste wird geladen…",
+    leaderboardFailed: "Die Bestenliste konnte nicht geladen werden.",
+    leaderboardTopEmpty: "Noch keine bestätigten öffentlichen Ergebnisse.",
+    leaderboardRisingEmpty: "Keine bestätigten öffentlichen Siege in den letzten 30 Tagen.",
+    leaderboardNewEmpty: "Derzeit gibt es keine neuen Gladiatoren.",
+    leaderboardMore: "Weitere Plätze der Bestenliste anzeigen",
+    publicChallengeLeaderboard:
+      "Die Herausforderung steht auf dem Kampfplan und das Ergebnis zählt für die Bestenliste.",
+    privateChallengeLeaderboard:
+      "Niemand sonst sieht die Herausforderung und das Ergebnis zählt nicht für die Bestenliste.",
+  },
   account: {
     menuLabel: "HOOMA-Konto",
     loading: "Konto wird geladen",
     open: "Profil und Konto",
     guest: "Anmelden oder Konto erstellen",
     home: "HOOMA Startseite",
-    passport: "HOOMA Passport",
+    myProfile: "Mein Profil",
     signOut: "Abmelden",
     signOutFailed: "Wir konnten deine Abmeldung nicht bestätigen. Bitte versuch es nochmal.",
     sections: {

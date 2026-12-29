@@ -1,3 +1,4 @@
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { useCallback, useMemo } from "react";
 import { Link, NavLink, useLocation, useParams } from "react-router-dom";
 import type { ArenaLiveList } from "@hooma/contracts/arena-live";
@@ -17,22 +18,22 @@ import { TrainingLives } from "../solo/TrainingLives";
 
 type LiveNow = ArenaLiveList["items"][number];
 
-const FILTERS = [
-  ["All", arenaPath.live()],
-  ["Battles", arenaPath.liveBattles()],
-  ["Training", arenaPath.liveTraining()],
-] as const;
-
 /** Live: challenges between two athletes, and athletes live on their own. */
 export function LiveSection({ me }: { readonly me: MeResponse | null }) {
   const { pathname } = useLocation();
+  const { t } = useHoomaTranslation("common");
+  const filters = [
+    ["All", arenaPath.live()],
+    [t("arenaLabels.challenges"), arenaPath.liveBattles()],
+    ["Training", arenaPath.liveTraining()],
+  ] as const;
   const training = pathname.startsWith(arenaPath.liveTraining());
   const battles = pathname === arenaPath.liveBattles();
   return (
     <>
       <nav className="arena-chips" aria-label="What is live">
-        {FILTERS.map(([label, to]) => (
-          <NavLink key={to} end={label !== "Training"} to={to}>
+        {filters.map(([label, to]) => (
+          <NavLink key={to} end={to !== arenaPath.liveTraining()} to={to}>
             {label}
           </NavLink>
         ))}

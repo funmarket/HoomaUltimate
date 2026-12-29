@@ -23,7 +23,7 @@ export const TRANSLATED_SURFACES = [
   },
   {
     id: "profile-auth",
-    description: "Profile and Passport, web sign-up and Telegram account activation",
+    description: "Profile, web sign-up and Telegram account activation",
   },
   { id: "notifications-whistle", description: "Notification inbox and My Whistle Board interface" },
   {

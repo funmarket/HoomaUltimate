@@ -142,7 +142,7 @@ function renderMenu(context, options = {}) {
     user: USER,
     loading: false,
     sections: options.sections ?? sections,
-    identityAction: { label: "HOOMA Passport", onSelect: () => calls.passport.push(true) },
+    identityAction: { label: "My Profile", onSelect: () => calls.passport.push(true) },
     onHome: () => undefined,
     onGuestProfile: () => undefined,
     ...(options.telegram ? {} : { onSignOut: () => calls.signOut.push(true) }),
@@ -161,7 +161,7 @@ test("ordinary authenticated user sees Passport, Account and sign out only", asy
 
     assert.ok(view.getByRole("button", { name: /John Smith/ }));
     assert.ok(view.getByText("@johnsmith"));
-    assert.ok(view.getByRole("button", { name: /HOOMA Passport/ }));
+    assert.ok(view.getByRole("button", { name: /My Profile/ }));
     assert.ok(view.getByText("Settings & Security"));
     assert.ok(view.getByRole("button", { name: /Sign out/ }));
 
@@ -252,7 +252,7 @@ test("a section with no items renders no label", async () => {
             ],
           },
         ],
-        identityAction: { label: "HOOMA Passport", onSelect: () => undefined },
+        identityAction: { label: "My Profile", onSelect: () => undefined },
         onHome: () => undefined,
         onGuestProfile: () => undefined,
       }),
@@ -565,7 +565,6 @@ test("in Arabic, menu titles, Passport label and Settings headings contain no La
   );
   const originalFetch = globalThis.fetch;
   const brandNames = new Set(["HOOMA", "Whistle", "Telegram", "EVOLVE", "Passport", "Teams"]);
-  const ownerNames = new Set(["HOOMA Passport"]);
   const assertNoNonBrandLatin = (text, label) => {
     const latinWords = text.match(/[A-Za-z]+/g) ?? [];
     const nonBrand = latinWords.filter((word) => !brandNames.has(word));
@@ -574,17 +573,14 @@ test("in Arabic, menu titles, Passport label and Settings headings contain no La
       [],
       `${label} ("${text}") contains non-brand Latin words: ${nonBrand.join(", ")}`,
     );
-    // The owner's own names stay as written in every language (requirements.md).
-    if (!ownerNames.has(text.replace(/\u200F/g, ""))) {
-      assert.match(text, /[\u0600-\u06FF]/, `${label} ("${text}") must include Arabic text`);
-    }
+    assert.match(text, /[\u0600-\u06FF]/, `${label} ("${text}") must include Arabic text`);
   };
 
   try {
     assert.doesNotMatch(
       shellSource,
-      /identityAction=\{\{\s*label:\s*"HOOMA Passport"/,
-      "HoomaShell must translate the HOOMA Passport identity action label",
+      /identityAction=\{\{\s*label:\s*"My Profile"/,
+      "HoomaShell must translate the My Profile identity action label",
     );
 
     await changeInterfaceLanguage("ar", { explicit: false });
@@ -608,9 +604,9 @@ test("in Arabic, menu titles, Passport label and Settings headings contain no La
       assertNoNonBrandLatin(title, "Account menu item title");
     }
 
-    const passportLabel = translate("common", "account.passport");
-    assert.notEqual(passportLabel, "account.passport");
-    assertNoNonBrandLatin(passportLabel, "HOOMA Passport label");
+    const profileLabel = translate("common", "account.myProfile");
+    assert.notEqual(profileLabel, "account.myProfile");
+    assertNoNonBrandLatin(profileLabel, "My Profile label");
 
     globalThis.fetch = async (input) => {
       const url = new URL(String(input), "https://hooma.test");

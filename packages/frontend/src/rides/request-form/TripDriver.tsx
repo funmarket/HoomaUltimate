@@ -3,13 +3,14 @@ import { Link } from "react-router-dom";
 import type { RideDriverCard } from "@hooma/contracts/rides";
 import { useIdentityScope } from "../../identity-scope";
 import type { createRideApi } from "../api";
+import { useRideText } from "../use-ride-text";
 
 export type TripDriver =
   | { readonly status: "loading" }
   | { readonly status: "unavailable" }
   | { readonly status: "ready"; readonly card: RideDriverCard };
 
-/** The driver of "Plan a Trip With Me", read from their Passport; null on an ordinary request. */
+/** The driver of "Plan a Trip With Me", read from their profile; null on an ordinary request. */
 export function useTripDriver(
   api: ReturnType<typeof createRideApi>,
   username: string,
@@ -41,11 +42,12 @@ export function TripDriverLine({
   readonly driver: TripDriver;
   readonly username: string;
 }) {
+  const { t } = useRideText();
   if (driver.status === "unavailable")
     return (
       <p className="play-hint" role="alert">
         This driver cannot be asked for a trip right now.{" "}
-        <Link to={`/profile/${encodeURIComponent(username)}`}>Back to their Passport</Link>
+        <Link to={`/profile/${encodeURIComponent(username)}`}>{t("backToDriverProfile")}</Link>
       </p>
     );
   const name = driver.status === "ready" ? driver.card.driver.displayName : `@${username}`;

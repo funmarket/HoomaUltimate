@@ -1,3 +1,4 @@
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { Suspense } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { arenaPath } from "./arena-path";
@@ -6,9 +7,10 @@ import { challengeRow } from "./challenges/challenge-stage";
 import { useMyChallenges } from "./challenges/use-my-challenges";
 import { useMyOpen } from "./open/use-my-open";
 
-/** Battles: the challenges and who is live. The member's own are read once for all its pages. */
+/** Challenges: the challenges and who is live. The member's own are read once for all its pages. */
 export function BattlesFrame({ userId }: { readonly userId: string | null }) {
   const { pathname } = useLocation();
+  const { t } = useHoomaTranslation("common");
   const mine = useMyChallenges(userId);
   const open = useMyOpen(userId);
   const live = pathname.startsWith(arenaPath.live());
@@ -19,14 +21,14 @@ export function BattlesFrame({ userId }: { readonly userId: string | null }) {
     pathname.startsWith(`${arenaPath.challenges()}/`) && pathname !== arenaPath.results();
   return (
     <div className="arena-battles">
-      <nav className="arena-seg" aria-label="Battles">
+      <nav className="arena-seg" aria-label={t("arenaLabels.challenges")}>
         <Link to={arenaPath.challenges()} aria-current={live ? undefined : "page"}>
-          Challenges
+          {t("arenaLabels.challenges")}
         </Link>
         <NavLink to={arenaPath.live()}>Live</NavLink>
       </nav>
       {live ? null : (
-        <nav className="arena-chips" aria-label="Challenges">
+        <nav className="arena-chips" aria-label={t("arenaLabels.challengeViews")}>
           <NavLink end to={arenaPath.challenges()}>
             Fight card
           </NavLink>

@@ -53,11 +53,11 @@ const profile = {
   signInToViewYourHoomaProfile: "Melde dich an, um dein HOOMA-Profil zu sehen.",
   tryAgain: "Erneut versuchen",
   unableToLoadCanonicalProfileDetails: "Profildetails konnten nicht geladen werden",
-  loadingPassportDetails: "Passdetails werden geladen…",
   editProfile: "Profil bearbeiten",
-  myPassport: "Mein Pass",
+  publicProfile: "Profil",
+  namedPublicProfile: "Profil von {{name}}",
   cancel: "Abbrechen",
-  backToMyProfile: "Zurück zu meinem Pass",
+  backToMyProfile: "Zurück zu meinem Profil",
   yourGameYourRideYourCommunity: "Dein Spiel, deine Fahrt, dein Viertel.",
   changeProfilePhoto: "Profilfoto ändern",
   editDisplayName: "Anzeigenamen ändern",
@@ -92,7 +92,11 @@ const profile = {
   thisHoomaProfileCouldNotBeFound: "Dieses HOOMA-Profil wurde nicht gefunden.",
   backToHooma: "Zurück zu HOOMA",
   planATripWithMe: "Plane eine Fahrt mit mir",
-  showDriverCardOnPassport: "Zeig deine Fahrerkarte in deinem Pass",
+  showDriverCardOnProfile: "Zeig deine Fahrerkarte in deinem Profil",
+  showMyDriverCardOnProfile: "Meine Fahrerkarte in meinem Profil anzeigen",
+  driverCardOnProfile: "Deine Fahrerkarte ist in deinem Profil sichtbar.",
+  driverDisplayPolicy:
+    "Deine Fahrerkarte erscheint in deinem Profil. Angemeldete Mitglieder und von dir akzeptierte Fahrgäste sehen deinen Namen, dein Selfie, das von dir aufgenommene Foto der Fahrzeugfront, dein Fahrzeug, dein vollständiges Kennzeichen und deine abgeschlossenen Fahrten. Gäste ohne Anmeldung sehen dein Kennzeichen nicht und sehen nur Fotos, die von der App-Verwaltung freigegeben wurden. Deine Telefonnummer steht nie auf der Karte. Die App-Verwaltung kann deine Registrierungsfotos prüfen. Du kannst die Anzeige der Karte jederzeit deaktivieren.",
   chooseAProfilePhotoToUpload: "Wähle ein Profilfoto zum Hochladen.",
   profilePhotoUploaded: "Profilfoto wurde hochgeladen.",
   yourPhotoWasSavedRefreshTheUploadedPhotoBeforeSavingOtherEdits:
@@ -102,7 +106,7 @@ const profile = {
     "Lade das gewählte Foto hoch oder hebe die Auswahl auf, bevor du Profiländerungen speicherst.",
   chooseAFootballSkillLevelBeforeSavingThePlayerIdentity:
     "Wähle dein Fußballniveau, bevor du die Spieler-Identität speicherst.",
-  hoomaPassportUpdated: "HOOMA Passport wurde aktualisiert.",
+  profileUpdated: "Profil aktualisiert.",
   unableToUpdateProfile: "Profil konnte nicht aktualisiert werden",
   makeItYoursShowYourGameYourPassionsYourRide:
     "Mach es zu deinem Profil. Zeig deinen Fußball, deine Leidenschaften und deine Fahrt.",

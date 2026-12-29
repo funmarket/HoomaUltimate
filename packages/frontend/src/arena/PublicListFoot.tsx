@@ -5,18 +5,27 @@ import "./arena-parts.css";
 export function PublicListFoot({
   list,
   what,
+  messages,
   empty,
 }: {
   readonly list: ReturnType<typeof usePublicList<unknown>>;
-  /** "athletes" or "challenges", inside a sentence. */
-  readonly what: string;
   /** Said when nothing is shown, or null when something is. */
   readonly empty: string | null;
-}) {
+} & (
+  | { readonly what: string; readonly messages?: never }
+  | {
+      readonly what?: never;
+      readonly messages: {
+        readonly failed: string;
+        readonly loading: string;
+        readonly more: string;
+      };
+    }
+)) {
   if (list.failed)
     return (
       <div className="arena-canvas arena-note" role="alert">
-        <p>Unable to load {what}.</p>
+        <p>{messages?.failed ?? `Unable to load ${what}.`}</p>
         <button type="button" className="arena-link" onClick={list.retry}>
           Try again
         </button>
@@ -25,7 +34,7 @@ export function PublicListFoot({
   if (list.items === null)
     return (
       <p className="arena-canvas arena-note" role="status">
-        Loading {what}…
+        {messages?.loading ?? `Loading ${what}…`}
       </p>
     );
   if (list.more)
@@ -37,7 +46,7 @@ export function PublicListFoot({
           disabled={list.loadingMore}
           onClick={list.more}
         >
-          {list.loadingMore ? "Loading…" : `Show more ${what}`}
+          {list.loadingMore ? "Loading…" : (messages?.more ?? `Show more ${what}`)}
         </button>
       </div>
     );

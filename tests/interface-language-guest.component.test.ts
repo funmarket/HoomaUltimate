@@ -101,7 +101,7 @@ async function renderVisitorHeader(options: { languages?: readonly string[] } = 
         user: null,
         loading: false,
         sections: [],
-        identityAction: { label: "HOOMA Passport", onSelect() {} },
+        identityAction: { label: "My Profile", onSelect() {} },
         language: languageControl,
         onHome() {},
         onGuestProfile: () => guestNavigations.push("/login"),

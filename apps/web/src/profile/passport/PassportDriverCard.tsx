@@ -72,7 +72,7 @@ function DriverCardSection({
   if (!hidden) return null;
   return (
     <Link className="profile-context-link" to={DRIVER_REGISTRATION_PATH}>
-      {t("showDriverCardOnPassport")}
+      {t("showDriverCardOnProfile")}
     </Link>
   );
 }

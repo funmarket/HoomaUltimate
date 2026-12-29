@@ -58,28 +58,33 @@ test("each challenge has its own address, and no two share one", () => {
   for (const address of addresses) assert.match(address, /^\/arena\/catalogue\/[a-z0-9-]+$/);
 });
 
-test("the four tabs and the parts of Battles are pages of their own, and Back goes through them", async () => {
+test("the four tabs and the parts of Challenges are pages of their own, and Back goes through them", async () => {
   const { view, rtl, path, back } = await openArena(me, "/arena", respond);
   const tabs = view.getByRole("navigation", { name: "Arena sections" });
   const current = () => tabs.querySelector('[aria-current="page"]')?.textContent;
   assert.equal(current(), "Gladiators");
   assert.equal(view.queryByRole("link", { name: "Athletes" }), null, "Arena is a primary page");
-  for (const [name, address, tab] of [
-    ["Battles", "/arena/challenges", "Battles"],
-    ["16 types", "/arena/catalogue", "Battles"],
-    ["Mine", "/arena/challenges/mine", "Battles"],
-    ["Results", "/arena/challenges/results", "Battles"],
-    ["Live", "/arena/live", "Battles"],
-    ["Challenges", "/arena/challenges", "Battles"],
-    ["Ranks", "/arena/ranks", "Ranks"],
+  for (const [name, address, tab, navigation] of [
+    ["Challenges", "/arena/challenges", "Challenges"],
+    ["16 types", "/arena/catalogue", "Challenges"],
+    ["Mine", "/arena/challenges/mine", "Challenges"],
+    ["Results", "/arena/challenges/results", "Challenges"],
+    ["Live", "/arena/live", "Challenges"],
+    ["Challenges", "/arena/challenges", "Challenges", "Challenges"],
+    ["Leaderboard", "/arena/ranks", "Leaderboard"],
     ["Train", "/arena/training", "Train"],
   ] as const) {
-    rtl.fireEvent.click(await view.findByRole("link", { name }));
+    const links = navigation
+      ? rtl.within(await view.findByRole("navigation", { name: navigation }))
+      : name === "Challenges"
+        ? rtl.within(tabs)
+        : view;
+    rtl.fireEvent.click(await links.findByRole("link", { name }));
     await rtl.waitFor(() => assert.deepEqual([path(), current()], [address, tab]));
   }
   await view.findByRole("button", { name: /^At home/ });
   back();
-  await rtl.waitFor(() => assert.equal(current(), "Ranks"));
+  await rtl.waitFor(() => assert.equal(current(), "Leaderboard"));
   rtl.cleanup();
 });
 

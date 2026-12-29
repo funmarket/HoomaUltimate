@@ -34,13 +34,28 @@ const common: CommonCatalog = {
     athletes: "Atleti",
     watch: "Guarda",
   },
+  arenaLabels: {
+    challenges: "Sfide",
+    challengeViews: "Sezioni delle sfide",
+    leaderboard: "Classifica",
+    leaderboardLoading: "Caricamento della classifica…",
+    leaderboardFailed: "Impossibile caricare la classifica.",
+    leaderboardTopEmpty: "Ancora nessun risultato pubblico confermato.",
+    leaderboardRisingEmpty: "Nessuna vittoria pubblica confermata negli ultimi 30 giorni.",
+    leaderboardNewEmpty: "Nessun nuovo gladiatore al momento.",
+    leaderboardMore: "Mostra altre posizioni in classifica",
+    publicChallengeLeaderboard:
+      "La sfida compare nel programma e il risultato conta per la classifica.",
+    privateChallengeLeaderboard:
+      "Nessun altro vede la sfida e il risultato non conta per la classifica.",
+  },
   account: {
     menuLabel: "Account HOOMA",
     loading: "Caricamento account",
     open: "Profilo e account",
     guest: "Accedi o crea un account",
     home: "Home di HOOMA",
-    passport: "HOOMA Passport",
+    myProfile: "Il mio profilo",
     signOut: "Esci",
     signOutFailed: "Non siamo riusciti a confermare l’uscita. Riprova.",
     sections: {
