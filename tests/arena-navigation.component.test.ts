@@ -260,7 +260,7 @@ test("Leaderboard opens Matches by default and serves full-country filters only 
             username: "runner",
             displayName: "Ada Runner",
             photoUrl: null,
-            score: 80,
+            score: null,
             sports: ["RUNNING"],
             athleteHref: "passport",
             wins: 1,
@@ -270,6 +270,7 @@ test("Leaderboard opens Matches by default and serves full-country filters only 
             team: null,
           },
         ],
+        nextCursor: null,
       };
     return respond(url);
   });
@@ -284,11 +285,13 @@ test("Leaderboard opens Matches by default and serves full-country filters only 
       ),
     );
     rtl.fireEvent.click(view.getByRole("link", { name: "Athletes", exact: true }));
-    await view.findByRole("heading", { name: "Top athletes" });
+    await view.findByRole("heading", { name: "Athletes", exact: true });
     assert.equal(view.queryByRole("combobox", { name: "Country" }), null);
     const row = await view.findByRole("link", { name: /Ada Runner/ });
     assert.equal(row.getAttribute("href"), "/arena/athletes/runner");
-    assert.ok(rtl.within(row).getByText("80"));
+    assert.ok(rtl.within(row).getByText("Running"));
+    assert.equal(row.querySelector(".leaderboard-rating"), null);
+    assert.equal(row.querySelector(".leaderboard-rank"), null);
     assert.ok(rtl.within(row).getByText(/50% win rate/));
   } finally {
     rtl.cleanup();

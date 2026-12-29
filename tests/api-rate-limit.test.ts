@@ -223,6 +223,10 @@ test("app rate limiting keeps health routes outside throttling", () => {
     {
       readinessService: { check: async () => ({ status: "ok", checks: {} }) },
       privateOfficiating: { fixtures: {}, service: {} },
+      teamSeasonStatistics: {
+        forTeam: async () => null,
+        table: async () => ({ items: [] }),
+      },
       apiRateLimiter: {
         async consume(bucket: string) {
           calls.push(bucket);
