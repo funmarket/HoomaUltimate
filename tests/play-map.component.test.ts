@@ -53,17 +53,19 @@ test("Show map swaps the list for the map, and keeps the games if the map cannot
   const { MemoryRouter } = await import("react-router-dom");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.js");
   const { PlayPage } = await import("../packages/frontend/src/events/PlayPage.js");
-  const view = rtl.render(
-    React.createElement(
-      MemoryRouter,
-      null,
+  const openPlay = () =>
+    rtl.render(
       React.createElement(
-        HoomaFrontendProvider,
-        { transport: { baseUrl: "http://api.test" } },
-        React.createElement(PlayPage, {}),
+        MemoryRouter,
+        null,
+        React.createElement(
+          HoomaFrontendProvider,
+          { transport: { baseUrl: "http://api.test" } },
+          React.createElement(PlayPage, {}),
+        ),
       ),
-    ),
-  );
+    );
+  let view = openPlay();
   try {
     await view.findByText("No point");
     assert.equal(asked[0]!.searchParams.get("location"), "1");
@@ -72,6 +74,15 @@ test("Show map swaps the list for the map, and keeps the games if the map cannot
     assert.ok(view.getByText("Friday seven"), "games stay reachable without a map");
     rtl.fireEvent.click(view.getByRole("button", { name: "Show list" }));
     assert.ok(view.getByText("No point"));
+
+    // The last choice is how Play opens next time, both ways.
+    view.unmount();
+    view = openPlay();
+    await view.findByText("No point");
+    rtl.fireEvent.click(view.getByRole("button", { name: "Show map" }));
+    view.unmount();
+    view = openPlay();
+    assert.ok(await view.findByRole("button", { name: "Show list" }));
   } finally {
     rtl.cleanup();
   }
