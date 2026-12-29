@@ -345,6 +345,10 @@ export class IdentityService {
     return this.profile(userId);
   }
 
+  recordActiveDay(userId: string) {
+    return this.repository.recordActiveDay(userId);
+  }
+
   async me(userId: string, transports: readonly AuthTransport[]): Promise<MeResponse> {
     const user = await this.repository.findMe(userId);
     if (!user) throw new AppError(404, "USER_NOT_FOUND", "User not found");

@@ -11,11 +11,13 @@ export function summarizePlayScoreFromRecords(
   participation: { organized: number; attended: number; noShows: number },
   official: readonly { goals: number; yellowCards: number; redCards: number }[] = [],
   coachCards?: { scoringYellowCards: number; redCards: number },
+  activeDays = 0,
 ) {
   return summarizePlayHoomaScore(
     [...play.final, ...play.live, ...official],
     participation,
     coachCards,
+    activeDays,
   );
 }
 
@@ -38,11 +40,12 @@ export function createPlayerSportingRead(
     tournamentBoardStore,
   );
   return async (userId: string) => {
-    const [play, fixtures, participation, coachCards] = await Promise.all([
+    const [play, fixtures, participation, coachCards, activeDays] = await Promise.all([
       readPlayRecords(userId),
       readFixtureRecords(userId),
       readPlayScoringParticipation(database, userId),
       readPlayerCoachCards(database, userId),
+      database.userActiveDay.count({ where: { userId } }),
     ]);
     return {
       play,
@@ -53,6 +56,7 @@ export function createPlayerSportingRead(
         participation,
         [...fixtures.final, ...fixtures.live],
         coachCards,
+        activeDays,
       ),
     };
   };

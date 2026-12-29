@@ -75,6 +75,7 @@ export interface LeagueStanding {
 export function leagueStandings(
   entryIds: readonly string[],
   matches: readonly LeagueMatchFact[],
+  includedEntryIds?: ReadonlySet<string>,
 ): LeagueStanding[] {
   const rows = new Map(
     entryIds.map((entryId) => [
@@ -106,12 +107,14 @@ export function leagueStandings(
       away.drawn += 1;
     }
   }
-  const scored = [...rows.entries()].map(([entryId, row]) => ({
-    entryId,
-    ...row,
-    goalDifference: row.goalsFor - row.goalsAgainst,
-    points: row.won * 3 + row.drawn,
-  }));
+  const scored = [...rows.entries()]
+    .filter(([entryId]) => !includedEntryIds || includedEntryIds.has(entryId))
+    .map(([entryId, row]) => ({
+      entryId,
+      ...row,
+      goalDifference: row.goalsFor - row.goalsAgainst,
+      points: row.won * 3 + row.drawn,
+    }));
   scored.sort(
     (a, b) =>
       b.points - a.points ||
@@ -119,16 +122,19 @@ export function leagueStandings(
       b.goalsFor - a.goalsFor ||
       a.entryId.localeCompare(b.entryId),
   );
-  // Strictly better on the ordered criteria; equal on all three shares the rank.
-  const better = (other: (typeof scored)[number], row: (typeof scored)[number]): boolean =>
-    other.points > row.points ||
-    (other.points === row.points &&
-      (other.goalDifference > row.goalDifference ||
-        (other.goalDifference === row.goalDifference && other.goalsFor > row.goalsFor)));
-  return scored.map((row) => ({
-    ...row,
-    rank: 1 + scored.filter((other) => better(other, row)).length,
-  }));
+  let rank = 1;
+  return scored.map((row, index) => {
+    const previous = scored[index - 1];
+    if (
+      previous &&
+      (previous.points !== row.points ||
+        previous.goalDifference !== row.goalDifference ||
+        previous.goalsFor !== row.goalsFor)
+    ) {
+      rank = index + 1;
+    }
+    return { ...row, rank };
+  });
 }
 
 /**

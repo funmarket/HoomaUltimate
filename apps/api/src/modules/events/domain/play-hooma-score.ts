@@ -12,9 +12,11 @@ export function summarizePlayHoomaScore(
     scoringYellowCards: 0,
     redCards: 0,
   },
+  activeDays = 0,
 ) {
   let total =
     50 +
+    activeDays * 100 +
     participation.organized * 100 +
     participation.attended * 85 +
     participation.noShows * 5 +
@@ -22,6 +24,7 @@ export function summarizePlayHoomaScore(
     coachCards.redCards * 15;
   let count =
     1 +
+    activeDays +
     participation.organized +
     participation.attended +
     participation.noShows +

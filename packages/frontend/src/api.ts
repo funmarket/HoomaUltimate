@@ -1,3 +1,4 @@
+import type { CountryCode } from "@hooma/contracts/countries";
 import { whistleSendPayload, type WhistleDraft, type HoomaGPreset } from "@hooma/contracts/whistle";
 import type {
   InterfaceLanguageResponse,
@@ -134,6 +135,7 @@ export type PublicTeamSummary = {
   name: string;
   motto: string | null;
   city: string | null;
+  country: CountryCode | null;
   houma: string | null;
   badgeUrl: string | null;
   bannerUrl: string | null;
@@ -194,6 +196,7 @@ export type TeamControlDetail = {
   name: string;
   motto: string | null;
   city: string | null;
+  country: CountryCode | null;
   houma: string | null;
   badgeUrl: string | null;
   bannerUrl: string | null;
@@ -363,6 +366,8 @@ export function createHoomaApi(transport: HoomaTransport) {
       request<PublicProfile>(transport, `/api/public/v1/profiles/${encodeURIComponent(username)}`),
     me: () => request<MeResponse>(transport, "/api/v1/me"),
     meOptional: () => request<MeResponse | null>(transport, "/api/public/v1/auth/session"),
+    recordActiveDay: (signal: AbortSignal) =>
+      request<void>(transport, "/api/v1/me/active-day", { method: "POST", signal }),
     updatePresentation: (input: ProfilePresentationUpdateInput) =>
       request<MeResponse>(transport, "/api/v1/me/presentation", {
         method: "PATCH",

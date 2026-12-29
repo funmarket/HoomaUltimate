@@ -32,7 +32,7 @@ export function createTournamentPublicRouter(service: TournamentService): Router
     "/fixture-feed",
     asyncHandler(async (req, res) => {
       const query = publicTeamFixturesQuerySchema.parse(req.query);
-      res.json(await service.publicFixtures(query.cursor, query.live === "true"));
+      res.json(await service.publicFixtures(query.cursor, query.live === "true", query));
     }),
   );
   router.get(

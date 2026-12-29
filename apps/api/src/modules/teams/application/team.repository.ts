@@ -1,3 +1,5 @@
+import type { CountryCode } from "@hooma/contracts/countries";
+import type { FixtureFilters } from "@hooma/contracts/team-games";
 import type { PublicTeamFixture, PublicTeamFixturePage } from "@hooma/contracts/team-games";
 import type {
   TeamCapabilityInput,
@@ -37,7 +39,12 @@ export interface TeamChallengeRecord {
 
 export interface TeamRepository {
   listPublic(input: TeamListInput): Promise<unknown>;
-  publicFixtures(cursor?: string, live?: boolean): Promise<PublicTeamFixturePage>;
+  publicFixtures(
+    cursor?: string,
+    live?: boolean,
+    filters?: FixtureFilters,
+  ): Promise<PublicTeamFixturePage>;
+  publicTeamIdsInCountry(country: CountryCode): Promise<string[]>;
   publicFixture(kind: "challenge" | "game", id: string): Promise<PublicTeamFixture | null>;
   gameBroadcast(gameId: string, userId: string): Promise<{ broadcastLink: string | null } | null>;
   setGameBroadcast(gameId: string, userId: string, link: string | null): Promise<boolean>;

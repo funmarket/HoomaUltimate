@@ -1,3 +1,5 @@
+import { countryCodeSchema } from "@hooma/contracts/countries";
+import { TeamCountryField } from "./TeamCountryField";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
@@ -55,6 +57,8 @@ export function CreateTeamPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const country = (event.currentTarget.elements.namedItem("country") as HTMLSelectElement | null)
+      ?.value;
     if (inFlight.current) return;
     inFlight.current = true;
     setCreating(true);
@@ -66,6 +70,7 @@ export function CreateTeamPage() {
             communityId: communityId || null,
             name,
             city: city.trim() || null,
+            ...(country ? { country: countryCodeSchema.parse(country) } : {}),
             badgeUrl: badgeUrl.trim() || null,
             bannerUrl: bannerUrl.trim() || null,
           });
@@ -194,6 +199,7 @@ export function CreateTeamPage() {
               placeholder="City"
             />
           </label>
+          <TeamCountryField value={null} disabled={locked} />
           <label className="field">
             <span>Team logo / crest URL</span>
             <input

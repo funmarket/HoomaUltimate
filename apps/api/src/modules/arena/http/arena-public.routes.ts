@@ -1,3 +1,5 @@
+import { fixtureFiltersSchema } from "@hooma/contracts/team-games";
+import type { createArenaTeamTable } from "../application/arena-team-table.js";
 import { Router } from "express";
 import {
   arenaAthleteQuerySchema,
@@ -16,6 +18,7 @@ import { sendArenaPicture } from "./arena-passport.routes.js";
 export function createArenaPublicRouter(
   service: ArenaPublicService,
   passports: ArenaPassportService,
+  table: ReturnType<typeof createArenaTeamTable>,
 ): Router {
   const router = Router();
   router.use((_request, response, next) => {
@@ -23,6 +26,12 @@ export function createArenaPublicRouter(
     response.set("Cache-Control", "no-store");
     next();
   });
+  router.get(
+    "/leaderboard/table",
+    asyncHandler(async (request, response) => {
+      response.json(await table(fixtureFiltersSchema.parse(request.query)));
+    }),
+  );
   router.get(
     "/athletes",
     asyncHandler(async (request, response) => {

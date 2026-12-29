@@ -271,6 +271,8 @@ const teams: TeamsCatalog = {
   gameMessage: "Nachricht",
   gameMessageSent: "Nachricht gesendet.",
   gameRefreshFailed: "Gesendet, aber die Unterhaltung konnte nicht aktualisiert werden.",
+  teamCountry: "Land",
+  teamCountryUnset: "Keine Angabe",
 };
 
 export default teams;

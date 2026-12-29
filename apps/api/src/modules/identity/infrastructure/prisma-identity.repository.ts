@@ -40,6 +40,31 @@ export class PrismaIdentityRepository implements IdentityRepository {
     }>,
   ) {}
 
+  async recordActiveDay(userId: string): Promise<void> {
+    // One statement couples current eligibility with the insert. The account/day key handles retries.
+    await this.db.$executeRaw`
+      INSERT INTO "UserActiveDay" ("userId", "day")
+      SELECT person.id, (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date
+      FROM "User" person
+      WHERE person.id = ${userId}
+        AND (
+          ('PLAYER' = ANY(person.identities) AND EXISTS (
+            SELECT 1 FROM "PlayerProfile" player WHERE player."userId" = person.id
+          ))
+          OR 'ATHLETE' = ANY(person.identities)
+          OR EXISTS (
+            SELECT 1 FROM "ArenaAthletePassport" passport
+            WHERE passport."userId" = person.id AND cardinality(passport.sports) > 0
+          )
+          OR EXISTS (
+            SELECT 1 FROM "ArenaEnrollment" enrollment
+            WHERE enrollment."userId" = person.id AND enrollment."withdrawnAt" IS NULL
+          )
+        )
+      ON CONFLICT ("userId", "day") DO NOTHING
+    `;
+  }
+
   async createWebIdentity(input: {
     loginUsername: string;
     passwordHash: string;

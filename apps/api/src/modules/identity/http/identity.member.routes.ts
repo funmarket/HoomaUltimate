@@ -46,6 +46,14 @@ export function createIdentityMemberRouter(
     }),
   );
 
+  router.post(
+    "/me/active-day",
+    asyncHandler(async (request, response) => {
+      await service.recordActiveDay(getAuth(request).userId);
+      response.status(204).end();
+    }),
+  );
+
   router.put(
     "/me/interface-language",
     asyncHandler(async (request, response) => {

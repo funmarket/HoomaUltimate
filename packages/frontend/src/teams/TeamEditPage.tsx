@@ -1,3 +1,5 @@
+import { countryCodeSchema } from "@hooma/contracts/countries";
+import { TeamCountryField } from "./TeamCountryField";
 import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
@@ -68,6 +70,7 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
         name: String(data.get("name")).trim(),
         motto: String(data.get("motto")).trim() || null,
         city: String(data.get("city")).trim() || null,
+        country: data.get("country") ? countryCodeSchema.parse(data.get("country")) : null,
         houma: String(data.get("houma")).trim() || null,
         badgeUrl:
           isTeamMediaRoute(team.badgeUrl) &&
@@ -175,6 +178,7 @@ export function TeamEditPage({ teamId }: TeamEditPageProps) {
                   <input name="houma" defaultValue={team.houma ?? ""} />
                 </label>
               </div>
+              <TeamCountryField value={team.country} />
               <label>
                 Team logo / crest URL
                 <input

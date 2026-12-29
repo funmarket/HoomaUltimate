@@ -44,3 +44,9 @@ test("a calculated 50 with outcomes is distinct from the empty seed", () => {
     { rating: 50, hasOutcomes: true },
   );
 });
+
+test("an active day contributes one 100-point outcome to the weighted score", () => {
+  const attendance = { organized: 0, attended: 1, noShows: 0 };
+  assert.equal(calculatePlayHoomaScore([], attendance, undefined, 1), 78);
+  assert.equal(calculatePlayHoomaScore([], attendance, undefined, 2), 84);
+});

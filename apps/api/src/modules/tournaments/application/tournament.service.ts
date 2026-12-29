@@ -1,3 +1,5 @@
+import type { CountryCode } from "@hooma/contracts/countries";
+import type { FixtureFilters } from "@hooma/contracts/team-games";
 import { parseStreamLink, streamLinkAddress } from "@hooma/contracts/arena-live";
 import type { PublicTeamFixturePage } from "@hooma/contracts/team-games";
 import type {
@@ -47,6 +49,7 @@ interface TournamentVenues {
 
 /** What Tournaments needs to know about a Team; the Teams domain keeps its own authority. */
 export interface TournamentTeams {
+  publicTeamIdsInCountry(country: CountryCode): Promise<readonly string[]>;
   canManageTeamEvents(teamId: string, userId: string): Promise<boolean>;
   /** The Team's current active player user IDs: the pool a frozen lineup is drawn from. */
   activeMemberIds(teamId: string): Promise<ReadonlySet<string>>;
@@ -112,8 +115,17 @@ export class TournamentService {
     );
   }
 
-  async publicFixtures(cursor?: string, live?: boolean): Promise<PublicTeamFixturePage> {
-    const page = await this.repository.publicFixtures(cursor, live);
+  async publicFixtures(
+    cursor?: string,
+    live?: boolean,
+    { country, ...filters }: FixtureFilters = {},
+  ): Promise<PublicTeamFixturePage> {
+    const countryTeamIds = country ? await this.teams.publicTeamIdsInCountry(country) : undefined;
+    if (countryTeamIds?.length === 0) return { items: [], nextCursor: null };
+    const page = await this.repository.publicFixtures(cursor, live, {
+      ...filters,
+      ...(countryTeamIds ? { countryTeamIds } : {}),
+    });
     const teamIds = [...new Set(page.items.flatMap((row) => [row.homeTeamId, row.awayTeamId]))];
     const teams = new Map(
       (await this.teams.publicIdentities(teamIds)).map((team) => [team.id, team]),

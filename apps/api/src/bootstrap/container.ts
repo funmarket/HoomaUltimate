@@ -1,3 +1,4 @@
+import { createArenaTeamTable } from "../modules/arena/application/arena-team-table.js";
 import {
   readLiveMatchFacts,
   readViewerMatchStats,
@@ -922,6 +923,11 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     arenaPassportService,
     arenaResultService,
     arenaPublicService,
+    arenaTeamTable: createArenaTeamTable(
+      (cursor, live, filters) => teamService.publicFixtures(cursor, live, filters),
+      (cursor, live, filters) => tournamentService.publicFixtures(cursor, live, filters),
+      (country) => teamService.publicTeamIdsInCountry(country),
+    ),
     arenaLiveService,
     arenaVoteService,
     arenaOpenService,

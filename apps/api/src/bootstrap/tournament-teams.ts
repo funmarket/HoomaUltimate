@@ -7,12 +7,16 @@ import type { TournamentTeams } from "../modules/tournaments/application/tournam
  * Active membership comes from the read-only roster projection until Teams publishes its own read.
  */
 export function tournamentTeamsPort(
-  teams: Pick<TournamentTeams, "canManageTeamEvents" | "publicIdentities">,
+  teams: Pick<
+    TournamentTeams,
+    "canManageTeamEvents" | "publicIdentities" | "publicTeamIdsInCountry"
+  >,
   database: PrismaClient,
 ): TournamentTeams {
   const roster = new PrismaRefereeRosterReader(database);
   return {
     canManageTeamEvents: (teamId, userId) => teams.canManageTeamEvents(teamId, userId),
+    publicTeamIdsInCountry: (country) => teams.publicTeamIdsInCountry(country),
     publicIdentities: (teamIds) => teams.publicIdentities(teamIds),
     activeMemberIds: (teamId) => roster.activePlayerIds(teamId),
   };

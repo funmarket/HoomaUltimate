@@ -1,3 +1,4 @@
+import { fixtureSeasonBounds, type FixtureFilters } from "@hooma/contracts/team-games";
 import { parseStreamLink } from "@hooma/contracts/arena-live";
 import type { PublicTournamentFixture } from "../application/tournament.repository.js";
 import { tournamentVenueSchema } from "@hooma/contracts/tournaments";
@@ -441,15 +442,39 @@ export class PrismaTournamentRepository implements TournamentRepository {
     return serializeTournament(row);
   }
 
-  async publicFixtures(cursor?: string, live = false) {
+  async publicFixtures(
+    cursor?: string,
+    live = false,
+    {
+      season,
+      format,
+      official,
+      countryTeamIds,
+    }: Omit<FixtureFilters, "country"> & {
+      countryTeamIds?: readonly string[];
+    } = {},
+  ) {
+    const team = countryTeamIds ? { teamId: { in: [...countryTeamIds] } } : undefined;
     const rows = await this.db.tournamentMatch.findMany({
       where: {
         ...(cursor ? { id: { lt: cursor } } : {}),
         home: { status: "ACCEPTED" },
         away: { status: "ACCEPTED" },
+        ...(season === undefined ? {} : { scheduledAt: fixtureSeasonBounds(season) }),
+        ...(official
+          ? { completedAt: { not: null }, revisions: { some: { source: "OFFICIAL" } } }
+          : {}),
+        ...(team ? { OR: [{ home: team }, { away: team }] } : {}),
+        ...(format || live
+          ? {
+              tournament: {
+                ...(format ? { format } : {}),
+                ...(live ? { status: "IN_PROGRESS" } : {}),
+              },
+            }
+          : {}),
         ...(live
           ? {
-              tournament: { status: "IN_PROGRESS" },
               completedAt: null,
               broadcastLink: { not: null },
             }

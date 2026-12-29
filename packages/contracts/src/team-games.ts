@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { countryCodeSchema } from "./countries.js";
 import type { ArenaStreamLink } from "./arena-live.js";
 import { FOOTBALL_FORMAT_PLAYER_COUNTS, footballFormatSchema } from "./football-format.js";
 import { teamFormationSchema, teamLineupSlotSchema } from "./teams.js";
@@ -67,7 +68,21 @@ export type PublicTeamFixture = {
 
 export type PublicTeamFixturePage = { items: PublicTeamFixture[]; nextCursor: string | null };
 
-export const publicTeamFixturesQuerySchema = z.object({
+export const fixtureFiltersSchema = z.object({
+  season: z.coerce.number().int().min(1900).max(9998).optional(),
+  country: countryCodeSchema.optional(),
+  format: footballFormatSchema.optional(),
+  official: z.literal("true").optional(),
+});
+
+export type FixtureFilters = z.infer<typeof fixtureFiltersSchema>;
+
+/** Seasons follow half-open UTC calendar-year bounds. */
+export function fixtureSeasonBounds(season: number) {
+  return { gte: new Date(Date.UTC(season, 0, 1)), lt: new Date(Date.UTC(season + 1, 0, 1)) };
+}
+
+export const publicTeamFixturesQuerySchema = fixtureFiltersSchema.extend({
   cursor: z.string().max(128).optional(),
   live: z.enum(["true"]).optional(),
 });

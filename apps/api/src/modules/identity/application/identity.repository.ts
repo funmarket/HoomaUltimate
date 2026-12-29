@@ -133,6 +133,7 @@ export interface MeRecord {
 }
 
 export interface IdentityRepository {
+  recordActiveDay(userId: string): Promise<void>;
   createWebIdentity(input: {
     loginUsername: string;
     passwordHash: string;

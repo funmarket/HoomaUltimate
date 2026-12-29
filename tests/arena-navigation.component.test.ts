@@ -64,11 +64,16 @@ test("the four tabs and the parts of Challenges are pages of their own, and Back
   const current = () => tabs.querySelector('[aria-current="page"]')?.textContent;
   assert.equal(current(), "Gladiators");
   assert.deepEqual(
-    rtl.within(tabs).getAllByRole("link").map((link) => link.textContent),
+    rtl
+      .within(tabs)
+      .getAllByRole("link")
+      .map((link) => link.textContent),
     ["Leaderboard", "Challenges", "Gladiators", "Train"],
   );
   rtl.fireEvent.click(rtl.within(tabs).getByRole("link", { name: "Gladiators" }));
-  await rtl.waitFor(() => assert.deepEqual([path(), current()], ["/arena/gladiators", "Gladiators"]));
+  await rtl.waitFor(() =>
+    assert.deepEqual([path(), current()], ["/arena/gladiators", "Gladiators"]),
+  );
   assert.equal(view.queryByRole("link", { name: "Athletes" }), null, "Arena is a primary page");
   for (const [name, address, tab, navigation] of [
     ["Challenges", "/arena/challenges", "Challenges"],

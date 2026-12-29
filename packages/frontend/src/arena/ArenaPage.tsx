@@ -230,9 +230,11 @@ function ArenaFrame({
         <nav className="arena-tabs" aria-label="Arena sections">
           {tabs.map(({ label, Icon, to, also }) => {
             const open = to === arenaPath.gladiators() ? pathname === to : under(to);
-            const here = open || also.some((address) =>
-              address === "/arena" ? pathname === address : under(address),
-            );
+            const here =
+              open ||
+              also.some((address) =>
+                address === "/arena" ? pathname === address : under(address),
+              );
             return (
               <Link key={to} to={to} aria-current={here ? "page" : undefined}>
                 <Icon size={22} />
