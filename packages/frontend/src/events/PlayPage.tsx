@@ -39,6 +39,7 @@ import { RefereeDirectory } from "./RefereeDirectory";
 import { OpenMatchFilters } from "./OpenMatchFilters";
 import { NO_MATCH_FILTERS, useOpenMatches } from "./use-open-matches";
 import { whenLabel } from "./open-match-days";
+import { keepMapChoice, keptMapChoice } from "./games-view-choice";
 import { usePlayKickoffClock } from "./usePlayKickoffClock";
 import { PLAY_ORGANIZER_HISTORY_LIMIT } from "@hooma/contracts/events";
 
@@ -86,7 +87,7 @@ export function PlayPage({
   const [activeView, setActiveView] = useState<PlayView>("games");
   const [peopleView, setPeopleView] = useState<"players" | "referees">("players");
   const [organiser, setOrganiser] = useState<PublicEvent["organiser"]>();
-  const [showMap, setShowMap] = useState(false);
+  const [showMap, setShowMap] = useState(keptMapChoice);
   const [listings, setListings] = useState<PublicPlayPlayerListing[]>([]);
   const [me, setMe] = useState<MeResponse | null>(null);
   const [myListing, setMyListing] = useState<MyPlayPlayerListing | null>(null);
@@ -624,7 +625,10 @@ export function PlayPage({
               <button
                 type="button"
                 className="play-view-tab is-active play-map-toggle"
-                onClick={() => setShowMap((shown) => !shown)}
+                onClick={() => {
+                  keepMapChoice(!showMap);
+                  setShowMap(!showMap);
+                }}
               >
                 {t(showMap ? "showList" : "showMap")}
               </button>
