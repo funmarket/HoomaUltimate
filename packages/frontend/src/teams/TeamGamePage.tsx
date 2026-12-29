@@ -4,6 +4,10 @@ import { TeamMatchCard } from "@hooma/ui/team";
 import { useEffect, useMemo, useState } from "react";
 import { HoomaApiError, type TeamGameDetail } from "../api";
 import { useHoomaFrontend } from "../context";
+import { FixtureBroadcastEditor } from "../arena/live/FixtureBroadcastEditor";
+import { PublicTeamFixtureCard } from "./PublicTeamFixtureCard";
+import { publicTeamFixture } from "./public-team-fixtures";
+import type { PublicTeamFixture } from "@hooma/contracts/team-games";
 import { request } from "../http";
 import { useVisibleSportingRead } from "../officiating/use-visible-sporting-read";
 import { PitchVenueDirections } from "../pitch/PitchVenueDirections";
@@ -16,6 +20,7 @@ import { useTeamsFailure, useTeamsText } from "./use-teams-text";
 type GameState =
   | { readonly kind: "loading" }
   | { readonly kind: "ready"; readonly game: TeamGameDetail }
+  | { readonly kind: "public"; readonly fixture: PublicTeamFixture }
   | { readonly kind: "unavailable" }
   | { readonly kind: "failed"; readonly message: string };
 
@@ -38,7 +43,7 @@ const SPORTING_STATUS = {
 export function TeamGamePage({ gameId }: { readonly gameId: string }) {
   const t = useTeamsText();
   const failure = useTeamsFailure();
-  const { api } = useHoomaFrontend();
+  const { api, transport } = useHoomaFrontend();
   const [state, setState] = useState<GameState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   // An agreed kickoff or a cancellation changes the card; what is on screen stays meanwhile.
@@ -52,10 +57,15 @@ export function TeamGamePage({ gameId }: { readonly gameId: string }) {
       .then((game) => {
         if (active) setState({ kind: "ready", game });
       })
-      .catch((reason: unknown) => {
+      .catch(async (reason: unknown) => {
         if (!active) return;
-        if (reason instanceof HoomaApiError && (reason.status === 404 || reason.status === 403)) {
-          setState({ kind: "unavailable" });
+        if (reason instanceof HoomaApiError && [401, 403, 404].includes(reason.status)) {
+          try {
+            const fixture = await publicTeamFixture(transport, "game", gameId);
+            if (active) setState({ kind: "public", fixture });
+          } catch {
+            if (active) setState({ kind: "unavailable" });
+          }
           return;
         }
         const message = failure(reason, "gameLoadFailed");
@@ -64,7 +74,7 @@ export function TeamGamePage({ gameId }: { readonly gameId: string }) {
     return () => {
       active = false;
     };
-  }, [api, gameId, failure, attempt, changes]);
+  }, [api, transport, gameId, failure, attempt, changes]);
 
   return (
     <div className="hooma-lane--content team-game">
@@ -85,6 +95,9 @@ export function TeamGamePage({ gameId }: { readonly gameId: string }) {
             {t("tryAgain")}
           </button>
         </div>
+      ) : null}
+      {state.kind === "public" ? (
+        <PublicTeamFixtureCard fixture={state.fixture} link={false} player />
       ) : null}
       {state.kind === "ready" ? (
         <MatchDetails game={state.game} onChanged={() => setChanges((value) => value + 1)} />
@@ -178,6 +191,13 @@ function MatchDetails({
         teams={{ HOME: game.homeTeam, AWAY: game.awayTeam }}
         onGameChanged={onChanged}
       />
+      {game.challenge && game.status === "CONFIRMED" ? (
+        <FixtureBroadcastEditor
+          key={game.id}
+          checkAccess
+          endpoint={`/api/v1/teams/games/${encodeURIComponent(game.id)}/broadcast`}
+        />
+      ) : null}
       <TeamGameMatchWhistlePanel key={`${game.id}-whistle`} gameId={game.id} />
       {game.challenge ? (
         <TeamGameLeaderChat key={game.challenge.id} challengeId={game.challenge.id} />

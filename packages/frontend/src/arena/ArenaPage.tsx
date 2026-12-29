@@ -21,6 +21,9 @@ const GladiatorsSection = lazyWithReload(() =>
     default: module.GladiatorsSection,
   })),
 );
+const TeamFixtures = lazyWithReload(() =>
+  import("./TeamFixtures").then((module) => ({ default: module.TeamFixtures })),
+);
 const BattlesFrame = lazyWithReload(() =>
   import("./BattlesFrame").then((module) => ({ default: module.BattlesFrame })),
 );
@@ -121,6 +124,7 @@ export function ArenaPage({
           <Route path="ranks" element={<RanksSection me={me} />} />
           <Route element={<BattlesFrame userId={me?.id ?? null} />}>
             <Route path="challenges" element={<FightCard />} />
+            <Route path="challenges/teams" element={<TeamFixtures />} />
             <Route path="challenges/mine" element={mine} />
             <Route
               path="open/:openId"

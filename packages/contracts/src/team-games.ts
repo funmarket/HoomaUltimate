@@ -40,3 +40,33 @@ export const teamGameFormationSchema = z
   });
 
 export type TeamGameFormationInput = z.infer<typeof teamGameFormationSchema>;
+
+/** Public match facts only. Management, attendance and conversations use their owning routes. */
+export type PublicTeamFixture = {
+  id: string;
+  kind: "challenge" | "tournament";
+  gameId: string | null;
+  tournament: { id: string; name: string; round: number } | null;
+  home: { id: string; name: string; badgeUrl: string | null } | null;
+  away: { id: string; name: string; badgeUrl: string | null } | null;
+  format: z.infer<typeof footballFormatSchema>;
+  startsAt: string | null;
+  status:
+    | "PENDING"
+    | "ACCEPTED"
+    | "DECLINED"
+    | "SCHEDULING"
+    | "CONFIRMED"
+    | "COMPLETED"
+    | "CANCELLED"
+    | "ABANDONED";
+  score: { home: number; away: number } | null;
+  stream: import("./arena-live.js").ArenaStreamLink | null;
+};
+
+export type PublicTeamFixturePage = { items: PublicTeamFixture[]; nextCursor: string | null };
+
+export const publicTeamFixturesQuerySchema = z.object({
+  cursor: z.string().max(128).optional(),
+  live: z.enum(["true"]).optional(),
+});

@@ -1,3 +1,5 @@
+import { parseStreamLink } from "@hooma/contracts/arena-live";
+import type { PublicTeamFixture } from "@hooma/contracts/team-games";
 import { teamCapabilityTeamFilters } from "@hooma/database";
 import { enqueueTeamActivityNotice } from "./team-activity-notification-outbox.js";
 import { publicTeamWhere } from "./public-team-visibility.js";
@@ -101,6 +103,31 @@ function lineupSlots(input: TeamLineupInput) {
     sortOrder: slot.sortOrder,
   }));
 }
+
+const fixtureSelect = {
+  id: true,
+  challengerTeamId: true,
+  challengedTeamId: true,
+  format: true,
+  proposedAt: true,
+  status: true,
+  game: {
+    select: {
+      id: true,
+      format: true,
+      status: true,
+      scheduledAt: true,
+      broadcastLink: true,
+      officialResults: {
+        orderBy: { revision: "desc" },
+        take: 1,
+        select: { homeScore: true, awayScore: true },
+      },
+    },
+  },
+} satisfies Prisma.TeamChallengeSelect;
+
+type FixtureRow = Prisma.TeamChallengeGetPayload<{ select: typeof fixtureSelect }>;
 
 const lineupSelect = {
   id: true,
@@ -748,6 +775,81 @@ export class PrismaTeamRepository implements TeamRepository {
         select: lineupSelect,
       });
     });
+  }
+
+  async publicFixtures(cursor?: string, live = false) {
+    const rows = await this.db.teamChallenge.findMany({
+      where: {
+        ...(cursor ? { id: { lt: cursor } } : {}),
+        ...(live ? { game: { status: "CONFIRMED", broadcastLink: { not: null } } } : {}),
+      },
+      orderBy: { id: "desc" },
+      take: 31,
+      select: fixtureSelect,
+    });
+    return {
+      items: await this.projectFixtures(rows.slice(0, 30)),
+      nextCursor: rows.length > 30 ? rows[29]!.id : null,
+    };
+  }
+
+  async publicFixture(kind: "challenge" | "game", id: string) {
+    const row = await this.db.teamChallenge.findFirst({
+      where: kind === "challenge" ? { id } : { game: { id } },
+      select: fixtureSelect,
+    });
+    return row ? (await this.projectFixtures([row]))[0]! : null;
+  }
+
+  private async projectFixtures(rows: FixtureRow[]): Promise<PublicTeamFixture[]> {
+    const ids = [...new Set(rows.flatMap((row) => [row.challengerTeamId, row.challengedTeamId]))];
+    const teams = new Map((await this.getPublicIdentities(ids)).map((team) => [team.id, team]));
+    return rows.map((row) => {
+      const { game } = row;
+      const result = game?.officialResults[0];
+      return {
+        id: row.id,
+        kind: "challenge",
+        gameId: game?.id ?? null,
+        tournament: null,
+        home: teams.get(row.challengerTeamId) ?? null,
+        away: teams.get(row.challengedTeamId) ?? null,
+        format: game?.format ?? row.format,
+        startsAt: (game ? game.scheduledAt : row.proposedAt)?.toISOString() ?? null,
+        status: game?.status ?? row.status,
+        score: result ? { home: result.homeScore, away: result.awayScore } : null,
+        stream:
+          game?.status === "CONFIRMED" && game.broadcastLink
+            ? parseStreamLink(game.broadcastLink)
+            : null,
+      };
+    });
+  }
+
+  private broadcastAccess(id: string, userId: string): Prisma.TeamGameWhereInput {
+    const OR = this.capabilityTeamFilters(userId, "MANAGE_TEAM_EVENTS");
+    return {
+      id,
+      kind: "CHALLENGE",
+      challengeId: { not: null },
+      status: "CONFIRMED",
+      OR: [{ homeTeam: { OR } }, { awayTeam: { OR } }],
+    };
+  }
+
+  gameBroadcast(id: string, userId: string) {
+    return this.db.teamGame.findFirst({
+      where: this.broadcastAccess(id, userId),
+      select: { broadcastLink: true },
+    });
+  }
+
+  async setGameBroadcast(id: string, userId: string, broadcastLink: string | null) {
+    const updated = await this.db.teamGame.updateMany({
+      where: this.broadcastAccess(id, userId),
+      data: { broadcastLink },
+    });
+    return updated.count === 1;
   }
 
   createChallenge(userId: string, input: TeamChallengeCreateInput) {

@@ -4,6 +4,7 @@ import { Link, NavLink, useLocation, useParams } from "react-router-dom";
 import type { ArenaLiveList } from "@hooma/contracts/arena-live";
 import { useHoomaFrontend } from "../../context";
 import "../arena-parts.css";
+import { TeamFixtures } from "../TeamFixtures";
 import { arenaPath } from "../arena-path";
 import { shortName } from "../athlete-name";
 import { agreedText } from "../challenges/arena-challenge-text";
@@ -39,6 +40,7 @@ export function LiveSection({ me }: { readonly me: MeResponse | null }) {
         ))}
       </nav>
       {training ? null : <LiveBattles me={me} />}
+      {!training && !battles ? <TeamFixtures live /> : null}
       {battles ? null : <TrainingLives />}
     </>
   );
