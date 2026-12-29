@@ -1,3 +1,4 @@
+import { parseStreamLink, streamLinkAddress } from "@hooma/contracts/arena-live";
 import {
   FOOTBALL_FORMAT_PLAYER_COUNTS,
   type FootballFormatInput,
@@ -28,6 +29,31 @@ export class TeamService {
     private readonly readiness: TeamChallengeReadinessService,
     private readonly pitch?: ApprovedPitchReader,
   ) {}
+
+  publicFixtures(cursor?: string, live?: boolean) {
+    return this.repository.publicFixtures(cursor, live);
+  }
+
+  async publicFixture(kind: "challenge" | "game", id: string) {
+    const row = await this.repository.publicFixture(kind, id);
+    if (!row) throw new TeamError(404, "TEAM_CHALLENGE_NOT_FOUND", "Challenge not found");
+    return row;
+  }
+
+  async gameBroadcast(userId: string, gameId: string) {
+    const row = await this.repository.gameBroadcast(gameId, userId);
+    if (!row) throw new TeamError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
+    return row;
+  }
+
+  async setGameBroadcast(userId: string, gameId: string, link: string) {
+    const stream = link ? parseStreamLink(link) : null;
+    if (link && !stream) throw new TeamError(400, "INVALID_STREAM", "Invalid stream link");
+    if (
+      !(await this.repository.setGameBroadcast(gameId, userId, stream && streamLinkAddress(stream)))
+    )
+      throw new TeamError(404, "TEAM_GAME_NOT_FOUND", "Game not found");
+  }
 
   listPublic(input: TeamListInput) {
     return this.repository.listPublic({ ...input, limit: Math.min(Math.max(input.limit, 1), 100) });

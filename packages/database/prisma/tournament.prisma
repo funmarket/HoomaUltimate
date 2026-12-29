@@ -78,6 +78,7 @@ model TournamentEntry {
 model TournamentMatch {
   id            String                          @id @default(cuid())
   tournamentId  String
+  broadcastLink String?
   round         Int
   position      Int
   homeEntryId   String?

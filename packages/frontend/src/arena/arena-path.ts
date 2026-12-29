@@ -20,6 +20,7 @@ export const arenaPath = {
     type ? `/arena/catalogue/${challengeSlug(type)}` : "/arena/catalogue",
   /** A challenge that looks for an opponent: what a post and a friend link lead to. */
   open: (id: string) => `/arena/open/${encodeURIComponent(id)}`,
+  teamFixtures: () => "/arena/challenges/teams",
   ranks: () => "/arena/ranks",
   training: () => "/arena/training",
   live: (id?: string) => (id ? `/arena/live/${encodeURIComponent(id)}` : "/arena/live"),

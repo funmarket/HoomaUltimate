@@ -1,3 +1,5 @@
+import { parseStreamLink, streamLinkAddress } from "@hooma/contracts/arena-live";
+import type { PublicTeamFixturePage } from "@hooma/contracts/team-games";
 import type {
   TournamentCoachingBoard,
   TournamentTeamHistory,
@@ -108,6 +110,38 @@ export class TournamentService {
         ...(venue && { venue: await this.resolveVenue(venue) }),
       }),
     );
+  }
+
+  async publicFixtures(cursor?: string, live?: boolean): Promise<PublicTeamFixturePage> {
+    const page = await this.repository.publicFixtures(cursor, live);
+    const teamIds = [...new Set(page.items.flatMap((row) => [row.homeTeamId, row.awayTeamId]))];
+    const teams = new Map(
+      (await this.teams.publicIdentities(teamIds)).map((team) => [team.id, team]),
+    );
+    return {
+      nextCursor: page.nextCursor,
+      items: page.items.map(({ homeTeamId, awayTeamId, ...row }) => ({
+        ...row,
+        home: teams.get(homeTeamId) ?? null,
+        away: teams.get(awayTeamId) ?? null,
+      })),
+    };
+  }
+
+  async setMatchBroadcast(userId: string, tournamentId: string, matchId: string, link: string) {
+    await this.requireOrganizer(userId, tournamentId);
+    const stream = link ? parseStreamLink(link) : null;
+    if (link && !stream)
+      throw new TournamentError("TOURNAMENT_RESULT_INVALID", "Invalid stream link");
+    if (
+      !(await this.repository.setMatchBroadcast(
+        tournamentId,
+        matchId,
+        userId,
+        stream && streamLinkAddress(stream),
+      ))
+    )
+      throw new TournamentError("TOURNAMENT_NOT_FOUND", "Match not found");
   }
 
   async list(query: TournamentListQuery) {

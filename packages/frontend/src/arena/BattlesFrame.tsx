@@ -14,6 +14,7 @@ export function BattlesFrame({ userId }: { readonly userId: string | null }) {
   const mine = useMyChallenges(userId);
   const open = useMyOpen(userId);
   const live = pathname.startsWith(arenaPath.live());
+  const teams = pathname === arenaPath.teamFixtures();
   const waiting =
     (mine.items?.filter((one) => challengeRow(one).mine).length ?? 0) +
     open.posted.filter((one) => one.takerCount).length;
@@ -22,12 +23,13 @@ export function BattlesFrame({ userId }: { readonly userId: string | null }) {
   return (
     <div className="arena-battles">
       <nav className="arena-seg" aria-label={t("arenaLabels.challenges")}>
-        <Link to={arenaPath.challenges()} aria-current={live ? undefined : "page"}>
-          {t("arenaLabels.challenges")}
+        <Link to={arenaPath.challenges()} aria-current={live || teams ? undefined : "page"}>
+          {t("arenaLabels.individual")}
         </Link>
-        <NavLink to={arenaPath.live()}>Live</NavLink>
+        <NavLink to={arenaPath.teamFixtures()}>{t("arenaLabels.teams")}</NavLink>
+        <NavLink to={arenaPath.live()}>{t("arenaLabels.live")}</NavLink>
       </nav>
-      {live ? null : (
+      {live || teams ? null : (
         <nav className="arena-chips" aria-label={t("arenaLabels.challengeViews")}>
           <NavLink end to={arenaPath.challenges()}>
             Fight card

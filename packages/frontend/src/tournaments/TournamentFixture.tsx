@@ -1,3 +1,4 @@
+import { FixtureBroadcastEditor } from "../arena/live/FixtureBroadcastEditor";
 import { useEffect, useRef, useState, type ReactNode, type MouseEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { TeamMatchCard } from "@hooma/ui/team";
@@ -291,6 +292,14 @@ export function TournamentFixture({
                 </button>
                 {toolButton("result", t("result"), !ready)}
               </>
+            ) : null}
+            {canManage &&
+            ready &&
+            location.pathname.endsWith(`/matches/${encodeURIComponent(match.id)}`) ? (
+              <FixtureBroadcastEditor
+                key={match.id}
+                endpoint={`/api/v1/tournaments/${encodeURIComponent(tournament.id)}/matches/${encodeURIComponent(match.id)}/broadcast`}
+              />
             ) : null}
             {match.resultRevisions > 1 ? toolButton("history", t("resultHistory")) : null}
             {canCorrect ? toolButton("result", t("resultCorrect")) : null}

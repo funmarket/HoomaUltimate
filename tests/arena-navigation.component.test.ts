@@ -66,11 +66,13 @@ test("the four tabs and the parts of Challenges are pages of their own, and Back
   assert.equal(view.queryByRole("link", { name: "Athletes" }), null, "Arena is a primary page");
   for (const [name, address, tab, navigation] of [
     ["Challenges", "/arena/challenges", "Challenges"],
+    ["Teams", "/arena/challenges/teams", "Challenges", "Challenges"],
+    ["Individual", "/arena/challenges", "Challenges", "Challenges"],
     ["16 types", "/arena/catalogue", "Challenges"],
     ["Mine", "/arena/challenges/mine", "Challenges"],
     ["Results", "/arena/challenges/results", "Challenges"],
     ["Live", "/arena/live", "Challenges"],
-    ["Challenges", "/arena/challenges", "Challenges", "Challenges"],
+    ["Individual", "/arena/challenges", "Challenges", "Challenges"],
     ["Leaderboard", "/arena/ranks", "Leaderboard"],
     ["Train", "/arena/training", "Train"],
   ] as const) {
@@ -155,4 +157,104 @@ test("the theme button lists HOOMA's themes and switches between them", async ()
   rtl.fireEvent.click(themes.getByRole("button", { name: "Close" }));
   assert.ok(view.queryByRole("dialog") === null);
   rtl.cleanup();
+});
+
+test("Teams merges the two public fixture sources and links back to their owners", async () => {
+  const home = { id: "home", name: "Home Team", badgeUrl: "/badge.webp" };
+  const away = { id: "away", name: "Away Team", badgeUrl: null };
+  const match = {
+    home,
+    away,
+    format: "FIVE_V_FIVE",
+    startsAt: "2030-01-01T12:00:00.000Z",
+    stream: null,
+  };
+  const { view, rtl } = await openArena(null, "/arena/challenges/teams", (url) => {
+    if (url.includes("/teams/challenge-feed"))
+      return {
+        items: [
+          {
+            ...match,
+            id: "c1",
+            kind: "challenge",
+            gameId: "g1",
+            tournament: null,
+            status: "CONFIRMED",
+            score: null,
+          },
+        ],
+        nextCursor: null,
+      };
+    if (url.includes("/tournaments/fixture-feed"))
+      return {
+        items: [
+          {
+            ...match,
+            id: "f1",
+            kind: "tournament",
+            gameId: null,
+            tournament: { id: "t1", name: "HOOMA Cup", round: 2 },
+            status: "COMPLETED",
+            score: { home: 3, away: 1 },
+          },
+        ],
+        nextCursor: null,
+      };
+    return respond(url);
+  });
+  try {
+    const feed = rtl.within(await view.findByRole("region", { name: "Teams" }));
+    const links = await feed.findAllByRole("link", { name: "Open match" });
+    assert.deepEqual(
+      links.map((link) => link.getAttribute("href")),
+      ["/teams/games/g1", "/tournaments/t1/matches/f1"],
+    );
+    assert.ok(feed.getByText("HOOMA Cup · Round 2"));
+    assert.ok(feed.getByText("3 : 1"));
+    rtl.fireEvent.click(feed.getByRole("button", { name: "Results" }));
+    assert.equal(feed.getAllByRole("link", { name: "Open match" }).length, 1);
+  } finally {
+    rtl.cleanup();
+  }
+});
+
+test("Live keeps the individual feed and opens the original match for a team broadcast", async () => {
+  const calls: string[] = [];
+  const { view, rtl } = await openArena(null, "/arena/live", (url) => {
+    calls.push(url);
+    if (url.includes("/teams/challenge-feed?live=true"))
+      return {
+        items: [
+          {
+            id: "challenge",
+            kind: "challenge",
+            gameId: "game",
+            tournament: null,
+            home: { id: "a", name: "Alpha", badgeUrl: null },
+            away: { id: "b", name: "Beta", badgeUrl: null },
+            startsAt: null,
+            status: "CONFIRMED",
+            format: "FIVE_V_FIVE",
+            score: null,
+            stream: { provider: "YOUTUBE", ref: "xYz01234567" },
+          },
+        ],
+        nextCursor: null,
+      };
+    return respond(url);
+  });
+  try {
+    assert.equal(
+      (await view.findByRole("link", { name: "Open match" })).getAttribute("href"),
+      "/teams/games/game",
+    );
+    rtl.fireEvent.click(view.getByRole("button", { name: "Watch Alpha · Beta" }));
+    assert.match(
+      view.getByTitle("Alpha · Beta, live").getAttribute("src") ?? "",
+      /youtube-nocookie\.com\/embed\//,
+    );
+    assert.ok(calls.some((url) => url.endsWith("/api/public/v1/arena/live")));
+  } finally {
+    rtl.cleanup();
+  }
 });

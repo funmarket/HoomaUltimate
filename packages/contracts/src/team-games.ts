@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ArenaStreamLink } from "./arena-live.js";
 import { FOOTBALL_FORMAT_PLAYER_COUNTS, footballFormatSchema } from "./football-format.js";
 import { teamFormationSchema, teamLineupSlotSchema } from "./teams.js";
 
@@ -40,3 +41,33 @@ export const teamGameFormationSchema = z
   });
 
 export type TeamGameFormationInput = z.infer<typeof teamGameFormationSchema>;
+
+/** Public match facts only. Management, attendance and conversations use their owning routes. */
+export type PublicTeamFixture = {
+  id: string;
+  kind: "challenge" | "tournament";
+  gameId: string | null;
+  tournament: { id: string; name: string; round: number } | null;
+  home: { id: string; name: string; badgeUrl: string | null } | null;
+  away: { id: string; name: string; badgeUrl: string | null } | null;
+  format: z.infer<typeof footballFormatSchema>;
+  startsAt: string | null;
+  status:
+    | "PENDING"
+    | "ACCEPTED"
+    | "DECLINED"
+    | "SCHEDULING"
+    | "CONFIRMED"
+    | "COMPLETED"
+    | "CANCELLED"
+    | "ABANDONED";
+  score: { home: number; away: number } | null;
+  stream: ArenaStreamLink | null;
+};
+
+export type PublicTeamFixturePage = { items: PublicTeamFixture[]; nextCursor: string | null };
+
+export const publicTeamFixturesQuerySchema = z.object({
+  cursor: z.string().max(128).optional(),
+  live: z.enum(["true"]).optional(),
+});

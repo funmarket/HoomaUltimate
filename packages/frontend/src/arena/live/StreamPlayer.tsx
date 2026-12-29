@@ -15,16 +15,20 @@ function address({ provider, ref }: ArenaStreamLink) {
 export function StreamPlayer({
   link,
   who,
+  watchLabel,
+  playerTitle,
 }: {
   readonly link: ArenaStreamLink;
   readonly who: string;
+  readonly watchLabel?: string;
+  readonly playerTitle?: string;
 }) {
   const [wanted, setWanted] = useState(false);
   return (
     <div className="live-player" data-provider={link.provider}>
       {wanted ? (
         <iframe
-          title={`${who}, live`}
+          title={playerTitle ?? `${who}, live`}
           src={address(link)}
           allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
           allowFullScreen
@@ -32,7 +36,7 @@ export function StreamPlayer({
         />
       ) : (
         <button type="button" className="arena-quiet" onClick={() => setWanted(true)}>
-          Watch {who}
+          {watchLabel ?? `Watch ${who}`}
         </button>
       )}
     </div>

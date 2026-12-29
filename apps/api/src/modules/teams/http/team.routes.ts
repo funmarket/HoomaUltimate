@@ -1,3 +1,5 @@
+import { publicTeamFixturesQuerySchema } from "@hooma/contracts/team-games";
+import { arenaStreamUpdateSchema } from "@hooma/contracts/arena-live";
 import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
 import { z } from "zod";
@@ -47,6 +49,25 @@ export function createTeamPublicRouter(
     }),
   );
   router.get(
+    "/challenge-feed",
+    asyncHandler(async (req, res) => {
+      const query = publicTeamFixturesQuerySchema.parse(req.query);
+      res.json(await service.publicFixtures(query.cursor, query.live === "true"));
+    }),
+  );
+  router.get(
+    "/challenges/:id",
+    asyncHandler(async (req, res) =>
+      res.json(await service.publicFixture("challenge", String(req.params.id))),
+    ),
+  );
+  router.get(
+    "/games/:id/challenge-summary",
+    asyncHandler(async (req, res) =>
+      res.json(await service.publicFixture("game", String(req.params.id))),
+    ),
+  );
+  router.get(
     "/:id/identity/:slot/content",
     asyncHandler(async (req, res) => {
       const slot = identitySlotSchema.parse(String(req.params.slot));
@@ -74,6 +95,23 @@ export function createTeamMemberRouter(
   media: TeamIdentityMediaService,
 ): Router {
   const router = Router();
+  router.get(
+    "/games/:id/broadcast",
+    asyncHandler(async (req, res) =>
+      res.json(await service.gameBroadcast(getAuth(req).userId, String(req.params.id))),
+    ),
+  );
+  router.put(
+    "/games/:id/broadcast",
+    asyncHandler(async (req, res) => {
+      await service.setGameBroadcast(
+        getAuth(req).userId,
+        String(req.params.id),
+        arenaStreamUpdateSchema.parse(req.body).link.trim(),
+      );
+      res.status(204).end();
+    }),
+  );
   router.post(
     "/:teamId/identity/:slot/upload",
     raw({ type: "*/*", limit: "5mb" }),

@@ -1,3 +1,5 @@
+import { parseStreamLink } from "@hooma/contracts/arena-live";
+import type { PublicTournamentFixture } from "../application/tournament.repository.js";
 import { tournamentVenueSchema } from "@hooma/contracts/tournaments";
 import { extraTimeRulesSchema } from "@hooma/contracts/officiating";
 import {
@@ -437,6 +439,96 @@ export class PrismaTournamentRepository implements TournamentRepository {
       select: tournamentSelect,
     });
     return serializeTournament(row);
+  }
+
+  async publicFixtures(cursor?: string, live = false) {
+    const rows = await this.db.tournamentMatch.findMany({
+      where: {
+        ...(cursor ? { id: { lt: cursor } } : {}),
+        home: { status: "ACCEPTED" },
+        away: { status: "ACCEPTED" },
+        ...(live
+          ? {
+              tournament: { status: "IN_PROGRESS" },
+              completedAt: null,
+              broadcastLink: { not: null },
+            }
+          : {}),
+      },
+      orderBy: { id: "desc" },
+      take: 31,
+      select: {
+        id: true,
+        round: true,
+        scheduledAt: true,
+        completedAt: true,
+        broadcastLink: true,
+        homeScore: true,
+        awayScore: true,
+        home: { select: { teamId: true } },
+        away: { select: { teamId: true } },
+        tournament: { select: { id: true, name: true, format: true, status: true } },
+        revisions: { orderBy: { revision: "desc" }, take: 1, select: { source: true } },
+      },
+    });
+    const items: PublicTournamentFixture[] = rows.slice(0, 30).flatMap((row) => {
+      if (!row.home || !row.away) return [];
+      const status = row.completedAt
+        ? "COMPLETED"
+        : row.tournament.status === "CANCELLED"
+          ? "CANCELLED"
+          : row.scheduledAt
+            ? "CONFIRMED"
+            : "SCHEDULING";
+      return [
+        {
+          id: row.id,
+          kind: "tournament",
+          gameId: null,
+          tournament: { id: row.tournament.id, name: row.tournament.name, round: row.round },
+          homeTeamId: row.home.teamId,
+          awayTeamId: row.away.teamId,
+          format: row.tournament.format,
+          startsAt: row.scheduledAt?.toISOString() ?? null,
+          status,
+          score:
+            row.revisions[0]?.source === "OFFICIAL" &&
+            row.homeScore !== null &&
+            row.awayScore !== null
+              ? { home: row.homeScore, away: row.awayScore }
+              : null,
+          stream:
+            row.tournament.status === "IN_PROGRESS" && !row.completedAt && row.broadcastLink
+              ? parseStreamLink(row.broadcastLink)
+              : null,
+        },
+      ];
+    });
+    return { items, nextCursor: rows.length > 30 ? rows[29]!.id : null };
+  }
+
+  async setMatchBroadcast(
+    tournamentId: string,
+    id: string,
+    userId: string,
+    broadcastLink: string | null,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      const tournament = await lockTournament(tx, tournamentId);
+      if (tournament.organizerUserId !== userId || tournament.status !== "IN_PROGRESS")
+        return false;
+      const changed = await tx.tournamentMatch.updateMany({
+        where: {
+          id,
+          tournamentId,
+          completedAt: null,
+          homeEntryId: { not: null },
+          awayEntryId: { not: null },
+        },
+        data: { broadcastLink },
+      });
+      return changed.count === 1;
+    });
   }
 
   async list(query: TournamentListQuery) {

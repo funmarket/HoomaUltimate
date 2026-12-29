@@ -1,3 +1,5 @@
+import { publicTeamFixturesQuerySchema } from "@hooma/contracts/team-games";
+import { arenaStreamUpdateSchema } from "@hooma/contracts/arena-live";
 import { Router } from "express";
 import {
   tournamentCreateSchema,
@@ -25,6 +27,13 @@ export function createTournamentPublicRouter(service: TournamentService): Router
     asyncHandler(async (req, res) =>
       res.json(await service.list(tournamentListQuerySchema.parse(req.query))),
     ),
+  );
+  router.get(
+    "/fixture-feed",
+    asyncHandler(async (req, res) => {
+      const query = publicTeamFixturesQuerySchema.parse(req.query);
+      res.json(await service.publicFixtures(query.cursor, query.live === "true"));
+    }),
   );
   router.get(
     "/:tournamentId",
@@ -60,6 +69,18 @@ export function createTournamentPublicRouter(service: TournamentService): Router
 
 export function createTournamentMemberRouter(service: TournamentService): Router {
   const router = Router();
+  router.put(
+    "/:tournamentId/matches/:matchId/broadcast",
+    asyncHandler(async (req, res) => {
+      await service.setMatchBroadcast(
+        getAuth(req).userId,
+        String(req.params.tournamentId),
+        String(req.params.matchId),
+        arenaStreamUpdateSchema.parse(req.body).link.trim(),
+      );
+      res.status(204).end();
+    }),
+  );
   const param = (value: unknown): string => String(value);
 
   router.get(

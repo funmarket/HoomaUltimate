@@ -1,3 +1,4 @@
+import type { PublicTeamFixture, PublicTeamFixturePage } from "@hooma/contracts/team-games";
 import type {
   TeamCapabilityInput,
   TeamChallengeCreateInput,
@@ -36,6 +37,10 @@ export interface TeamChallengeRecord {
 
 export interface TeamRepository {
   listPublic(input: TeamListInput): Promise<unknown>;
+  publicFixtures(cursor?: string, live?: boolean): Promise<PublicTeamFixturePage>;
+  publicFixture(kind: "challenge" | "game", id: string): Promise<PublicTeamFixture | null>;
+  gameBroadcast(gameId: string, userId: string): Promise<{ broadcastLink: string | null } | null>;
+  setGameBroadcast(gameId: string, userId: string, link: string | null): Promise<boolean>;
   getPublic(teamId: string): Promise<unknown | null>;
   /** Name and crest of each listed Team that is publicly visible; others are omitted. */
   getPublicIdentities(teamIds: readonly string[]): Promise<TeamPublicIdentity[]>;

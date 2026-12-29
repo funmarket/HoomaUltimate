@@ -1,3 +1,4 @@
+import type { PublicTeamFixture } from "@hooma/contracts/team-games";
 import type {
   TournamentCreate,
   TournamentFrozenLineup,
@@ -99,7 +100,25 @@ export interface OfficialResultRecord {
  * Persistence port of the Tournament domain. Every mutation locks the Tournament row, so concurrent
  * registrations, decisions, results and cancellations serialize; state violations throw TournamentError.
  */
+export type PublicTournamentFixture = Omit<PublicTeamFixture, "home" | "away"> & {
+  homeTeamId: string;
+  awayTeamId: string;
+};
+
 export interface TournamentRepository {
+  publicFixtures(
+    cursor?: string,
+    live?: boolean,
+  ): Promise<{
+    items: PublicTournamentFixture[];
+    nextCursor: string | null;
+  }>;
+  setMatchBroadcast(
+    tournamentId: string,
+    matchId: string,
+    userId: string,
+    link: string | null,
+  ): Promise<boolean>;
   create(organizerUserId: string, input: TournamentCreateRecord): Promise<TournamentRecord>;
   list(
     query: TournamentListQuery,

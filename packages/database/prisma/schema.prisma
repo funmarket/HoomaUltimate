@@ -1263,6 +1263,7 @@ model TeamGame {
   kind        TeamGameKind   @default(CHALLENGE)
   format      FootballFormat
   challengeId String?        @unique
+  broadcastLink String?
   homeTeamId  String
   awayTeamId  String
   scheduledAt DateTime?
