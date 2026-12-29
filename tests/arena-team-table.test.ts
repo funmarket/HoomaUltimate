@@ -3,7 +3,11 @@ import test from "node:test";
 import type { PublicTeamFixture } from "@hooma/contracts/team-games";
 import { seasonStandingsFromFixtures } from "../apps/api/src/modules/teams/application/team-season-statistics.js";
 
-const team = (id: string) => ({ id, name: id, badgeUrl: null });
+const team = (id: string) => ({
+  id,
+  name: id,
+  badgeUrl: `/api/public/v1/teams/${id}/identity/badge/content`,
+});
 const fixture = {
   id: "challenge",
   kind: "challenge",
@@ -37,7 +41,7 @@ test("one standings entry per completed official game across both owning feeds",
   );
   const [{ team, points, played, goalDifference, lastFive }] = table;
   assert.equal(table.length, 1);
-  assert.equal(team.id, "Atlas");
+  assert.deepEqual(team, fixture.home);
   assert.deepEqual([points, played, goalDifference, lastFive], [4, 2, 1, ["D", "W"]]);
 });
 

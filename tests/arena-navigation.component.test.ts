@@ -297,3 +297,40 @@ test("Leaderboard opens Matches by default and serves full-country filters only 
     rtl.cleanup();
   }
 });
+
+test("Leaderboard table uses the canonical Team crest and opens its Team page", async () => {
+  const team = {
+    id: "home",
+    name: "Home Team",
+    badgeUrl: "/api/public/v1/teams/home/identity/badge/content",
+  };
+  const { view, rtl } = await openArena(null, "/arena?view=table", (url) => {
+    if (url.includes("/leaderboard/table?"))
+      return {
+        items: [
+          {
+            rank: 1,
+            team,
+            played: 1,
+            won: 1,
+            drawn: 0,
+            lost: 0,
+            goalsFor: 2,
+            goalsAgainst: 1,
+            goalDifference: 1,
+            points: 3,
+            lastFive: ["W"],
+          },
+        ],
+      };
+    return respond(url);
+  });
+  try {
+    const crest = await view.findByRole("img", { name: "Home Team crest" });
+    assert.equal(crest.getAttribute("src"), team.badgeUrl);
+    assert.equal(crest.closest("a")?.getAttribute("href"), "/teams/home");
+    assert.ok(view.getByText("Home Team"));
+  } finally {
+    rtl.cleanup();
+  }
+});

@@ -372,7 +372,7 @@ body:has(.arena-page:not([data-arena-view="leaderboard"])) {
 
 .leaderboard-side {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
   align-items: center;
   gap: 7px;
   min-inline-size: 0;
@@ -383,9 +383,16 @@ body:has(.arena-page:not([data-arena-view="leaderboard"])) {
   overflow-wrap: anywhere;
 }
 
-.leaderboard-side .team-media-badge {
-  inline-size: 24px;
-  block-size: 24px;
+.leaderboard-side .team-media-badge,
+.leaderboard-table th .team-media-badge {
+  inline-size: 26px;
+  block-size: 26px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--hooma-leaderboard-muted);
+  font: inherit;
 }
 
 .leaderboard-match-meta {
@@ -471,7 +478,7 @@ body:has(.arena-page:not([data-arena-view="leaderboard"])) {
   color: inherit;
   text-decoration: none;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-block-size: 31px;
 }
 
@@ -479,11 +486,6 @@ body:has(.arena-page:not([data-arena-view="leaderboard"])) {
   max-inline-size: 110px;
   text-overflow: ellipsis;
   overflow: hidden;
-}
-
-.leaderboard-table th .team-media-badge {
-  inline-size: 17px;
-  block-size: 17px;
 }
 
 .leaderboard-points {
