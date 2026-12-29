@@ -144,7 +144,10 @@ test("my own page is My Profile, with every owner control and no duplicate page 
     await waitFor(() => assert.ok(view.getByRole("heading", { name: "My Profile" })));
     await waitFor(() => assert.ok(view.getByText("Football records")));
     const shortcuts = view.getByRole("navigation", { name: "Profile shortcuts" });
-    assert.deepEqual([...shortcuts.children].map((item) => item.textContent), ["Edit Profile"]);
+    assert.deepEqual(
+      [...shortcuts.children].map((item) => item.textContent),
+      ["Edit Profile"],
+    );
     assert.ok(view.getByRole("link", { name: "Manage Lac" }));
     assert.equal(view.queryByText("Public Preview"), null);
     assert.ok(!links(view.container).some((href) => /view=passport|^\/profile\/sami/.test(href)));

@@ -157,7 +157,9 @@ export function NextMove({
 
   return (
     <section className="profile-next-move" aria-labelledby="profile-next-move-heading">
-      <h2 id="profile-next-move-heading" dir="auto">{t("nextMoveHeading")}</h2>
+      <h2 id="profile-next-move-heading" dir="auto">
+        {t("nextMoveHeading")}
+      </h2>
       <div className="profile-command-rail">
         {moveOrder.map((id) => (
           <button
