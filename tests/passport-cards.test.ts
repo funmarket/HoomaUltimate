@@ -4,19 +4,9 @@ import { passportCards } from "../apps/web/src/profile/passport/passport-cards.j
 
 const ids = (cards: ReturnType<typeof passportCards>) => cards.map((card) => card.id);
 
-test("the owner has five buttons and is the only one who can edit", () => {
+test("the owner shortcut rail keeps Edit Profile", () => {
   const cards = passportCards({ owner: true, username: "sami", refereeHireAvailable: false });
-  assert.deepEqual(ids(cards), ["edit", "player", "driver", "referee", "gladiator"]);
-  assert.deepEqual(
-    cards.map((card) => card.href),
-    [
-      "/profile?edit=1",
-      null,
-      "/profile/driver-card/register",
-      "/referee/center/desk",
-      "/arena/athletes/sami",
-    ],
-  );
+  assert.deepEqual(cards, [{ id: "edit", href: "/profile?edit=1" }]);
 });
 
 test("a visitor sees only cards that open for them, and never Edit Profile", () => {

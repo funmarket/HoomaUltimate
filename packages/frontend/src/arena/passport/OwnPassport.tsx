@@ -1,5 +1,6 @@
 import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useSearchParams } from "react-router-dom";
 import type { ArenaOwnPassport } from "@hooma/contracts/arena-passport";
 import { useHoomaFrontend } from "../../context";
 import { PlayFlowBoundary } from "../../events/PlayFlowOpening";
@@ -25,7 +26,10 @@ export function OwnPassport() {
   const api = useMemo(() => createArenaPassportApi(transport), [transport]);
   const enrollmentApi = useMemo(() => createArenaEnrollmentApi(transport), [transport]);
   const [own, setOwn] = useState<ArenaOwnPassport | null>(null);
-  const [editing, setEditing] = useState<readonly PassportPart[] | "highlight" | null>(null);
+  const [search] = useSearchParams();
+  const [editing, setEditing] = useState<readonly PassportPart[] | "highlight" | null>(() =>
+    search.get("edit") === "1" ? EVERY_PART : null,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");

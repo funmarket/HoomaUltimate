@@ -15,6 +15,7 @@ import {
 import { useAccount } from "../account/AccountProvider";
 import { formatPassportLabel } from "./passport-labels";
 import { AthleteIdentityCard } from "./AthleteIdentityCard";
+import { NextMove } from "./NextMove";
 import { ProfileEditor } from "./ProfileEditor";
 import { FootballRecords } from "./passport/FootballRecords";
 import { PassportDriverCard } from "./passport/PassportDriverCard";
@@ -181,6 +182,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
             profile={profile}
             loadRecords={profileApi.playerMatchRecords}
             status={profileStatus}
+            profileFailed={Boolean(loadError)}
             editRef={editLink}
             onTeamAccepted={async () => {
               await refresh();
@@ -197,6 +199,7 @@ function OwnPassport({
   profile,
   loadRecords,
   status,
+  profileFailed,
   editRef,
   onTeamAccepted,
 }: {
@@ -204,6 +207,7 @@ function OwnPassport({
   readonly profile: ProfileResponse | null;
   readonly loadRecords: (signal: AbortSignal) => Promise<PlayerMatchRecords>;
   readonly status: ReactNode;
+  readonly profileFailed: boolean;
   readonly editRef: Ref<HTMLAnchorElement>;
   readonly onTeamAccepted: () => Promise<void>;
 }) {
@@ -224,6 +228,7 @@ function OwnPassport({
         refereeHireAvailable={false}
         editRef={editRef}
       />
+      <NextMove presentation={presentation} profile={profile} profileFailed={profileFailed} />
       <PassportDriverCard username={presentation.username} owner />
       {status}
       {profile?.identities.includes("REFEREE") ? (
@@ -232,7 +237,7 @@ function OwnPassport({
       {records ? <FootballRecords records={records} /> : null}
       <ProfileContent me={me} />
       {profile?.identities.includes("ATHLETE") ? (
-        <AthleteIdentityCard presentation={presentation} />
+        <AthleteIdentityCard presentation={presentation} showPassportLink={false} />
       ) : null}
       {presentation.bio ? <p className="profile-bio">{presentation.bio}</p> : null}
       <PitchStandingNotice />

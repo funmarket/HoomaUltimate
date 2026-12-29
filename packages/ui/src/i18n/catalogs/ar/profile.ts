@@ -164,6 +164,32 @@ const profile = {
   athletePrivateConsent: "أوافق على حفظ رياضاتي بشكل خاص.",
   athleteSetupSportRequired: "اختَر رياضة واحدة على الأقل.",
   athleteSetupConsentRequired: "وافق على حفظ رياضاتك بشكل خاص، أو ألغِ «أنا رياضي».",
+  nextMoveHeading: "خطوتك التالية",
+  nextMoveDriver: "السائق",
+  nextMoveGladiator: "مصارع الساحة",
+  nextMovePlayerDescription:
+    "أنشئ هويتك الكروية وحدّد مستواك ومراكزك المفضّلة، سواء كنت تلعب للمتعة أو للمنافسة.",
+  nextMovePassportDescription:
+    "اعرض رياضاتك وإنجازاتك واهتماماتك في ملف رياضي يشمل جميع الرياضات، بما فيها كرة القدم.",
+  nextMoveGladiatorDescription: "انضم إلى الساحة لخوض التحديات الرياضية والمنافسة كمصارع.",
+  nextMoveDriverDescription:
+    "سجّل بطاقة السائق لتقديم رحلات ومساعدة أفراد المجتمع في الوصول إلى الأنشطة الرياضية.",
+  nextMoveRefereeDescription: "أعدّ هويتك كحكم للمشاركة في ميزات تحكيم كرة القدم في HOOMA.",
+  nextMoveReady: "تم الإعداد",
+  nextMoveNotSetUp: "لم يتم الإعداد بعد",
+  nextMoveChecking: "جارٍ التحقق من الإعداد…",
+  nextMoveUnavailable: "حالة الإعداد غير متاحة",
+  nextMovePublished: "منشور",
+  nextMoveIncomplete: "الإعداد غير مكتمل",
+  nextMoveOpenPlayer: "فتح بطاقة اللاعب",
+  nextMoveSetUpPlayer: "إعداد بطاقة اللاعب",
+  nextMoveSetUpPassport: "إعداد جواز الرياضي",
+  nextMoveOpenPassport: "فتح جواز الرياضي",
+  nextMoveJoinArena: "الانضمام إلى الساحة",
+  nextMoveOpenArena: "فتح الساحة",
+  nextMoveSetUpDriver: "إعداد بطاقة السائق",
+  nextMoveManageDriver: "إدارة بطاقة السائق",
+  nextMoveSetUpReferee: "إعداد هوية الحكم",
 } satisfies ProfileCatalog;
 
 export default profile;

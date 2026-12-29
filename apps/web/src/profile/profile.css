@@ -271,10 +271,6 @@
   padding: 0;
   border: 0;
 }
-/* Five names, in every language, do not fit one line on a phone. */
-.profile-command-rail:has(> :nth-child(5)) {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
 .profile-command-rail > * {
   display: grid;
   grid-template-rows: auto 1fr auto;
@@ -322,6 +318,47 @@
   background: var(--hooma-palette-raised);
   color: var(--hooma-palette-accent);
 }
+.profile-next-move {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.profile-next-move > h2,
+.profile-next-move__details h3 {
+  margin: 0;
+  color: var(--app-text-strong);
+  font: 700 1.15rem / 1.15 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+
+.profile-next-move .profile-command-rail {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (min-width: 40rem) {
+  .profile-next-move .profile-command-rail {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.profile-next-move .profile-command-rail > button[aria-expanded="true"] {
+  border-color: var(--hooma-palette-accent);
+}
+
+.profile-next-move__details {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  border: 1px solid var(--app-outline);
+  border-radius: var(--hooma-ui-radius-card);
+  background: var(--hooma-palette-surface);
+  overflow-wrap: anywhere;
+}
+
+.profile-next-move__details p {
+  margin: 0;
+}
+
 .profile-context-link {
   display: flex;
   align-items: center;

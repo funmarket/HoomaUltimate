@@ -168,6 +168,34 @@ const profile = {
   athleteSetupSportRequired: "Wähle mindestens eine Sportart.",
   athleteSetupConsentRequired:
     "Stimme der privaten Speicherung zu oder schalte „Ich mache Sport“ aus.",
+  nextMoveHeading: "Dein nächster Schritt",
+  nextMoveDriver: "Fahrer",
+  nextMoveGladiator: "Arena-Gladiator",
+  nextMovePlayerDescription:
+    "Erstelle deine Fußballidentität mit deinem Spielniveau und deinen bevorzugten Positionen, ob in der Freizeit oder im Wettkampf.",
+  nextMovePassportDescription:
+    "Zeige deine Sportarten, Erfolge und Interessen in einem Profil für alle Sportarten, auch Fußball.",
+  nextMoveGladiatorDescription:
+    "Tritt der Arena bei, stelle dich sportlichen Herausforderungen und tritt als Gladiator an.",
+  nextMoveDriverDescription:
+    "Registriere deine Fahrerkarte, um Mitfahrgelegenheiten anzubieten und anderen den Weg zum Sport zu erleichtern.",
+  nextMoveRefereeDescription:
+    "Richte deine Schiedsrichteridentität ein, um die Funktionen für Fußball-Schiedsrichter in HOOMA zu nutzen.",
+  nextMoveReady: "Eingerichtet",
+  nextMoveNotSetUp: "Noch nicht eingerichtet",
+  nextMoveChecking: "Einrichtung wird geprüft…",
+  nextMoveUnavailable: "Einrichtungsstatus nicht verfügbar",
+  nextMovePublished: "Veröffentlicht",
+  nextMoveIncomplete: "Einrichtung unvollständig",
+  nextMoveOpenPlayer: "Spielerkarte öffnen",
+  nextMoveSetUpPlayer: "Spielerkarte einrichten",
+  nextMoveSetUpPassport: "Athletenpass einrichten",
+  nextMoveOpenPassport: "Athletenpass öffnen",
+  nextMoveJoinArena: "Arena beitreten",
+  nextMoveOpenArena: "Arena öffnen",
+  nextMoveSetUpDriver: "Fahrerkarte einrichten",
+  nextMoveManageDriver: "Fahrerkarte verwalten",
+  nextMoveSetUpReferee: "Schiedsrichteridentität einrichten",
 } satisfies ProfileCatalog;
 
 export default profile;

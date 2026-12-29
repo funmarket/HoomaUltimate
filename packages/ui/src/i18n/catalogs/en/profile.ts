@@ -164,6 +164,34 @@ const profile = {
   athletePrivateConsent: "I agree to save my sports privately.",
   athleteSetupSportRequired: "Choose at least one sport.",
   athleteSetupConsentRequired: "Agree to save your sports privately, or turn off “I’m an Athlete”.",
+  nextMoveHeading: "Your next move",
+  nextMoveDriver: "Driver",
+  nextMoveGladiator: "Arena Gladiator",
+  nextMovePlayerDescription:
+    "Build your football identity with your skill level and preferred positions, whether you play casually or compete.",
+  nextMovePassportDescription:
+    "Show your sports, achievements and interests in a sporting profile for any sport, including football.",
+  nextMoveGladiatorDescription:
+    "Join Arena to take on sporting challenges and compete as a Gladiator.",
+  nextMoveDriverDescription:
+    "Register a Driver Card to offer rides and help the community get to sporting activities.",
+  nextMoveRefereeDescription:
+    "Set up your referee identity to take part in HOOMA’s football officiating features.",
+  nextMoveReady: "Set up",
+  nextMoveNotSetUp: "Not set up yet",
+  nextMoveChecking: "Checking setup…",
+  nextMoveUnavailable: "Setup status unavailable",
+  nextMovePublished: "Published",
+  nextMoveIncomplete: "Setup incomplete",
+  nextMoveOpenPlayer: "Open Player Card",
+  nextMoveSetUpPlayer: "Set up Player Card",
+  nextMoveSetUpPassport: "Set up Athlete Passport",
+  nextMoveOpenPassport: "Open Athlete Passport",
+  nextMoveJoinArena: "Join Arena",
+  nextMoveOpenArena: "Open Arena",
+  nextMoveSetUpDriver: "Set up Driver Card",
+  nextMoveManageDriver: "Manage Driver Card",
+  nextMoveSetUpReferee: "Set up referee identity",
 } as const;
 
 export default profile;

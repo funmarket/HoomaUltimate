@@ -42,7 +42,12 @@ const driverCard = {
   displayPhotos: [],
 };
 
-async function open(path: string, signedIn: boolean, card: typeof driverCard | null = null) {
+async function open(
+  path: string,
+  signedIn: boolean,
+  card: typeof driverCard | null = null,
+  setup = true,
+) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
   for (const [name, value] of Object.entries({
     window: dom.window,
@@ -66,10 +71,20 @@ async function open(path: string, signedIn: boolean, card: typeof driverCard | n
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = String(input instanceof Request ? input.url : input);
     if (card && url.endsWith("/card")) return json({ card });
+    if (url.endsWith("/arena/passport"))
+      return json({
+        fields: { sports: setup ? ["FOOTBALL"] : [], published: setup },
+        enrollment: { enrolled: setup },
+      });
     if (url.includes("/rides/")) return json({ error: { message: "Ride is down" } }, 503);
     if (url.endsWith("/auth/session")) return json(signedIn ? me : null);
     if (url.endsWith("/api/v1/me/profile"))
-      return json({ id: me.id, presentation: me.presentation, identities, player });
+      return json({
+        id: me.id,
+        presentation: me.presentation,
+        identities: setup ? identities : [],
+        player: setup ? player : null,
+      });
     if (url.endsWith("/officiating/records/me"))
       return json({
         trackedMatches: 3,
@@ -87,7 +102,7 @@ async function open(path: string, signedIn: boolean, card: typeof driverCard | n
     if (name) return json(publicProfile(name));
     return json({ items: [], places: [], nextCursor: null });
   }) as typeof fetch;
-  const { cleanup, render, waitFor } = await import("@testing-library/react");
+  const { cleanup, fireEvent, render, waitFor, within } = await import("@testing-library/react");
   const { MemoryRouter, Route, Routes } = await import("react-router-dom");
   const { HoomaFrontendProvider } = await import("@hooma/frontend");
   const { AccountProvider } = await import("../apps/web/src/account/AccountProvider");
@@ -117,7 +132,7 @@ async function open(path: string, signedIn: boolean, card: typeof driverCard | n
       ),
     ),
   );
-  return { view, waitFor, close: () => (cleanup(), dom.window.close()) };
+  return { view, waitFor, fireEvent, within, close: () => (cleanup(), dom.window.close()) };
 }
 
 const links = (root: HTMLElement) =>
@@ -131,7 +146,7 @@ test("my own page is My Profile, with every owner control and no duplicate page 
     const shortcuts = view.getByRole("navigation", { name: "Profile shortcuts" });
     assert.deepEqual(
       [...shortcuts.children].map((item) => item.textContent),
-      ["Edit Profile", "Player Card", "Driver Card", "Referee Center", "Athlete Passport"],
+      ["Edit Profile"],
     );
     assert.ok(view.getByRole("link", { name: "Manage Lac" }));
     assert.equal(view.queryByText("Public Preview"), null);
@@ -163,7 +178,13 @@ test("another person's page has the same look without owner controls, even when 
     assert.ok(view.getByText("Raiders"));
     assert.ok(view.getByText("Plays on Fridays"));
     assert.ok(links(view.container).includes("/referee/center/desk?hireReferee=nadia"));
-    for (const owned of ["Edit Profile", "Football records", "My HOOMA", "Edit profile identity"])
+    for (const owned of [
+      "Edit Profile",
+      "Football records",
+      "My HOOMA",
+      "Edit profile identity",
+      "Your next move",
+    ])
       assert.equal(view.queryByText(owned), null, owned);
     assert.ok(!links(view.container).some((href) => /edit=1|\/admin|\/edit$/.test(href)));
     assert.equal(view.container.querySelector(".profile-portrait-camera"), null);
@@ -196,6 +217,56 @@ test("a driver's page has their Driver Card, and only visitors can plan a trip w
         links(view.container).includes("/rides/request?driver=nadia"),
         path !== "/profile",
       );
+    } finally {
+      close();
+    }
+  }
+});
+
+test("Your next move opens the saved features or their real setup destinations", async () => {
+  for (const setup of [true, false]) {
+    const { view, fireEvent, within, close } = await open("/profile", true, null, setup);
+    try {
+      const moves = within(await view.findByRole("region", { name: "Your next move" }));
+      for (const [name, status, label, to] of [
+        [
+          "Player Card",
+          setup ? "Set up" : "Not set up yet",
+          setup ? "Open Player Card" : "Set up Player Card",
+          setup ? null : "/profile?edit=1#profile-identity-player",
+        ],
+        [
+          "Athlete Passport",
+          setup ? "Published" : "Not set up yet",
+          setup ? "Open Athlete Passport" : "Set up Athlete Passport",
+          setup ? "/arena/athletes/sami" : "/arena/athletes/sami?edit=1",
+        ],
+        [
+          "Arena Gladiator",
+          setup ? "Set up" : "Not set up yet",
+          setup ? "Open Arena" : "Join Arena",
+          "/arena",
+        ],
+        [
+          "Driver",
+          "Setup status unavailable",
+          "Manage Driver Card",
+          "/profile/driver-card/register",
+        ],
+        [
+          "Referee",
+          setup ? "Set up" : "Not set up yet",
+          setup ? "Referee Center" : "Set up referee identity",
+          setup ? "/referee/center/desk" : "/profile?edit=1#profile-identity-referee",
+        ],
+      ] as const) {
+        const tile = moves.getByRole("button", { name, exact: true });
+        fireEvent.click(tile);
+        assert.equal(tile.getAttribute("aria-expanded"), "true");
+        await moves.findByText(status, { selector: '[role="status"]' });
+        const action = await moves.findByRole(to ? "link" : "button", { name: label });
+        assert.equal(action.getAttribute("href"), to);
+      }
     } finally {
       close();
     }
