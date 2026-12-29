@@ -4,13 +4,14 @@ import {
   type RideDriverRegistration,
 } from "@hooma/contracts/rides";
 import type { createRideApi } from "@hooma/frontend/profile";
-import { DRIVER_DISPLAY_POLICY_TEXT } from "./driver-display-policy-text";
+import { useProfileText } from "./use-profile-text";
 
 export function DriverDisplayPolicyConsent({
   rideApi,
 }: {
   readonly rideApi: ReturnType<typeof createRideApi>;
 }) {
+  const { t } = useProfileText();
   const [open, setOpen] = useState(false);
   const [registration, setRegistration] = useState<RideDriverRegistration | null>(null);
   const [loading, setLoading] = useState(false);
@@ -77,7 +78,9 @@ export function DriverDisplayPolicyConsent({
       ) : null}
       {!loading && registration?.complete && currentConsent ? (
         <div>
-          <p>Your Driver Card is on your Passport. {DRIVER_DISPLAY_POLICY_TEXT}</p>
+          <p>
+            {t("driverCardOnProfile")} {t("driverDisplayPolicy")}
+          </p>
           <p className="muted">
             {registration.photos.filter((photo) => photo.displayApproved).length} display photos
             approved
@@ -94,7 +97,7 @@ export function DriverDisplayPolicyConsent({
             void updateConsent(true);
           }}
         >
-          <p>{DRIVER_DISPLAY_POLICY_TEXT}</p>
+          <p>{t("driverDisplayPolicy")}</p>
           <label>
             <input
               type="checkbox"

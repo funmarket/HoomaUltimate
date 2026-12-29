@@ -53,11 +53,11 @@ const profile = {
   signInToViewYourHoomaProfile: "سجّل دخولك عشان تشوف ملفك على HOOMA.",
   tryAgain: "جرّب مرة ثانية",
   unableToLoadCanonicalProfileDetails: "تعذّر تحميل تفاصيل الملف",
-  loadingPassportDetails: "جارٍ تحميل تفاصيل الجواز…",
   editProfile: "عدّل ملفك",
-  myPassport: "جوازي",
+  publicProfile: "الملف الشخصي",
+  namedPublicProfile: "الملف الشخصي لـ {{name}}",
   cancel: "إلغاء",
-  backToMyProfile: "ارجع إلى جوازي",
+  backToMyProfile: "العودة إلى ملفي الشخصي",
   yourGameYourRideYourCommunity: "كورتك، مشوارك، وحومتك.",
   changeProfilePhoto: "غيّر صورة الملف",
   editDisplayName: "عدّل الاسم الظاهر",
@@ -92,7 +92,11 @@ const profile = {
   thisHoomaProfileCouldNotBeFound: "ما لقينا ملف HOOMA هذا.",
   backToHooma: "ارجع إلى HOOMA",
   planATripWithMe: "رتّب مشوار معاي",
-  showDriverCardOnPassport: "اعرض بطاقة السائق في جوازك",
+  showDriverCardOnProfile: "اعرض بطاقة السائق في ملفك الشخصي",
+  showMyDriverCardOnProfile: "عرض بطاقة السائق في ملفي الشخصي",
+  driverCardOnProfile: "بطاقة السائق معروضة في ملفك الشخصي.",
+  driverDisplayPolicy:
+    "تظهر بطاقة السائق في ملفك الشخصي. يرى الأعضاء الذين سجّلوا الدخول والركاب الذين تقبلهم اسمك والصورة الشخصية وصورة مقدّمة السيارة اللتين التقطتهما ومركبتك ورقم لوحتك الكامل ورحلاتك المكتملة. لا يرى الزوّار الذين لم يسجّلوا الدخول رقم لوحتك، ولا يرون سوى الصور التي وافقت عليها إدارة التطبيق. لا يظهر رقم هاتفك على البطاقة أبدًا. يمكن لإدارة التطبيق مراجعة صور التسجيل. يمكنك إيقاف عرض البطاقة في أي وقت.",
   chooseAProfilePhotoToUpload: "اختَر صورة لرفعها إلى ملفك.",
   profilePhotoUploaded: "تم رفع صورة الملف.",
   yourPhotoWasSavedRefreshTheUploadedPhotoBeforeSavingOtherEdits:
@@ -102,7 +106,7 @@ const profile = {
     "ارفع الصورة المختارة أو ألغِ اختيارها قبل حفظ التعديلات.",
   chooseAFootballSkillLevelBeforeSavingThePlayerIdentity:
     "اختَر مستواك في الكورة قبل حفظ هوية اللاعب.",
-  hoomaPassportUpdated: "تم تحديث HOOMA Passport.",
+  profileUpdated: "تم تحديث الملف الشخصي.",
   unableToUpdateProfile: "تعذّر تحديث الملف",
   makeItYoursShowYourGameYourPassionsYourRide: "ملفك بطريقتك. ورّينا كورتك وشغفك ومشوارك.",
   chooseAProfilePhotoJpegPngOrWebpMaximum5Mib:

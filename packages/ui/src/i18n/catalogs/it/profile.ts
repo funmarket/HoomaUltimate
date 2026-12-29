@@ -53,11 +53,11 @@ const profile = {
   signInToViewYourHoomaProfile: "Accedi per vedere il tuo profilo HOOMA.",
   tryAgain: "Riprova",
   unableToLoadCanonicalProfileDetails: "Impossibile caricare i dettagli del profilo",
-  loadingPassportDetails: "Caricamento del passaporto…",
   editProfile: "Modifica profilo",
-  myPassport: "Il mio passaporto",
+  publicProfile: "Profilo",
+  namedPublicProfile: "Profilo di {{name}}",
   cancel: "Annulla",
-  backToMyProfile: "Torna al mio passaporto",
+  backToMyProfile: "Torna al mio profilo",
   yourGameYourRideYourCommunity: "La tua partita, il tuo passaggio, la tua gente.",
   changeProfilePhoto: "Cambia la foto del profilo",
   editDisplayName: "Modifica il nome visualizzato",
@@ -92,7 +92,11 @@ const profile = {
   thisHoomaProfileCouldNotBeFound: "Questo profilo HOOMA non è stato trovato.",
   backToHooma: "Torna a HOOMA",
   planATripWithMe: "Organizza un viaggio con me",
-  showDriverCardOnPassport: "Mostra la tua scheda conducente sul passaporto",
+  showDriverCardOnProfile: "Mostra la tua scheda conducente sul tuo profilo",
+  showMyDriverCardOnProfile: "Mostra la mia scheda conducente sul mio profilo",
+  driverCardOnProfile: "La tua scheda conducente è sul tuo profilo.",
+  driverDisplayPolicy:
+    "La tua scheda conducente appare sul tuo profilo. Gli utenti che hanno effettuato l’accesso e i passeggeri che accetti vedono il tuo nome, il selfie e la foto del frontale dell’auto che hai scattato, il tuo veicolo, la targa completa e i viaggi completati. I visitatori che non hanno effettuato l’accesso non vedono la targa e vedono solo le foto approvate dall’amministrazione dell’app. Il tuo numero di telefono non appare mai sulla scheda. L’amministrazione può esaminare le foto di registrazione. Puoi smettere di mostrare la scheda in qualsiasi momento.",
   chooseAProfilePhotoToUpload: "Scegli una foto profilo da caricare.",
   profilePhotoUploaded: "Foto profilo caricata.",
   yourPhotoWasSavedRefreshTheUploadedPhotoBeforeSavingOtherEdits:
@@ -102,7 +106,7 @@ const profile = {
     "Carica o rimuovi la foto selezionata prima di salvare le modifiche.",
   chooseAFootballSkillLevelBeforeSavingThePlayerIdentity:
     "Scegli il tuo livello calcistico prima di salvare l’identità Giocatore.",
-  hoomaPassportUpdated: "HOOMA Passport aggiornato.",
+  profileUpdated: "Profilo aggiornato.",
   unableToUpdateProfile: "Impossibile aggiornare il profilo",
   makeItYoursShowYourGameYourPassionsYourRide:
     "Fallo tuo. Mostra il tuo calcio, le tue passioni e il tuo passaggio.",

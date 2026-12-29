@@ -1,3 +1,4 @@
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { Suspense, useEffect, type ReactNode } from "react";
 import { Link, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
 import type { MeResponse } from "@hooma/contracts";
@@ -67,18 +68,6 @@ const AthletePassportPage = lazyWithReload(() =>
     default: module.AthletePassportPage,
   })),
 );
-
-const tabs = [
-  { label: "Gladiators", Icon: GladiatorsIcon, to: arenaPath.gladiators(), also: [] },
-  {
-    label: "Battles",
-    Icon: SwordsIcon,
-    to: arenaPath.challenges(),
-    also: [arenaPath.catalogue(), arenaPath.live()],
-  },
-  { label: "Ranks", Icon: TrophyIcon, to: arenaPath.ranks(), also: [] },
-  { label: "Train", Icon: DumbbellIcon, to: arenaPath.training(), also: [] },
-];
 
 type Account = {
   readonly me: MeResponse | null;
@@ -205,6 +194,18 @@ function ArenaFrame({
   readonly Whistle: WhistleWindow | undefined;
 }) {
   const { pathname } = useLocation();
+  const { t } = useHoomaTranslation("common");
+  const tabs = [
+    { label: "Gladiators", Icon: GladiatorsIcon, to: arenaPath.gladiators(), also: [] },
+    {
+      label: t("arenaLabels.challenges"),
+      Icon: SwordsIcon,
+      to: arenaPath.challenges(),
+      also: [arenaPath.catalogue(), arenaPath.live()],
+    },
+    { label: t("arenaLabels.leaderboard"), Icon: TrophyIcon, to: arenaPath.ranks(), also: [] },
+    { label: "Train", Icon: DumbbellIcon, to: arenaPath.training(), also: [] },
+  ];
   const under = (address: string) => pathname === address || pathname.startsWith(`${address}/`);
   return (
     <div className="arena-page">

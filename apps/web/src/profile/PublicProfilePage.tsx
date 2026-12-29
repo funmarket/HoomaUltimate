@@ -85,7 +85,10 @@ function PublicProfile({ username }: { username: string }) {
 
   return (
     <div className="hooma-lane--content">
-      <section className="profile-page" aria-label={`${presentation.displayName} HOOMA Passport`}>
+      <section
+        className="profile-page"
+        aria-label={t("namedPublicProfile", { name: presentation.displayName })}
+      >
         <PassportHead
           presentation={presentation}
           identities={profile.identities}

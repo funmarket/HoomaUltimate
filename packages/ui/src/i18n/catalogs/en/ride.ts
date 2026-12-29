@@ -60,6 +60,7 @@ const ride = {
   perSeat: "{{amount}} / SEAT",
   total: "{{amount}} TOTAL",
   offering: "OFFERING {{amount}}",
+  backToDriverProfile: "Back to their profile",
 };
 
 export default ride;

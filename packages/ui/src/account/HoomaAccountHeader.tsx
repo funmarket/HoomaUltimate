@@ -37,7 +37,7 @@ export interface HoomaAccountIdentityAction {
   readonly onSelect: () => void;
 }
 
-/** The Language row: second in the menu, directly under HOOMA Passport. */
+/** The Language row: second in the menu, directly under My Profile. */
 export interface HoomaAccountLanguageControl {
   readonly current: InterfaceLanguage;
   readonly onChoose: (language: InterfaceLanguage) => void;

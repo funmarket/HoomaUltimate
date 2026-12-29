@@ -1,3 +1,4 @@
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { useProfileText } from "./use-profile-text";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -69,6 +70,7 @@ export function ProfilePage() {
 }
 
 function ProfileWorkspace({ me }: { me: MeResponse }) {
+  const { t: commonText } = useHoomaTranslation("common");
   const { t } = useProfileText();
   const { transport } = useHoomaFrontend();
   const { refresh } = useAccount();
@@ -130,7 +132,7 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
   }
 
   const profileStatus = loading ? (
-    <p className="status">{t("loadingPassportDetails")}</p>
+    <p className="status">{t("loadingProfile")}</p>
   ) : loadError ? (
     <div className="panel profile-inline-state">
       <p className="error">
@@ -147,7 +149,10 @@ function ProfileWorkspace({ me }: { me: MeResponse }) {
   ) : null;
   return (
     <div className="hooma-lane--content">
-      <section className="profile-page" aria-label={editing ? t("editProfile") : t("myPassport")}>
+      <section
+        className="profile-page"
+        aria-label={editing ? t("editProfile") : commonText("account.myProfile")}
+      >
         {editing ? (
           profile ? (
             <ProfileEditor

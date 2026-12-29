@@ -1,3 +1,4 @@
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { PROFILE_IDENTITIES, type ProfileIdentity } from "@hooma/contracts/profile";
@@ -40,6 +41,7 @@ export function PassportHead({
   readonly teams: number;
 }) {
   const { t } = useProfileText();
+  const { t: commonText } = useHoomaTranslation("common");
   const { transport } = useHoomaFrontend();
   const shown = owner
     ? PROFILE_IDENTITIES
@@ -48,7 +50,9 @@ export function PassportHead({
   return (
     <>
       <div className="profile-home-identity">
-        <ProfileStadiumHeading title={<h1>{owner ? t("myPassport") : "HOOMA Passport"}</h1>}>
+        <ProfileStadiumHeading
+          title={<h1>{owner ? commonText("account.myProfile") : t("publicProfile")}</h1>}
+        >
           {owner ? t("yourGameYourRideYourCommunity") : null}
         </ProfileStadiumHeading>
         <ProfilePortrait

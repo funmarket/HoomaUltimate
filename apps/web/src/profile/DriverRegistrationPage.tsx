@@ -6,8 +6,10 @@ import { useAccount } from "../account/AccountProvider";
 import { DRIVER_REGISTRATION_PATH } from "./driver-registration-path";
 import { RideDriverVehicleEditor } from "./RideDriverVehicleEditor";
 import { DriverDisplayPolicyConsent } from "./DriverDisplayPolicyConsent";
+import { useProfileText } from "./use-profile-text";
 
 export function DriverRegistrationPage() {
+  const { t } = useProfileText();
   const { hash } = useLocation();
   const { transport, authenticationHref } = useHoomaFrontend();
   const { me, loading, error, refresh } = useAccount();
@@ -30,7 +32,7 @@ export function DriverRegistrationPage() {
             key={me.id}
             rideApi={rideApi}
             back={
-              <Link className="hooma-back-control" to="/profile" aria-label="Back to My Passport">
+              <Link className="hooma-back-control" to="/profile" aria-label={t("backToMyProfile")}>
                 <HoomaBackIcon />
               </Link>
             }

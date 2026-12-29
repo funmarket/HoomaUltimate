@@ -63,7 +63,7 @@ function installDom(languages) {
 }
 
 // prettier-ignore
-test("Home journey: Language sits under HOOMA Passport, Arabic switches text, banner and saved choice, layout unchanged", async () => {
+test("Home journey: Language sits under My Profile, Arabic switches text, banner and saved choice, layout unchanged", async () => {
   const dom = installDom(["fr-FR"]);
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
@@ -101,7 +101,7 @@ test("Home journey: Language sits under HOOMA Passport, Arabic switches text, ba
         user: { displayName: "Sam", username: "sam", photoUrl: null },
         loading: false,
         sections: [],
-        identityAction: { label: "HOOMA Passport", onSelect() {} },
+        identityAction: { label: "My Profile", onSelect() {} },
         onHome() {},
         onGuestProfile() {},
         language: {
@@ -129,8 +129,8 @@ test("Home journey: Language sits under HOOMA Passport, Arabic switches text, ba
     fireEvent.click(view.getByRole("button", { name: /Profil et compte/ }));
     const menu = document.querySelector(".hooma-account-menu");
     const rows = [...menu.querySelectorAll(":scope > button, :scope > div > button")];
-    assert.match(rows[0].textContent, /HOOMA Passport/, "HOOMA Passport stays first");
-    assert.match(rows[1].textContent, /Langue/, "Language is second, directly below HOOMA Passport");
+    assert.match(rows[0].textContent, /My Profile/, "My Profile stays first");
+    assert.match(rows[1].textContent, /Langue/, "Language is second, directly below My Profile");
 
     fireEvent.click(rows[1]);
     assert.ok(view.getByText(/découverte dans Watch/), "the picker says which screens are translated");

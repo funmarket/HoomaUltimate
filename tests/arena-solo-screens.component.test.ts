@@ -67,7 +67,7 @@ test("Live filters battles and training, and a training live opens", async () =>
       .within(filter)
       .getAllByRole("link")
       .map((link) => link.textContent),
-    ["All", "Battles", "Training"],
+    ["All", "Challenges", "Training"],
   );
   rtl.fireEvent.click(rtl.within(list).getByRole("link", { name: "Watch Striking drills" }));
   assert.equal(path(), "/arena/live/training/s1");

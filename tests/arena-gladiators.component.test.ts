@@ -133,7 +133,7 @@ test("an athlete finds another, whistles them and challenges them from their car
   rtl.fireEvent.click(view.getByLabelText("5 km"));
   next();
   rtl.fireEvent.click(await view.findByLabelText("You two"));
-  view.getByText("It goes on the fight card, and the result counts in Ranks.");
+  view.getByText("It goes on the fight card, and the result counts on the leaderboard.");
   next();
   await view.findByText(
     "Everyone who sees the challenge sees the time. Only you two see the place.",
@@ -303,7 +303,7 @@ test("your own card opens whole too, with the way to your Passport", async () =>
   rtl.cleanup();
 });
 
-test("Ranks show the percentage won, and a duel with anyone but yourself", async () => {
+test("Leaderboard shows the percentage won, and a duel with anyone but yourself", async () => {
   const row = { cardOpen: true, photoUrl: null, nickname: null, sports: ["MMA"] };
   const { view, rtl, calls } = await open(me, "/arena/ranks", (url) => {
     if (url.includes("list=new"))
@@ -350,7 +350,7 @@ test("Ranks show the percentage won, and a duel with anyone but yourself", async
   rtl.cleanup();
 });
 
-test("a tap on a Gladiator's name opens their card, on the wall and in Ranks", async () => {
+test("a tap on a Gladiator's name opens their card, on the wall and on the leaderboard", async () => {
   const wall = await open(me, "/arena");
   const bo = await wall.view.findByRole("article", { name: "BO" });
   wall.rtl.fireEvent.click(wall.rtl.within(bo).getByRole("button", { name: "BO" }));

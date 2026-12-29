@@ -123,10 +123,10 @@ async function open(path: string, signedIn: boolean, card: typeof driverCard | n
 const links = (root: HTMLElement) =>
   [...root.querySelectorAll("a")].map((link) => link.getAttribute("href") ?? "");
 
-test("my own page is My Passport, with every owner control and no duplicate page links", async () => {
+test("my own page is My Profile, with every owner control and no duplicate page links", async () => {
   const { view, waitFor, close } = await open("/profile?view=passport", true);
   try {
-    await waitFor(() => assert.ok(view.getByRole("heading", { name: "My Passport" })));
+    await waitFor(() => assert.ok(view.getByRole("heading", { name: "My Profile" })));
     await waitFor(() => assert.ok(view.getByText("Football records")));
     const shortcuts = view.getByRole("navigation", { name: "Profile shortcuts" });
     assert.deepEqual(
@@ -150,7 +150,7 @@ test("my own page is My Passport, with every owner control and no duplicate page
 test("another person's page has the same look without owner controls, even when Ride is down", async () => {
   const { view, waitFor, close } = await open("/profile/nadia", true);
   try {
-    await waitFor(() => assert.ok(view.getByRole("heading", { name: "HOOMA Passport" })));
+    await waitFor(() => assert.ok(view.getByRole("heading", { name: "Profile" })));
     for (const block of [
       ".profile-stadium-heading",
       ".profile-home-identity",
@@ -176,7 +176,7 @@ test("another person's page has the same look without owner controls, even when 
 test("opening my own public address shows my own page", async () => {
   const { view, waitFor, close } = await open("/profile/sami", true);
   try {
-    await waitFor(() => assert.ok(view.getByRole("heading", { name: "My Passport" })));
+    await waitFor(() => assert.ok(view.getByRole("heading", { name: "My Profile" })));
   } finally {
     close();
   }

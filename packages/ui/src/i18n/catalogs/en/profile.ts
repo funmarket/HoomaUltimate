@@ -51,11 +51,11 @@ const profile = {
   signInToViewYourHoomaProfile: "Sign in to view your HOOMA Profile.",
   tryAgain: "Try again",
   unableToLoadCanonicalProfileDetails: "Unable to load canonical profile details",
-  loadingPassportDetails: "Loading Passport details…",
   editProfile: "Edit Profile",
-  myPassport: "My Passport",
+  publicProfile: "Profile",
+  namedPublicProfile: "{{name}}’s profile",
   cancel: "Cancel",
-  backToMyProfile: "Back to My Passport",
+  backToMyProfile: "Back to My Profile",
   yourGameYourRideYourCommunity: "Your game, your ride, your community.",
   changeProfilePhoto: "Change profile photo",
   editDisplayName: "Edit display name",
@@ -90,7 +90,11 @@ const profile = {
   thisHoomaProfileCouldNotBeFound: "This HOOMA profile could not be found.",
   backToHooma: "Back to HOOMA",
   planATripWithMe: "Plan a trip with me",
-  showDriverCardOnPassport: "Show your Driver Card on your Passport",
+  showDriverCardOnProfile: "Show your Driver Card on your profile",
+  showMyDriverCardOnProfile: "Show my Driver Card on my profile",
+  driverCardOnProfile: "Your Driver Card is on your profile.",
+  driverDisplayPolicy:
+    "Your Driver Card appears on your profile. Signed-in members and the passengers you accept see your name, the selfie and front car photo you took, your vehicle, your full plate and your completed rides. Visitors who are not signed in do not see your plate, and see only photos App Admin approved. Your phone number is never on the card. App Admin can review your registration photos. You can stop showing the card at any time.",
   chooseAProfilePhotoToUpload: "Choose a profile photo to upload.",
   profilePhotoUploaded: "Profile photo uploaded.",
   yourPhotoWasSavedRefreshTheUploadedPhotoBeforeSavingOtherEdits:
@@ -100,7 +104,7 @@ const profile = {
     "Upload or clear the selected photo before saving profile changes.",
   chooseAFootballSkillLevelBeforeSavingThePlayerIdentity:
     "Choose a football skill level before saving the Player identity.",
-  hoomaPassportUpdated: "HOOMA Passport updated.",
+  profileUpdated: "Profile updated.",
   unableToUpdateProfile: "Unable to update profile",
   makeItYoursShowYourGameYourPassionsYourRide:
     "Make it yours. Show your game, your passions, your ride.",

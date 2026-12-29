@@ -32,13 +32,27 @@ const common = {
     athletes: "Athletes",
     watch: "Watch",
   },
+  arenaLabels: {
+    challenges: "Challenges",
+    challengeViews: "Challenge views",
+    leaderboard: "Leaderboard",
+    leaderboardLoading: "Loading leaderboard…",
+    leaderboardFailed: "Unable to load the leaderboard.",
+    leaderboardTopEmpty: "No confirmed public results yet.",
+    leaderboardRisingEmpty: "No confirmed public wins in the last 30 days.",
+    leaderboardNewEmpty: "No new Gladiators right now.",
+    leaderboardMore: "Show more leaderboard entries",
+    publicChallengeLeaderboard:
+      "It goes on the fight card, and the result counts on the leaderboard.",
+    privateChallengeLeaderboard: "Nobody else sees it. It doesn’t count on the leaderboard.",
+  },
   account: {
     menuLabel: "HOOMA account",
     loading: "Loading account",
     open: "Profile and account",
     guest: "Sign in or create account",
     home: "HOOMA home",
-    passport: "HOOMA Passport",
+    myProfile: "My Profile",
     signOut: "Sign out",
     signOutFailed: "We couldn't confirm your sign-out. Please try again.",
     sections: {

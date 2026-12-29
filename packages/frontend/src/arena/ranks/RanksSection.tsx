@@ -1,3 +1,4 @@
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { useCallback, useMemo, useState } from "react";
 import type { ArenaRank, ArenaRankList } from "@hooma/contracts/arena";
 import { useHoomaFrontend } from "../../context";
@@ -16,14 +17,15 @@ import "../arena-parts.css";
 import "./ranks.css";
 
 const LISTS: readonly { id: ArenaRankList; label: string; empty: string }[] = [
-  { id: "top", label: "Top", empty: "No confirmed public results yet." },
-  { id: "rising", label: "Rising", empty: "No confirmed public wins in the last 30 days." },
-  { id: "new", label: "New", empty: "No new Gladiators right now." },
+  { id: "top", label: "Top", empty: "arenaLabels.leaderboardTopEmpty" },
+  { id: "rising", label: "Rising", empty: "arenaLabels.leaderboardRisingEmpty" },
+  { id: "new", label: "New", empty: "arenaLabels.leaderboardNewEmpty" },
 ];
 
 /** Athletes by the share of their public confirmed challenges they won. */
 export function RanksSection({ me }: { readonly me: MeResponse | null }) {
   const { transport } = useHoomaFrontend();
+  const { t } = useHoomaTranslation("common");
   const api = useMemo(() => createArenaPublicApi(transport), [transport]);
   const [open, setOpen] = useState(LISTS[0]!);
   const load = useCallback(
@@ -37,7 +39,7 @@ export function RanksSection({ me }: { readonly me: MeResponse | null }) {
   const { actionsFor } = useArena();
   return (
     <section aria-labelledby="arena-ranks">
-      <div className="arena-seg" role="group" aria-label="Ranks">
+      <div className="arena-seg" role="group" aria-label={t("arenaLabels.leaderboard")}>
         {LISTS.map((one) => (
           <button
             key={one.id}
@@ -50,7 +52,7 @@ export function RanksSection({ me }: { readonly me: MeResponse | null }) {
         ))}
       </div>
       <header className="arena-head arena-canvas">
-        <h2 id="arena-ranks">Ranks</h2>
+        <h2 id="arena-ranks">{t("arenaLabels.leaderboard")}</h2>
         <small>CONFIRMED RESULTS ONLY</small>
       </header>
       {list.items?.length ? (
@@ -80,7 +82,15 @@ export function RanksSection({ me }: { readonly me: MeResponse | null }) {
           })}
         </ol>
       ) : null}
-      <PublicListFoot list={list} what="ranks" empty={list.items?.length ? null : open.empty} />
+      <PublicListFoot
+        list={list}
+        messages={{
+          failed: t("arenaLabels.leaderboardFailed"),
+          loading: t("arenaLabels.leaderboardLoading"),
+          more: t("arenaLabels.leaderboardMore"),
+        }}
+        empty={list.items?.length ? null : t(open.empty)}
+      />
     </section>
   );
 }

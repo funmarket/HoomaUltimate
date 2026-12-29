@@ -1,3 +1,4 @@
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { useMemo, useState } from "react";
 import {
   arenaRules,
@@ -45,6 +46,7 @@ export function ChallengeForm({
   readonly start: Extract<ArenaFormStart, { kind: "CHALLENGE" }>;
   readonly onPosted: (post: ArenaOpenChallenge) => void;
 }) {
+  const { t } = useHoomaTranslation("common");
   const opponent = "opponent" in start ? start.opponent : null;
   const audience = "audience" in start ? start.audience : null;
   const [type, setType] = useState<ChallengeType | "">(
@@ -339,8 +341,8 @@ export function ChallengeForm({
           >
             <p className="play-hint">
               {visibility === "PUBLIC"
-                ? "It goes on the fight card, and the result counts in Ranks."
-                : "Nobody else sees it. It doesn't count in Ranks."}
+                ? t("arenaLabels.publicChallengeLeaderboard")
+                : t("arenaLabels.privateChallengeLeaderboard")}
             </p>
           </PlayChoices>
         ) : null}

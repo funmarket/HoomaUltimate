@@ -1,6 +1,6 @@
 import { RidePhoneVerify } from "@hooma/frontend/profile";
 import { ProfileIcon } from "./ProfileArtwork";
-import { DRIVER_DISPLAY_POLICY_TEXT } from "./driver-display-policy-text";
+import { useProfileText } from "./use-profile-text";
 
 /** How accepted passengers reach the driver, and whether they see the Driver Card. */
 export function DriverRegistrationContact({
@@ -19,6 +19,7 @@ export function DriverRegistrationContact({
   readonly onShare: (share: boolean) => void;
   readonly disabled: boolean;
 }) {
+  const { t } = useProfileText();
   return (
     <>
       <fieldset className="driver-registration__contact" disabled={disabled}>
@@ -51,8 +52,8 @@ export function DriverRegistrationContact({
               onChange={(event) => onShare(event.currentTarget.checked)}
             />
             <span>
-              <strong>Show my Driver Card on my Passport</strong>
-              {DRIVER_DISPLAY_POLICY_TEXT}
+              <strong>{t("showMyDriverCardOnProfile")}</strong>
+              {t("driverDisplayPolicy")}
             </span>
           </label>
         )}
