@@ -1,3 +1,4 @@
+import type { createArenaPersonTable } from "../application/arena-person-table.js";
 import { fixtureFiltersSchema } from "@hooma/contracts/team-games";
 import type { createArenaTeamTable } from "../application/arena-team-table.js";
 import { Router } from "express";
@@ -19,6 +20,7 @@ export function createArenaPublicRouter(
   service: ArenaPublicService,
   passports: ArenaPassportService,
   table: ReturnType<typeof createArenaTeamTable>,
+  people: ReturnType<typeof createArenaPersonTable>,
 ): Router {
   const router = Router();
   router.use((_request, response, next) => {
@@ -26,6 +28,18 @@ export function createArenaPublicRouter(
     response.set("Cache-Control", "no-store");
     next();
   });
+  router.get(
+    "/leaderboard/players",
+    asyncHandler(async (_request, response) => {
+      response.json(await people("players"));
+    }),
+  );
+  router.get(
+    "/leaderboard/athletes",
+    asyncHandler(async (_request, response) => {
+      response.json(await people("athletes"));
+    }),
+  );
   router.get(
     "/leaderboard/table",
     asyncHandler(async (request, response) => {

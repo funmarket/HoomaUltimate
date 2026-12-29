@@ -1,3 +1,4 @@
+import { createArenaPersonTable } from "../modules/arena/application/arena-person-table.js";
 import { createArenaTeamTable } from "../modules/arena/application/arena-team-table.js";
 import {
   readLiveMatchFacts,
@@ -629,8 +630,9 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     arenaPeople,
     arenaAgeReader,
   );
+  const arenaPublicReader = new PrismaArenaPublicReader(database);
   const arenaPublicService = new ArenaPublicService(
-    new PrismaArenaPublicReader(database),
+    arenaPublicReader,
     arenaIdentityReader,
     arenaPeople,
   );
@@ -923,6 +925,11 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     arenaPassportService,
     arenaResultService,
     arenaPublicService,
+    arenaPersonTable: createArenaPersonTable(
+      arenaIdentityReader,
+      readPlayerSporting,
+      arenaPublicReader,
+    ),
     arenaTeamTable: createArenaTeamTable(
       (cursor, live, filters) => teamService.publicFixtures(cursor, live, filters),
       (cursor, live, filters) => tournamentService.publicFixtures(cursor, live, filters),

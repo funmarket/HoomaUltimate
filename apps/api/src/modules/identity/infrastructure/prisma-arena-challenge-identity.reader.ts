@@ -1,3 +1,9 @@
+import { publicTeamWhere } from "../../teams/infrastructure/public-team-visibility.js";
+import type {
+  LeaderboardPersonReader,
+  RankingKind,
+  RankingCandidate,
+} from "../application/leaderboard-person.reader.js";
 import type { PrismaClient } from "@hooma/database";
 import { normalizeUsername } from "../domain/normalization.js";
 import type {
@@ -20,8 +26,76 @@ const inGoodStanding = () => ({
 });
 
 /** Identity's projection for Arena: who may be read is documented on the port. */
-export class PrismaArenaChallengeIdentityReader implements ArenaChallengeIdentityReader {
+export class PrismaArenaChallengeIdentityReader
+  implements ArenaChallengeIdentityReader, LeaderboardPersonReader
+{
   constructor(private readonly database: PrismaClient) {}
+
+  async rankingCandidates(
+    kind: RankingKind,
+    after: string | null,
+    limit: number,
+  ): Promise<RankingCandidate[]> {
+    const qualifying =
+      kind === "players"
+        ? { identities: { has: "PLAYER" as const }, playerProfile: { isNot: null } }
+        : {
+            OR: [
+              { arenaAthletePassport: { publishedAt: { not: null }, sports: { isEmpty: false } } },
+              {
+                arenaEnrollment: {
+                  shownAt: { not: null },
+                  withdrawnAt: null,
+                  sports: { some: {} },
+                },
+              },
+            ],
+          };
+    const rows = await this.database.userPresentation.findMany({
+      where: {
+        ...(after ? { userId: { gt: after } } : {}),
+        user: { ...inGoodStanding(), ...qualifying },
+      },
+      take: limit,
+      orderBy: { userId: "asc" },
+      select: {
+        ...card,
+        user: {
+          select: {
+            playerProfile: { select: { preferredPositions: true } },
+            teamPlayers: {
+              where: { active: true, leftAt: null, team: publicTeamWhere() },
+              orderBy: { id: "asc" },
+              take: 1,
+              select: { team: { select: { name: true } } },
+            },
+            arenaAthletePassport: { select: { sports: true, publishedAt: true } },
+            arenaEnrollment: {
+              select: { shownAt: true, withdrawnAt: true, sports: { select: { sport: true } } },
+            },
+          },
+        },
+      },
+    });
+    return rows.map(({ user, ...row }) => {
+      const passport = user.arenaAthletePassport;
+      const enrollment = user.arenaEnrollment;
+      return {
+        ...row,
+        positions: kind === "players" ? (user.playerProfile?.preferredPositions ?? []) : [],
+        team: kind === "players" ? (user.teamPlayers[0]?.team.name ?? null) : null,
+        sports:
+          kind === "players"
+            ? []
+            : passport?.publishedAt && passport.sports.length
+              ? passport.sports
+              : enrollment?.shownAt && !enrollment.withdrawnAt
+                ? enrollment.sports.map(({ sport }) => sport)
+                : [],
+        athleteHref: passport?.publishedAt ? "passport" : "profile",
+      };
+    });
+  }
 
   async findUserIdByUsername(username: string): Promise<string | null> {
     const presentation = await this.database.userPresentation.findUnique({

@@ -51,8 +51,8 @@ const ChallengeTypeRoute = lazyWithReload(() =>
     default: module.ChallengeTypeRoute,
   })),
 );
-const RanksSection = lazyWithReload(() =>
-  import("./ranks/RanksSection").then((module) => ({ default: module.RanksSection })),
+const LeaderboardPage = lazyWithReload(() =>
+  import("./ranks/LeaderboardPage").then((module) => ({ default: module.LeaderboardPage })),
 );
 const TrainingSection = lazyWithReload(() =>
   import("../training/TrainingSection").then((module) => ({ default: module.TrainingSection })),
@@ -120,12 +120,12 @@ export function ArenaPage({
           }
         />
         <Route element={<WithAccount {...account} />}>
-          <Route index element={<GladiatorsSection key={me?.id ?? "guest"} me={me} />} />
+          <Route index element={<LeaderboardPage />} />
           <Route
             path="gladiators"
             element={<GladiatorsSection key={me?.id ?? "guest"} me={me} />}
           />
-          <Route path="ranks" element={<RanksSection me={me} />} />
+          <Route path="ranks" element={<LeaderboardPage />} />
           <Route element={<BattlesFrame userId={me?.id ?? null} />}>
             <Route path="challenges" element={<FightCard />} />
             <Route path="challenges/teams" element={<TeamFixtures />} />
@@ -204,19 +204,30 @@ function ArenaFrame({
   const { pathname } = useLocation();
   const { t } = useHoomaTranslation("common");
   const tabs = [
-    { label: t("arenaLabels.leaderboard"), Icon: TrophyIcon, to: arenaPath.ranks(), also: [] },
+    {
+      label: t("arenaLabels.leaderboard"),
+      Icon: TrophyIcon,
+      to: arenaPath.ranks(),
+      also: ["/arena"],
+    },
     {
       label: t("arenaLabels.challenges"),
       Icon: SwordsIcon,
       to: arenaPath.challenges(),
       also: [arenaPath.catalogue(), arenaPath.live()],
     },
-    { label: "Gladiators", Icon: GladiatorsIcon, to: arenaPath.gladiators(), also: ["/arena"] },
-    { label: "Train", Icon: DumbbellIcon, to: arenaPath.training(), also: [] },
+    {
+      label: t("arenaLeaderboard.gladiators"),
+      Icon: GladiatorsIcon,
+      to: arenaPath.gladiators(),
+      also: [],
+    },
+    { label: t("arenaLeaderboard.train"), Icon: DumbbellIcon, to: arenaPath.training(), also: [] },
   ];
+  const leaderboard = pathname === "/arena" || pathname === arenaPath.ranks();
   const under = (address: string) => pathname === address || pathname.startsWith(`${address}/`);
   return (
-    <div className="arena-page">
+    <div className="arena-page" data-arena-view={leaderboard ? "leaderboard" : undefined}>
       <div className="arena-top">
         <PageBanner placementId="ARENA_TOP" className="page-banner--arena" />
         {appearance ? (

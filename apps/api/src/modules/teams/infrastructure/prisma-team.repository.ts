@@ -122,6 +122,7 @@ const fixtureSelect = {
       status: true,
       scheduledAt: true,
       broadcastLink: true,
+      officiatingMatch: { select: { phase: true } },
       officialResults: {
         orderBy: { revision: "desc" },
         take: 1,
@@ -851,6 +852,11 @@ export class PrismaTeamRepository implements TeamRepository {
         startsAt: (game ? game.scheduledAt : row.proposedAt)?.toISOString() ?? null,
         status: game?.status ?? row.status,
         score: result ? { home: result.homeScore, away: result.awayScore } : null,
+        inProgress: Boolean(
+          game?.status === "CONFIRMED" &&
+          game.officiatingMatch &&
+          !["READY", "FULL_TIME"].includes(game.officiatingMatch.phase),
+        ),
         stream:
           game?.status === "CONFIRMED" && game.broadcastLink
             ? parseStreamLink(game.broadcastLink)

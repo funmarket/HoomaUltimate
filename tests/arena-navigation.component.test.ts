@@ -62,7 +62,8 @@ test("the four tabs and the parts of Challenges are pages of their own, and Back
   const { view, rtl, path, back } = await openArena(me, "/arena", respond);
   const tabs = view.getByRole("navigation", { name: "Arena sections" });
   const current = () => tabs.querySelector('[aria-current="page"]')?.textContent;
-  assert.equal(current(), "Gladiators");
+  assert.equal(current(), "Leaderboard");
+  await view.findByRole("heading", { name: "Matches" });
   assert.deepEqual(
     rtl
       .within(tabs)
@@ -265,6 +266,52 @@ test("Live keeps the individual feed and opens the original match for a team bro
       /youtube-nocookie\.com\/embed\//,
     );
     assert.ok(calls.some((url) => url.endsWith("/api/public/v1/arena/live")));
+  } finally {
+    rtl.cleanup();
+  }
+});
+
+test("Leaderboard opens Matches by default and serves full-country filters only on fixture views", async () => {
+  const requests: string[] = [];
+  const { view, rtl } = await openArena(null, "/arena", (url) => {
+    requests.push(url);
+    if (url.endsWith("/leaderboard/athletes"))
+      return {
+        items: [
+          {
+            username: "runner",
+            displayName: "Ada Runner",
+            photoUrl: null,
+            score: 80,
+            sports: ["RUNNING"],
+            athleteHref: "passport",
+            wins: 1,
+            losses: 1,
+            played: 2,
+            positions: [],
+            team: null,
+          },
+        ],
+      };
+    return respond(url);
+  });
+  try {
+    await view.findByRole("heading", { name: "Matches" });
+    const country = view.getByRole("combobox", { name: "Country" });
+    assert.equal(rtl.within(country).getAllByRole("option").length, 251);
+    rtl.fireEvent.change(country, { target: { value: "MA" } });
+    await rtl.waitFor(() =>
+      assert.ok(
+        requests.some((url) => url.includes("challenge-feed") && url.includes("country=MA")),
+      ),
+    );
+    rtl.fireEvent.click(view.getByRole("link", { name: "Athletes", exact: true }));
+    await view.findByRole("heading", { name: "Top athletes" });
+    assert.equal(view.queryByRole("combobox", { name: "Country" }), null);
+    const row = await view.findByRole("link", { name: /Ada Runner/ });
+    assert.equal(row.getAttribute("href"), "/arena/athletes/runner");
+    assert.ok(rtl.within(row).getByText("80"));
+    assert.ok(rtl.within(row).getByText(/50% win rate/));
   } finally {
     rtl.cleanup();
   }

@@ -63,6 +63,7 @@ export type PublicTeamFixture = {
     | "CANCELLED"
     | "ABANDONED";
   score: { home: number; away: number } | null;
+  inProgress?: boolean;
   stream: ArenaStreamLink | null;
 };
 
@@ -86,3 +87,17 @@ export const publicTeamFixturesQuerySchema = fixtureFiltersSchema.extend({
   cursor: z.string().max(128).optional(),
   live: z.enum(["true"]).optional(),
 });
+
+export type ArenaTeamStanding = {
+  rank: number;
+  team: NonNullable<PublicTeamFixture["home"]>;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  goalDifference: number;
+  points: number;
+  lastFive: ("W" | "D" | "L")[];
+};

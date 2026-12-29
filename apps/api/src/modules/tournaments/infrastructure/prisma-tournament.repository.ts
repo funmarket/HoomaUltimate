@@ -488,6 +488,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
         scheduledAt: true,
         completedAt: true,
         broadcastLink: true,
+        officiating: { select: { phase: true } },
         homeScore: true,
         awayScore: true,
         home: { select: { teamId: true } },
@@ -516,6 +517,12 @@ export class PrismaTournamentRepository implements TournamentRepository {
           format: row.tournament.format,
           startsAt: row.scheduledAt?.toISOString() ?? null,
           status,
+          inProgress: Boolean(
+            row.tournament.status === "IN_PROGRESS" &&
+            !row.completedAt &&
+            row.officiating &&
+            !["READY", "FULL_TIME"].includes(row.officiating.phase),
+          ),
           score:
             row.revisions[0]?.source === "OFFICIAL" &&
             row.homeScore !== null &&

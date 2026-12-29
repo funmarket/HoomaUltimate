@@ -148,6 +148,7 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
       container.arenaPublicService,
       container.arenaPassportService,
       container.arenaTeamTable,
+      container.arenaPersonTable,
     ),
   );
   router.use("/arena", createArenaLivePublicRouter(container.arenaLiveService));
