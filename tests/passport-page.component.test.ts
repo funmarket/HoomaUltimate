@@ -245,7 +245,7 @@ test("Your next move opens the saved features or their real setup destinations",
           "Arena Gladiator",
           setup ? "Set up" : "Not set up yet",
           setup ? "Open Arena" : "Join Arena",
-          "/arena",
+          "/arena/gladiators",
         ],
         [
           "Driver",

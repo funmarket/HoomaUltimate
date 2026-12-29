@@ -1,6 +1,18 @@
 /* Only color roles vary with appearance. Existing feature colors migrate through the aliases. */
 :root {
   --hooma-palette-canvas: #000000;
+  --hooma-leaderboard-canvas: #0f1014;
+  --hooma-leaderboard-surface: #191a20;
+  --hooma-leaderboard-raised: #24252c;
+  --hooma-leaderboard-outline: #383a44;
+  --hooma-leaderboard-text: #f5f3f4;
+  --hooma-leaderboard-muted: #acafbb;
+  --hooma-leaderboard-gold: #e5bd80;
+  --hooma-leaderboard-garnet: #f19aa4;
+  --hooma-leaderboard-selection: #39242b;
+  --hooma-leaderboard-win: #25965c;
+  --hooma-leaderboard-draw: #727983;
+  --hooma-leaderboard-loss: #c74b58;
   --hooma-palette-surface: #111212;
   --hooma-palette-raised: #1b1d1c;
   --hooma-palette-text: #f5f4ef;
@@ -37,6 +49,15 @@
 }
 
 :root[data-theme="light"] {
+  --hooma-leaderboard-canvas: #f4f4f2;
+  --hooma-leaderboard-surface: #ffffff;
+  --hooma-leaderboard-raised: #ebeeeb;
+  --hooma-leaderboard-outline: #d5d8d4;
+  --hooma-leaderboard-text: #202726;
+  --hooma-leaderboard-muted: #505d58;
+  --hooma-leaderboard-gold: #8a612c;
+  --hooma-leaderboard-garnet: #82283c;
+  --hooma-leaderboard-selection: #f0e5e7;
   --hooma-palette-surface: #ffffff;
   --hooma-palette-raised: #f5f6f8;
   --hooma-palette-text: #192330;

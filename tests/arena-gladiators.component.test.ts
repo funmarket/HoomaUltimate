@@ -257,7 +257,10 @@ test("the plus asks who first, and any Gladiator can be picked", async () => {
 
   const guest = await open(null, "/arena/gladiators");
   const link = await guest.view.findByRole("link", { name: "New challenge" });
-  assert.equal(decodeURIComponent(link.getAttribute("href") ?? ""), "/signin?returnTo=/arena");
+  assert.equal(
+    decodeURIComponent(link.getAttribute("href") ?? ""),
+    "/signin?returnTo=/arena/gladiators",
+  );
   guest.rtl.cleanup();
 });
 
