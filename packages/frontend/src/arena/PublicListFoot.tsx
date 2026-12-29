@@ -19,6 +19,7 @@ export function PublicListFoot({
         readonly failed: string;
         readonly loading: string;
         readonly more: string;
+        readonly retry?: string;
       };
     }
 )) {
@@ -27,7 +28,7 @@ export function PublicListFoot({
       <div className="arena-canvas arena-note" role="alert">
         <p>{messages?.failed ?? `Unable to load ${what}.`}</p>
         <button type="button" className="arena-link" onClick={list.retry}>
-          Try again
+          {messages?.retry ?? "Try again"}
         </button>
       </div>
     );
@@ -46,7 +47,9 @@ export function PublicListFoot({
           disabled={list.loadingMore}
           onClick={list.more}
         >
-          {list.loadingMore ? "Loading…" : (messages?.more ?? `Show more ${what}`)}
+          {list.loadingMore
+            ? (messages?.loading ?? "Loading…")
+            : (messages?.more ?? `Show more ${what}`)}
         </button>
       </div>
     );

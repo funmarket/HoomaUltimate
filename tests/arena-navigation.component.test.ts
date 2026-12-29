@@ -219,7 +219,9 @@ test("Teams merges the two public fixture sources and links back to their owners
 });
 
 test("Live keeps the individual feed and opens the original match for a team broadcast", async () => {
-  const { view, rtl, calls } = await openArena(null, "/arena/live", (url) => {
+  const calls: string[] = [];
+  const { view, rtl } = await openArena(null, "/arena/live", (url) => {
+    calls.push(url);
     if (url.includes("/teams/challenge-feed?live=true"))
       return {
         items: [
@@ -251,7 +253,7 @@ test("Live keeps the individual feed and opens the original match for a team bro
       view.getByTitle("Alpha · Beta, live").getAttribute("src") ?? "",
       /youtube-nocookie\.com\/embed\//,
     );
-    assert.ok(calls.some(({ url }) => url.includes("/arena/live")));
+    assert.ok(calls.some((url) => url.endsWith("/api/public/v1/arena/live")));
   } finally {
     rtl.cleanup();
   }

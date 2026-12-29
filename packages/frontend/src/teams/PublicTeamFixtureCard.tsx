@@ -30,6 +30,7 @@ export function PublicTeamFixtureCard({
   const { t, language } = useHoomaTranslation("common");
   const teamsText = useTeamsText();
   const { home, away, tournament, score, stream } = fixture;
+  const who = [home?.name, away?.name].filter(Boolean).join(" · ") || t("arenaLabels.teams");
   const round = tournament ? t("arenaLabels.teamFixtureRound", { round: tournament.round }) : null;
   return (
     <div>
@@ -56,7 +57,9 @@ export function PublicTeamFixtureCard({
       {player && stream ? (
         <StreamPlayer
           link={stream}
-          who={[home?.name, away?.name].filter(Boolean).join(" · ") || t("arenaLabels.teams")}
+          who={who}
+          watchLabel={t("arenaLabels.watchFixture", { name: who })}
+          playerTitle={t("arenaLabels.fixturePlayerTitle", { name: who })}
         />
       ) : null}
     </div>

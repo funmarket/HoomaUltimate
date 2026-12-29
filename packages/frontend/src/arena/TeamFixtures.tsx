@@ -78,6 +78,7 @@ export function TeamFixtures({ live = false }: { readonly live?: boolean }) {
           failed: t("arenaLabels.fixturesFailed"),
           loading: t("arenaLabels.fixturesLoading"),
           more: t("arenaLabels.fixturesMore"),
+          retry: t("arenaLabels.fixturesRetry"),
         }}
         empty={rows.length ? null : t("arenaLabels.fixturesEmpty")}
       />
