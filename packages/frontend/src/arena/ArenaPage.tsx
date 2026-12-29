@@ -121,6 +121,10 @@ export function ArenaPage({
         />
         <Route element={<WithAccount {...account} />}>
           <Route index element={<GladiatorsSection key={me?.id ?? "guest"} me={me} />} />
+          <Route
+            path="gladiators"
+            element={<GladiatorsSection key={me?.id ?? "guest"} me={me} />}
+          />
           <Route path="ranks" element={<RanksSection me={me} />} />
           <Route element={<BattlesFrame userId={me?.id ?? null} />}>
             <Route path="challenges" element={<FightCard />} />
@@ -200,14 +204,14 @@ function ArenaFrame({
   const { pathname } = useLocation();
   const { t } = useHoomaTranslation("common");
   const tabs = [
-    { label: "Gladiators", Icon: GladiatorsIcon, to: arenaPath.gladiators(), also: [] },
+    { label: t("arenaLabels.leaderboard"), Icon: TrophyIcon, to: arenaPath.ranks(), also: [] },
     {
       label: t("arenaLabels.challenges"),
       Icon: SwordsIcon,
       to: arenaPath.challenges(),
       also: [arenaPath.catalogue(), arenaPath.live()],
     },
-    { label: t("arenaLabels.leaderboard"), Icon: TrophyIcon, to: arenaPath.ranks(), also: [] },
+    { label: "Gladiators", Icon: GladiatorsIcon, to: arenaPath.gladiators(), also: ["/arena"] },
     { label: "Train", Icon: DumbbellIcon, to: arenaPath.training(), also: [] },
   ];
   const under = (address: string) => pathname === address || pathname.startsWith(`${address}/`);
@@ -226,7 +230,9 @@ function ArenaFrame({
         <nav className="arena-tabs" aria-label="Arena sections">
           {tabs.map(({ label, Icon, to, also }) => {
             const open = to === arenaPath.gladiators() ? pathname === to : under(to);
-            const here = open || also.some(under);
+            const here = open || also.some((address) =>
+              address === "/arena" ? pathname === address : under(address),
+            );
             return (
               <Link key={to} to={to} aria-current={here ? "page" : undefined}>
                 <Icon size={22} />

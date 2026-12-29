@@ -9,7 +9,7 @@ export const challengeSlug = (type: ChallengeType) =>
 
 /** Every address inside Arena, written only here. */
 export const arenaPath = {
-  gladiators: () => "/arena",
+  gladiators: () => "/arena/gladiators",
   athlete: (username: string) => `/arena/athletes/${encodeURIComponent(username)}`,
   challenges: (id?: string) =>
     id ? `/arena/challenges/${encodeURIComponent(id)}` : "/arena/challenges",
