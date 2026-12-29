@@ -517,7 +517,7 @@ Tests should prove forbidden callers are denied even if they manually call the A
 
 # 6. Profile requirements
 
-Profile is the user's identity and responsibility hub.
+Profile is the user's identity and responsibility hub. My Profile includes **Your next move**, a private section for Player Card, Athlete Passport, Arena Gladiator, Driver and Referee. Each option explains the feature, reads its saved setup status from the owning feature and opens its existing setup or management flow. The football Player Card and the multisport Athlete Passport can coexist on one account.
 
 ## 6.1 Presentation
 

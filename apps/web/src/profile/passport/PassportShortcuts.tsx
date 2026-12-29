@@ -1,11 +1,6 @@
 import { useState, type ReactNode, type Ref } from "react";
 import { Link } from "react-router-dom";
-import {
-  CarIcon,
-  ChevronRightIcon,
-  EditIcon,
-  type CanonicalPublicProfile,
-} from "@hooma/frontend/profile";
+import { ChevronRightIcon, EditIcon, type CanonicalPublicProfile } from "@hooma/frontend/profile";
 import { ProfileIcon } from "../ProfileArtwork";
 import { UserCardSheet } from "../UserCardSheet";
 import { useProfileText } from "../use-profile-text";
@@ -14,17 +9,13 @@ import { passportCards, type PassportCard } from "./passport-cards";
 const labels = {
   edit: "editProfile",
   player: "playerCard",
-  driver: "driverCard",
   referee: "refereeCenter",
-  gladiator: "athletePassport",
 } as const satisfies Record<PassportCard["id"], string>;
 
 const icons: Record<PassportCard["id"], ReactNode> = {
   edit: <EditIcon aria-hidden="true" />,
   player: <ProfileIcon name="card" />,
-  driver: <CarIcon aria-hidden="true" />,
   referee: <ProfileIcon name="REFEREE" />,
-  gladiator: <ProfileIcon name="ATHLETE" />,
 };
 
 export function PassportShortcuts({

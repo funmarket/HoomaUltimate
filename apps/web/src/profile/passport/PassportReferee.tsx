@@ -43,14 +43,9 @@ export function PassportReferee({
         </div>
       </div>
       {owner ? (
-        <>
-          <Link className="profile-context-link" to="/referee/center/desk">
-            {t("refereeCenter")} <span aria-hidden="true">›</span>
-          </Link>
-          <Link className="profile-context-link" to="?edit=1" state={{ fromProfile: true }}>
-            {t("editRefereeIdentity")} <span aria-hidden="true">›</span>
-          </Link>
-        </>
+        <Link className="profile-context-link" to="?edit=1" state={{ fromProfile: true }}>
+          {t("editRefereeIdentity")} <span aria-hidden="true">›</span>
+        </Link>
       ) : hireAvailable ? (
         <Link
           className="profile-context-link"

@@ -14,8 +14,10 @@ import { formatPassportLabel } from "./passport-labels";
 
 export function AthleteIdentityCard({
   presentation,
+  showPassportLink = true,
 }: {
   presentation: MeResponse["presentation"];
+  showPassportLink?: boolean;
 }) {
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createArenaEnrollmentApi(transport), [transport]);
@@ -84,9 +86,11 @@ export function AthleteIdentityCard({
           </div>
         </div>
       </div>
-      <Link className="profile-context-link" to={arenaPath.athlete(presentation.username)}>
-        Athlete Passport <span aria-hidden="true">›</span>
-      </Link>
+      {showPassportLink ? (
+        <Link className="profile-context-link" to={arenaPath.athlete(presentation.username)}>
+          Athlete Passport <span aria-hidden="true">›</span>
+        </Link>
+      ) : null}
     </section>
   );
 }

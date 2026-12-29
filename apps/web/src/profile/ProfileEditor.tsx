@@ -417,6 +417,7 @@ export function ProfileEditor({
                 return (
                   <label key={identity} data-selected={selected}>
                     <input
+                      id={`profile-identity-${identity.toLowerCase()}`}
                       type="checkbox"
                       checked={selected}
                       onChange={(event) => toggleIdentity(identity, event.target.checked)}

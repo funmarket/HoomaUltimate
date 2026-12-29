@@ -165,6 +165,34 @@ const profile = {
   athletePrivateConsent: "Acepto guardar mis deportes en privado.",
   athleteSetupSportRequired: "Elige al menos un deporte.",
   athleteSetupConsentRequired: "Acepta guardar tus deportes en privado o desactiva «Soy atleta».",
+  nextMoveHeading: "Tu próximo paso",
+  nextMoveDriver: "Conductor",
+  nextMoveGladiator: "Gladiador de la Arena",
+  nextMovePlayerDescription:
+    "Crea tu identidad futbolística con tu nivel y tus posiciones favoritas, tanto si juegas por diversión como si compites.",
+  nextMovePassportDescription:
+    "Muestra tus deportes, logros e intereses en un perfil para cualquier deporte, incluido el fútbol.",
+  nextMoveGladiatorDescription:
+    "Únete a la Arena para afrontar desafíos deportivos y competir como gladiador.",
+  nextMoveDriverDescription:
+    "Registra tu tarjeta de conductor para ofrecer viajes y ayudar a la comunidad a llegar a sus actividades deportivas.",
+  nextMoveRefereeDescription:
+    "Configura tu identidad de árbitro para participar en las funciones de arbitraje de fútbol de HOOMA.",
+  nextMoveReady: "Configurado",
+  nextMoveNotSetUp: "Aún sin configurar",
+  nextMoveChecking: "Comprobando la configuración…",
+  nextMoveUnavailable: "Estado de configuración no disponible",
+  nextMovePublished: "Publicado",
+  nextMoveIncomplete: "Configuración incompleta",
+  nextMoveOpenPlayer: "Abrir la tarjeta de jugador",
+  nextMoveSetUpPlayer: "Configurar la tarjeta de jugador",
+  nextMoveSetUpPassport: "Configurar el pasaporte de atleta",
+  nextMoveOpenPassport: "Abrir el pasaporte de atleta",
+  nextMoveJoinArena: "Unirse a la Arena",
+  nextMoveOpenArena: "Abrir la Arena",
+  nextMoveSetUpDriver: "Configurar la tarjeta de conductor",
+  nextMoveManageDriver: "Gestionar la tarjeta de conductor",
+  nextMoveSetUpReferee: "Configurar la identidad de árbitro",
 } satisfies ProfileCatalog;
 
 export default profile;

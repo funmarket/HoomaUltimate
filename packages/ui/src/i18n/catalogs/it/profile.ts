@@ -168,6 +168,34 @@ const profile = {
   athleteSetupSportRequired: "Scegli almeno uno sport.",
   athleteSetupConsentRequired:
     "Accetta di salvare i tuoi sport in privato oppure disattiva “Sono un atleta”.",
+  nextMoveHeading: "La tua prossima mossa",
+  nextMoveDriver: "Conducente",
+  nextMoveGladiator: "Gladiatore dell’Arena",
+  nextMovePlayerDescription:
+    "Crea la tua identità calcistica con il tuo livello e i ruoli preferiti, sia per passione sia per competere.",
+  nextMovePassportDescription:
+    "Mostra sport, risultati e interessi in un profilo per ogni disciplina, incluso il calcio.",
+  nextMoveGladiatorDescription:
+    "Entra nell’Arena per affrontare sfide sportive e competere come gladiatore.",
+  nextMoveDriverDescription:
+    "Registra la tua scheda conducente per offrire passaggi e aiutare la comunità a raggiungere le attività sportive.",
+  nextMoveRefereeDescription:
+    "Configura la tua identità di arbitro per usare le funzionalità di arbitraggio calcistico di HOOMA.",
+  nextMoveReady: "Configurato",
+  nextMoveNotSetUp: "Non ancora configurato",
+  nextMoveChecking: "Verifica in corso…",
+  nextMoveUnavailable: "Stato della configurazione non disponibile",
+  nextMovePublished: "Pubblicato",
+  nextMoveIncomplete: "Configurazione incompleta",
+  nextMoveOpenPlayer: "Apri la scheda giocatore",
+  nextMoveSetUpPlayer: "Configura la scheda giocatore",
+  nextMoveSetUpPassport: "Configura il passaporto atleta",
+  nextMoveOpenPassport: "Apri il passaporto atleta",
+  nextMoveJoinArena: "Unisciti all’Arena",
+  nextMoveOpenArena: "Apri l’Arena",
+  nextMoveSetUpDriver: "Configura la scheda conducente",
+  nextMoveManageDriver: "Gestisci la scheda conducente",
+  nextMoveSetUpReferee: "Configura l’identità di arbitro",
 } satisfies ProfileCatalog;
 
 export default profile;
