@@ -43,7 +43,6 @@ body:has(.arena-page:not([data-arena-view="leaderboard"])) {
 }
 
 .arena-top {
-  position: relative;
   min-block-size: 42px;
 }
 
@@ -51,24 +50,6 @@ body:has(.arena-page:not([data-arena-view="leaderboard"])) {
   box-sizing: border-box;
   border: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 45%, transparent);
   border-radius: 18px;
-}
-
-.arena-top__corner {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
-}
-
-.arena-theme {
-  display: grid;
-  place-items: center;
-  inline-size: 44px;
-  block-size: 44px;
-  padding: 0;
-  border: 0;
-  background: radial-gradient(circle, var(--hooma-artwork-scrim) 15px, transparent 15.5px);
-  color: #fff;
-  cursor: pointer;
 }
 
 /* The managed banner is the only page-top picture, so the title is for screen readers. */
@@ -222,7 +203,7 @@ body:has(.arena-page:not([data-arena-view="leaderboard"])) {
   text-align: center;
 }
 
-.arena-page :is(.arena-theme, .arena-tabs > a, .arena-seg > *, .arena-chips > *):focus-visible {
+.arena-page :is(.arena-tabs > a, .arena-seg > *, .arena-chips > *):focus-visible {
   outline: 3px solid var(--hooma-palette-focus);
   outline-offset: -3px;
 }

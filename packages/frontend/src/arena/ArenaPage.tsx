@@ -8,7 +8,6 @@ import { PageBanner } from "../page-banner/PageBanner";
 import { keepArena } from "../offline/keep-arena";
 import { DumbbellIcon, GladiatorsIcon, SwordsIcon, TrophyIcon } from "../ui/HoomaIcons";
 import { arenaPath } from "./arena-path";
-import { ArenaThemeButton, type ArenaAppearance } from "./ArenaThemeButton";
 import type { WhistleWindow } from "./arena-context";
 import "./arena-page.css";
 
@@ -87,13 +86,10 @@ export function ArenaPage({
   accountLoading,
   accountError,
   Whistle,
-  appearance,
   notFound,
 }: Account & {
   /** The app's own Whistle conversation with one person. */
   readonly Whistle?: WhistleWindow;
-  /** The app's themes, offered from the banner. */
-  readonly appearance?: ArenaAppearance | undefined;
   readonly notFound: ReactNode;
 }) {
   const { authenticationHref } = useHoomaFrontend();
@@ -104,7 +100,7 @@ export function ArenaPage({
 
   return (
     <Routes>
-      <Route element={<ArenaFrame appearance={appearance} me={me} Whistle={Whistle} />}>
+      <Route element={<ArenaFrame me={me} Whistle={Whistle} />}>
         <Route
           path="training"
           element={
@@ -193,11 +189,9 @@ const loading = (
 
 /** The banner and the tabs, which stay while the part below changes. */
 function ArenaFrame({
-  appearance,
   me,
   Whistle,
 }: {
-  readonly appearance: ArenaAppearance | undefined;
   readonly me: MeResponse | null;
   readonly Whistle: WhistleWindow | undefined;
 }) {
@@ -230,11 +224,6 @@ function ArenaFrame({
     <div className="arena-page" data-arena-view={leaderboard ? "leaderboard" : undefined}>
       <div className="arena-top">
         <PageBanner placementId="ARENA_TOP" className="page-banner--arena" />
-        {appearance ? (
-          <div className="arena-top__corner hooma-lane--media">
-            <ArenaThemeButton {...appearance} />
-          </div>
-        ) : null}
       </div>
       <div className="hooma-lane--nav">
         <h1 className="arena-page__title">HOOMA Arena</h1>
