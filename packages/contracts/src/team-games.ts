@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ArenaStreamLink } from "./arena-live.js";
 import { FOOTBALL_FORMAT_PLAYER_COUNTS, footballFormatSchema } from "./football-format.js";
 import { teamFormationSchema, teamLineupSlotSchema } from "./teams.js";
 
@@ -61,7 +62,7 @@ export type PublicTeamFixture = {
     | "CANCELLED"
     | "ABANDONED";
   score: { home: number; away: number } | null;
-  stream: import("./arena-live.js").ArenaStreamLink | null;
+  stream: ArenaStreamLink | null;
 };
 
 export type PublicTeamFixturePage = { items: PublicTeamFixture[]; nextCursor: string | null };
