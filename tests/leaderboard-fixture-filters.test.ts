@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { teamCreateSchema, teamUpdateSchema } from "@hooma/contracts";
+import { ISO_3166_ALPHA_2_CODES, teamCreateSchema, teamUpdateSchema } from "@hooma/contracts";
+import { COUNTRY_CODES } from "@hooma/contracts/countries";
 import { fixtureSeasonBounds, publicTeamFixturesQuerySchema } from "@hooma/contracts/team-games";
+
+test("the country picker includes the complete ISO list", () => {
+  assert.deepEqual(new Set(COUNTRY_CODES), new Set([...ISO_3166_ALPHA_2_CODES, "XK"]));
+});
 
 test("Team country is an optional ISO code and can be cleared", () => {
   assert.equal(teamCreateSchema.parse({ name: "Atlas" }).country, undefined);
