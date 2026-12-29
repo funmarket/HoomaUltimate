@@ -1,4 +1,6 @@
 import type { PublicEvent } from "@hooma/contracts/events";
+import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
+import { nearestFirst } from "@hooma/contracts/geolocation/nearby";
 
 export type MatchPin = {
   readonly key: string;
@@ -20,4 +22,14 @@ export function groupMatchPins(matches: readonly PublicEvent[]): MatchPin[] {
     else pins.set(key, { key, ...at, matches: [match] });
   }
   return [...pins.values()];
+}
+
+/** What the map opens on: you and the closest pins, or every pin when your location is unknown. */
+export function pointsToShow(
+  pins: readonly GeographicCoordinates[],
+  from: GeographicCoordinates | null,
+): readonly GeographicCoordinates[] {
+  if (!from) return pins;
+  const origin = { lat: from.latitude, lng: from.longitude };
+  return [from, ...nearestFirst(pins, origin, (pin) => pin).slice(0, 3)];
 }

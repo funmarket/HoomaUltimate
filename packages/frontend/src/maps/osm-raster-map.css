@@ -357,3 +357,30 @@
   clip-path: polygon(50% 0, 66% 26%, 34% 26%);
   transform: rotate(var(--heading));
 }
+
+.osm-map-marker--you {
+  width: 16px;
+  height: 16px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #2b7fff;
+  box-shadow: 0 0 0 9px #2b7fff40;
+}
+
+/* Sits opposite the zoom buttons, on the same white as they do. */
+.osm-map-locate {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 10px;
+  left: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  color: #222;
+  box-shadow: 0 1px 6px #0006;
+  cursor: pointer;
+}

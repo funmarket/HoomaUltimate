@@ -1,4 +1,8 @@
 import type { PublicEvent } from "@hooma/contracts/events";
+import {
+  geographicDistanceKm,
+  type GeographicCoordinates,
+} from "@hooma/contracts/geolocation/coordinates";
 import { useHoomaTranslation } from "@hooma/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -11,9 +15,11 @@ import { whenLabel } from "./open-match-days";
 function PopupGame({
   match,
   signedIn,
+  from,
 }: {
   readonly match: PublicEvent;
   readonly signedIn: boolean;
+  readonly from: GeographicCoordinates | undefined;
 }) {
   const { t, language } = useHoomaTranslation("play");
   const { transport, authenticationHref, protectedError } = useHoomaFrontend();
@@ -73,6 +79,17 @@ function PopupGame({
             : null;
   const when = whenLabel(match.startsAt, language, t("today"), t("tomorrow"));
 
+  const away =
+    from && match.mapLocation
+      ? t("distanceAway", {
+          distance: new Intl.NumberFormat(language, {
+            style: "unit",
+            unit: "kilometer",
+            maximumFractionDigits: 1,
+          }).format(geographicDistanceKm(from, match.mapLocation)),
+        })
+      : "";
+
   return (
     <article className="play-popup__game">
       <h3 dir="auto">{match.title}</h3>
@@ -85,6 +102,7 @@ function PopupGame({
       <p>
         {goingCount}
         {match.capacity !== null ? ` / ${match.capacity}` : ""} {t("going")}
+        {away ? <span className="play-popup__away">{away}</span> : null}
       </p>
       <div className="play-popup__actions">
         {state ? (
@@ -117,11 +135,13 @@ export function PlayMatchPopup({
   matches,
   approximate,
   signedIn,
+  from,
   onClose,
 }: {
   readonly matches: readonly PublicEvent[];
   readonly approximate: boolean;
   readonly signedIn: boolean;
+  readonly from?: GeographicCoordinates | undefined;
   readonly onClose: () => void;
 }) {
   const { t } = useHoomaTranslation("play");
@@ -142,7 +162,7 @@ export function PlayMatchPopup({
       </button>
       {approximate ? <p className="play-popup__approximate">{t("approximateArea")}</p> : null}
       {matches.map((match) => (
-        <PopupGame key={match.id} match={match} signedIn={signedIn} />
+        <PopupGame key={match.id} match={match} signedIn={signedIn} from={from} />
       ))}
     </div>
   );
