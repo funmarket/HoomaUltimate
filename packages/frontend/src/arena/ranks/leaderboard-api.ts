@@ -60,11 +60,12 @@ export function readLeaderboardTable(
 export function readLeaderboardPeople(
   transport: HoomaTransport,
   view: "players" | "athletes",
+  cursor: string | undefined,
   signal: AbortSignal,
 ) {
-  return request<{ items: ArenaLeaderboardPerson[] }>(
+  return request<{ items: ArenaLeaderboardPerson[]; nextCursor: string | null }>(
     transport,
-    `/api/public/v1/arena/leaderboard/${view}`,
+    `/api/public/v1/arena/leaderboard/${view}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
     { signal },
   );
 }

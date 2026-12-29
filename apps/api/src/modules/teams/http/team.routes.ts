@@ -1,4 +1,4 @@
-import { publicTeamFixturesQuerySchema } from "@hooma/contracts/team-games";
+import { fixtureFiltersSchema, publicTeamFixturesQuerySchema } from "@hooma/contracts/team-games";
 import { arenaStreamUpdateSchema } from "@hooma/contracts/arena-live";
 import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
@@ -15,6 +15,7 @@ import {
 } from "@hooma/contracts";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
+import type { createTeamSeasonStatistics } from "../application/team-season-statistics.js";
 import type { TeamService } from "../application/team.service.js";
 import type { TeamIdentityMediaService } from "../application/team-identity-media.service.js";
 
@@ -28,6 +29,7 @@ function numberQuery(value: unknown, fallback: number): number {
 export function createTeamPublicRouter(
   service: TeamService,
   media: TeamIdentityMediaService,
+  seasonStatistics: ReturnType<typeof createTeamSeasonStatistics>["forTeam"],
 ): Router {
   const router = Router();
   router.get(
@@ -81,6 +83,17 @@ export function createTeamPublicRouter(
       res.setHeader("cross-origin-resource-policy", "cross-origin");
       res.setHeader("x-content-type-options", "nosniff");
       res.type("image/webp").send(Buffer.from(content.body));
+    }),
+  );
+  router.get(
+    "/:id/season-statistics",
+    asyncHandler(async (req, res) => {
+      const id = String(req.params.id);
+      await service.getPublic(id);
+      const { season = new Date().getUTCFullYear(), format } = fixtureFiltersSchema.parse(
+        req.query,
+      );
+      res.json({ stats: await seasonStatistics(id, { season, format }) });
     }),
   );
   router.get(

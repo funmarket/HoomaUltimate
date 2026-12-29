@@ -450,6 +450,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
       format,
       official,
       countryTeamIds,
+      teamId,
     }: Omit<FixtureFilters, "country"> & {
       countryTeamIds?: readonly string[];
     } = {},
@@ -464,7 +465,10 @@ export class PrismaTournamentRepository implements TournamentRepository {
         ...(official
           ? { completedAt: { not: null }, revisions: { some: { source: "OFFICIAL" } } }
           : {}),
-        ...(team ? { OR: [{ home: team }, { away: team }] } : {}),
+        AND: [
+          ...(team ? [{ OR: [{ home: team }, { away: team }] }] : []),
+          ...(teamId ? [{ OR: [{ home: { teamId } }, { away: { teamId } }] }] : []),
+        ],
         ...(format || live
           ? {
               tournament: {

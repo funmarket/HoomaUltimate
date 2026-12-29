@@ -799,6 +799,11 @@ export class PrismaTeamRepository implements TeamRepository {
       const team = { ...publicTeamWhere(), country: filters.country };
       and.push({ OR: [{ challengerTeam: team }, { challengedTeam: team }] });
     }
+    if (filters.teamId) {
+      and.push({
+        OR: [{ challengerTeamId: filters.teamId }, { challengedTeamId: filters.teamId }],
+      });
+    }
     if (filters.official) {
       and.push({ game: { status: "COMPLETED", officialResults: { some: {} } } });
     }

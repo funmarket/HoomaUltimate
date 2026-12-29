@@ -1,6 +1,6 @@
 import type { createArenaPersonTable } from "../application/arena-person-table.js";
 import { fixtureFiltersSchema } from "@hooma/contracts/team-games";
-import type { createArenaTeamTable } from "../application/arena-team-table.js";
+import type { createTeamSeasonStatistics } from "../../teams/application/team-season-statistics.js";
 import { Router } from "express";
 import {
   arenaAthleteQuerySchema,
@@ -19,7 +19,7 @@ import { sendArenaPicture } from "./arena-passport.routes.js";
 export function createArenaPublicRouter(
   service: ArenaPublicService,
   passports: ArenaPassportService,
-  table: ReturnType<typeof createArenaTeamTable>,
+  table: ReturnType<typeof createTeamSeasonStatistics>["table"],
   people: ReturnType<typeof createArenaPersonTable>,
 ): Router {
   const router = Router();
@@ -36,8 +36,12 @@ export function createArenaPublicRouter(
   );
   router.get(
     "/leaderboard/athletes",
-    asyncHandler(async (_request, response) => {
-      response.json(await people("athletes"));
+    asyncHandler(async (request, response) => {
+      const cursor =
+        typeof request.query.cursor === "string" && request.query.cursor.length <= 128
+          ? request.query.cursor
+          : null;
+      response.json(await people("athletes", cursor));
     }),
   );
   router.get(

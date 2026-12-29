@@ -545,7 +545,11 @@ body:has(.arena-page:not([data-arena-view="leaderboard"])) {
   text-decoration: none;
 }
 
-.leaderboard-people li:first-child .leaderboard-person {
+.leaderboard-person--athlete {
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+}
+
+.leaderboard-people li:first-child .leaderboard-person:not(.leaderboard-person--athlete) {
   border-color: color-mix(
     in srgb,
     var(--hooma-leaderboard-gold) 48%,

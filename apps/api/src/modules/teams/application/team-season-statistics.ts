@@ -24,7 +24,7 @@ async function readOfficial(feed: Feed, filters: FixtureFilters) {
   return matches;
 }
 
-export function tableFromFixtures(
+export function seasonStandingsFromFixtures(
   fixtures: readonly PublicTeamFixture[],
   include?: ReadonlySet<string>,
 ) {
@@ -63,27 +63,38 @@ export function tableFromFixtures(
       },
     ];
   });
-  return leagueStandings([...teams.keys()], matches, include)
-    .slice(0, 20)
-    .map(({ entryId, ...row }) => ({
-      ...row,
-      team: teams.get(entryId)!,
-      lastFive: last.get(entryId) ?? [],
-    }));
+  return leagueStandings([...teams.keys()], matches, include).map(({ entryId, ...row }) => ({
+    ...row,
+    team: teams.get(entryId)!,
+    lastFive: last.get(entryId) ?? [],
+  }));
 }
 
-/** Arena combines the published results. Teams and Tournaments remain the result authorities. */
-export function createArenaTeamTable(
+/** One standings projection for Team pages and Arena; source domains retain result ownership. */
+export function createTeamSeasonStatistics(
   teamFixtures: Feed,
   tournamentFixtures: Feed,
   countryTeams: (country: NonNullable<FixtureFilters["country"]>) => Promise<readonly string[]>,
 ) {
-  return async function teamTable(filters: FixtureFilters) {
-    const [teams, tournaments, country] = await Promise.all([
+  async function read(filters: FixtureFilters, included?: ReadonlySet<string>) {
+    const [teams, tournaments] = await Promise.all([
       readOfficial(teamFixtures, filters),
       readOfficial(tournamentFixtures, filters),
-      filters.country ? countryTeams(filters.country) : undefined,
     ]);
-    return { items: tableFromFixtures([...teams, ...tournaments], country && new Set(country)) };
+    return seasonStandingsFromFixtures([...teams, ...tournaments], included);
+  }
+  return {
+    async table(filters: FixtureFilters) {
+      const included = filters.country ? new Set(await countryTeams(filters.country)) : undefined;
+      if (included?.size === 0) return { items: [] };
+      return { items: (await read(filters, included)).slice(0, 20) };
+    },
+    async forTeam(teamId: string, filters: Pick<FixtureFilters, "season" | "format">) {
+      const [row] = await read({ ...filters, teamId }, new Set([teamId]));
+      if (!row) return null;
+      const { rank, ...stats } = row;
+      void rank;
+      return stats;
+    },
   };
 }

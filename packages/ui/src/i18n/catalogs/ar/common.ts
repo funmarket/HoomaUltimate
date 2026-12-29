@@ -84,7 +84,7 @@ const common: CommonCatalog = {
     topAthletes: "أفضل الرياضيين",
     worldwideTop: "حول العالم · أفضل {{count}}",
     playerScope: "رصيد HOOMA في بطاقة اللاعب",
-    athleteScope: "جميع الرياضات · رصيد HOOMA",
+    athleteScope: "جميع الرياضات",
     teamWinRate: "نسبة الفوز {{rate}} · {{wins}} فوز – {{losses}} خسارة",
     score: "رصيد HOOMA",
     failed: "تعذّر تحميل لوحة المتصدرين.",

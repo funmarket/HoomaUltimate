@@ -1,17 +1,21 @@
-import type { PrismaClient } from "@hooma/database";
-import {
-  readLivePlayerFacts,
-  type MatchRecord,
-} from "../modules/officiating/application/player-match-records.js";
+import { Prisma, type PrismaClient } from "@hooma/database";
+import { readLiveMatchFacts } from "../modules/officiating/application/player-match-records.js";
 import type { RefereeBoardStore } from "../modules/officiating/application/referee-board.store.js";
+import {
+  groupPlayerRecords,
+  withSinglePlayerRead,
+  type OwnedMatchRecord,
+} from "./player-record-batches.js";
 
-/** TeamGame and Tournament twin of the Play reader: the existing Boards and the owners' adopted results. */
+/** TeamGame and Tournament twin of the Play reader: existing Boards and owners' adopted results. */
 export function createFixtureSportingRecords(
   database: PrismaClient,
   teamBoardStore: RefereeBoardStore,
   tournamentBoardStore: RefereeBoardStore,
 ) {
-  return async (userId: string): Promise<{ final: MatchRecord[]; live: MatchRecord[] }> => {
+  return withSinglePlayerRead(async (userIds) => {
+    if (!userIds.length) return groupPlayerRecords([], [], []);
+    const user = { userId: { in: [...userIds] } };
     const candidates = await database.officiatingMatch.findMany({
       where: {
         AND: [
@@ -23,27 +27,39 @@ export function createFixtureSportingRecords(
           },
           {
             OR: [
-              { match: { lineup: { some: { userId } }, completedAt: null } },
-              { teamGame: { participants: { some: { userId } }, status: "CONFIRMED" } },
+              { match: { lineup: { some: user }, completedAt: null } },
+              { teamGame: { participants: { some: user }, status: "CONFIRMED" } },
             ],
           },
         ],
       },
-      select: { teamGameId: true, tournamentMatchId: true },
+      select: {
+        teamGameId: true,
+        tournamentMatchId: true,
+        match: { select: { lineup: { where: user, select: { userId: true } } } },
+        teamGame: { select: { participants: { where: user, select: { userId: true } } } },
+      },
     });
     const active = (
       await Promise.all(
-        candidates.map(({ teamGameId, tournamentMatchId }) =>
-          teamGameId
-            ? readLivePlayerFacts(teamBoardStore, teamGameId, userId)
-            : readLivePlayerFacts(tournamentBoardStore, tournamentMatchId!, userId),
-        ),
+        candidates.map(async (row) => {
+          const matchId = row.teamGameId ?? row.tournamentMatchId;
+          if (!matchId) return [];
+          const participants = new Set(
+            (row.teamGame?.participants ?? row.match?.lineup ?? []).map(({ userId }) => userId),
+          );
+          const current = await readLiveMatchFacts(
+            row.teamGameId ? teamBoardStore : tournamentBoardStore,
+            matchId,
+          );
+          return (current?.facts ?? []).flatMap((fact) =>
+            fact.role === "PLAYER" && participants.has(fact.userId) ? [{ ...fact, matchId }] : [],
+          );
+        }),
       )
-    ).filter((fact) => fact !== null);
-
-    // A fixture can close while its Board is read. Closed fixtures are read after the live snapshots and
-    // before the official facts, so a seal replaces the live row and is never missed or counted twice.
-    const ids = active.map(({ matchId }) => matchId);
+    ).flat();
+    // Read closures after live snapshots and before official facts so seals replace live rows.
+    const ids = [...new Set(active.map(({ matchId }) => matchId))];
     const closed = new Set(
       ids.length
         ? (
@@ -63,14 +79,13 @@ export function createFixtureSportingRecords(
         : [],
     );
     const [teams, tournaments] = await Promise.all([
-      // The latest result revision owns each game.
-      database.$queryRaw<MatchRecord[]>`
-        SELECT result."gameId" AS "matchId",
+      database.$queryRaw<OwnedMatchRecord[]>`
+        SELECT result."gameId" AS "matchId", fact."userId",
                fact.appearance, fact.goals, fact.assists, fact.fouls,
                fact."yellowCards", fact."redCards", fact."playingSeconds"
         FROM "TeamGameOfficialResult" result
         JOIN "TeamGameOfficialFact" fact ON fact."resultId" = result.id
-        WHERE fact."userId" = ${userId}
+        WHERE fact."userId" IN (${Prisma.join(userIds)})
           AND fact.role = 'PLAYER'
           AND result.revision = (
             SELECT MAX(latest.revision)
@@ -79,8 +94,9 @@ export function createFixtureSportingRecords(
           )
       `,
       database.tournamentConfirmedFact.findMany({
-        where: { userId, role: "PLAYER", match: { completedAt: { not: null } } },
+        where: { ...user, role: "PLAYER", match: { completedAt: { not: null } } },
         select: {
+          userId: true,
           tournamentMatchId: true,
           appearance: true,
           goals: true,
@@ -100,6 +116,6 @@ export function createFixtureSportingRecords(
       })),
     ];
     for (const { matchId } of final) closed.add(matchId);
-    return { final, live: active.filter(({ matchId }) => !closed.has(matchId)) };
-  };
+    return groupPlayerRecords(userIds, final, active, closed);
+  });
 }

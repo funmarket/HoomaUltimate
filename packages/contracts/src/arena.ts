@@ -282,7 +282,7 @@ export type ArenaLeaderboardPerson = {
   username: string;
   displayName: string;
   photoUrl: string | null;
-  score: number;
+  score: number | null;
   positions: string[];
   team: string | null;
   sports: AthletesSport[];

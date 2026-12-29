@@ -82,7 +82,7 @@ const common = {
     topAthletes: "Top athletes",
     worldwideTop: "Worldwide · Top {{count}}",
     playerScope: "Player Card HOOMA Score",
-    athleteScope: "All sports · HOOMA Score",
+    athleteScope: "All sports",
     teamWinRate: "{{rate}} win rate · {{wins}}W – {{losses}}L",
     score: "HOOMA Score",
     failed: "Unable to load the leaderboard.",

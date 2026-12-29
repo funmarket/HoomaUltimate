@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { PublicTeamFixture } from "@hooma/contracts/team-games";
-import { tableFromFixtures } from "../apps/api/src/modules/arena/application/arena-team-table.js";
+import { seasonStandingsFromFixtures } from "../apps/api/src/modules/teams/application/team-season-statistics.js";
 
 const team = (id: string) => ({ id, name: id, badgeUrl: null });
 const fixture = {
@@ -19,7 +19,7 @@ const fixture = {
 } satisfies PublicTeamFixture;
 
 test("one standings entry per completed official game across both owning feeds", () => {
-  const table = tableFromFixtures(
+  const table = seasonStandingsFromFixtures(
     [
       fixture,
       fixture,
@@ -39,4 +39,44 @@ test("one standings entry per completed official game across both owning feeds",
   assert.equal(table.length, 1);
   assert.equal(team.id, "Atlas");
   assert.deepEqual([points, played, goalDifference, lastFive], [4, 2, 1, ["D", "W"]]);
+});
+
+test("Team page and Arena standings consume the same uncapped official statistics", async () => {
+  const { createTeamSeasonStatistics } =
+    await import("../apps/api/src/modules/teams/application/team-season-statistics.js");
+  const calls: unknown[] = [];
+  const read = async (
+    _cursor: string | undefined,
+    _live: boolean,
+    filters: Record<string, unknown>,
+  ) => {
+    calls.push(filters);
+    return {
+      items: [
+        fixture,
+        {
+          ...fixture,
+          id: "cup",
+          kind: "tournament" as const,
+          gameId: null,
+          score: { home: 3, away: 3 },
+        },
+      ],
+      nextCursor: null,
+    };
+  };
+  const stats = createTeamSeasonStatistics(
+    read,
+    async () => ({ items: [], nextCursor: null }),
+    async () => ["Atlas"],
+  );
+  const board = await stats.table({ season: 2026, country: "MA" });
+  const own = await stats.forTeam("Atlas", { season: 2026 });
+  const { rank: _rank, ...shared } = board.items[0]!;
+  assert.deepEqual(own, shared);
+  assert.equal(own?.played, 2);
+  assert.deepEqual(calls, [
+    { season: 2026, country: "MA", official: "true" },
+    { season: 2026, teamId: "Atlas", official: "true" },
+  ]);
 });

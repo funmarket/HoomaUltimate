@@ -53,11 +53,15 @@ export class PrismaArenaChallengeIdentityReader
           };
     const rows = await this.database.userPresentation.findMany({
       where: {
-        ...(after ? { userId: { gt: after } } : {}),
+        ...(after
+          ? kind === "players"
+            ? { userId: { gt: after } }
+            : { username: { gt: after } }
+          : {}),
         user: { ...inGoodStanding(), ...qualifying },
       },
       take: limit,
-      orderBy: { userId: "asc" },
+      orderBy: kind === "players" ? { userId: "asc" } : { username: "asc" },
       select: {
         ...card,
         user: {

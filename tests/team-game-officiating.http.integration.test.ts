@@ -929,6 +929,24 @@ test("TeamGame officiating over HTTP: dual consent, frozen lineup, official resu
   assert.equal(finalTeam.assists, 0);
   assert.equal(finalTeam.wins, 1);
   assert.equal(finalTeam.liveMatches, 0);
+  const season = played.scheduledAt!.getUTCFullYear();
+  const [publicStats, standings] = await Promise.all([
+    fetch(`${origin}/api/public/v1/teams/${home!.id}/season-statistics?season=${season}`),
+    fetch(`${origin}/api/public/v1/arena/leaderboard/table?season=${season}`),
+  ]);
+  assert.equal(publicStats.status, 200);
+  assert.equal(standings.status, 200);
+  const { stats } = await publicStats.json();
+  const row = (await standings.json()).items.find(
+    (item: { team: { id: string } }) => item.team.id === home!.id,
+  );
+  assert.ok(row);
+  const { rank, ...shared } = row;
+  assert.ok(rank >= 1);
+  assert.deepEqual(stats, shared);
+  assert.equal(stats.played, 1);
+  assert.equal(stats.points, 3);
+
   assert.ok(result.facts.some((fact) => fact.userId === scorer && fact.goals === 1));
   assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: played.id } }), 1);
 

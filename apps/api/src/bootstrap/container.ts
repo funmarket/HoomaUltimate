@@ -1,5 +1,5 @@
 import { createArenaPersonTable } from "../modules/arena/application/arena-person-table.js";
-import { createArenaTeamTable } from "../modules/arena/application/arena-team-table.js";
+import { createTeamSeasonStatistics } from "../modules/teams/application/team-season-statistics.js";
 import {
   readLiveMatchFacts,
   readViewerMatchStats,
@@ -300,12 +300,13 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     teamGameOfficiating.store,
     tournamentBoardStore,
   );
+  const readPlayerCardScore = createPlayHoomaScoreReader(readPlayerSporting);
   const identityRepository = new PrismaIdentityRepository(
     database,
     publicTeamWhere(),
     (userId) => countPublicPlayOrganizerGames(database, userId),
     (userId) => playAttendanceTotals(database, userId),
-    createPlayHoomaScoreReader(readPlayerSporting),
+    readPlayerCardScore,
   );
   const webSessionActivity = new PrismaWebSessionActivity(database);
   const identityService = new IdentityService(
@@ -659,6 +660,11 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       communityName: async (communityId) => (await communityService.getPublic(communityId)).name,
     },
   );
+  const teamSeasonStatistics = createTeamSeasonStatistics(
+    (cursor, live, filters) => teamService.publicFixtures(cursor, live, filters),
+    (cursor, live, filters) => tournamentService.publicFixtures(cursor, live, filters),
+    (country) => teamService.publicTeamIdsInCountry(country),
+  );
   // Official report confirmation is off until the Product Owner enables it for an environment.
   const refereeBoardService = new RefereeBoardService(
     tournamentBoardStore,
@@ -927,14 +933,11 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     arenaPublicService,
     arenaPersonTable: createArenaPersonTable(
       arenaIdentityReader,
-      readPlayerSporting,
+      readPlayerCardScore.many,
       arenaPublicReader,
     ),
-    arenaTeamTable: createArenaTeamTable(
-      (cursor, live, filters) => teamService.publicFixtures(cursor, live, filters),
-      (cursor, live, filters) => tournamentService.publicFixtures(cursor, live, filters),
-      (country) => teamService.publicTeamIdsInCountry(country),
-    ),
+    teamSeasonStatistics,
+
     arenaLiveService,
     arenaVoteService,
     arenaOpenService,

@@ -104,16 +104,6 @@ export async function readViewerMatchStats(
   };
 }
 
-export async function readLivePlayerFacts(
-  store: RefereeBoardStore,
-  matchId: string,
-  userId: string,
-): Promise<MatchRecord | null> {
-  const current = await readLiveMatchFacts(store, matchId);
-  const player = current?.facts.find((fact) => fact.role === "PLAYER" && fact.userId === userId);
-  return player ? { ...player, matchId } : null;
-}
-
 export function summarizeMatchRecords(
   final: MatchRecord[],
   live: MatchRecord[],

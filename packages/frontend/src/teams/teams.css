@@ -569,6 +569,59 @@
 .team-profile-hero .team-profile-action.is-primary {
   border-color: var(--hooma-palette-accent);
 }
+.team-season-stats {
+  display: grid;
+  gap: 12px;
+}
+
+.team-season-filters,
+.team-season-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.team-season-filters label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.team-season-filters select {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+}
+
+.team-season-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+}
+
+.team-season-metrics > div {
+  border: 1px solid var(--teams-line);
+  border-radius: 10px;
+  padding: 8px 3px;
+  text-align: center;
+}
+
+.team-season-metrics dt {
+  font-size: 12px;
+}
+
+.team-season-metrics dd {
+  margin: 4px 0 0;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.team-season-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 .team-profile-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

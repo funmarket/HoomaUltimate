@@ -84,7 +84,7 @@ const common: CommonCatalog = {
     topAthletes: "Mejores atletas",
     worldwideTop: "Mundial · Top {{count}}",
     playerScope: "Puntuación HOOMA de la tarjeta de jugador",
-    athleteScope: "Todos los deportes · Puntuación HOOMA",
+    athleteScope: "Todos los deportes",
     teamWinRate: "{{rate}} de victorias · {{wins}} G – {{losses}} P",
     score: "Puntuación HOOMA",
     failed: "No se pudo cargar la clasificación.",

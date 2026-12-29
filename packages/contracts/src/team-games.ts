@@ -76,7 +76,7 @@ export const fixtureFiltersSchema = z.object({
   official: z.literal("true").optional(),
 });
 
-export type FixtureFilters = z.infer<typeof fixtureFiltersSchema>;
+export type FixtureFilters = z.infer<typeof fixtureFiltersSchema> & { teamId?: string };
 
 /** Seasons follow half-open UTC calendar-year bounds. */
 export function fixtureSeasonBounds(season: number) {
@@ -88,8 +88,7 @@ export const publicTeamFixturesQuerySchema = fixtureFiltersSchema.extend({
   live: z.enum(["true"]).optional(),
 });
 
-export type ArenaTeamStanding = {
-  rank: number;
+export type TeamSeasonStatistics = {
   team: NonNullable<PublicTeamFixture["home"]>;
   played: number;
   won: number;
@@ -101,3 +100,5 @@ export type ArenaTeamStanding = {
   points: number;
   lastFive: ("W" | "D" | "L")[];
 };
+
+export type ArenaTeamStanding = TeamSeasonStatistics & { rank: number };
