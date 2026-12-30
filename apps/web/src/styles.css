@@ -292,9 +292,17 @@ nav {
 .auth-card a:hover {
   color: var(--hooma-palette-focus);
 }
-.auth-tabs {
+.auth-tabs,
+.auth-telegram-actions {
   display: flex;
   gap: 8px;
+}
+.auth-telegram-actions {
+  flex-wrap: wrap;
+}
+.auth-telegram-actions button {
+  max-inline-size: 100%;
+  white-space: normal;
 }
 .error {
   color: var(--hooma-palette-danger);

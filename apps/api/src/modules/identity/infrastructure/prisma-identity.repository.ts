@@ -1,5 +1,5 @@
 import type { TelegramIdentityInput } from "@hooma/auth";
-import type { UserModerationStatus } from "@hooma/contracts";
+import { homeLocationSchema, type HomeLocation, type UserModerationStatus } from "@hooma/contracts";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import { replaceProfilePhoto } from "./prisma-avatar.repository.js";
 import {
@@ -23,6 +23,23 @@ import type {
 const RETIRED_IDENTITY = "GAMER";
 const currentIdentities = (stored: readonly (ProfileIdentity | typeof RETIRED_IDENTITY)[]) =>
   stored.filter((identity): identity is ProfileIdentity => identity !== RETIRED_IDENTITY);
+
+async function saveHomeLocation(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  location: HomeLocation | null | undefined,
+) {
+  if (location === undefined) return;
+  if (location === null) {
+    await tx.userHomeLocation.deleteMany({ where: { userId } });
+  } else {
+    await tx.userHomeLocation.upsert({
+      where: { userId },
+      create: { userId, ...location },
+      update: location,
+    });
+  }
+}
 
 export class PrismaIdentityRepository implements IdentityRepository {
   constructor(
@@ -71,6 +88,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
     email: string | null;
     displayUsername: string;
     displayName: string;
+    homeLocation?: HomeLocation | null | undefined;
   }): Promise<string> {
     return this.db.$transaction(async (tx) => {
       const user = await tx.user.create({ data: {} });
@@ -81,6 +99,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
           displayName: input.displayName,
         },
       });
+      await saveHomeLocation(tx, user.id, input.homeLocation);
       await tx.webCredential.create({
         data: {
           userId: user.id,
@@ -165,7 +184,10 @@ export class PrismaIdentityRepository implements IdentityRepository {
     return identity?.userId ?? null;
   }
 
-  async upsertTelegramIdentity(input: TelegramIdentityInput): Promise<string> {
+  async upsertTelegramIdentity(
+    input: TelegramIdentityInput,
+    homeLocation?: HomeLocation | null,
+  ): Promise<string> {
     const existing = await this.db.telegramIdentity.findUnique({
       where: { telegramUserId: input.telegramUserId },
       select: { userId: true },
@@ -193,6 +215,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
             photoUrl: input.photoUrl ?? null,
           },
         });
+        await saveHomeLocation(tx, user.id, homeLocation);
         return user.id;
       });
     } catch (error) {
@@ -383,6 +406,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
             photoUrl: true,
             bio: true,
             refereeDirectoryOptIn: true,
+            homeLocation: { select: { countryCode: true, city: true } },
           },
         },
         playerProfile: {
@@ -391,10 +415,11 @@ export class PrismaIdentityRepository implements IdentityRepository {
       },
     });
     if (!user?.presentation) return null;
-    const { refereeDirectoryOptIn, ...presentation } = user.presentation;
+    const { refereeDirectoryOptIn, homeLocation, ...presentation } = user.presentation;
     return {
       id: user.id,
       presentation,
+      homeLocation: homeLocation === null ? null : homeLocationSchema.parse(homeLocation),
       refereeDirectoryOptIn: user.identities.includes("REFEREE") && refereeDirectoryOptIn,
       identities: currentIdentities(user.identities),
       player: user.identities.includes("PLAYER") ? user.playerProfile : null,
@@ -429,6 +454,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
               : { refereeDirectoryOptIn: input.refereeDirectoryOptIn }),
         },
       });
+      await saveHomeLocation(tx, userId, input.homeLocation);
       const { identities: stored } = await tx.user.findUniqueOrThrow({
         where: { id: userId },
         select: { identities: true },

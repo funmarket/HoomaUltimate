@@ -1,6 +1,12 @@
 import { canonicalUserPhotoUrlSchema } from "./user-photo.js";
 import { z } from "zod";
 import { countryCodeSchema } from "./countries.js";
+import { homeLocationSchema } from "./home-location.js";
+export {
+  homeLocationSchema,
+  telegramAccountSetupSchema,
+  type HomeLocation,
+} from "./home-location.js";
 import { isIso3166Alpha2 } from "./iso-3166-alpha-2.js";
 import { locationReverseInputSchema } from "./geolocation.js";
 export { ISO_3166_ALPHA_2_CODES } from "./iso-3166-alpha-2.js";
@@ -52,6 +58,7 @@ export const registerSchema = z.object({
   displayUsername: usernameSchema,
   email: z.string().trim().email().max(320).optional().nullable(),
   displayName: displayNameSchema.optional().nullable(),
+  homeLocation: homeLocationSchema.nullable().optional(),
 });
 
 export const loginSchema = z.object({

@@ -85,10 +85,33 @@ test("Web and Telegram login methods attach to the same canonical User in both d
     const firstTelegram = `tma ${telegramInitData(803441920, "telegram_first")}`;
     const activation = await fetch(`${base}/api/public/v1/auth/telegram/account`, {
       method: "POST",
-      headers: { authorization: firstTelegram, origin: config.TELEGRAM_ORIGIN },
+      headers: {
+        authorization: firstTelegram,
+        origin: config.TELEGRAM_ORIGIN,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ homeLocation: { countryCode: "TN", city: "Tunis" } }),
     });
     assert.equal(activation.status, 201);
     const telegramFirstUserId = await userIdFor(base, { authorization: firstTelegram });
+    const repeat = await fetch(`${base}/api/public/v1/auth/telegram/account`, {
+      method: "POST",
+      headers: {
+        authorization: firstTelegram,
+        origin: config.TELEGRAM_ORIGIN,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ homeLocation: { countryCode: "FR", city: "Paris" } }),
+    });
+    assert.equal(repeat.status, 201);
+    const linkedProfile = await fetch(`${base}/api/v1/me/profile`, {
+      headers: { authorization: firstTelegram },
+    });
+    assert.equal(linkedProfile.status, 200);
+    assert.deepEqual((await linkedProfile.json()).homeLocation, {
+      countryCode: "TN",
+      city: "Tunis",
+    });
 
     const addWeb = await fetch(`${base}/api/v1/auth/web-credential`, {
       method: "POST",
@@ -125,6 +148,11 @@ test("Web and Telegram login methods attach to the same canonical User in both d
 
     const webFirstCookie = await registerWeb(base, "web_first");
     const webFirstUserId = await userIdFor(base, { cookie: webFirstCookie });
+    const skipped = await fetch(`${base}/api/v1/me/profile`, {
+      headers: { cookie: webFirstCookie },
+    });
+    assert.equal(skipped.status, 200);
+    assert.equal((await skipped.json()).homeLocation, null);
     const codeResponse = await fetch(`${base}/api/v1/auth/telegram-link/code`, {
       method: "POST",
       headers: { cookie: webFirstCookie, origin: config.WEB_ORIGIN },

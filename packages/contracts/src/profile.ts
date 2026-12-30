@@ -1,5 +1,6 @@
 import { canonicalUserPhotoUrlSchema } from "./user-photo.js";
 import { z } from "zod";
+import { homeLocationSchema } from "./home-location.js";
 import {
   TEAM_POSITION_ROLES,
   displayNameSchema,
@@ -78,6 +79,7 @@ export const profileUpdateSchema = z
     identities: z.array(profileIdentitySchema).max(PROFILE_IDENTITIES.length),
     player: playerProfileInputSchema.nullable(),
     refereeDirectoryOptIn: z.boolean().optional(),
+    homeLocation: homeLocationSchema.nullable().optional(),
   })
   .superRefine((input, context) => {
     if (input.refereeDirectoryOptIn && !input.identities.includes("REFEREE")) {
@@ -106,6 +108,7 @@ export const profileUpdateSchema = z
 
 export const profileResponseSchema = z.object({
   id: z.string(),
+  homeLocation: homeLocationSchema.nullable().optional(),
   presentation: z.object({
     username: z.string(),
     displayName: z.string(),

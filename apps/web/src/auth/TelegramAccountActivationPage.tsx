@@ -1,3 +1,9 @@
+import {
+  HomeLocationFields,
+  parseHomeLocation,
+  useHomeLocationDraft,
+} from "../profile/HomeLocationFields";
+import { safeAuthReturnTo, telegramSetupHref } from "./auth-redirect";
 import { useProfileText } from "../profile/use-profile-text";
 import { useEffect, useMemo, useState } from "react";
 import { DeviceLocationPermissionControl } from "@hooma/frontend/maps";
@@ -10,9 +16,7 @@ import {
 } from "./AthleteSignupOnboarding";
 
 function safeReturnTo(): string {
-  const value = new URLSearchParams(window.location.search).get("returnTo");
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
-  return value;
+  return safeAuthReturnTo(new URLSearchParams(window.location.search).get("returnTo"));
 }
 
 export function TelegramAccountActivationPage() {
@@ -20,6 +24,7 @@ export function TelegramAccountActivationPage() {
   const { api, transport, createAccountFromDeliveryIdentity } = useHoomaFrontend();
   const returnTo = useMemo(safeReturnTo, []);
   const athleteSignup = useAthleteSignupSelection();
+  const homeLocation = useHomeLocationDraft();
   const [checking, setChecking] = useState(true);
   const [creating, setCreating] = useState(false);
   const [accountCreated, setAccountCreated] = useState(false);
@@ -53,11 +58,16 @@ export function TelegramAccountActivationPage() {
       return;
     }
 
+    const location = parseHomeLocation(homeLocation.value);
+    if (!location.success) {
+      setError(t("homeLocationInvalid"));
+      return;
+    }
     setCreating(true);
     setError("");
     let created = false;
     try {
-      await createAccountFromDeliveryIdentity();
+      await createAccountFromDeliveryIdentity(location.data);
       created = true;
       setAccountCreated(true);
       await api.identity.me();
@@ -81,7 +91,15 @@ export function TelegramAccountActivationPage() {
         <h2>{t("createYourHoomaProfile")}</h2>
         <p>{t("guestBrowsingHelp")}</p>
         {!accountCreated ? <AthleteSignupFields onboarding={athleteSignup} /> : null}
-        {!checking && !accountCreated ? <DeviceLocationPermissionControl /> : null}
+        {!checking && !accountCreated ? (
+          <>
+            <HomeLocationFields draft={homeLocation} disabled={creating} />
+            <DeviceLocationPermissionControl />
+            <a className="hooma-outline-control hooma-action" href={telegramSetupHref(returnTo)}>
+              {t("setupLinkExistingAccount")}
+            </a>
+          </>
+        ) : null}
         {checking ? <p className="status">{t("checkingYourHoomaAccount")}</p> : null}
         {!checking && !accountCreated ? (
           <button type="button" disabled={creating} onClick={() => void createAccount()}>

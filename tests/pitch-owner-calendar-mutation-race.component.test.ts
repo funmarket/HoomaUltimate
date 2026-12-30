@@ -6,7 +6,9 @@ import {
   pitchCalendarToday,
 } from "../packages/frontend/src/pitch/pitch-calendar-time.js";
 
-test("a delayed mutation refresh cannot replace the owner's newly selected calendar date", async () => {
+test("a delayed mutation refresh cannot replace the owner's newly selected calendar date", async (t) => {
+  // This tests a mutation race within one month, independent of the CI execution date.
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2030-06-15T10:00:00Z") });
   const { JSDOM } = await import("jsdom");
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost" });
   const keys = [

@@ -9,16 +9,31 @@ import {
 } from "@hooma/frontend/shell";
 import { AppearanceSettings } from "@hooma/ui/settings";
 import { useHoomaTranslation } from "@hooma/ui/shell";
+import { prepareInterfaceOverlay } from "@hooma/ui/i18n";
 import { useAccount } from "../account/AccountProvider";
+import { safeAuthReturnTo, telegramSetupHref } from "../auth/auth-redirect";
+import { useProfileText } from "../profile/use-profile-text";
 import { webAppearanceChoices, getWebAppearanceMode, saveWebAppearanceMode } from "./theme";
 
 export function SettingsPage() {
   const { t } = useHoomaTranslation("common");
+  const { t: profileText, language } = useProfileText();
+  const query = new URLSearchParams(window.location.search);
+  const setupReturnTo =
+    query.get("connectTelegram") === "1" ? safeAuthReturnTo(query.get("returnTo")) : null;
+  useEffect(() => {
+    if (setupReturnTo !== null)
+      void prepareInterfaceOverlay("profile", language).catch(() => undefined);
+  }, [setupReturnTo, language]);
   const [mode, setMode] = useState<string>(() => getWebAppearanceMode());
   const { me, loading: accountLoading, refresh } = useAccount();
   const { transport } = useHoomaFrontend();
   const [methods, setMethods] = useState<LoginMethodsResponse | null>(null);
-  const [linkCode, setLinkCode] = useState<TelegramLinkCodeResponse | null>(null);
+  const [issuedCode, setIssuedCode] = useState<{
+    ownerId: string;
+    value: TelegramLinkCodeResponse;
+  } | null>(null);
+  const linkCode = issuedCode?.ownerId === me?.id ? issuedCode?.value : null;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -36,17 +51,27 @@ export function SettingsPage() {
       return;
     }
     let active = true;
-    void readLoginMethods(transport)
-      .then((next) => {
-        if (active) setMethods(next);
-      })
-      .catch((reason: Error) => {
-        if (active) setError(reason.message);
-      });
+    let read = 0;
+    function loadMethods() {
+      const current = ++read;
+      void readLoginMethods(transport)
+        .then((next) => {
+          if (active && current === read) setMethods(next);
+        })
+        .catch((reason: Error) => {
+          if (active && current === read) setError(reason.message);
+        });
+    }
+    function resumeSetup() {
+      if (document.visibilityState === "visible") loadMethods();
+    }
+    loadMethods();
+    if (setupReturnTo !== null) document.addEventListener("visibilitychange", resumeSetup);
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", resumeSetup);
     };
-  }, [me, transport]);
+  }, [me, transport, setupReturnTo]);
 
   function updateMode(nextMode: string) {
     setMode(nextMode);
@@ -77,11 +102,12 @@ export function SettingsPage() {
   }
 
   async function generateTelegramCode() {
+    if (!me) return;
     setBusy(true);
     setError("");
     setMessage("");
     try {
-      setLinkCode(await createTelegramLinkCode(transport));
+      setIssuedCode({ ownerId: me.id, value: await createTelegramLinkCode(transport) });
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : t("settings.security.createLinkCodeError"),
@@ -118,9 +144,11 @@ export function SettingsPage() {
   return (
     <div className="hooma-lane--content">
       <div className="settings-stack">
-        <AppearanceSettings mode={mode} choices={webAppearanceChoices()} onChange={updateMode} />
+        {setupReturnTo === null ? (
+          <AppearanceSettings mode={mode} choices={webAppearanceChoices()} onChange={updateMode} />
+        ) : null}
 
-        <section className="auth-card" aria-labelledby="login-methods-title">
+        <section className="auth-card" id="telegram-link" aria-labelledby="login-methods-title">
           <p className="eyebrow">{t("settings.security.eyebrow")}</p>
           <h2 id="login-methods-title">{t("settings.security.heading")}</h2>
           <p>{t("settings.security.intro")}</p>
@@ -222,11 +250,20 @@ export function SettingsPage() {
 
           {!accountLoading && !me && !telegramRuntime ? (
             <p>
-              <a href="/login?returnTo=%2Fsettings">{t("settings.security.signIn")}</a>{" "}
+              <a
+                href={`/login?returnTo=${encodeURIComponent(setupReturnTo === null ? "/settings" : telegramSetupHref(setupReturnTo))}`}
+              >
+                {t("settings.security.signIn")}
+              </a>{" "}
               {t("settings.security.signInPrompt")}
             </p>
           ) : null}
 
+          {setupReturnTo !== null ? (
+            <a className="hooma-outline-control hooma-action" href={setupReturnTo}>
+              {methods?.telegram ? profileText("setupContinue") : profileText("setupSkipTelegram")}
+            </a>
+          ) : null}
           {message ? <p className="status">{message}</p> : null}
           {error ? <p className="error">{error}</p> : null}
         </section>

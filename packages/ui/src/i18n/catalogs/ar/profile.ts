@@ -1,6 +1,19 @@
 import type { ProfileCatalog } from "../types.js";
 
 const profile = {
+  homeLocationOptional: "مكان الإقامة (اختياري)",
+  homeLocationPrivate: "لا يراه سواك. يمكنك إضافته أو تغييره في ملفي الشخصي.",
+  homeLocationSearchCountry: "ابحث عن بلد",
+  homeLocationCountry: "البلد",
+  homeLocationChooseCountry: "اختر البلد",
+  homeLocationCity: "المدينة",
+  homeLocationClear: "امسح الموقع",
+  homeLocationInvalid: "اختر البلد وأدخل مدينتك، أو امسح الحقلين.",
+  setupTelegramHeading: "إعداد تيليغرام",
+  setupConnectTelegram: "اربط تيليغرام (اختياري)",
+  setupSkipTelegram: "تابع دون تيليغرام",
+  setupLinkExistingAccount: "اربط حساب HOOMA موجودًا",
+  setupContinue: "تابع",
   passwordResetSignInWithYourNewPassword: "تم تغيير كلمة المرور. سجّل الدخول بالكلمة الجديدة.",
   unableToSignOut: "تعذّر تسجيل الخروج",
   loadingAccount: "جارٍ تحميل الحساب…",

@@ -6,7 +6,7 @@ import type {
   RefereeAppointmentCandidate,
   RefereeDirectoryPage,
 } from "@hooma/contracts/profile";
-import type { UserModerationStatus } from "@hooma/contracts";
+import type { HomeLocation, UserModerationStatus } from "@hooma/contracts";
 import type { InterfaceLanguage } from "@hooma/contracts/interface-language";
 import type { PlatformManagerCapability } from "@hooma/contracts/platform-admin";
 
@@ -65,6 +65,7 @@ export interface PublicProfileRecord {
 
 export interface ProfileRecord {
   readonly id: string;
+  readonly homeLocation?: HomeLocation | null | undefined;
   readonly refereeDirectoryOptIn?: boolean;
   readonly presentation: {
     readonly username: string;
@@ -82,6 +83,7 @@ export interface ProfileRecord {
 
 export interface ProfileWriteInput {
   readonly username: string;
+  readonly homeLocation?: HomeLocation | null | undefined;
   readonly displayName: string;
   readonly photoUrl: string | null;
   readonly bio: string | null;
@@ -140,6 +142,7 @@ export interface IdentityRepository {
     email: string | null;
     displayUsername: string;
     displayName: string;
+    homeLocation?: HomeLocation | null | undefined;
   }): Promise<string>;
   createWebCredentialForUser(input: {
     userId: string;
@@ -158,7 +161,10 @@ export interface IdentityRepository {
   findActiveSession(tokenHash: string): Promise<SessionRecord | null>;
   revokeSession(tokenHash: string): Promise<void>;
   findTelegramUserId(telegramUserId: bigint): Promise<string | null>;
-  upsertTelegramIdentity(input: TelegramIdentityInput): Promise<string>;
+  upsertTelegramIdentity(
+    input: TelegramIdentityInput,
+    homeLocation?: HomeLocation | null,
+  ): Promise<string>;
   findLoginMethods(userId: string): Promise<LoginMethodsRecord | null>;
   attachTelegramIdentityToUser(
     userId: string,

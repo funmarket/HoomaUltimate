@@ -1,6 +1,19 @@
 import type { ProfileCatalog } from "../types.js";
 
 const profile = {
+  homeLocationOptional: "Local de residência (opcional)",
+  homeLocationPrivate: "Só você pode ver. Você pode adicionar ou alterar em Meu perfil.",
+  homeLocationSearchCountry: "Buscar países",
+  homeLocationCountry: "País",
+  homeLocationChooseCountry: "Escolha um país",
+  homeLocationCity: "Cidade",
+  homeLocationClear: "Limpar localização",
+  homeLocationInvalid: "Escolha um país e informe sua cidade ou limpe os dois campos.",
+  setupTelegramHeading: "Configuração do Telegram",
+  setupConnectTelegram: "Conectar Telegram (opcional)",
+  setupSkipTelegram: "Continuar sem Telegram",
+  setupLinkExistingAccount: "Conectar uma conta HOOMA existente",
+  setupContinue: "Continuar",
   passwordResetSignInWithYourNewPassword: "Senha redefinida. Entre com a nova senha.",
   unableToSignOut: "Não foi possível sair",
   loadingAccount: "Carregando conta…",

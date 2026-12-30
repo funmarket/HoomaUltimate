@@ -1,0 +1,38 @@
+.home-location-fields {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.home-location-fields legend {
+  font-weight: 700;
+}
+
+.home-location-fields p {
+  margin: 0;
+}
+
+.home-location-fields label {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.home-location-fields :is(input, select) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--hooma-hit-min, 48px);
+}
+
+.home-location-fields select {
+  padding: 8px 12px;
+  border: 1px solid var(--app-line-strong);
+  border-radius: 10px;
+  background: var(--hooma-field-fill);
+  color: var(--hooma-field-ink);
+  font: inherit;
+}
