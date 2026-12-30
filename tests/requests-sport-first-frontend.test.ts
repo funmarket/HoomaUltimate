@@ -14,11 +14,8 @@ test("standalone Requests truthfully defaults to all canonical Request roots", a
   const api = await readFile("packages/frontend/src/requests/api.ts", "utf8");
 
   assert.match(page, /RequestTaxonomyFilters/);
-  assert.match(page, /useState<RequestsListQuery>\(\{\s*surface: "REQUESTS",?\s*\}\)/);
-  assert.doesNotMatch(
-    page,
-    /useState<RequestsListQuery>\(\{[\s\S]*?surface: "REQUESTS",[\s\S]*?requestType: "SPORT"/,
-  );
+  assert.match(page, /useState<RequestsListQuery>\(\{\}\)/);
+  assert.doesNotMatch(page, /surface:\s*"REQUESTS"/);
   assert.match(page, /filters\.requestType/);
   assert.match(page, /RequestFeed/);
 

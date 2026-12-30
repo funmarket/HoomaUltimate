@@ -308,7 +308,7 @@ test("anonymous /requests loads the real public Requests feed", async () => {
     );
     assert.deepEqual(
       page.calls.filter((call) => call.includes("/requests")),
-      ["GET /api/public/v1/requests?surface=REQUESTS"],
+      ["GET /api/public/v1/requests"],
     );
     assert.equal(
       page.view.getByRole("button", { name: "All Requests" }).getAttribute("aria-pressed"),
@@ -323,7 +323,7 @@ test("anonymous /requests loads the real public Requests feed", async () => {
   }
 });
 
-test("standalone Requests can render Community, Football, and non-Football Sport records together", async () => {
+test("standalone Requests renders Community, Football, other Sport and legacy records together", async () => {
   const footballRequest = {
     ...publicRequest,
     id: "football-request",
@@ -339,15 +339,24 @@ test("standalone Requests can render Community, Football, and non-Football Sport
     sport: null,
     title: "Need neighbourhood advice",
   };
+  const legacyRequest = {
+    ...publicRequest,
+    id: "legacy-request",
+    requestType: null,
+    sport: null,
+    taxonomy: null,
+    title: "Need an older community item",
+  };
   const page = await renderRequestsPage({
     me: null,
-    publicItems: [communityRequest, footballRequest, publicRequest],
+    publicItems: [communityRequest, footballRequest, publicRequest, legacyRequest],
   });
   try {
     await page.waitFor(() => assert.ok(page.view.getByText("Need neighbourhood advice")));
     assert.ok(page.view.getByText("Need a goalkeeper"));
     assert.ok(page.view.getByText("Need size 43 running shoes"));
-    assert.ok(page.calls.includes("GET /api/public/v1/requests?surface=REQUESTS"));
+    assert.ok(page.view.getByText("Need an older community item"));
+    assert.ok(page.calls.includes("GET /api/public/v1/requests"));
   } finally {
     page.close();
   }
@@ -365,7 +374,6 @@ test("All Requests clears only taxonomy selections", async () => {
     React.createElement(RequestTaxonomyFilters, {
       taxonomy: requestsTaxonomy,
       value: {
-        surface: "REQUESTS",
         requestType: "SPORT",
         sport: "RUNNING",
         subcategoryId: "hts-running-footwear",
@@ -385,7 +393,6 @@ test("All Requests clears only taxonomy selections", async () => {
   try {
     fireEvent.click(view.getByRole("button", { name: "All Requests" }));
     assert.deepEqual(changed, {
-      surface: "REQUESTS",
       requestType: undefined,
       sport: undefined,
       subcategoryId: undefined,
@@ -423,7 +430,7 @@ test("signed-in visitor uses the member list endpoint and an empty result is a l
     await page.waitFor(() => assert.ok(page.view.getByText("No Requests are listed yet.")));
     assert.deepEqual(
       page.calls.filter((call) => call.includes("/requests")),
-      ["GET /api/v1/requests?surface=REQUESTS"],
+      ["GET /api/v1/requests"],
     );
     assert.equal(page.view.queryByText("No Requests match these filters."), null);
   } finally {
@@ -451,7 +458,7 @@ test("Load more appends the next cursor page without replacing existing Requests
     await page.waitFor(() => assert.ok(page.view.getByText("Need training cones")));
     assert.ok(page.view.getByText("Need size 43 running shoes"));
     assert.ok(
-      page.calls.includes("GET /api/public/v1/requests?cursor=cursor-2&surface=REQUESTS"),
+      page.calls.includes("GET /api/public/v1/requests?cursor=cursor-2"),
       `expected cursor request, saw ${page.calls.join(" | ")}`,
     );
   } finally {
@@ -501,9 +508,7 @@ test("changing the Request projection invalidates the previous cursor", async ()
     await page.waitFor(() =>
       assert.equal(page.view.queryByRole("button", { name: /Load more/i }), null),
     );
-    assert.ok(
-      page.calls.includes("GET /api/public/v1/requests?requestType=SPORT&surface=REQUESTS"),
-    );
+    assert.ok(page.calls.includes("GET /api/public/v1/requests?requestType=SPORT"));
     assert.equal(
       page.calls.some((call) => call.includes("cursor=cursor-2")),
       false,
@@ -531,7 +536,7 @@ test("City filter debounces list reloads and does not repeat identity lookup", a
       () => {
         assert.deepEqual(
           page.calls.filter((call) => call.includes("/requests")),
-          ["GET /api/public/v1/requests?surface=REQUESTS&city=Tunis"],
+          ["GET /api/public/v1/requests?city=Tunis"],
         );
       },
       { timeout: 1000 },
@@ -559,7 +564,7 @@ test("Search Requests debounces q through the canonical list endpoint", async ()
       () => {
         assert.deepEqual(
           page.calls.filter((call) => call.includes("/requests")),
-          ["GET /api/public/v1/requests?surface=REQUESTS&q=goalkeeper+gloves"],
+          ["GET /api/public/v1/requests?q=goalkeeper+gloves"],
         );
       },
       { timeout: 1000 },

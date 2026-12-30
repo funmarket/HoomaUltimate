@@ -34,7 +34,7 @@ function RequestsPageContent({ tab = "requests" }: { readonly tab?: RequestsPage
   const requestsApi = useMemo(() => createRequestsApi(transport), [transport]);
   const [items, setItems] = useState<HelpRequest[]>([]);
   const [taxonomy, setTaxonomy] = useState<HelpTaxonomyResponse | null>(null);
-  const [filters, setFilters] = useState<RequestsListQuery>({ surface: "REQUESTS" });
+  const [filters, setFilters] = useState<RequestsListQuery>({});
   const [debouncedCity, setDebouncedCity] = useState<string | undefined>();
   const [debouncedHouma, setDebouncedHouma] = useState<string | undefined>();
   const [debouncedQuery, setDebouncedQuery] = useState<string | undefined>();
@@ -50,7 +50,6 @@ function RequestsPageContent({ tab = "requests" }: { readonly tab?: RequestsPage
 
   const effectiveFilters = useMemo<RequestsListQuery>(
     () => ({
-      surface: "REQUESTS",
       ...(filters.requestType ? { requestType: filters.requestType } : {}),
       ...(filters.sport ? { sport: filters.sport } : {}),
       ...(filters.subcategoryId ? { subcategoryId: filters.subcategoryId } : {}),
@@ -200,6 +199,7 @@ function RequestsPageContent({ tab = "requests" }: { readonly tab?: RequestsPage
   const donationsActive = tab === "donations";
   const hasActiveDiscoveryFilters = Boolean(
     filters.q ||
+    filters.requestType ||
     filters.sport ||
     filters.subcategoryId ||
     filters.needId ||
