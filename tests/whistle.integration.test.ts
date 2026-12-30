@@ -287,13 +287,19 @@ test("HOOMA-G uses the existing shared Whistle quota, expiry and private deliver
     assert.equal(Object.hasOwn(row, "hoomaG"), false);
     assert.equal(Object.hasOwn(row, "body"), false);
 
-    const privateSend = await packet(founder.cookie, privateRoom, { hoomaG: "goal" });
+    const privateSend = await packet(founder.cookie, privateRoom, { hoomaG: "cooked" });
     assert.equal(privateSend.status, 201);
     const privateReceipt = (await privateSend.json()) as {
       remainingToday: number;
-      whistle: { id: string };
+      whistle: { id: string; body: string; hoomaG: string };
     };
     assert.equal(privateReceipt.remainingToday, 8);
+    assert.equal(privateReceipt.whistle.hoomaG, "cooked");
+    assert.equal(privateReceipt.whistle.body, "⚽ I'm cooked!");
+    assert.equal(
+      await redisCommand(["GET", `whistle:preset:${privateReceipt.whistle.id}`]),
+      "cooked",
+    );
     const intents = await db.outboxEvent.findMany({
       where: { payload: { path: ["whistleId"], equals: privateReceipt.whistle.id } },
     });
@@ -315,9 +321,25 @@ test("HOOMA-G uses the existing shared Whistle quota, expiry and private deliver
       (await packet(founder.cookie, privateRoom, { body: "denied private" })).status,
       429,
     );
-    const someoneElse = await packet(concurrent.cookie, groupRoom, { body: "my own allowance" });
+    const someoneElse = await packet(concurrent.cookie, groupRoom, { hoomaG: "queen" });
     assert.equal(someoneElse.status, 201);
-    assert.equal(((await someoneElse.json()) as { remainingToday: number }).remainingToday, 10);
+    const newGroupReceipt = (await someoneElse.json()) as {
+      remainingToday: number;
+      whistle: { id: string; hoomaG: string; body: string };
+    };
+    assert.equal(newGroupReceipt.remainingToday, 10);
+    assert.equal(newGroupReceipt.whistle.hoomaG, "queen");
+    assert.equal(newGroupReceipt.whistle.body, "⚽ Queen of the pitch!");
+    const newGroupReadback = await fetch(`${base}/api/v1/whistles/${groupRoom}`, {
+      headers: headers(founder.cookie),
+    });
+    const newGroupHistory = (await newGroupReadback.json()) as {
+      items: { id: string; hoomaG?: string }[];
+    };
+    assert.equal(
+      newGroupHistory.items.find(({ id }) => id === newGroupReceipt.whistle.id)?.hoomaG,
+      "queen",
+    );
 
     const remainingAttempts = await Promise.all(
       Array.from({ length: 11 }, (_, index) =>
