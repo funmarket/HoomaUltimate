@@ -9,7 +9,7 @@ import { resolveCanonicalUserPhotoUrl } from "../user-photo";
 import { refereeHireHref } from "../officiating/referee-hire-path";
 
 export function RefereeDirectory({ ownUsername }: { ownUsername?: string | undefined }) {
-  const { t, language } = useHoomaTranslation("play");
+  const { t } = useHoomaTranslation("play");
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createProfileApi(transport), [transport]);
   const [page, setPage] = useState<RefereeDirectoryPage>({ items: [], nextCursor: null });
@@ -54,7 +54,7 @@ export function RefereeDirectory({ ownUsername }: { ownUsername?: string | undef
             {page.items.map((referee) => (
               <li className="play-referee-directory__card" key={referee.username}>
                 <span className="play-referee-directory__role" dir="auto">
-                  {language === "ar" ? "حكم الماتش" : "Match official"}
+                  {t("refereeDirectoryRole")}
                 </span>
                 <a
                   className="play-referee-directory__profile"
@@ -75,14 +75,14 @@ export function RefereeDirectory({ ownUsername }: { ownUsername?: string | undef
                     className="hooma-touch-action hooma-touch-action--metallic play-referee-directory__action"
                     href="/referee/center/desk"
                   >
-                    {language === "ar" ? "مركز الحكّام" : "Open Referee Center"}
+                    {t("refereeDirectoryCenter")}
                   </a>
                 ) : (
                   <a
                     className="hooma-touch-action hooma-touch-action--metallic play-referee-directory__action"
                     href={refereeHireHref(referee.username)}
                   >
-                    {language === "ar" ? "اطلب حكم" : "Hire"}
+                    {t("refereeDirectoryHire")}
                     <ArrowRight aria-hidden="true" />
                   </a>
                 )}

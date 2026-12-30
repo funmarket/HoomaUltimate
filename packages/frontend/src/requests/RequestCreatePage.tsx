@@ -25,28 +25,16 @@ export function RequestCreatePage() {
   const taxonomySurface = useMemo<HelpTaxonomySurface>(() => {
     if (typeof window === "undefined") return "REQUESTS";
     const surface = new URLSearchParams(window.location.search).get("surface");
-    return surface === "PLAY" || surface === "ATHLETES" ? surface : "REQUESTS";
+    return surface === "ATHLETES" ? "ATHLETES" : "REQUESTS";
   }, []);
   const createHref =
     taxonomySurface === "REQUESTS" ? "/requests/new" : `/requests/new?surface=${taxonomySurface}`;
-  const returnHref =
-    taxonomySurface === "PLAY"
-      ? "/play"
-      : taxonomySurface === "ATHLETES"
-        ? "/athletes?tab=requests"
-        : "/requests";
-  const returnLabel =
-    taxonomySurface === "PLAY"
-      ? "Back to Play"
-      : taxonomySurface === "ATHLETES"
-        ? "Back to Athletes"
-        : "Back to Requests";
+  const returnHref = taxonomySurface === "ATHLETES" ? "/athletes?tab=requests" : "/requests";
+  const returnLabel = taxonomySurface === "ATHLETES" ? "Back to Athletes" : "Back to Requests";
   const introduction =
-    taxonomySurface === "PLAY"
-      ? "Create a Football Request for Play."
-      : taxonomySurface === "ATHLETES"
-        ? "Create a sport Request with the Athletes taxonomy."
-        : "Ask the community for help around sport or community needs.";
+    taxonomySurface === "ATHLETES"
+      ? "Create a sport Request with the Athletes taxonomy."
+      : "Ask the community for help around sport or community needs.";
   const [me, setMe] = useState<MeResponse | null>(null);
   const [taxonomy, setTaxonomy] = useState<HelpTaxonomyResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -59,7 +47,7 @@ export function RequestCreatePage() {
   const [publisher, setPublisher] = useState("personal");
   const [audience, setAudience] = useState("public");
   const [requestType, setRequestType] = useState(taxonomySurface === "REQUESTS" ? "" : "SPORT");
-  const [sport, setSport] = useState(taxonomySurface === "PLAY" ? "FOOTBALL" : "");
+  const [sport, setSport] = useState("");
   const [subcategoryId, setSubcategoryId] = useState("");
   const [needId, setNeedId] = useState("");
   const [customNeed, setCustomNeed] = useState("");
@@ -382,18 +370,14 @@ export function RequestCreatePage() {
                 </div>
               ) : (
                 <div className="request-create-context request-field--full" role="status">
-                  <strong>
-                    {taxonomySurface === "PLAY" ? "Football Request" : "Athletes Sport Request"}
-                  </strong>
+                  <strong>Athletes Sport Request</strong>
                   <span>
-                    {taxonomySurface === "PLAY"
-                      ? "This Request is locked to Sport and Football for Play."
-                      : "This Request is locked to Sport; choose an available non-Football sport."}
+                    This Request is locked to Sport; choose an available non-Football sport.
                   </span>
                 </div>
               )}
 
-              {requestType === "SPORT" && taxonomySurface !== "PLAY" ? (
+              {requestType === "SPORT" ? (
                 <div className="request-field">
                   <label className="request-field__label" htmlFor="request-create-sport">
                     Sport
