@@ -1,6 +1,6 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { PublicTeamFixture } from "@hooma/contracts/team-games";
-import { useHoomaTranslation } from "@hooma/ui/i18n";
+import { prepareInterfaceOverlay, useHoomaTranslation } from "@hooma/ui/i18n";
 import { useHoomaFrontend } from "../context";
 import { isElapsedUnfinishedFixture, publicTeamFixtures } from "../teams/public-team-fixtures";
 import { PublicTeamFixtureCard } from "../teams/PublicTeamFixtureCard";
@@ -14,7 +14,10 @@ const FILTERS = ["all", "upcoming", "results"] as const;
 
 export function TeamFixtures({ live = false }: { readonly live?: boolean }) {
   const { transport } = useHoomaFrontend();
-  const { t } = useHoomaTranslation("common");
+  const { t, language } = useHoomaTranslation("common");
+  useEffect(() => {
+    void prepareInterfaceOverlay("teams", language).catch(() => undefined);
+  }, [language]);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const load = useCallback(
     async (token: string | undefined, signal: AbortSignal) => {
