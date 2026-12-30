@@ -91,6 +91,8 @@ const common: CommonCatalog = {
     loading: "Cargando…",
     more: "Mostrar más",
     retry: "Reintentar",
+    countryEmpty:
+      "No hay resultados para estos filtros. Los equipos deben indicar su país en los ajustes del equipo.",
     empty: "No hay entradas para estos filtros.",
   },
   arenaLabels: {

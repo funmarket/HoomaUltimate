@@ -46,3 +46,14 @@ export function publicFixtureHref(fixture: PublicTeamFixture) {
     ? `/teams/games/${encodeURIComponent(fixture.gameId)}`
     : `/teams/challenges/${id}`;
 }
+
+/** An elapsed, unfinished fixture is no longer an upcoming fixture. Live and final
+ * records keep their owning domain's status; this never writes or expires a game. */
+export function isElapsedUnfinishedFixture(fixture: PublicTeamFixture, now: number) {
+  return (
+    !fixture.inProgress &&
+    !["COMPLETED", "CANCELLED", "ABANDONED", "DECLINED"].includes(fixture.status) &&
+    fixture.startsAt !== null &&
+    Date.parse(fixture.startsAt) <= now
+  );
+}

@@ -34,7 +34,12 @@ export function LiveSection({ me }: { readonly me: MeResponse | null }) {
     <>
       <nav className="arena-chips" aria-label="What is live">
         {filters.map(([label, to]) => (
-          <NavLink key={to} end={to !== arenaPath.liveTraining()} to={to}>
+          <NavLink
+            key={to}
+            end={to !== arenaPath.liveTraining()}
+            to={to}
+            state={{ preserveArenaScroll: true }}
+          >
             {label}
           </NavLink>
         ))}

@@ -89,6 +89,8 @@ const common = {
     loading: "Loading…",
     more: "Show more",
     retry: "Try again",
+    countryEmpty:
+      "No entries for these filters. Teams must set their country in Team settings to appear in country rankings.",
     empty: "No entries for these filters.",
   },
   arenaLabels: {

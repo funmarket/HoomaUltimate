@@ -91,6 +91,8 @@ const common: CommonCatalog = {
     loading: "Caricamento…",
     more: "Mostra altro",
     retry: "Riprova",
+    countryEmpty:
+      "Nessun risultato per questi filtri. Le squadre devono indicare il paese nelle impostazioni della squadra.",
     empty: "Nessuna voce per questi filtri.",
   },
   arenaLabels: {

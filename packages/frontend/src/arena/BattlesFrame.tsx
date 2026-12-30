@@ -23,18 +23,30 @@ export function BattlesFrame({ userId }: { readonly userId: string | null }) {
   return (
     <div className="arena-battles">
       <nav className="arena-seg" aria-label={t("arenaLabels.challenges")}>
-        <Link to={arenaPath.challenges()} aria-current={live || teams ? undefined : "page"}>
+        <Link
+          to={arenaPath.challenges()}
+          state={{ preserveArenaScroll: true }}
+          aria-current={live || teams ? undefined : "page"}
+        >
           {t("arenaLabels.individual")}
         </Link>
-        <NavLink to={arenaPath.teamFixtures()}>{t("arenaLabels.teams")}</NavLink>
-        <NavLink to={arenaPath.live()}>{t("arenaLabels.live")}</NavLink>
+        <NavLink to={arenaPath.teamFixtures()} state={{ preserveArenaScroll: true }}>
+          {t("arenaLabels.teams")}
+        </NavLink>
+        <NavLink to={arenaPath.live()} state={{ preserveArenaScroll: true }}>
+          {t("arenaLabels.live")}
+        </NavLink>
       </nav>
       {live || teams ? null : (
         <nav className="arena-chips" aria-label={t("arenaLabels.challengeViews")}>
-          <NavLink end to={arenaPath.challenges()}>
+          <NavLink end to={arenaPath.challenges()} state={{ preserveArenaScroll: true }}>
             Fight card
           </NavLink>
-          <Link to={arenaPath.mine()} aria-current={inMine ? "page" : undefined}>
+          <Link
+            to={arenaPath.mine()}
+            state={{ preserveArenaScroll: true }}
+            aria-current={inMine ? "page" : undefined}
+          >
             Mine
             {waiting ? (
               <b className="arena-chips__count" aria-label={`${waiting} waiting for you`}>
@@ -42,8 +54,12 @@ export function BattlesFrame({ userId }: { readonly userId: string | null }) {
               </b>
             ) : null}
           </Link>
-          <NavLink to={arenaPath.results()}>Results</NavLink>
-          <NavLink to={arenaPath.catalogue()}>{CHALLENGE_TYPES.length} types</NavLink>
+          <NavLink to={arenaPath.results()} state={{ preserveArenaScroll: true }}>
+            Results
+          </NavLink>
+          <NavLink to={arenaPath.catalogue()} state={{ preserveArenaScroll: true }}>
+            {CHALLENGE_TYPES.length} types
+          </NavLink>
         </nav>
       )}
       <Suspense

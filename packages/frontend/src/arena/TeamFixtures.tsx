@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import type { PublicTeamFixture } from "@hooma/contracts/team-games";
 import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { useHoomaFrontend } from "../context";
-import { publicTeamFixtures } from "../teams/public-team-fixtures";
+import { isElapsedUnfinishedFixture, publicTeamFixtures } from "../teams/public-team-fixtures";
 import { PublicTeamFixtureCard } from "../teams/PublicTeamFixtureCard";
 import { PublicListFoot } from "./PublicListFoot";
 import { usePublicList } from "./use-public-list";
@@ -41,11 +41,16 @@ export function TeamFixtures({ live = false }: { readonly live?: boolean }) {
     [transport, live],
   );
   const list = usePublicList<PublicTeamFixture>(load);
+  const now = Date.now();
   const rows = (list.items ?? []).filter((one) => {
     if (live) return one.stream !== null;
     if (filter === "results") return one.status === "COMPLETED";
     if (filter === "upcoming")
-      return ["PENDING", "ACCEPTED", "SCHEDULING", "CONFIRMED"].includes(one.status);
+      return (
+        !one.inProgress &&
+        !isElapsedUnfinishedFixture(one, now) &&
+        ["PENDING", "ACCEPTED", "SCHEDULING", "CONFIRMED"].includes(one.status)
+      );
     return true;
   });
   if (live && list.items && !rows.length && !list.more) return null;

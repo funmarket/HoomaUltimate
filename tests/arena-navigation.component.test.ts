@@ -334,3 +334,75 @@ test("Leaderboard table uses the canonical Team crest and opens its Team page", 
     rtl.cleanup();
   }
 });
+
+test("Leaderboard Upcoming excludes elapsed unfinished matches and preserves live and actual results", async () => {
+  const home = { id: "home", name: "Home Team", badgeUrl: null };
+  const away = { id: "away", name: "Away Team", badgeUrl: null };
+  const common = {
+    kind: "tournament",
+    gameId: null,
+    tournament: { id: "t1", name: "Cup", round: 1 },
+    home,
+    away,
+    format: "FIVE_V_FIVE",
+    status: "CONFIRMED",
+    stream: null,
+    score: null,
+    inProgress: false,
+  };
+  const { view, rtl } = await openArena(null, "/arena", (url) => {
+    if (url.includes("/tournaments/fixture-feed")) {
+      if (url.includes("country=TN")) return { items: [], nextCursor: null };
+      return {
+        items: [
+          { ...common, id: "expired", startsAt: new Date(Date.now() - 86400000).toISOString() },
+          { ...common, id: "future", startsAt: new Date(Date.now() + 86400000).toISOString() },
+          {
+            ...common,
+            id: "live",
+            startsAt: new Date(Date.now() - 3600000).toISOString(),
+            inProgress: true,
+          },
+          {
+            ...common,
+            id: "result",
+            startsAt: new Date(Date.now() - 86400000).toISOString(),
+            status: "COMPLETED",
+            score: { home: 2, away: 1 },
+          },
+        ],
+        nextCursor: null,
+      };
+    }
+    if (url.includes("/teams/challenge-feed")) return { items: [], nextCursor: null };
+    return respond(url);
+  });
+  try {
+    await rtl.waitFor(() =>
+      assert.equal(view.container.querySelectorAll(".leaderboard-match").length, 3),
+    );
+    rtl.fireEvent.click(view.getByRole("button", { name: "Upcoming" }));
+    assert.equal(
+      view.container.querySelector(".leaderboard-match")?.getAttribute("href"),
+      "/tournaments/t1/matches/future",
+    );
+    assert.equal(view.container.querySelectorAll(".leaderboard-match").length, 1);
+    rtl.fireEvent.click(view.getByRole("button", { name: "Live" }));
+    assert.equal(
+      view.container.querySelector(".leaderboard-match")?.getAttribute("href"),
+      "/tournaments/t1/matches/live",
+    );
+    rtl.fireEvent.click(view.getByRole("button", { name: "Results" }));
+    assert.equal(
+      view.container.querySelector(".leaderboard-match")?.getAttribute("href"),
+      "/tournaments/t1/matches/result",
+    );
+    rtl.fireEvent.change(view.getByRole("combobox", { name: "Country" }), {
+      target: { value: "TN" },
+    });
+    await view.findByText(/Teams must set their country/);
+    assert.equal(view.container.querySelectorAll(".leaderboard-match").length, 0);
+  } finally {
+    rtl.cleanup();
+  }
+});

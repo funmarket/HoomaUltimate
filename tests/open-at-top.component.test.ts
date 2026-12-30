@@ -15,7 +15,11 @@ async function openPages() {
     return null;
   };
   rtl.render(React.createElement(BrowserRouter, null, React.createElement(Page)));
-  return { rtl, moves, go: (...to: [string]) => rtl.act(async () => go(...to)) };
+  return {
+    rtl,
+    moves,
+    go: (to: string, state?: unknown) => rtl.act(async () => go(to, { state })),
+  };
 }
 
 afterEach(async () => (await import("@testing-library/react")).cleanup());
@@ -37,4 +41,17 @@ test("a newly opened page starts at its top; the same page and Back keep their p
   });
   assert.equal(window.location.pathname, "/rides/offers/1");
   assert.deepEqual(moves, [0, 0], "Back is restored by the browser");
+});
+
+test("Arena section links preserve scroll, but opening a detail or leaving Arena starts at top", async () => {
+  const { moves, go } = await openPages();
+  await go("/arena");
+  assert.deepEqual(moves, [0]);
+  await go("/arena/challenges", { preserveArenaScroll: true });
+  await go("/arena/challenges/teams", { preserveArenaScroll: true });
+  assert.deepEqual(moves, [0]);
+  await go("/arena/challenges/match-1");
+  assert.deepEqual(moves, [0, 0]);
+  await go("/teams/team-1");
+  assert.deepEqual(moves, [0, 0, 0]);
 });

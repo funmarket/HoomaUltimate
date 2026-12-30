@@ -219,9 +219,27 @@ function ArenaFrame({
     { label: t("arenaLeaderboard.train"), Icon: DumbbellIcon, to: arenaPath.training(), also: [] },
   ];
   const leaderboard = pathname === "/arena" || pathname === arenaPath.ranks();
+  const section =
+    leaderboard ||
+    [
+      arenaPath.challenges(),
+      arenaPath.teamFixtures(),
+      arenaPath.live(),
+      arenaPath.gladiators(),
+      arenaPath.training(),
+      arenaPath.mine(),
+      arenaPath.results(),
+      arenaPath.catalogue(),
+      arenaPath.liveBattles(),
+      arenaPath.liveTraining(),
+    ].includes(pathname);
   const under = (address: string) => pathname === address || pathname.startsWith(`${address}/`);
   return (
-    <div className="arena-page" data-arena-view={leaderboard ? "leaderboard" : undefined}>
+    <div
+      className="arena-page"
+      data-arena-view={leaderboard ? "leaderboard" : undefined}
+      data-arena-section={section ? "true" : undefined}
+    >
       <div className="arena-top">
         <PageBanner placementId="ARENA_TOP" className="page-banner--arena" />
       </div>
@@ -236,7 +254,12 @@ function ArenaFrame({
                 address === "/arena" ? pathname === address : under(address),
               );
             return (
-              <Link key={to} to={to} aria-current={here ? "page" : undefined}>
+              <Link
+                key={to}
+                to={to}
+                state={{ preserveArenaScroll: true }}
+                aria-current={here ? "page" : undefined}
+              >
                 <Icon size={22} />
                 {label}
               </Link>
