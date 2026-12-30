@@ -453,6 +453,10 @@ const play = {
   organizerRecordsAttendance: "L’organisateur enregistre la présence pour ce match.",
   retry: "Réessayer",
   loadMore: "Charger plus",
+  referee: "Arbitre",
+  openingRefereeCenter: "Ouverture du centre d’arbitrage…",
+  refereeActivationFailed: "Impossible d’ouvrir le centre d’arbitrage. Réessaie.",
+  chooseCalendarDate: "Choisir une date",
 } satisfies PlayCatalog;
 
 export default play;

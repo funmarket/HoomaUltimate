@@ -248,7 +248,6 @@
 }
 
 :root[data-theme="light"] [data-light-action="positive"]:not(:disabled, [aria-disabled="true"]),
-:root[data-theme="light"] .page-banner__action--play,
 :root[data-theme="light"] .watch-section-action--utility,
 :root[data-theme="light"] .hooma-page .hooma-create-action,
 :root[data-theme="light"] .athletes-page .athletes-action--primary:not(:disabled),

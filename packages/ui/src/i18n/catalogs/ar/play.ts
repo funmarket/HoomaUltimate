@@ -440,6 +440,10 @@ const play = {
   organizerRecordsAttendance: "المنظّم هو اللي يسجّل الحضور في الماتش هذا.",
   retry: "عاود جرّب",
   loadMore: "حمّل كتر",
+  referee: "حكم",
+  openingRefereeCenter: "جارٍ فتح مركز الحكم…",
+  refereeActivationFailed: "تعذّر فتح مركز الحكم. حاول مجددًا.",
+  chooseCalendarDate: "اختر تاريخًا",
 } satisfies PlayCatalog;
 
 export default play;

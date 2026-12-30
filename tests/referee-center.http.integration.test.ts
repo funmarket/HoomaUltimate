@@ -30,7 +30,7 @@ test("Referee Center scopes, filters and paginates one canonical fixture per Boa
       server.close((error) => (error ? reject(error) : resolve())),
     );
   });
-  async function register(role: string) {
+  async function register(role: string, alreadyReferee = true) {
     const username = `center_${role}_${randomUUID().slice(0, 8)}`;
     const response = await fetch(`${origin}/api/public/v1/auth/register`, {
       method: "POST",
@@ -49,7 +49,8 @@ test("Referee Center scopes, filters and paginates one canonical fixture per Boa
       where: { loginUsername: username },
     });
     userIds.push(userId);
-    await db.user.update({ where: { id: userId }, data: { identities: ["REFEREE"] } });
+    if (alreadyReferee)
+      await db.user.update({ where: { id: userId }, data: { identities: ["REFEREE"] } });
     return { userId, cookie };
   }
   const [referee, organizer, outsider] = await Promise.all([
@@ -89,6 +90,21 @@ test("Referee Center scopes, filters and paginates one canonical fixture per Boa
       (item) => item.context.type === "PRIVATE" && item.context.fixtureId === f.neverVisible.id,
     ),
   );
+  const ordinary = await register("ordinary", false);
+  const activate = (headers: Record<string, string>) =>
+    fetch(`${origin}/api/v1/me/profile/identities/referee`, { method: "POST", headers });
+  assert.equal((await center(ordinary)).canCreatePrivate, false);
+  assert.equal((await activate({ origin: config.WEB_ORIGIN })).status, 401);
+  assert.equal(
+    (await activate({ cookie: ordinary.cookie, origin: "https://outside.example" })).status,
+    403,
+  );
+  assert.equal((await center(ordinary)).canCreatePrivate, false);
+  const activated = await activate({ cookie: ordinary.cookie, origin: config.WEB_ORIGIN });
+  assert.equal(activated.status, 200, await activated.clone().text());
+  assert.deepEqual((await activated.json()).identities, ["REFEREE"]);
+  assert.equal((await center(ordinary)).canCreatePrivate, true);
+
   const desk = await center(referee);
   assert.ok(desk.canCreatePrivate);
   assert.deepEqual(

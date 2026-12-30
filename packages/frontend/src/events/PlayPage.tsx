@@ -1,3 +1,4 @@
+import { PlayRefereeAction } from "./PlayRefereeAction";
 import { PlayCatalogPending } from "./PlayCatalogPending";
 import { playFailure, playText } from "./play-copy";
 import { PlayBlockedPrompt, type PlayBlock } from "./PlayBlockedPrompt";
@@ -534,18 +535,17 @@ export function PlayPage({
   return (
     <section className="play-page">
       {banner}
-      <div className="hooma-lane--content">
-        <Link className="page-banner__action page-banner__action--play" to="/events/new">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M12 5v14M5 12h14"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-            />
-          </svg>
-          {t("createMatch")}
+      <div className="hooma-lane--content play-quick-actions">
+        <Link className="play-quick-action" to="/events/new">
+          <span className="play-quick-action__plus" aria-hidden="true">
+            +
+          </span>
+          <span>{t("createMatch")}</span>
         </Link>
+        <PlayRefereeAction
+          userId={accountId === undefined ? (me?.id ?? null) : accountId}
+          loading={accountLoading}
+        />
       </div>
 
       <div className="hooma-lane--nav">

@@ -456,6 +456,11 @@ const play = {
   organizerRecordsAttendance: "Die Anwesenheit für dieses Spiel erfasst der Organisator.",
   retry: "Erneut versuchen",
   loadMore: "Mehr laden",
+  referee: "Schiedsrichter",
+  openingRefereeCenter: "Schiedsrichterzentrale wird geöffnet…",
+  refereeActivationFailed:
+    "Die Schiedsrichterzentrale konnte nicht geöffnet werden. Versuche es erneut.",
+  chooseCalendarDate: "Datum wählen",
 } satisfies PlayCatalog;
 
 export default play;

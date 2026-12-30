@@ -67,6 +67,10 @@ test("the list asks for open places and organisers; a day narrows it to that loc
   const { rtl, view, requests } = await openGames(() => page(match("e1", "Night five")));
   try {
     await view.findByText("Night five");
+    assert.equal(
+      view.getByRole("link", { name: "Create match" }).getAttribute("href"),
+      "/events/new",
+    );
     assert.equal(requests[0]!.searchParams.get("available"), "1");
     assert.equal(requests[0]!.searchParams.get("organiser"), "1");
     const tomorrow = view.getByRole("button", { name: /Games: 1$/ });
@@ -148,6 +152,37 @@ test("without the calendar the list still works, and the organiser photo opens t
     assert.equal(view.queryByRole("dialog"), null);
     rtl.fireEvent.click(view.getByRole("button", { name: "Organised by Sami" }));
     assert.equal(view.getByRole("dialog").textContent, "card of sami");
+  } finally {
+    rtl.cleanup();
+  }
+});
+
+test("day badges show complete filtered counts and omit unknown or zero counts", async () => {
+  const five = Array.from({ length: 5 }, () => calendar.items[0]!);
+  const { view, rtl } = await openGames(
+    () => page(),
+    (url) =>
+      url.searchParams.has("available")
+        ? { items: five, truncated: false }
+        : { items: five, truncated: true },
+  );
+  try {
+    const day = await view.findByRole("button", { name: /Games: 5$/ });
+    assert.equal(day.querySelector(".play-finder__count")?.textContent, "5");
+    assert.equal(view.container.querySelectorAll(".play-finder__count").length, 1);
+    rtl.fireEvent.change(view.getByRole("combobox", { name: "Game size" }), {
+      target: { value: "SEVEN_V_SEVEN" },
+    });
+    assert.equal(view.container.querySelector(".play-finder__count"), null);
+    rtl.fireEvent.change(view.getByRole("combobox", { name: "Game size" }), {
+      target: { value: "" },
+    });
+    await view.findByRole("button", { name: /Games: 5$/ });
+    rtl.fireEvent.click(view.getByRole("switch", { name: "Show full" }));
+    await rtl.waitFor(() =>
+      assert.equal(view.container.querySelector(".play-finder__count"), null),
+    );
+    assert.ok(view.getByLabelText("Choose a date"));
   } finally {
     rtl.cleanup();
   }

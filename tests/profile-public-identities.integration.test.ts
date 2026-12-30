@@ -166,6 +166,14 @@ test("public Passport projects canonical identities and only exposes Player deta
       player: null,
       refereeDirectoryOptIn: true,
     });
+    const activate = () =>
+      fetch(`${base}/api/v1/me/profile/identities/referee`, {
+        method: "POST",
+        headers: { cookie, origin: config.WEB_ORIGIN },
+      });
+    const optInReadback = await activate();
+    assert.equal(optInReadback.status, 200);
+    assert.equal((await optInReadback.json()).refereeDirectoryOptIn, true);
     const reloaded = await fetch(`${base}/api/v1/me/profile`, { headers: { cookie } });
     assert.equal((await reloaded.json()).refereeDirectoryOptIn, true);
     assert.deepEqual(await directory(), {
@@ -203,6 +211,15 @@ test("public Passport projects canonical identities and only exposes Player deta
       preferredPositions: ["CM", "AM"],
       overallRating: 50,
     });
+
+    for (const response of await Promise.all([activate(), activate()])) {
+      assert.equal(response.status, 200);
+      const profile = await response.json();
+      assert.deepEqual(profile.identities, ["PLAYER", "FAN", "REFEREE"]);
+      assert.deepEqual(profile.player, playerFan.player);
+      assert.equal(profile.refereeDirectoryOptIn, false);
+    }
+    assert.deepEqual(await directory(), { items: [], nextCursor: null });
 
     await updateProfile(base, cookie, { identities: [], player: null });
     const ghostRider = await publicProfile(base);

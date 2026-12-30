@@ -39,7 +39,19 @@ export function useOpenMatches(
 ) {
   const [filters, setFilters] = useState<MatchFilters>(NO_MATCH_FILTERS);
   const [matches, setMatches] = useState<PublicEvent[]>([]);
-  const [calendar, setCalendar] = useState<OpenPlayCalendar | null>(null);
+  const [calendarResult, setCalendar] = useState<{
+    value: OpenPlayCalendar;
+    playApi: typeof playApi;
+    me: MeResponse | null;
+    showFull: boolean;
+  } | null>(null);
+  const calendar =
+    ready &&
+    calendarResult?.playApi === playApi &&
+    calendarResult.me === me &&
+    calendarResult.showFull === filters.showFull
+      ? calendarResult.value
+      : null;
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -73,11 +85,11 @@ export function useOpenMatches(
     if (!ready) return;
     let active = true;
     setCalendar(null);
-    // Without it the list still works; the strip just shows no dots.
+    // Without it the list still works and the strip has no counts.
     void playApi
       .openMatchCalendar(!filters.showFull)
       .then((result) => {
-        if (active) setCalendar(result);
+        if (active) setCalendar({ value: result, playApi, me, showFull: filters.showFull });
       })
       .catch(() => undefined);
     return () => {

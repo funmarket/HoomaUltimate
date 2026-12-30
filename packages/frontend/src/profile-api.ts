@@ -57,7 +57,13 @@ export function createProfileApi(transport: HoomaTransport) {
         `/api/v1/${context === "TOURNAMENT" ? "tournaments" : context === "PRIVATE" ? "officiating" : context === "PLAY" ? "events" : "teams"}/referee/assignments${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
         signal ? { signal } : undefined,
       ),
-    mine: () => request<ProfileResponse>(transport, "/api/v1/me/profile"),
+    mine: (signal?: AbortSignal) =>
+      request<ProfileResponse>(transport, "/api/v1/me/profile", signal ? { signal } : undefined),
+    enableReferee: (signal: AbortSignal) =>
+      request<ProfileResponse>(transport, "/api/v1/me/profile/identities/referee", {
+        method: "POST",
+        signal,
+      }),
     playerMatchRecords: (signal: AbortSignal) =>
       request<PlayerMatchRecords>(transport, "/api/v1/officiating/records/me", {
         signal,

@@ -449,6 +449,10 @@ const play = {
   organizerRecordsAttendance: "The organizer records attendance for this game.",
   retry: "Try again",
   loadMore: "Load more",
+  referee: "Referee",
+  openingRefereeCenter: "Opening Referee Center…",
+  refereeActivationFailed: "Could not open Referee Center. Try again.",
+  chooseCalendarDate: "Choose a date",
 } as const;
 
 export default play;
