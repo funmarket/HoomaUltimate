@@ -91,6 +91,8 @@ const common: CommonCatalog = {
     loading: "Wird geladen…",
     more: "Mehr anzeigen",
     retry: "Erneut versuchen",
+    countryEmpty:
+      "Keine Einträge für diese Filter. Teams müssen ihr Land in den Teameinstellungen angeben.",
     empty: "Keine Einträge für diese Filter.",
   },
   arenaLabels: {

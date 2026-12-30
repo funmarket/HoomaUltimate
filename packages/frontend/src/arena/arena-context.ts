@@ -2,6 +2,7 @@ import { createContext, useContext, type ComponentType, type ReactNode } from "r
 import type { MeResponse } from "@hooma/contracts";
 import type { ArenaAthlete } from "@hooma/contracts/arena";
 import type { ChallengeType } from "./challenges/arena-challenge-text";
+import type { CanonicalPublicProfile } from "../profile-api";
 import type { ArenaFormStart } from "./challenges/ArenaForm";
 
 /** What a page of Arena asks for when it acts on a person. Loading the sheets is not its job. */
@@ -11,6 +12,12 @@ export type WhistleWindow = ComponentType<{
   readonly onClose: () => void;
   /** The look of the page it opens from, when that is not the app's own. */
   readonly tone?: "passport";
+}>;
+
+/** The existing public football Player Card supplied by the app shell. */
+export type PlayerCardWindow = ComponentType<{
+  readonly presentation: CanonicalPublicProfile["presentation"];
+  readonly onClose: () => void;
 }>;
 
 export type AthleteAction = {

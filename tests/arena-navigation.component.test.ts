@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import type { PlayerCardWindow } from "../packages/frontend/src/arena/arena-context";
 import { arenaPath } from "../packages/frontend/src/arena/arena-path";
 import { CHALLENGE_TYPES } from "../packages/frontend/src/arena/challenges/arena-challenge-text";
 import { openArena } from "./helpers/arena-page";
@@ -330,6 +332,130 @@ test("Leaderboard table uses the canonical Team crest and opens its Team page", 
     assert.equal(crest.getAttribute("src"), team.badgeUrl);
     assert.equal(crest.closest("a")?.getAttribute("href"), "/teams/home");
     assert.ok(view.getByText("Home Team"));
+  } finally {
+    rtl.cleanup();
+  }
+});
+
+test("Leaderboard Upcoming excludes elapsed unfinished matches and preserves live and actual results", async () => {
+  const home = { id: "home", name: "Home Team", badgeUrl: null };
+  const away = { id: "away", name: "Away Team", badgeUrl: null };
+  const common = {
+    kind: "tournament",
+    gameId: null,
+    tournament: { id: "t1", name: "Cup", round: 1 },
+    home,
+    away,
+    format: "FIVE_V_FIVE",
+    status: "CONFIRMED",
+    stream: null,
+    score: null,
+    inProgress: false,
+  };
+  const { view, rtl } = await openArena(null, "/arena", (url) => {
+    if (url.includes("/tournaments/fixture-feed")) {
+      if (url.includes("country=TN")) return { items: [], nextCursor: null };
+      return {
+        items: [
+          { ...common, id: "expired", startsAt: new Date(Date.now() - 86400000).toISOString() },
+          { ...common, id: "future", startsAt: new Date(Date.now() + 86400000).toISOString() },
+          {
+            ...common,
+            id: "live",
+            startsAt: new Date(Date.now() - 3600000).toISOString(),
+            inProgress: true,
+          },
+          {
+            ...common,
+            id: "result",
+            startsAt: new Date(Date.now() - 86400000).toISOString(),
+            status: "COMPLETED",
+            score: { home: 2, away: 1 },
+          },
+        ],
+        nextCursor: null,
+      };
+    }
+    if (url.includes("/teams/challenge-feed")) return { items: [], nextCursor: null };
+    return respond(url);
+  });
+  try {
+    await rtl.waitFor(() =>
+      assert.equal(view.container.querySelectorAll(".leaderboard-match").length, 3),
+    );
+    rtl.fireEvent.click(view.getByRole("button", { name: "Upcoming" }));
+    assert.equal(
+      view.container.querySelector(".leaderboard-match")?.getAttribute("href"),
+      "/tournaments/t1/matches/future",
+    );
+    assert.equal(view.container.querySelectorAll(".leaderboard-match").length, 1);
+    rtl.fireEvent.click(view.getByRole("button", { name: "Live" }));
+    assert.equal(
+      view.container.querySelector(".leaderboard-match")?.getAttribute("href"),
+      "/tournaments/t1/matches/live",
+    );
+    rtl.fireEvent.click(view.getByRole("button", { name: "Results" }));
+    assert.equal(
+      view.container.querySelector(".leaderboard-match")?.getAttribute("href"),
+      "/tournaments/t1/matches/result",
+    );
+    rtl.fireEvent.change(view.getByRole("combobox", { name: "Country" }), {
+      target: { value: "TN" },
+    });
+    await view.findByText(/Teams must set their country/);
+    assert.equal(view.container.querySelectorAll(".leaderboard-match").length, 0);
+  } finally {
+    rtl.cleanup();
+  }
+});
+
+test("Leaderboard player identity opens the supplied Player Card without leaving the ranking", async () => {
+  const Card: PlayerCardWindow = ({ presentation, onClose }) =>
+    createElement(
+      "div",
+      { role: "dialog", "aria-label": presentation.username },
+      presentation.displayName,
+      createElement("button", { onClick: onClose }, "Close card"),
+    );
+  const { view, rtl, path } = await openArena(
+    null,
+    "/arena?view=players",
+    (url) => {
+      if (url.endsWith("/leaderboard/players")) {
+        return {
+          items: ["ana", "bo"].map((username, index) => ({
+            username,
+            displayName: username === "ana" ? "Ana Player" : "Bo Player",
+            photoUrl: null,
+            score: 90 - index,
+            sports: [],
+            athleteHref: "profile",
+            wins: 0,
+            losses: 0,
+            played: 0,
+            positions: ["GK"],
+            team: null,
+          })),
+          nextCursor: null,
+        };
+      }
+      return respond(url);
+    },
+    undefined,
+    "16+",
+    Card,
+  );
+  try {
+    const first = await view.findByRole("button", { name: /Ana Player/ });
+    rtl.fireEvent.click(rtl.within(first).getByText("Ana Player"));
+    assert.ok(view.getByRole("dialog", { name: "ana" }));
+    assert.equal(path(), "/arena?view=players");
+    rtl.fireEvent.click(view.getByRole("button", { name: "Close card" }));
+    assert.equal(view.queryByRole("dialog"), null);
+    const second = view.getByRole("button", { name: /Bo Player/ });
+    rtl.fireEvent.click(second.querySelector(".leaderboard-avatar")!);
+    assert.ok(view.getByRole("dialog", { name: "bo" }));
+    assert.equal(path(), "/arena?view=players");
   } finally {
     rtl.cleanup();
   }

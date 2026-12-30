@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { FOOTBALL_FORMATS, footballFormatLabel } from "@hooma/contracts";
 import { COUNTRY_CODES, countryCodeSchema, type CountryCode } from "@hooma/contracts/countries";
 import type { FixtureFilters } from "@hooma/contracts/team-games";
+import type { PlayerCardWindow } from "../arena-context";
 import { LeaderboardMatches, LeaderboardTable } from "./LeaderboardFixtures";
 import { LeaderboardPeople } from "./LeaderboardPeople";
 import { useLeaderboardText } from "./leaderboard-text";
@@ -10,7 +11,11 @@ import { useLeaderboardText } from "./leaderboard-text";
 const views = ["matches", "table", "players", "athletes"] as const;
 type View = (typeof views)[number];
 
-export function LeaderboardPage() {
+export function LeaderboardPage({
+  PlayerCard,
+}: {
+  readonly PlayerCard?: PlayerCardWindow | undefined;
+}) {
   const { text, language } = useLeaderboardText();
   const [query] = useSearchParams();
   const { pathname } = useLocation();
@@ -97,7 +102,9 @@ export function LeaderboardPage() {
       {view === "table" ? (
         <LeaderboardTable filters={filters} countryName={countryName} formatName={formatName} />
       ) : null}
-      {view === "players" || view === "athletes" ? <LeaderboardPeople view={view} /> : null}
+      {view === "players" || view === "athletes" ? (
+        <LeaderboardPeople key={view} view={view} PlayerCard={PlayerCard} />
+      ) : null}
     </section>
   );
 }

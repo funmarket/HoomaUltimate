@@ -42,6 +42,12 @@ body:has(.arena-page:not([data-arena-view="leaderboard"])) {
   gap: 10px;
 }
 
+/* Section content owns a viewport-sized reading area even when a list is loading or empty. */
+.arena-page[data-arena-section="true"] > .hooma-lane--content {
+  min-block-size: 100dvh;
+  align-content: start;
+}
+
 .arena-top {
   min-block-size: 42px;
 }
@@ -539,6 +545,11 @@ body:has(.arena-page:not([data-arena-view="leaderboard"])) {
   align-items: center;
   gap: 8px;
   min-block-size: 60px;
+  inline-size: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
   padding: 8px;
   border: 1px solid var(--hooma-leaderboard-outline);
   border-radius: 11px;
@@ -638,7 +649,7 @@ body:has(.arena-page:not([data-arena-view="leaderboard"])) {
 
 @media (min-width: 760px) {
   .leaderboard-match-grid,
-  .leaderboard-people {
+  .leaderboard-people[data-view="athletes"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

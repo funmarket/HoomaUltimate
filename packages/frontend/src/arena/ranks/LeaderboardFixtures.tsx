@@ -4,7 +4,7 @@ import type { FixtureFilters, PublicTeamFixture } from "@hooma/contracts/team-ga
 import { TeamBadge } from "@hooma/ui/team";
 import { Link } from "react-router-dom";
 import { useHoomaFrontend } from "../../context";
-import { publicFixtureHref } from "../../teams/public-team-fixtures";
+import { isElapsedUnfinishedFixture, publicFixtureHref } from "../../teams/public-team-fixtures";
 import { PublicListFoot } from "../PublicListFoot";
 import { usePublicList } from "../use-public-list";
 import { readLeaderboardMatches, readLeaderboardTable } from "./leaderboard-api";
@@ -51,7 +51,9 @@ export function LeaderboardMatches({ filters }: { readonly filters: FixtureFilte
     string,
     { stage: Exclude<Stage, "all">; date: string | null; games: PublicTeamFixture[] }
   >();
+  const now = Date.now();
   for (const game of list.items ?? []) {
+    if (isElapsedUnfinishedFixture(game, now)) continue;
     const current = stageOf(game);
     if (stage !== "all" && stage !== current) continue;
     const date = game.startsAt?.slice(0, 10) ?? null;
@@ -139,7 +141,11 @@ export function LeaderboardMatches({ filters }: { readonly filters: FixtureFilte
             </div>
           </section>
         ))}
-      <LeaderboardFoot list={list} empty={groups.size === 0} />
+      <LeaderboardFoot
+        list={list}
+        empty={groups.size === 0}
+        countryFiltered={Boolean(filters.country)}
+      />
     </>
   );
 }
@@ -147,7 +153,9 @@ export function LeaderboardMatches({ filters }: { readonly filters: FixtureFilte
 export function LeaderboardFoot({
   list,
   empty,
+  countryFiltered = false,
 }: {
+  readonly countryFiltered?: boolean;
   readonly list: ReturnType<typeof usePublicList<unknown>>;
   readonly empty: boolean;
 }) {
@@ -161,7 +169,7 @@ export function LeaderboardFoot({
         more: text("more"),
         retry: text("retry"),
       }}
-      empty={empty ? text("empty") : null}
+      empty={empty ? text(countryFiltered ? "countryEmpty" : "empty") : null}
     />
   );
 }
@@ -256,7 +264,11 @@ export function LeaderboardTable({
           </table>
         </div>
       ) : null}
-      <LeaderboardFoot list={list} empty={!list.items?.length} />
+      <LeaderboardFoot
+        list={list}
+        empty={!list.items?.length}
+        countryFiltered={Boolean(filters.country)}
+      />
       <p className="leaderboard-rule">✓ {text("officialRule")}</p>
     </>
   );
