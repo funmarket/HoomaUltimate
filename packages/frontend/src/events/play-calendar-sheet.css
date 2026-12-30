@@ -1,0 +1,87 @@
+.play-calendar-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  width: min(100%, 480px);
+  max-width: 100%;
+  max-height: 90dvh;
+  margin: 0 auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 20px 20px 0 0;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  font-family: var(--font-ui);
+}
+.play-calendar-sheet::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+.play-calendar-sheet__content {
+  padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+}
+.play-calendar-sheet__close {
+  display: block;
+  margin-inline-start: auto;
+}
+.play-calendar-sheet__navigation {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  margin-bottom: 12px;
+}
+.play-calendar-sheet__navigation h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.2;
+}
+.play-calendar-sheet button {
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  min-height: 44px;
+  min-width: 0;
+  cursor: pointer;
+}
+.play-calendar-sheet__navigation button,
+.play-calendar-sheet button.play-calendar-sheet__close {
+  min-width: 44px;
+  font-size: 24px;
+}
+.play-calendar-sheet button:disabled {
+  color: var(--hooma-palette-muted);
+  opacity: 0.45;
+  cursor: default;
+}
+.play-calendar-sheet__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.play-calendar-sheet__weekday {
+  text-align: center;
+  color: var(--hooma-palette-muted);
+  font-size: 11px;
+  line-height: 24px;
+  text-transform: uppercase;
+}
+.play-calendar-sheet button.play-calendar-sheet__day {
+  position: relative;
+  padding: 2px;
+  font-weight: 700;
+}
+.play-calendar-sheet__day[aria-current="date"] {
+  border-color: var(--hooma-palette-outline);
+}
+.play-calendar-sheet__day[aria-pressed="true"] {
+  border-color: var(--hooma-palette-accent);
+  background: var(--hooma-palette-raised);
+}
+.play-calendar-sheet__day .play-finder__count {
+  right: 0;
+  inset-block-start: 0;
+}

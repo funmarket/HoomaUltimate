@@ -70,6 +70,8 @@
    * Gold remains a brand/title accent and must not communicate state.
    */
   --app-positive: #a3e635;
+  --app-positive-badge: #008047;
+  --app-positive-badge-text: #ffffff;
   --app-people-blue: #58bfff;
   --app-warning: #ff913d;
   --app-danger: #ff6b61;

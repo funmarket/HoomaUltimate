@@ -216,6 +216,13 @@ const play = {
   capacity: "عدد البلايص",
   format: "الفورما",
   pitchType: "نوع التيران",
+  cardFormat_FIVE_V_FIVE: "خمسة ضدّ خمسة",
+  cardFormat_SIX_V_SIX: "ستة ضدّ ستة",
+  cardFormat_SEVEN_V_SEVEN: "سبعة ضدّ سبعة",
+  cardFormat_EIGHT_V_EIGHT: "ثمانية ضدّ ثمانية",
+  cardFormat_NINE_V_NINE: "تسعة ضدّ تسعة",
+  cardFormat_TEN_V_TEN: "عشرة ضدّ عشرة",
+  cardFormat_ELEVEN_V_ELEVEN: "أحد عشر ضدّ أحد عشر",
   fiveAside: "5 ضدّ 5",
   sevenAside: "7 ضدّ 7",
   elevenAside: "11 ضدّ 11",
@@ -443,6 +450,8 @@ const play = {
   referee: "حكم",
   openingRefereeCenter: "جارٍ فتح مركز الحكم…",
   refereeActivationFailed: "تعذّر فتح مركز الحكم. حاول مجددًا.",
+  previousCalendarMonth: "الشهر السابق",
+  nextCalendarMonth: "الشهر التالي",
   chooseCalendarDate: "اختر تاريخًا",
 } satisfies PlayCatalog;
 

@@ -521,7 +521,7 @@ export function PlayPage({
       communityName={event.community?.name ?? t("hoomaMatch")}
       goingCount={event._count.rsvps}
       capacity={event.capacity}
-      format={event.playDetails ? formatName(event.playDetails.format) : null}
+      format={event.playDetails ? formatName(event.playDetails.format, t) : null}
       href={`/events/${event.id}`}
       labels={{
         pickup: t("pickupMatch"),

@@ -68,6 +68,10 @@ test("the list asks for open places and organisers; a day narrows it to that loc
   try {
     await view.findByText("Night five");
     assert.equal(
+      view.container.querySelector(".pickup-match-card-format")?.textContent,
+      "Five v five",
+    );
+    assert.equal(
       view.getByRole("link", { name: "Create match" }).getAttribute("href"),
       "/events/new",
     );
@@ -183,6 +187,27 @@ test("day badges show complete filtered counts and omit unknown or zero counts",
       assert.equal(view.container.querySelector(".play-finder__count"), null),
     );
     assert.ok(view.getByLabelText("Choose a date"));
+  } finally {
+    rtl.cleanup();
+  }
+});
+
+test("calendar opens a whole month and selecting a future day applies the existing filter", async () => {
+  const { view, rtl, requests } = await openGames(() => page());
+  try {
+    rtl.fireEvent.click(view.getByRole("button", { name: "Choose a date" }));
+    const sheet = view.getByRole("dialog");
+    const now = new Date();
+    const monthDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    assert.equal(sheet.querySelectorAll(".play-calendar-sheet__day").length, monthDays);
+    rtl.fireEvent.click(view.getByRole("button", { name: "Next month" }));
+    const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const first = sheet.querySelector<HTMLButtonElement>(".play-calendar-sheet__day")!;
+    assert.equal(first.disabled, false);
+    rtl.fireEvent.click(first);
+    await rtl.waitFor(() => assert.ok(requests.at(-1)?.searchParams.get("from")));
+    assert.equal(Date.parse(requests.at(-1)!.searchParams.get("from")!), nextMonth.getTime());
+    assert.equal(view.queryByRole("dialog"), null);
   } finally {
     rtl.cleanup();
   }

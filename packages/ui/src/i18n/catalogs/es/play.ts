@@ -217,6 +217,13 @@ const play = {
   capacity: "Número de plazas",
   format: "Formato",
   pitchType: "Tipo de campo",
+  cardFormat_FIVE_V_FIVE: "Cinco contra cinco",
+  cardFormat_SIX_V_SIX: "Seis contra seis",
+  cardFormat_SEVEN_V_SEVEN: "Siete contra siete",
+  cardFormat_EIGHT_V_EIGHT: "Ocho contra ocho",
+  cardFormat_NINE_V_NINE: "Nueve contra nueve",
+  cardFormat_TEN_V_TEN: "Diez contra diez",
+  cardFormat_ELEVEN_V_ELEVEN: "Once contra once",
   fiveAside: "Fútbol 5",
   sevenAside: "Fútbol 7",
   elevenAside: "Fútbol 11",
@@ -456,6 +463,8 @@ const play = {
   referee: "Árbitro",
   openingRefereeCenter: "Abriendo el centro de árbitros…",
   refereeActivationFailed: "No se pudo abrir el centro de árbitros. Inténtalo de nuevo.",
+  previousCalendarMonth: "Mes anterior",
+  nextCalendarMonth: "Mes siguiente",
   chooseCalendarDate: "Elegir una fecha",
 } satisfies PlayCatalog;
 

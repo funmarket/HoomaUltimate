@@ -7,18 +7,17 @@
 .play-finder__days {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(41px, 1fr);
-  gap: 4px;
+  grid-auto-columns: 54px;
+  gap: 8px;
   min-inline-size: 0;
   overflow-x: auto;
   padding-block: 5px 2px;
   padding-inline-end: 4px;
 }
-.play-finder__days button,
-.play-finder__calendar {
+.play-finder__days button {
   position: relative;
   min-width: 0;
-  min-height: 56px;
+  block-size: 54px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -29,7 +28,8 @@
   background: var(--hooma-palette-surface);
   color: var(--hooma-palette-muted);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.25;
   cursor: pointer;
 }
 .play-finder__days strong {
@@ -42,14 +42,14 @@
   right: -3px;
   display: grid;
   place-items: center;
-  min-inline-size: 16px;
-  block-size: 16px;
+  min-inline-size: 18px;
+  block-size: 18px;
   padding-inline: 3px;
   border: 1px solid var(--hooma-palette-surface);
   border-radius: 999px;
-  background: var(--app-gold);
-  color: var(--hooma-artwork-night);
-  font-size: 10px;
+  background: var(--app-positive-badge);
+  color: var(--app-positive-badge-text);
+  font-size: 12px;
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -57,24 +57,6 @@
 .play-finder__calendar svg {
   inline-size: 19px;
   block-size: 19px;
-}
-.play-finder__calendar input {
-  position: absolute;
-  inset: 0;
-  inline-size: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-.play-finder__calendar input::-webkit-calendar-picker-indicator {
-  position: absolute;
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
-  cursor: pointer;
-}
-.play-finder__calendar:focus-within {
-  outline: 2px solid var(--hooma-palette-focus);
-  outline-offset: -2px;
 }
 .play-finder__days button[aria-pressed="true"] {
   border-color: var(--hooma-palette-accent);

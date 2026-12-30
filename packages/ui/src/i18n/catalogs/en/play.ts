@@ -216,6 +216,13 @@ const play = {
   capacity: "Capacity",
   format: "Format",
   pitchType: "Pitch type",
+  cardFormat_FIVE_V_FIVE: "Five v five",
+  cardFormat_SIX_V_SIX: "Six v six",
+  cardFormat_SEVEN_V_SEVEN: "Seven v seven",
+  cardFormat_EIGHT_V_EIGHT: "Eight v eight",
+  cardFormat_NINE_V_NINE: "Nine v nine",
+  cardFormat_TEN_V_TEN: "Ten v ten",
+  cardFormat_ELEVEN_V_ELEVEN: "Eleven v eleven",
   fiveAside: "5-a-side",
   sevenAside: "7-a-side",
   elevenAside: "11-a-side",
@@ -452,6 +459,8 @@ const play = {
   referee: "Referee",
   openingRefereeCenter: "Opening Referee Center…",
   refereeActivationFailed: "Could not open Referee Center. Try again.",
+  previousCalendarMonth: "Previous month",
+  nextCalendarMonth: "Next month",
   chooseCalendarDate: "Choose a date",
 } as const;
 
