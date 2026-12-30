@@ -3,6 +3,7 @@ import type {
   TeamGameUnofficialState,
 } from "@hooma/contracts/team-games";
 import { useState, type FormEvent } from "react";
+import { PlayStepper } from "../events/PlayStepper";
 import { useTeamsFailure, useTeamsText } from "./use-teams-text";
 
 export function TeamGameUnofficialControl({
@@ -57,41 +58,26 @@ export function TeamGameUnofficialControl({
       ) : null}
       {error ? <p role="alert">{error}</p> : null}
       {editing ? (
-        <form className="team-game__unofficial-form" onSubmit={propose} key={result.revision}>
-          <label>
-            {home}
-            <input
-              name="home"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={99}
-              step={1}
-              defaultValue={result.score?.home}
-              required
-              disabled={busy}
-            />
-          </label>
-          <label>
-            {away}
-            <input
-              name="away"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={99}
-              step={1}
-              defaultValue={result.score?.away}
-              required
-              disabled={busy}
-            />
-          </label>
-          <button className="hooma-outline-control hooma-action primary" disabled={busy}>
-            {t("gameUnofficialPropose")}
-          </button>
+        <form onSubmit={propose} key={result.revision}>
+          <fieldset className="play-group" disabled={busy}>
+            <ScoreInput name="home" team={home} initial={result.score?.home} />
+            <ScoreInput name="away" team={away} initial={result.score?.away} />
+            <div className="team-game__unofficial-actions">
+              <button className="hooma-outline-control hooma-action primary">
+                {t("gameUnofficialPropose")}
+              </button>
+              <button
+                type="button"
+                className="hooma-outline-control hooma-action"
+                onClick={() => setEditing(false)}
+              >
+                {t("challengeCancel")}
+              </button>
+            </div>
+          </fieldset>
         </form>
       ) : (
-        <div className="team-game__unofficial-form">
+        <div className="team-game__unofficial-actions">
           {result.canConfirm ? (
             <button
               type="button"
@@ -113,5 +99,28 @@ export function TeamGameUnofficialControl({
         </div>
       )}
     </section>
+  );
+}
+
+function ScoreInput({
+  name,
+  team,
+  initial,
+}: {
+  readonly name: string;
+  readonly team: string;
+  readonly initial: number | undefined;
+}) {
+  const [value, setValue] = useState(initial === undefined ? "" : String(initial));
+  return (
+    <PlayStepper
+      name={name}
+      label={team}
+      min={0}
+      max={99}
+      required
+      value={value}
+      onChange={setValue}
+    />
   );
 }

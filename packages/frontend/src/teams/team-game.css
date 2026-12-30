@@ -376,19 +376,8 @@ textarea.team-game__field {
   }
 }
 
-.team-game__unofficial-form {
+.team-game__unofficial-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
   gap: 8px;
-}
-
-.team-game__unofficial-form label {
-  display: grid;
-  gap: 4px;
-}
-
-.team-game__unofficial-form input {
-  inline-size: 5rem;
-  min-block-size: 44px;
 }
