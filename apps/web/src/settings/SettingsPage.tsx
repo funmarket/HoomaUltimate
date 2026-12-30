@@ -9,6 +9,7 @@ import {
 } from "@hooma/frontend/shell";
 import { AppearanceSettings } from "@hooma/ui/settings";
 import { useHoomaTranslation } from "@hooma/ui/shell";
+import { prepareInterfaceOverlay } from "@hooma/ui/i18n";
 import { useAccount } from "../account/AccountProvider";
 import { safeAuthReturnTo, telegramSetupHref } from "../auth/auth-redirect";
 import { useProfileText } from "../profile/use-profile-text";
@@ -16,10 +17,14 @@ import { webAppearanceChoices, getWebAppearanceMode, saveWebAppearanceMode } fro
 
 export function SettingsPage() {
   const { t } = useHoomaTranslation("common");
-  const { t: profileText } = useProfileText();
+  const { t: profileText, language } = useProfileText();
   const query = new URLSearchParams(window.location.search);
   const setupReturnTo =
     query.get("connectTelegram") === "1" ? safeAuthReturnTo(query.get("returnTo")) : null;
+  useEffect(() => {
+    if (setupReturnTo !== null)
+      void prepareInterfaceOverlay("profile", language).catch(() => undefined);
+  }, [setupReturnTo, language]);
   const [mode, setMode] = useState<string>(() => getWebAppearanceMode());
   const { me, loading: accountLoading, refresh } = useAccount();
   const { transport } = useHoomaFrontend();
