@@ -7,14 +7,15 @@ import type {
 export class PrismaTeamGameListRepository implements TeamGameListRepository {
   constructor(private readonly db: PrismaClient) {}
 
-  listForTeam(teamId: string, limit: number): Promise<TeamGameListItem[]> {
-    return this.db.teamGame.findMany({
+  async listForTeam(teamId: string, limit: number): Promise<TeamGameListItem[]> {
+    const games = await this.db.teamGame.findMany({
       where: { OR: [{ homeTeamId: teamId }, { awayTeamId: teamId }] },
       select: {
         id: true,
         kind: true,
         format: true,
         status: true,
+        unofficialResult: { select: { confirmedAt: true, homeScore: true, awayScore: true } },
         scheduledAt: true,
         endsAt: true,
         venueName: true,
@@ -26,5 +27,13 @@ export class PrismaTeamGameListRepository implements TeamGameListRepository {
       orderBy: [{ scheduledAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }],
       take: limit,
     });
+    return games.map(({ unofficialResult, ...game }) => ({
+      ...game,
+      ...(game.status === "COMPLETED" && unofficialResult?.confirmedAt
+        ? {
+            unofficialScore: { home: unofficialResult.homeScore, away: unofficialResult.awayScore },
+          }
+        : {}),
+    }));
   }
 }

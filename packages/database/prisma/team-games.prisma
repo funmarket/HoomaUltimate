@@ -106,6 +106,18 @@ model TeamGameCheckIn {
   @@index([gameId, checkedInAt])
 }
 
+/// The latest Coach proposal and eventual agreement for unofficial history.
+model TeamGameUnofficialResult {
+  gameId           String       @id
+  homeScore        Int
+  awayScore        Int
+  proposedBySide   TeamGameSide
+  proposedByUserId String
+  revision         Int
+  confirmedAt      DateTime?
+  game             TeamGame     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+}
+
 /// Teams-owned consent and immutable kickoff roster for a two-Team Challenge.
 model TeamGameOfficiatingAgreement {
   gameId                  String   @id

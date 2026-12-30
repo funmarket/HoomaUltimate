@@ -116,6 +116,22 @@ export async function readOfficiatingLineups(
   return choices;
 }
 
+export async function coachedSides(
+  tx: Prisma.TransactionClient,
+  game: { homeTeamId: string; awayTeamId: string },
+  userId: string,
+): Promise<TeamGameSide[]> {
+  const teams = await tx.team.findMany({
+    where: {
+      id: { in: [game.homeTeamId, game.awayTeamId] },
+      status: "ACTIVE",
+      responsibilities: { some: { userId, role: "COACH", revokedAt: null } },
+    },
+    select: { id: true },
+  });
+  return teams.map(({ id }) => (id === game.homeTeamId ? "HOME" : "AWAY"));
+}
+
 export async function lockTeamGame(tx: Prisma.TransactionClient, gameId: string) {
   const [game] = await tx.$queryRaw<{ status: string }[]>`
     SELECT "status"::text AS "status" FROM "TeamGame" WHERE "id" = ${gameId} FOR UPDATE`;

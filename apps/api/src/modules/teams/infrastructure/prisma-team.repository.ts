@@ -123,6 +123,7 @@ const fixtureSelect = {
       scheduledAt: true,
       broadcastLink: true,
       officiatingMatch: { select: { phase: true } },
+      unofficialResult: { select: { confirmedAt: true, homeScore: true, awayScore: true } },
       officialResults: {
         orderBy: { revision: "desc" },
         take: 1,
@@ -857,6 +858,14 @@ export class PrismaTeamRepository implements TeamRepository {
         startsAt: (game ? game.scheduledAt : row.proposedAt)?.toISOString() ?? null,
         status: game?.status ?? row.status,
         score: result ? { home: result.homeScore, away: result.awayScore } : null,
+        ...(game?.status === "COMPLETED" && game.unofficialResult?.confirmedAt && !result
+          ? {
+              unofficialScore: {
+                home: game.unofficialResult.homeScore,
+                away: game.unofficialResult.awayScore,
+              },
+            }
+          : {}),
         inProgress: Boolean(
           game?.status === "CONFIRMED" &&
           game.officiatingMatch &&

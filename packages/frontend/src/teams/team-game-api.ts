@@ -1,5 +1,11 @@
 import type { FootballFormatInput } from "@hooma/contracts";
-import type { TeamGameFormationInput, TeamGameSide } from "@hooma/contracts/team-games";
+import type {
+  TeamGameFormationInput,
+  TeamGameSide,
+  TeamGameScore,
+  TeamGameUnofficialCommand,
+  TeamGameUnofficialState,
+} from "@hooma/contracts/team-games";
 import { request, type HoomaTransport } from "../http";
 
 export type TeamGameParticipantView = {
@@ -104,10 +110,23 @@ export type TeamGameListItem = {
   place: { name: string } | null;
   homeTeam: { id: string; name: string };
   awayTeam: { id: string; name: string };
+  unofficialScore?: TeamGameScore;
 };
 
 export function createTeamGameApi(transport: HoomaTransport) {
   return {
+    unofficialResult: (gameId: string, signal: AbortSignal) =>
+      request<TeamGameUnofficialState>(
+        transport,
+        `/api/v1/teams/games/${encodeURIComponent(gameId)}/unofficial-result`,
+        { signal },
+      ),
+    saveUnofficialResult: (gameId: string, input: TeamGameUnofficialCommand) =>
+      request<TeamGameUnofficialState>(
+        transport,
+        `/api/v1/teams/games/${encodeURIComponent(gameId)}/unofficial-result`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
     tactics: (gameId: string) =>
       request<TeamGameTactics>(
         transport,

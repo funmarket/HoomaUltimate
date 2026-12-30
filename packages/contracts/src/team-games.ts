@@ -43,6 +43,27 @@ export const teamGameFormationSchema = z
 
 export type TeamGameFormationInput = z.infer<typeof teamGameFormationSchema>;
 
+const unofficialGoals = z.number().int().min(0).max(99);
+const unofficialRevision = z.number().int().min(0).max(2147483647);
+export const teamGameUnofficialCommandSchema = z.discriminatedUnion("command", [
+  z.object({
+    command: z.literal("PROPOSE"),
+    revision: unofficialRevision,
+    home: unofficialGoals,
+    away: unofficialGoals,
+  }),
+  z.object({ command: z.literal("CONFIRM"), revision: unofficialRevision }),
+]);
+export type TeamGameUnofficialCommand = z.infer<typeof teamGameUnofficialCommandSchema>;
+export type TeamGameScore = { home: number; away: number };
+export type TeamGameUnofficialState = {
+  revision: number;
+  score: TeamGameScore | null;
+  confirmed: boolean;
+  canPropose: boolean;
+  canConfirm: boolean;
+};
+
 /** Public match facts only. Management, attendance and conversations use their owning routes. */
 export type PublicTeamFixture = {
   id: string;
@@ -62,7 +83,8 @@ export type PublicTeamFixture = {
     | "COMPLETED"
     | "CANCELLED"
     | "ABANDONED";
-  score: { home: number; away: number } | null;
+  score: TeamGameScore | null;
+  unofficialScore?: TeamGameScore | null;
   inProgress?: boolean;
   stream: ArenaStreamLink | null;
 };

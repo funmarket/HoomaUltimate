@@ -1,5 +1,8 @@
 import { lockTeamGame } from "./team-game-officiating-roster.js";
 import type { PrismaClient } from "@hooma/database";
+import type { TeamGameUnofficialCommand } from "@hooma/contracts/team-games";
+import { TeamError } from "../domain/team-error.js";
+import { readUnofficialResult } from "./team-game-unofficial-result.js";
 import { enqueueTeamGameNotice } from "./team-game-notification-outbox.js";
 import type {
   TeamGameLifecycleGame,
@@ -8,6 +11,52 @@ import type {
 
 export class PrismaTeamGameLifecycleRepository implements TeamGameLifecycleRepository {
   constructor(private readonly db: PrismaClient) {}
+
+  async unofficialState(gameId: string, actorId: string, now: Date) {
+    return (await readUnofficialResult(this.db, gameId, actorId, now)).state;
+  }
+
+  saveUnofficial(gameId: string, actorId: string, now: Date, input: TeamGameUnofficialCommand) {
+    return this.db.$transaction(async (tx) => {
+      await lockTeamGame(tx, gameId);
+      const { state, side } = await readUnofficialResult(tx, gameId, actorId, now);
+      if (!side) throw new TeamError(403, "TEAM_COACH_REQUIRED", "A Coach of one side is required");
+      if (!state.canPropose || state.revision !== input.revision)
+        throw new TeamError(
+          409,
+          "TEAM_GAME_RESULT_CONFLICT",
+          "The game or result proposal changed",
+        );
+
+      if (input.command === "CONFIRM") {
+        if (!state.canConfirm)
+          throw new TeamError(
+            403,
+            "TEAM_GAME_RESULT_OPPONENT_REQUIRED",
+            "The opposing Coach must confirm",
+          );
+        await tx.teamGameUnofficialResult.update({ where: { gameId }, data: { confirmedAt: now } });
+        await tx.teamGame.update({
+          where: { id: gameId },
+          data: { status: "COMPLETED" },
+        });
+      } else {
+        const score = {
+          homeScore: input.home,
+          awayScore: input.away,
+          proposedBySide: side,
+          proposedByUserId: actorId,
+          revision: input.revision + 1,
+        };
+        await tx.teamGameUnofficialResult.upsert({
+          where: { gameId },
+          create: { gameId, ...score },
+          update: score,
+        });
+      }
+      return (await readUnofficialResult(tx, gameId, actorId, now)).state;
+    });
+  }
 
   getGame(gameId: string): Promise<TeamGameLifecycleGame | null> {
     return this.db.teamGame.findUnique({

@@ -29,7 +29,8 @@ export function PublicTeamFixtureCard({
 }) {
   const { t, language } = useHoomaTranslation("common");
   const teamsText = useTeamsText();
-  const { home, away, tournament, score, stream } = fixture;
+  const { home, away, tournament, stream } = fixture;
+  const score = fixture.score ?? fixture.unofficialScore;
   const who = [home?.name, away?.name].filter(Boolean).join(" · ") || t("arenaLabels.teams");
   const round = tournament ? t("arenaLabels.teamFixtureRound", { round: tournament.round }) : null;
   return (
@@ -50,6 +51,9 @@ export function PublicTeamFixtureCard({
             : teamsText("timeLater")
         }
         formatLabel={footballFormatLabel(fixture.format)}
+        scoreboardSupplement={
+          fixture.unofficialScore ? <p>{teamsText("gameUnofficialResult")}</p> : null
+        }
         {...(score ? { centerLabel: `${score.home} : ${score.away}`, scoreVisible: true } : {})}
       >
         {link ? <Link to={publicFixtureHref(fixture)}>{t("arenaLabels.openFixture")}</Link> : null}

@@ -1288,6 +1288,7 @@ model TeamGame {
   guestInvites      TeamGameGuestInvite[]
   disciplineCards TeamDisciplineCard[]
   officialResults TeamGameOfficialResult[]
+  unofficialResult TeamGameUnofficialResult?
   officiatingMatch OfficiatingMatch?
   officiatingAgreement TeamGameOfficiatingAgreement?
 

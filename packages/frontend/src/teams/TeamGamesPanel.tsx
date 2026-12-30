@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useHoomaFrontend } from "../context";
 import { createTeamGameApi, type TeamGameListItem } from "./team-game-api";
 import { friendlyDate } from "./team-format";
+import { useTeamsText } from "./use-teams-text";
 
 function title(game: TeamGameListItem): string {
   return game.kind === "INTERNAL"
@@ -11,6 +12,7 @@ function title(game: TeamGameListItem): string {
 
 /** Match summaries for people who can view the Team; hidden for everyone else. */
 export function TeamGamesPanel({ teamId }: { readonly teamId: string }) {
+  const t = useTeamsText();
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createTeamGameApi(transport), [transport]);
   const [games, setGames] = useState<TeamGameListItem[] | null>(null);
@@ -48,7 +50,17 @@ export function TeamGamesPanel({ teamId }: { readonly teamId: string }) {
                   {location ? ` · ${location}` : ""}
                 </small>
               </div>
-              <span className="chip">{game.status}</span>
+              {game.unofficialScore ? (
+                <span>
+                  <strong>
+                    {game.unofficialScore.home} : {game.unofficialScore.away}
+                  </strong>
+                  <br />
+                  {t("gameUnofficialResult")}
+                </span>
+              ) : (
+                <span className="chip">{game.status}</span>
+              )}
             </a>
           );
         })}

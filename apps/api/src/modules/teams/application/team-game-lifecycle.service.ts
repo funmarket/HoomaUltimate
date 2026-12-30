@@ -1,3 +1,4 @@
+import { teamGameUnofficialCommandSchema } from "@hooma/contracts/team-games";
 import { TeamError } from "../domain/team-error.js";
 import type { TeamGameLifecycleRepository } from "./team-game-lifecycle.repository.js";
 
@@ -14,6 +15,15 @@ export class TeamGameLifecycleService {
     private readonly access: TeamGameLifecycleAccess,
     private readonly now: () => Date = () => new Date(),
   ) {}
+
+  unofficialState(actorId: string, gameId: string) {
+    return this.repository.unofficialState(gameId, actorId, this.now());
+  }
+
+  saveUnofficial(actorId: string, gameId: string, body: unknown) {
+    const input = teamGameUnofficialCommandSchema.parse(body);
+    return this.repository.saveUnofficial(gameId, actorId, this.now(), input);
+  }
 
   async cancel(actorId: string, gameId: string) {
     const game = await this.repository.getGame(gameId);

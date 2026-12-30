@@ -9,6 +9,7 @@ import { TeamError } from "../domain/team-error.js";
 import {
   frozenTeamGameRoster,
   lockTeamGame,
+  coachedSides,
   readOfficiatingLineups,
 } from "./team-game-officiating-roster.js";
 
@@ -71,18 +72,6 @@ async function challengeGame(tx: Tx, id: string): Promise<Game> {
   return game;
 }
 
-async function coachedSides(tx: Tx, game: Game, userId: string): Promise<TeamGameSide[]> {
-  const teams = await tx.team.findMany({
-    where: {
-      id: { in: [game.homeTeamId, game.awayTeamId] },
-      status: "ACTIVE",
-      responsibilities: { some: { userId, role: "COACH", revokedAt: null } },
-    },
-    select: { id: true },
-  });
-  return teams.map(({ id }) => (id === game.homeTeamId ? "HOME" : "AWAY"));
-}
-
 async function viewerFor(tx: Tx, game: Game, userId: string) {
   const sides = await coachedSides(tx, game, userId);
   const agreement = game.officiatingAgreement;
@@ -119,6 +108,14 @@ export class PrismaTeamGameOfficiating {
     const status = await lockTeamGame(tx, gameId);
     if (!status) throw notFound();
     if (status !== "CONFIRMED" && status !== "COMPLETED") refuse("This match is closed");
+    if (
+      status === "COMPLETED" &&
+      (await tx.teamGameUnofficialResult.findUnique({
+        where: { gameId, confirmedAt: { not: null } },
+        select: { gameId: true },
+      }))
+    )
+      refuse("This match has an agreed unofficial result");
   }
 
   async assertReviewer(tx: Tx, gameId: string, actor: string) {

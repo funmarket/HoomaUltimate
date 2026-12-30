@@ -1,3 +1,5 @@
+import type { TeamGameScore } from "@hooma/contracts/team-games";
+
 export interface TeamGameListItem {
   readonly id: string;
   readonly kind: "CHALLENGE" | "INTERNAL";
@@ -9,6 +11,7 @@ export interface TeamGameListItem {
   readonly address: string | null;
   readonly place: { readonly name: string } | null;
   readonly homeTeam: { readonly id: string; readonly name: string };
+  readonly unofficialScore?: TeamGameScore;
   readonly awayTeam: { readonly id: string; readonly name: string };
 }
 

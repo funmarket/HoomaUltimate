@@ -4,6 +4,12 @@ import { getDatabaseClient } from "@hooma/database";
 import { PrismaTeamGameOfficialResultWriter } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-official-result.writer.js";
 import type { TeamGameOfficialResultInput } from "../apps/api/src/modules/teams/application/team-game-official-result.writer.js";
 import { TeamError } from "../apps/api/src/modules/teams/domain/team-error.js";
+import { TeamGameLifecycleService } from "../apps/api/src/modules/teams/application/team-game-lifecycle.service.js";
+import { PrismaTeamGameLifecycleRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team-game-lifecycle.repository.js";
+import { PrismaTeamRepository } from "../apps/api/src/modules/teams/infrastructure/prisma-team.repository.js";
+import { createTeamSeasonStatistics } from "../apps/api/src/modules/teams/application/team-season-statistics.js";
+import { createFixtureSportingRecords } from "../apps/api/src/bootstrap/fixture-sporting-records.js";
+import { PrismaRefereeBoardStore } from "../apps/api/src/modules/officiating/infrastructure/prisma-referee-board.store.js";
 
 const db = getDatabaseClient();
 const writer = new PrismaTeamGameOfficialResultWriter(db);
@@ -129,7 +135,18 @@ async function setup(t: TestContext, status: "CONFIRMED" | "SCHEDULING" = "CONFI
     ],
     ...over,
   });
-  return { game, homeStarter, awayStarter, referee, outsider, input };
+  return {
+    game,
+    home,
+    away,
+    homeCoach,
+    awayCoach,
+    homeStarter,
+    awayStarter,
+    referee,
+    outsider,
+    input,
+  };
 }
 
 test("A confirmed TeamGame stores one official result with its facts; a replay of the same report adds nothing", async (t) => {
@@ -225,4 +242,114 @@ test("A replay is compared on every fact, and an identical replay stays idempote
   await db.teamGame.update({ where: { id: f.game.id }, data: { status: "COMPLETED" } });
   assert.equal(await writer.record(f.input()), "REPLAYED");
   assert.equal(await db.teamGameOfficialResult.count({ where: { gameId: f.game.id } }), 1);
+});
+
+test("Coach agreement completes unofficial history without adding official Team or player statistics", async (t) => {
+  const f = await setup(t);
+  const teams = new PrismaTeamRepository(db);
+  const lifecycle = new TeamGameLifecycleService(new PrismaTeamGameLifecycleRepository(db), {
+    canViewTeam: async () => false,
+    requireCoach: async () => {
+      throw new Error("Cancellation access is unused");
+    },
+  });
+  await db.teamResponsibilityAssignment.createMany({
+    data: [
+      { teamId: f.home.id, userId: f.homeCoach.id, role: "COACH" },
+      { teamId: f.away.id, userId: f.awayCoach.id, role: "COACH" },
+    ],
+  });
+  const historyChallenge = await db.teamChallenge.create({
+    data: {
+      challengerTeamId: f.home.id,
+      challengedTeamId: f.away.id,
+      createdByUserId: f.homeCoach.id,
+      format: "FIVE_V_FIVE",
+      status: "ACCEPTED",
+    },
+  });
+  const history = await db.teamGame.create({
+    data: {
+      challengeId: historyChallenge.id,
+      homeTeamId: f.home.id,
+      awayTeamId: f.away.id,
+      scheduledAt: new Date(Date.now() + 60_000),
+      format: "FIVE_V_FIVE",
+      status: "CONFIRMED",
+      participants: {
+        create: {
+          teamId: f.home.id,
+          side: "HOME",
+          userId: f.homeStarter.id,
+          source: "TEAM_PLAYER",
+          selectedByUserId: f.homeCoach.id,
+        },
+      },
+    },
+  });
+  const propose = (user: string, revision: number, home: number, away: number) =>
+    lifecycle.saveUnofficial(user, history.id, { command: "PROPOSE", revision, home, away });
+  const confirm = (user: string, revision: number) =>
+    lifecycle.saveUnofficial(user, history.id, { command: "CONFIRM", revision });
+  assert.throws(() => propose(f.homeCoach.id, 0, -1, 0));
+  assert.equal(await code(() => propose(f.homeCoach.id, 0, 8, 3)), "TEAM_GAME_RESULT_CONFLICT");
+  await db.teamGame.update({
+    where: { id: history.id },
+    data: { scheduledAt: f.game.scheduledAt },
+  });
+  assert.equal(await code(() => propose(f.outsider.id, 0, 8, 3)), "TEAM_COACH_REQUIRED");
+  assert.equal((await propose(f.homeCoach.id, 0, 8, 3)).revision, 1);
+  assert.equal((await teams.publicFixture("game", history.id))?.unofficialScore, undefined);
+  assert.equal(await code(() => confirm(f.homeCoach.id, 1)), "TEAM_GAME_RESULT_OPPONENT_REQUIRED");
+  assert.equal((await propose(f.awayCoach.id, 1, 7, 3)).revision, 2);
+  assert.equal(await code(() => confirm(f.homeCoach.id, 1)), "TEAM_GAME_RESULT_CONFLICT");
+
+  await db.teamGameOfficiatingAgreement.create({
+    data: {
+      gameId: history.id,
+      refereeUserId: f.referee.id,
+      reviewerUserId: f.outsider.id,
+      awayApprovedBy: f.awayCoach.id,
+    },
+  });
+  try {
+    assert.equal(await code(() => confirm(f.homeCoach.id, 2)), "TEAM_GAME_RESULT_CONFLICT");
+  } finally {
+    await db.teamGameOfficiatingAgreement.delete({ where: { gameId: history.id } });
+  }
+  const outcomes = await Promise.all([
+    code(() => confirm(f.homeCoach.id, 2)),
+    code(() => confirm(f.homeCoach.id, 2)),
+  ]);
+  assert.deepEqual(outcomes.sort(), ["TEAM_GAME_RESULT_CONFLICT", null]);
+  const fixture = await teams.publicFixture("game", history.id);
+  assert.equal(fixture?.status, "COMPLETED");
+  assert.equal(fixture?.score, null);
+  assert.deepEqual(fixture?.unofficialScore, { home: 7, away: 3 });
+  assert.equal(
+    await code(() => writer.record(f.input({ gameId: history.id, facts: [] }))),
+    "TEAM_GAME_NOT_CONFIRMED",
+  );
+
+  assert.equal(await writer.record(f.input()), "RECORDED");
+  await db.teamGame.update({ where: { id: f.game.id }, data: { status: "COMPLETED" } });
+  const statistics = createTeamSeasonStatistics(
+    (cursor, live, filters) =>
+      teams.publicFixtures(cursor, live, { ...filters, teamId: f.home.id }),
+    async () => ({ items: [], nextCursor: null }),
+    async () => [f.home.id, f.away.id],
+  );
+  const team = await statistics.forTeam(f.home.id, {});
+  assert.equal(team?.played, 1);
+  assert.equal(team?.goalsFor, 2);
+  assert.equal(team?.goalsAgainst, 1);
+  assert.equal(team?.points, 3);
+  const arena = await statistics.table({});
+  assert.equal(arena.items.find((row) => row.team.id === f.home.id)?.played, 1);
+  const board = new PrismaRefereeBoardStore(db);
+  const records = await createFixtureSportingRecords(db, board, board)(f.homeStarter.id);
+  assert.deepEqual(
+    records?.final.map(({ matchId, goals }) => ({ matchId, goals })),
+    [{ matchId: f.game.id, goals: 2 }],
+  );
 });

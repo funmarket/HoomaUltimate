@@ -7,7 +7,7 @@ import { useHoomaFrontend } from "../context";
 import { FixtureBroadcastEditor } from "../arena/live/FixtureBroadcastEditor";
 import { PublicTeamFixtureCard } from "./PublicTeamFixtureCard";
 import { publicTeamFixture } from "./public-team-fixtures";
-import type { PublicTeamFixture } from "@hooma/contracts/team-games";
+import type { PublicTeamFixture, TeamGameUnofficialState } from "@hooma/contracts/team-games";
 import { request } from "../http";
 import { useVisibleSportingRead } from "../officiating/use-visible-sporting-read";
 import { PitchVenueDirections } from "../pitch/PitchVenueDirections";
@@ -15,6 +15,8 @@ import { friendlyDate } from "./team-format";
 import { TeamGameLeaderChat } from "./TeamGameLeaderChat";
 import { TeamGameMatchWhistlePanel } from "./TeamGameMatchWhistlePanel";
 import { TeamGameTacticsPanel } from "./TeamGameTacticsPanel";
+import { TeamGameUnofficialControl } from "./TeamGameUnofficialControl";
+import { createTeamGameApi } from "./team-game-api";
 import { useTeamsFailure, useTeamsText } from "./use-teams-text";
 
 type GameState =
@@ -113,6 +115,8 @@ type MatchScore = {
 const needsMatchScoreRefresh = (value: MatchScore | null) =>
   value === null || value.status === "LIVE" || value.status === "REVIEW";
 
+const watchUnofficial = (result: TeamGameUnofficialState) => result.canPropose;
+
 function MatchDetails({
   game,
   onChanged,
@@ -136,13 +140,29 @@ function MatchDetails({
     [transport, game.challenge, game.status, game.id],
   );
   const sporting = useVisibleSportingRead(load, needsMatchScoreRefresh);
+  const unofficialApi = useMemo(() => createTeamGameApi(transport), [transport]);
+  const [resultRefresh, setResultRefresh] = useState(0);
+  const readUnofficial = useMemo(
+    () =>
+      !sporting &&
+      game.challenge &&
+      game.scheduledAt &&
+      (game.status === "CONFIRMED" || game.status === "COMPLETED")
+        ? (signal: AbortSignal) => unofficialApi.unofficialResult(game.id, signal)
+        : null,
+    [unofficialApi, game.id, game.challenge, game.scheduledAt, game.status, sporting],
+  );
+  const unofficial = useVisibleSportingRead(readUnofficial, watchUnofficial, resultRefresh);
+  const unofficialScore = unofficial?.confirmed ? unofficial.score : null;
   const status = STATUS[game.status];
   const format = FOOTBALL_FORMATS.find((candidate) => candidate === game.format);
   return (
     <>
       <div className="challenge-list">
         <TeamMatchCard
-          statusLabel={t(status.text)}
+          statusLabel={t(
+            unofficial?.score && !unofficial.confirmed ? "gameUnofficialPending" : status.text,
+          )}
           statusTone={status.tone}
           home={game.homeTeam}
           away={game.awayTeam}
@@ -163,7 +183,13 @@ function MatchDetails({
                   </p>
                 ),
               }
-            : {})}
+            : unofficialScore
+              ? {
+                  centerLabel: `${unofficialScore.home} : ${unofficialScore.away}`,
+                  scoreVisible: true,
+                  scoreboardSupplement: <p>{t("gameUnofficialResult")}</p>,
+                }
+              : {})}
           dateLabel={game.scheduledAt ? friendlyDate(game.scheduledAt) : t("timeLater")}
           formatLabel={format ? footballFormatLabel(format) : null}
           venue={game.place?.name || game.venueName || game.address || t("placeLater")}
@@ -171,7 +197,7 @@ function MatchDetails({
         >
           {game.place || game.challenge ? (
             <>
-              {game.challenge ? (
+              {game.challenge && !unofficialScore ? (
                 <a className="primary" href={`/teams/games/${encodeURIComponent(game.id)}/referee`}>
                   {t("gameRefereeBoard")}
                 </a>
@@ -183,6 +209,22 @@ function MatchDetails({
           ) : null}
         </TeamMatchCard>
       </div>
+      {unofficial?.canPropose ? (
+        <TeamGameUnofficialControl
+          key={game.id}
+          result={unofficial}
+          home={game.homeTeam.name}
+          away={game.awayTeam.name}
+          save={async (input) => {
+            try {
+              const result = await unofficialApi.saveUnofficialResult(game.id, input);
+              if (result.confirmed) onChanged();
+            } finally {
+              setResultRefresh((value) => value + 1);
+            }
+          }}
+        />
+      ) : null}
       {game.place ? <PitchVenueDirections placeId={game.place.id} /> : null}
       <TeamGameTacticsPanel
         key={game.id}
