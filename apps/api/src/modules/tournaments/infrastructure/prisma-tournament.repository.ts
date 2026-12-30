@@ -1,3 +1,4 @@
+import { fixtureSeasonBounds, type FixtureFilters } from "@hooma/contracts/team-games";
 import { parseStreamLink } from "@hooma/contracts/arena-live";
 import type { PublicTournamentFixture } from "../application/tournament.repository.js";
 import { tournamentVenueSchema } from "@hooma/contracts/tournaments";
@@ -441,15 +442,43 @@ export class PrismaTournamentRepository implements TournamentRepository {
     return serializeTournament(row);
   }
 
-  async publicFixtures(cursor?: string, live = false) {
+  async publicFixtures(
+    cursor?: string,
+    live = false,
+    {
+      season,
+      format,
+      official,
+      countryTeamIds,
+      teamId,
+    }: Omit<FixtureFilters, "country"> & {
+      countryTeamIds?: readonly string[];
+    } = {},
+  ) {
+    const team = countryTeamIds ? { teamId: { in: [...countryTeamIds] } } : undefined;
     const rows = await this.db.tournamentMatch.findMany({
       where: {
         ...(cursor ? { id: { lt: cursor } } : {}),
         home: { status: "ACCEPTED" },
         away: { status: "ACCEPTED" },
+        ...(season === undefined ? {} : { scheduledAt: fixtureSeasonBounds(season) }),
+        ...(official
+          ? { completedAt: { not: null }, revisions: { some: { source: "OFFICIAL" } } }
+          : {}),
+        AND: [
+          ...(team ? [{ OR: [{ home: team }, { away: team }] }] : []),
+          ...(teamId ? [{ OR: [{ home: { teamId } }, { away: { teamId } }] }] : []),
+        ],
+        ...(format || live
+          ? {
+              tournament: {
+                ...(format ? { format } : {}),
+                ...(live ? { status: "IN_PROGRESS" } : {}),
+              },
+            }
+          : {}),
         ...(live
           ? {
-              tournament: { status: "IN_PROGRESS" },
               completedAt: null,
               broadcastLink: { not: null },
             }
@@ -463,6 +492,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
         scheduledAt: true,
         completedAt: true,
         broadcastLink: true,
+        officiating: { select: { phase: true } },
         homeScore: true,
         awayScore: true,
         home: { select: { teamId: true } },
@@ -491,6 +521,12 @@ export class PrismaTournamentRepository implements TournamentRepository {
           format: row.tournament.format,
           startsAt: row.scheduledAt?.toISOString() ?? null,
           status,
+          inProgress: Boolean(
+            row.tournament.status === "IN_PROGRESS" &&
+            !row.completedAt &&
+            row.officiating &&
+            !["READY", "FULL_TIME"].includes(row.officiating.phase),
+          ),
           score:
             row.revisions[0]?.source === "OFFICIAL" &&
             row.homeScore !== null &&

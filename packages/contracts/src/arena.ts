@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ATHLETES_SPORTS, athletesSportSchema } from "./athletes.js";
+import { ATHLETES_SPORTS, athletesSportSchema, type AthletesSport } from "./athletes.js";
 import {
   arenaResultProposalSchema,
   arenaResultResolutionSchema,
@@ -277,3 +277,17 @@ export type ArenaChallengePage = z.infer<typeof arenaChallengePageSchema>;
 export type ArenaRivalrySummary = z.infer<typeof arenaRivalrySummarySchema>;
 export type ArenaChallengeCreate = z.infer<typeof arenaChallengeCreateSchema>;
 export type ArenaChallengeCounter = z.infer<typeof arenaChallengeCounterSchema>;
+
+export type ArenaLeaderboardPerson = {
+  username: string;
+  displayName: string;
+  photoUrl: string | null;
+  score: number | null;
+  positions: string[];
+  team: string | null;
+  sports: AthletesSport[];
+  athleteHref: "passport" | "profile";
+  wins: number;
+  losses: number;
+  played: number;
+};

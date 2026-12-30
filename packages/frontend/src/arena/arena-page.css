@@ -1,9 +1,11 @@
-/* Arena is pitch black behind everything, whatever the theme; the theme colours what stands on it. */
-body:has(.arena-page) {
+/* The legacy Arena views use the night artwork canvas. Leaderboard follows the current theme. */
+body:has(.arena-page:not([data-arena-view="leaderboard"])) {
   background: var(--hooma-artwork-night);
 }
 
 .arena-page {
+  --arena-nav-muted: color-mix(in srgb, var(--hooma-on-artwork) 68%, #000);
+  --arena-nav-active: var(--hooma-accent-on-artwork);
   --hooma-ui-lane-media-inline: 10px;
   --hooma-ui-lane-nav-inline: 6px;
   --hooma-ui-lane-content-inline: 12px;
@@ -41,7 +43,6 @@ body:has(.arena-page) {
 }
 
 .arena-top {
-  position: relative;
   min-block-size: 42px;
 }
 
@@ -49,24 +50,6 @@ body:has(.arena-page) {
   box-sizing: border-box;
   border: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 45%, transparent);
   border-radius: 18px;
-}
-
-.arena-top__corner {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
-}
-
-.arena-theme {
-  display: grid;
-  place-items: center;
-  inline-size: 44px;
-  block-size: 44px;
-  padding: 0;
-  border: 0;
-  background: radial-gradient(circle, var(--hooma-artwork-scrim) 15px, transparent 15.5px);
-  color: #fff;
-  cursor: pointer;
 }
 
 /* The managed banner is the only page-top picture, so the title is for screen readers. */
@@ -100,14 +83,14 @@ body:has(.arena-page) {
   gap: 4px;
   min-inline-size: 0;
   block-size: 58px;
-  color: color-mix(in srgb, var(--hooma-on-artwork) 68%, #000);
+  color: var(--arena-nav-muted);
   font: 700 13.5px/1.3 var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
   text-decoration: none;
   text-transform: uppercase;
 }
 
 .arena-tabs > a[aria-current] {
-  color: var(--hooma-accent-on-artwork);
+  color: var(--arena-nav-active);
 }
 
 .arena-tabs > a[aria-current]::after {
@@ -128,9 +111,10 @@ body:has(.arena-page) {
   block-size: 40px;
   margin-inline: 2px;
   padding: 2px;
-  border: 1.5px solid color-mix(in srgb, var(--hooma-palette-outline) 45%, transparent);
+  border: 1.5px solid
+    var(--arena-control-outline, color-mix(in srgb, var(--hooma-palette-outline) 45%, transparent));
   border-radius: 30px;
-  background: var(--hooma-palette-surface);
+  background: var(--arena-control-surface, var(--hooma-palette-surface));
 }
 
 .arena-seg > * {
@@ -142,7 +126,7 @@ body:has(.arena-page) {
   border: 1px solid transparent;
   border-radius: 30px;
   background: none;
-  color: var(--hooma-palette-muted);
+  color: var(--arena-control-muted, var(--hooma-palette-muted));
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -153,7 +137,7 @@ body:has(.arena-page) {
 .arena-seg > :is([aria-pressed="true"], [aria-current="page"]) {
   border-color: var(--hooma-palette-accent);
   background: color-mix(in srgb, var(--hooma-palette-accent) 18%, var(--hooma-palette-surface));
-  color: var(--hooma-palette-text);
+  color: var(--arena-control-text, var(--hooma-palette-text));
 }
 
 /* Choices on one line that slides. */
@@ -181,10 +165,11 @@ body:has(.arena-page) {
   min-inline-size: 52px;
   block-size: 32px;
   padding: 0 15px;
-  border: 1.5px solid color-mix(in srgb, var(--hooma-palette-outline) 45%, transparent);
+  border: 1.5px solid
+    var(--arena-control-outline, color-mix(in srgb, var(--hooma-palette-outline) 45%, transparent));
   border-radius: 30px;
-  background: var(--hooma-palette-surface);
-  color: var(--hooma-palette-text);
+  background: var(--arena-control-surface, var(--hooma-palette-surface));
+  color: var(--arena-control-text, var(--hooma-palette-text));
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -218,7 +203,450 @@ body:has(.arena-page) {
   text-align: center;
 }
 
-.arena-page :is(.arena-theme, .arena-tabs > a, .arena-seg > *, .arena-chips > *):focus-visible {
+.arena-page :is(.arena-tabs > a, .arena-seg > *, .arena-chips > *):focus-visible {
   outline: 3px solid var(--hooma-palette-focus);
   outline-offset: -3px;
+}
+
+.arena-page[data-arena-view="leaderboard"] {
+  --arena-nav-muted: var(--hooma-leaderboard-muted);
+  --arena-nav-active: var(--hooma-leaderboard-gold);
+  background: var(--hooma-leaderboard-canvas);
+}
+
+.arena-leaderboard {
+  --arena-control-surface: var(--hooma-leaderboard-surface);
+  --arena-control-muted: var(--hooma-leaderboard-muted);
+  --arena-control-text: var(--hooma-leaderboard-text);
+  --arena-control-outline: var(--hooma-leaderboard-outline);
+  --leaderboard-sport-font: var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  min-inline-size: 0;
+  color: var(--hooma-leaderboard-text);
+}
+
+.leaderboard-title,
+.leaderboard-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.leaderboard-title {
+  margin: 0 2px 9px;
+}
+
+.leaderboard-title h2 {
+  margin: 0;
+  font: italic 700 clamp(23px, 6.4vw, 27px) / 1.15 var(--leaderboard-sport-font);
+}
+
+.leaderboard-title small {
+  color: var(--hooma-leaderboard-gold);
+  font-size: 10px;
+  font-weight: 700;
+  text-align: end;
+}
+
+.leaderboard-views {
+  margin: 0 0 12px;
+}
+
+.arena-leaderboard
+  :is(.leaderboard-views, .leaderboard-chips)
+  > :is([aria-current], [aria-pressed="true"]) {
+  color: var(--hooma-leaderboard-garnet);
+  border-color: color-mix(in srgb, var(--hooma-leaderboard-garnet) 45%, transparent);
+  background: var(--hooma-leaderboard-selection);
+}
+
+.leaderboard-views > a {
+  min-inline-size: 0;
+  font-size: clamp(11px, 3.4vw, 14px);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.leaderboard-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 7px;
+  margin-block-end: 12px;
+}
+
+.leaderboard-filters label {
+  min-inline-size: 0;
+  display: grid;
+  gap: 3px;
+  padding: 6px 8px;
+  border: 1px solid var(--hooma-leaderboard-outline);
+  border-radius: 10px;
+  background: var(--hooma-leaderboard-surface);
+  color: var(--hooma-leaderboard-muted);
+  font-size: 10px;
+}
+
+.leaderboard-filters select {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 24px;
+  padding: 0;
+  border: 0;
+  background: var(--hooma-leaderboard-surface);
+  color: var(--hooma-leaderboard-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+
+.leaderboard-section-heading {
+  margin: 12px 2px 9px;
+}
+
+.leaderboard-section-heading h2 {
+  margin: 0;
+  font: italic 700 20px / 1.2 var(--leaderboard-sport-font);
+}
+
+.leaderboard-section-heading small,
+.leaderboard-scope,
+.leaderboard-rule {
+  color: var(--hooma-leaderboard-muted);
+  font-size: 11px;
+}
+
+.leaderboard-scope,
+.leaderboard-rule {
+  margin: 0 2px 10px;
+}
+
+.leaderboard-chips {
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.leaderboard-group {
+  margin-block: 12px;
+}
+
+.leaderboard-group h3 {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px 10px 0 0;
+  background: var(--hooma-leaderboard-raised);
+  color: var(--hooma-leaderboard-muted);
+  font-size: 11px;
+}
+
+.leaderboard-match-grid {
+  overflow: hidden;
+  display: grid;
+  border: 1px solid var(--hooma-leaderboard-outline);
+  border-block-start: 0;
+  border-radius: 0 0 10px 10px;
+  background: var(--hooma-leaderboard-surface);
+}
+
+.leaderboard-match {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 62px;
+  gap: 7px 9px;
+  min-block-size: 88px;
+  padding: 10px;
+  color: inherit;
+  text-decoration: none;
+  border-block-end: 1px solid var(--hooma-leaderboard-outline);
+}
+
+.leaderboard-match:last-child {
+  border-block-end: 0;
+}
+
+.leaderboard-match-teams {
+  display: grid;
+  gap: 5px;
+}
+
+.leaderboard-side {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-inline-size: 0;
+  font-size: 13px;
+}
+
+.leaderboard-side > span:nth-child(2) {
+  overflow-wrap: anywhere;
+}
+
+.leaderboard-side .team-media-badge,
+.leaderboard-table th .team-media-badge {
+  inline-size: 26px;
+  block-size: 26px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--hooma-leaderboard-muted);
+  font: inherit;
+}
+
+.leaderboard-match-meta {
+  display: grid;
+  place-content: center;
+  gap: 4px;
+  border-inline-start: 1px solid var(--hooma-leaderboard-outline);
+  padding-inline-start: 6px;
+  color: var(--hooma-leaderboard-muted);
+  font-size: 10px;
+  text-align: center;
+}
+
+.leaderboard-match-meta strong {
+  color: var(--hooma-leaderboard-text);
+  overflow-wrap: anywhere;
+}
+
+.leaderboard-match-meta [data-live="true"] {
+  color: var(--hooma-leaderboard-garnet);
+}
+
+.leaderboard-match-competition {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--hooma-leaderboard-muted);
+  font-size: 10px;
+}
+
+.leaderboard-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--hooma-leaderboard-outline);
+  border-radius: 12px;
+  background: var(--hooma-leaderboard-surface);
+  margin-block-end: 10px;
+}
+
+.leaderboard-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  inline-size: 100%;
+  min-inline-size: 342px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboard-table :is(th, td) {
+  padding: 4px 2px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.leaderboard-table thead th {
+  background: var(--hooma-leaderboard-raised);
+  color: var(--hooma-leaderboard-muted);
+  font-size: 10px;
+  block-size: 34px;
+}
+
+.leaderboard-table tbody :is(th, td) {
+  block-size: 40px;
+  border-block-start: 1px solid var(--hooma-leaderboard-outline);
+}
+
+.leaderboard-table tr > :first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  min-inline-size: 98px;
+  padding-inline-start: 6px;
+  background: var(--hooma-leaderboard-surface);
+  text-align: start;
+}
+
+.leaderboard-table thead tr > :first-child {
+  background: var(--hooma-leaderboard-raised);
+}
+
+.leaderboard-table th a {
+  display: flex;
+  color: inherit;
+  text-decoration: none;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 31px;
+}
+
+.leaderboard-table th a > span:last-child {
+  max-inline-size: 110px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.leaderboard-points {
+  color: var(--hooma-leaderboard-gold);
+  background: color-mix(
+    in srgb,
+    var(--hooma-leaderboard-gold) 8%,
+    var(--hooma-leaderboard-surface)
+  );
+  font-weight: 800;
+}
+
+.leaderboard-form {
+  display: flex;
+  justify-content: center;
+  gap: 1px;
+}
+
+.leaderboard-form > span {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 11px;
+  block-size: 11px;
+  border-radius: 50%;
+  background: var(--hooma-leaderboard-draw);
+  color: white;
+  font: 800 8px / 1 sans-serif;
+}
+
+.leaderboard-form [data-result="W"] {
+  background: var(--hooma-leaderboard-win);
+  color: white;
+}
+
+.leaderboard-form [data-result="L"] {
+  background: var(--hooma-leaderboard-loss);
+  color: white;
+}
+
+.leaderboard-people {
+  display: grid;
+  gap: 5px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.leaderboard-person {
+  display: grid;
+  grid-template-columns: 23px 42px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 60px;
+  padding: 8px;
+  border: 1px solid var(--hooma-leaderboard-outline);
+  border-radius: 11px;
+  background: var(--hooma-leaderboard-surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.leaderboard-person--athlete {
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+}
+
+.leaderboard-people li:first-child .leaderboard-person:not(.leaderboard-person--athlete) {
+  border-color: color-mix(
+    in srgb,
+    var(--hooma-leaderboard-gold) 48%,
+    var(--hooma-leaderboard-outline)
+  );
+}
+
+.leaderboard-avatar {
+  inline-size: 42px;
+  block-size: 42px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--hooma-leaderboard-raised);
+  border: 1px solid var(--hooma-leaderboard-outline);
+  font: 700 15px var(--leaderboard-sport-font);
+}
+
+.leaderboard-avatar img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.leaderboard-person-name,
+.leaderboard-rating {
+  display: grid;
+  gap: 3px;
+  min-inline-size: 0;
+}
+
+.leaderboard-person-name > span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.leaderboard-person-name em {
+  padding: 2px 5px;
+  border-radius: 8px;
+  color: var(--hooma-leaderboard-garnet);
+  background: var(--hooma-leaderboard-selection);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.leaderboard-person-name small,
+.leaderboard-rating small {
+  color: var(--hooma-leaderboard-muted);
+  font-size: 10px;
+}
+
+.leaderboard-rank {
+  color: var(--hooma-leaderboard-muted);
+  font: 700 19px var(--leaderboard-sport-font);
+  text-align: center;
+}
+
+.leaderboard-rating {
+  min-inline-size: 42px;
+  text-align: end;
+  line-height: 1.1;
+}
+
+.leaderboard-rating b {
+  color: var(--hooma-leaderboard-gold);
+  font: 700 25px / 1 var(--leaderboard-sport-font);
+}
+
+.leaderboard-rating small {
+  font-size: 9px;
+}
+
+.arena-leaderboard :is(a, button, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: -2px;
+}
+
+@media (min-width: 760px) {
+  .leaderboard-match-grid,
+  .leaderboard-people {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .leaderboard-match:nth-child(odd) {
+    border-inline-end: 1px solid var(--hooma-leaderboard-outline);
+  }
+
+  .leaderboard-table {
+    font-size: 14px;
+  }
 }

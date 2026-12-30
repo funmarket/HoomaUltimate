@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@hooma/database";
+import { Prisma, type PrismaClient } from "@hooma/database";
 import { enqueueTeamActivityNotice } from "./team-activity-notification-outbox.js";
 import {
   teamRoomSuspensionEndsAt,
@@ -28,28 +28,34 @@ const cardSelect = {
 } as const;
 
 /** Aggregate effective coach-issued cards without returning Teams ledger records. */
-export async function readPlayerCoachCards(db: PrismaClient, userId: string) {
-  const [totals] = await db.$queryRaw<
-    { yellowCards: number; redCards: number; scoringYellowCards: number }[]
+export async function readPlayerCoachCardsBatch(db: PrismaClient, userIds: readonly string[]) {
+  const values = new Map(
+    userIds.map((id) => [id, { yellowCards: 0, redCards: 0, scoringYellowCards: 0 }]),
+  );
+  if (!userIds.length) return values;
+  const totals = await db.$queryRaw<
+    { userId: string; yellowCards: number; redCards: number; scoringYellowCards: number }[]
   >`
     WITH active AS (
-      SELECT id, "teamId", kind, "consumedByRedId"
+      SELECT id, "userId", "teamId", kind, "consumedByRedId"
       FROM "TeamDisciplineCard"
-      WHERE "userId" = ${userId} AND "voidedAt" IS NULL
+      WHERE "userId" IN (${Prisma.join(userIds)}) AND "voidedAt" IS NULL
     ), paired AS (
-      SELECT red.id FROM active yellow
+      SELECT red.id, red."userId" FROM active yellow
       JOIN active red ON red.id = yellow."consumedByRedId" AND red."teamId" = yellow."teamId"
+        AND red."userId" = yellow."userId"
       WHERE yellow.kind = 'YELLOW' AND red.kind = 'RED'
-      GROUP BY red.id HAVING COUNT(*) >= 2
+      GROUP BY red.id, red."userId" HAVING COUNT(*) >= 2
     )
-    SELECT
+    SELECT active."userId",
       COUNT(*) FILTER (WHERE kind = 'YELLOW')::int AS "yellowCards",
       COUNT(*) FILTER (WHERE kind = 'RED')::int AS "redCards",
-      (COUNT(*) FILTER (WHERE kind = 'YELLOW') - (SELECT COUNT(*) FROM paired))::int
-        AS "scoringYellowCards"
-    FROM active
+      (COUNT(*) FILTER (WHERE kind = 'YELLOW') -
+        (SELECT COUNT(*) FROM paired WHERE paired."userId" = active."userId"))::int AS "scoringYellowCards"
+    FROM active GROUP BY active."userId"
   `;
-  return totals!;
+  for (const { userId, ...row } of totals) values.set(userId, row);
+  return values;
 }
 
 export class PrismaTeamDisciplineRepository implements TeamDisciplineRepository {

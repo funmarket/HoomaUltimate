@@ -1,3 +1,4 @@
+import { useActiveDay } from "./use-active-day";
 import {
   createContext,
   useCallback,
@@ -48,6 +49,7 @@ export function AccountProvider({ children }: { readonly children: ReactNode }) 
   const [hasPlatformControlAccess, setHasPlatformControlAccess] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  useActiveDay(me?.id, api.identity.recordActiveDay);
 
   // Only the newest read may apply: a response that resolves after a newer read, a sign-out or an
   // unmount describes an account that is no longer current and must not restore it.

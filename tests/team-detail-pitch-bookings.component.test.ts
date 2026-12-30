@@ -73,7 +73,22 @@ test("Team Detail only fetches private bookings for a confirmed player or team r
           }
         : pathname === "/api/public/v1/teams/club"
           ? team
-          : [];
+          : pathname === "/api/public/v1/teams/club/season-statistics"
+            ? {
+                stats: {
+                  team: { id: "club", name: "Alpha FC", badgeUrl: null },
+                  played: 3,
+                  won: 2,
+                  drawn: 1,
+                  lost: 0,
+                  goalsFor: 7,
+                  goalsAgainst: 3,
+                  goalDifference: 4,
+                  points: 7,
+                  lastFive: ["W", "D", "W"],
+                },
+              }
+            : [];
     return Response.json(pathname.includes("whistle") ? { items: [], remainingToday: 0 } : body);
   };
   const page = (accountId: string | null) =>
@@ -92,6 +107,9 @@ test("Team Detail only fetches private bookings for a confirmed player or team r
   try {
     const view = render(page("outsider"));
     await view.findByRole("heading", { name: "Alpha FC", level: 1 });
+    const standings = await view.findByRole("region", { name: "Team standings" });
+    await waitFor(() => assert.equal(standings.querySelectorAll("dd").length, 8));
+    assert.equal(standings.querySelector("dd")?.textContent, "3");
     assert.equal(calls.filter((path) => path === bookings).length, 0);
     view.rerender(page("member"));
     await view.findByText(/Training Ground/);

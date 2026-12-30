@@ -35,7 +35,11 @@ async function renderAuth(search: string) {
     href: dom.window.location.href,
     replace: (href: string) => replaced.push(href),
   };
-  const fakeWindow = Object.create(dom.window, { location: { value: location } });
+  const fakeWindow = Object.create(dom.window, {
+    location: { value: location },
+    addEventListener: { value: dom.window.addEventListener.bind(dom.window) },
+    removeEventListener: { value: dom.window.removeEventListener.bind(dom.window) },
+  });
   for (const [key, value] of Object.entries({
     window: fakeWindow,
     document: dom.window.document,
@@ -74,6 +78,7 @@ function stubApi() {
       signedIn = true;
       return json({ ok: true });
     }
+    if (url.endsWith("/api/v1/me/active-day")) return new Response(null, { status: 204 });
     if (url.endsWith("/password-recovery/request")) return json({ ok: true });
     if (url.includes("/teams/managed")) return json([]);
     if (url.includes("/admin/access"))

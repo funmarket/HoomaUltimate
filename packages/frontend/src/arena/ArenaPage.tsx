@@ -8,7 +8,6 @@ import { PageBanner } from "../page-banner/PageBanner";
 import { keepArena } from "../offline/keep-arena";
 import { DumbbellIcon, GladiatorsIcon, SwordsIcon, TrophyIcon } from "../ui/HoomaIcons";
 import { arenaPath } from "./arena-path";
-import { ArenaThemeButton, type ArenaAppearance } from "./ArenaThemeButton";
 import type { WhistleWindow } from "./arena-context";
 import "./arena-page.css";
 
@@ -51,8 +50,8 @@ const ChallengeTypeRoute = lazyWithReload(() =>
     default: module.ChallengeTypeRoute,
   })),
 );
-const RanksSection = lazyWithReload(() =>
-  import("./ranks/RanksSection").then((module) => ({ default: module.RanksSection })),
+const LeaderboardPage = lazyWithReload(() =>
+  import("./ranks/LeaderboardPage").then((module) => ({ default: module.LeaderboardPage })),
 );
 const TrainingSection = lazyWithReload(() =>
   import("../training/TrainingSection").then((module) => ({ default: module.TrainingSection })),
@@ -87,13 +86,10 @@ export function ArenaPage({
   accountLoading,
   accountError,
   Whistle,
-  appearance,
   notFound,
 }: Account & {
   /** The app's own Whistle conversation with one person. */
   readonly Whistle?: WhistleWindow;
-  /** The app's themes, offered from the banner. */
-  readonly appearance?: ArenaAppearance | undefined;
   readonly notFound: ReactNode;
 }) {
   const { authenticationHref } = useHoomaFrontend();
@@ -104,7 +100,7 @@ export function ArenaPage({
 
   return (
     <Routes>
-      <Route element={<ArenaFrame appearance={appearance} me={me} Whistle={Whistle} />}>
+      <Route element={<ArenaFrame me={me} Whistle={Whistle} />}>
         <Route
           path="training"
           element={
@@ -120,8 +116,12 @@ export function ArenaPage({
           }
         />
         <Route element={<WithAccount {...account} />}>
-          <Route index element={<GladiatorsSection key={me?.id ?? "guest"} me={me} />} />
-          <Route path="ranks" element={<RanksSection me={me} />} />
+          <Route index element={<LeaderboardPage />} />
+          <Route
+            path="gladiators"
+            element={<GladiatorsSection key={me?.id ?? "guest"} me={me} />}
+          />
+          <Route path="ranks" element={<LeaderboardPage />} />
           <Route element={<BattlesFrame userId={me?.id ?? null} />}>
             <Route path="challenges" element={<FightCard />} />
             <Route path="challenges/teams" element={<TeamFixtures />} />
@@ -189,44 +189,52 @@ const loading = (
 
 /** The banner and the tabs, which stay while the part below changes. */
 function ArenaFrame({
-  appearance,
   me,
   Whistle,
 }: {
-  readonly appearance: ArenaAppearance | undefined;
   readonly me: MeResponse | null;
   readonly Whistle: WhistleWindow | undefined;
 }) {
   const { pathname } = useLocation();
   const { t } = useHoomaTranslation("common");
   const tabs = [
-    { label: "Gladiators", Icon: GladiatorsIcon, to: arenaPath.gladiators(), also: [] },
+    {
+      label: t("arenaLabels.leaderboard"),
+      Icon: TrophyIcon,
+      to: arenaPath.ranks(),
+      also: ["/arena"],
+    },
     {
       label: t("arenaLabels.challenges"),
       Icon: SwordsIcon,
       to: arenaPath.challenges(),
       also: [arenaPath.catalogue(), arenaPath.live()],
     },
-    { label: t("arenaLabels.leaderboard"), Icon: TrophyIcon, to: arenaPath.ranks(), also: [] },
-    { label: "Train", Icon: DumbbellIcon, to: arenaPath.training(), also: [] },
+    {
+      label: t("arenaLeaderboard.gladiators"),
+      Icon: GladiatorsIcon,
+      to: arenaPath.gladiators(),
+      also: [],
+    },
+    { label: t("arenaLeaderboard.train"), Icon: DumbbellIcon, to: arenaPath.training(), also: [] },
   ];
+  const leaderboard = pathname === "/arena" || pathname === arenaPath.ranks();
   const under = (address: string) => pathname === address || pathname.startsWith(`${address}/`);
   return (
-    <div className="arena-page">
+    <div className="arena-page" data-arena-view={leaderboard ? "leaderboard" : undefined}>
       <div className="arena-top">
         <PageBanner placementId="ARENA_TOP" className="page-banner--arena" />
-        {appearance ? (
-          <div className="arena-top__corner hooma-lane--media">
-            <ArenaThemeButton {...appearance} />
-          </div>
-        ) : null}
       </div>
       <div className="hooma-lane--nav">
         <h1 className="arena-page__title">HOOMA Arena</h1>
         <nav className="arena-tabs" aria-label="Arena sections">
           {tabs.map(({ label, Icon, to, also }) => {
             const open = to === arenaPath.gladiators() ? pathname === to : under(to);
-            const here = open || also.some(under);
+            const here =
+              open ||
+              also.some((address) =>
+                address === "/arena" ? pathname === address : under(address),
+              );
             return (
               <Link key={to} to={to} aria-current={here ? "page" : undefined}>
                 <Icon size={22} />

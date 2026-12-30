@@ -16,11 +16,6 @@ import { canPopAppHistory, HoomaFrontendProvider, useHoomaFrontend } from "@hoom
 import { AccountProvider, useAccount } from "../../account/AccountProvider";
 import { RequireAccount } from "../../account/RequireAccount";
 import { HomePage } from "../../home/HomePage";
-import {
-  getWebAppearanceMode,
-  saveWebAppearanceMode,
-  webAppearanceChoices,
-} from "../../settings/theme";
 import { createTelegramRuntime } from "../../telegram/runtime";
 import { HoomaShell } from "../shell/HoomaShell";
 
@@ -422,11 +417,6 @@ function ArenaRoute() {
       accountLoading={loading}
       accountError={error}
       Whistle={UserWhistleSheet}
-      appearance={{
-        choices: webAppearanceChoices(),
-        current: getWebAppearanceMode,
-        choose: saveWebAppearanceMode,
-      }}
       notFound={<NotFoundPage />}
     />
   );

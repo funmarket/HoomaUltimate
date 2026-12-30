@@ -128,7 +128,11 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
   );
   router.use(
     "/teams",
-    createTeamPublicRouter(container.teamService, container.teamIdentityMediaService),
+    createTeamPublicRouter(
+      container.teamService,
+      container.teamIdentityMediaService,
+      container.teamSeasonStatistics.forTeam,
+    ),
   );
   router.use("/events", createEventSharePublicRouter(container.eventShareService));
   router.use("/referee-invites", createRefereeInvitePublicRouter(container.refereeInvites));
@@ -144,7 +148,12 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
   );
   router.use(
     "/arena",
-    createArenaPublicRouter(container.arenaPublicService, container.arenaPassportService),
+    createArenaPublicRouter(
+      container.arenaPublicService,
+      container.arenaPassportService,
+      container.teamSeasonStatistics.table,
+      container.arenaPersonTable,
+    ),
   );
   router.use("/arena", createArenaLivePublicRouter(container.arenaLiveService));
   router.use("/arena/open", createArenaOpenPublicRouter(container.arenaOpenService));

@@ -1,6 +1,7 @@
 import type { TeamMatchRecords } from "@hooma/contracts/officiating";
 import { useVisibleSportingRead } from "../officiating/use-visible-sporting-read";
 import { request } from "../http";
+import { TeamSeasonStats } from "./TeamSeasonStats";
 import { TeamGamesPanel } from "./TeamGamesPanel";
 import { TeamRoomWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import { PitchGroupBookingCards } from "../pitch/PitchGroupBookingCards";
@@ -143,6 +144,7 @@ export function TeamDetailPage({ teamId }: { readonly teamId: string }) {
       </div>
 
       <div className="hooma-lane--content">
+        <TeamSeasonStats key={team.id} teamId={team.id} />
         {canManage ? <TeamFootballRecords teamId={team.id} /> : null}
         <TeamGamesPanel teamId={team.id} />
         <TeamRoomWhistleBoard teamId={team.id} />

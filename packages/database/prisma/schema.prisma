@@ -481,6 +481,7 @@ model User {
   identities                    ProfileIdentity[]              @default([])
   presentation                  UserPresentation?
   playerProfile                 PlayerProfile?
+  activeDays                    UserActiveDay[]
   telegramIdentity              TelegramIdentity?
   webCredential                 WebCredential?
   webSessions                   WebSession[]
@@ -1072,6 +1073,7 @@ model Team {
   motto                String?
   city                 String?
   houma                String?
+  country              String?              @db.VarChar(2)
   badgeUrl             String?
   badgeMediaId         String?
   badgeObjectKey       String?
@@ -1111,6 +1113,7 @@ model Team {
   @@index([status, createdAt])
   @@index([communityId, status])
   @@index([city, houma])
+  @@index([country])
 }
 
 model TeamPlayer {
@@ -2110,4 +2113,12 @@ model UserPhoneChallenge {
   codeHash  String   @unique @db.Char(64)
   expiresAt DateTime
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserActiveDay {
+  userId String
+  day    DateTime @db.Date
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
 }

@@ -1,3 +1,5 @@
+import { createArenaPersonTable } from "../modules/arena/application/arena-person-table.js";
+import { createTeamSeasonStatistics } from "../modules/teams/application/team-season-statistics.js";
 import {
   readLiveMatchFacts,
   readViewerMatchStats,
@@ -298,12 +300,13 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     teamGameOfficiating.store,
     tournamentBoardStore,
   );
+  const readPlayerCardScore = createPlayHoomaScoreReader(readPlayerSporting);
   const identityRepository = new PrismaIdentityRepository(
     database,
     publicTeamWhere(),
     (userId) => countPublicPlayOrganizerGames(database, userId),
     (userId) => playAttendanceTotals(database, userId),
-    createPlayHoomaScoreReader(readPlayerSporting),
+    readPlayerCardScore,
   );
   const webSessionActivity = new PrismaWebSessionActivity(database);
   const identityService = new IdentityService(
@@ -628,8 +631,9 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     arenaPeople,
     arenaAgeReader,
   );
+  const arenaPublicReader = new PrismaArenaPublicReader(database);
   const arenaPublicService = new ArenaPublicService(
-    new PrismaArenaPublicReader(database),
+    arenaPublicReader,
     arenaIdentityReader,
     arenaPeople,
   );
@@ -655,6 +659,11 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       pitchName: async (placeId) => (await approvedPitchReader.getApproved(placeId)).place.name,
       communityName: async (communityId) => (await communityService.getPublic(communityId)).name,
     },
+  );
+  const teamSeasonStatistics = createTeamSeasonStatistics(
+    (cursor, live, filters) => teamService.publicFixtures(cursor, live, filters),
+    (cursor, live, filters) => tournamentService.publicFixtures(cursor, live, filters),
+    (country) => teamService.publicTeamIdsInCountry(country),
   );
   // Official report confirmation is off until the Product Owner enables it for an environment.
   const refereeBoardService = new RefereeBoardService(
@@ -922,6 +931,13 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     arenaPassportService,
     arenaResultService,
     arenaPublicService,
+    arenaPersonTable: createArenaPersonTable(
+      arenaIdentityReader,
+      readPlayerCardScore.many,
+      arenaPublicReader,
+    ),
+    teamSeasonStatistics,
+
     arenaLiveService,
     arenaVoteService,
     arenaOpenService,

@@ -1,5 +1,6 @@
 import { canonicalUserPhotoUrlSchema } from "./user-photo.js";
 import { z } from "zod";
+import { countryCodeSchema } from "./countries.js";
 import { isIso3166Alpha2 } from "./iso-3166-alpha-2.js";
 import { locationReverseInputSchema } from "./geolocation.js";
 export { ISO_3166_ALPHA_2_CODES } from "./iso-3166-alpha-2.js";
@@ -155,6 +156,7 @@ export const teamCapabilitySchema = z.enum([
 ]);
 
 export const teamCreateSchema = z.object({
+  country: countryCodeSchema.optional().nullable(),
   communityId: z.string().min(1).optional().nullable(),
   name: z.string().trim().min(2).max(100),
   motto: z.string().trim().max(160).optional().nullable(),

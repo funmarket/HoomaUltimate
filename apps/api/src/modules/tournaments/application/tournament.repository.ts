@@ -1,3 +1,4 @@
+import type { FixtureFilters } from "@hooma/contracts/team-games";
 import type { PublicTeamFixture } from "@hooma/contracts/team-games";
 import type {
   TournamentCreate,
@@ -109,6 +110,7 @@ export interface TournamentRepository {
   publicFixtures(
     cursor?: string,
     live?: boolean,
+    filters?: Omit<FixtureFilters, "country"> & { countryTeamIds?: readonly string[] },
   ): Promise<{
     items: PublicTournamentFixture[];
     nextCursor: string | null;

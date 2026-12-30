@@ -83,7 +83,7 @@ async function open(
 }
 
 test("an athlete finds another, whistles them and challenges them from their card", async () => {
-  const { view, rtl, calls } = await open(me, "/arena");
+  const { view, rtl, calls } = await open(me, "/arena/gladiators");
   const bo = await view.findByRole("article", { name: "BO" });
   const cy = view.getByRole("article", { name: "CY" });
   await view.findByRole("article", { name: "Ana" });
@@ -164,11 +164,11 @@ test("an athlete finds another, whistles them and challenges them from their car
 });
 
 test("a guest sees athletes, and signing in returns to the one they chose", async () => {
-  const guest = await open(null, "/arena");
+  const guest = await open(null, "/arena/gladiators");
   const link = await guest.view.findByRole("link", { name: "Duel BO" });
   assert.equal(
     decodeURIComponent(link.getAttribute("href") ?? ""),
-    "/signin?returnTo=/arena?challenge=bo",
+    "/signin?returnTo=/arena/gladiators?challenge=bo",
   );
   assert.equal(
     guest.calls.some((call) => call.url.includes("/enrollment")),
@@ -197,7 +197,7 @@ test("a guest who chose someone further down the list still gets the form", asyn
 });
 
 test("more athletes are added below, each once", async () => {
-  const { view, rtl } = await open(me, "/arena", (url) =>
+  const { view, rtl } = await open(me, "/arena/gladiators", (url) =>
     url.includes("cursor=next")
       ? { items: [person("dee", ["MMA"])], nextCursor: null }
       : url.includes("/arena/athletes")
@@ -212,7 +212,7 @@ test("more athletes are added below, each once", async () => {
 });
 
 test("typing a name asks HOOMA for it, and nobody found says what to do", async () => {
-  const { view, rtl, calls } = await open(me, "/arena", (url) =>
+  const { view, rtl, calls } = await open(me, "/arena/gladiators", (url) =>
     url.includes("q=zz") ? { items: [], nextCursor: null } : undefined,
   );
   await view.findByRole("article", { name: "BO" });
@@ -228,7 +228,7 @@ test("typing a name asks HOOMA for it, and nobody found says what to do", async 
 });
 
 test("the plus asks who first, and any Gladiator can be picked", async () => {
-  const { view, rtl, calls } = await open(me, "/arena");
+  const { view, rtl, calls } = await open(me, "/arena/gladiators");
   rtl.fireEvent.click(await view.findByRole("button", { name: "New challenge" }));
   const sheet = rtl.within(await view.findByRole("dialog", { name: "New challenge" }));
   sheet.getByRole("heading", { name: "Who do you want to beat?" });
@@ -255,14 +255,17 @@ test("the plus asks who first, and any Gladiator can be picked", async () => {
   });
   rtl.cleanup();
 
-  const guest = await open(null, "/arena");
+  const guest = await open(null, "/arena/gladiators");
   const link = await guest.view.findByRole("link", { name: "New challenge" });
-  assert.equal(decodeURIComponent(link.getAttribute("href") ?? ""), "/signin?returnTo=/arena");
+  assert.equal(
+    decodeURIComponent(link.getAttribute("href") ?? ""),
+    "/signin?returnTo=/arena/gladiators",
+  );
   guest.rtl.cleanup();
 });
 
 test("an empty or failed list says so plainly", async () => {
-  const empty = await open(me, "/arena", (url) =>
+  const empty = await open(me, "/arena/gladiators", (url) =>
     url.includes("/arena/athletes") ? { items: [], nextCursor: null } : undefined,
   );
   await empty.view.findByText(
@@ -271,7 +274,7 @@ test("an empty or failed list says so plainly", async () => {
   empty.rtl.cleanup();
 
   let broken = true;
-  const failed = await open(me, "/arena", (url) => {
+  const failed = await open(me, "/arena/gladiators", (url) => {
     if (broken && url.includes("/arena/athletes")) throw new Error("offline");
     return undefined;
   });
@@ -283,7 +286,7 @@ test("an empty or failed list says so plainly", async () => {
 });
 
 test("every sport can be picked from one dropdown, once", async () => {
-  const { view, rtl } = await open(null, "/arena");
+  const { view, rtl } = await open(null, "/arena/gladiators");
   const field = await view.findByRole<HTMLSelectElement>("combobox", { name: "Sport" });
   const values = [...field.options].map(({ value }) => value);
   assert.deepEqual(values.sort(), ["", ...ATHLETES_SPORTS].sort());
@@ -291,7 +294,7 @@ test("every sport can be picked from one dropdown, once", async () => {
 });
 
 test("your own card opens whole too, with the way to your Passport", async () => {
-  const { view, rtl } = await open(me, "/arena");
+  const { view, rtl } = await open(me, "/arena/gladiators");
   rtl.fireEvent.click(await view.findByRole("button", { name: "Open Ana's card" }));
   const card = rtl.within(view.getByRole("dialog", { name: "Ana" }));
   card.getByText("YOUR CARD");
@@ -303,67 +306,10 @@ test("your own card opens whole too, with the way to your Passport", async () =>
   rtl.cleanup();
 });
 
-test("Leaderboard shows the percentage won, and a duel with anyone but yourself", async () => {
-  const row = { cardOpen: true, photoUrl: null, nickname: null, sports: ["MMA"] };
-  const { view, rtl, calls } = await open(me, "/arena/ranks", (url) => {
-    if (url.includes("list=new"))
-      return {
-        items: [
-          { ...row, username: "cy", displayName: "Cy", wins: 0, losses: 0, winPercent: null },
-        ],
-      };
-    if (url.includes("list=rising")) return { items: [] };
-    if (url.includes("/ranks"))
-      return {
-        items: [
-          { ...row, username: "bo", displayName: "Bo", wins: 3, losses: 1, winPercent: 75 },
-          {
-            ...row,
-            username: "ana",
-            displayName: "Ana",
-            wins: 1,
-            losses: 1,
-            winPercent: 50,
-          },
-        ],
-      };
-    return undefined;
-  });
-  const bo = await view.findByRole("listitem", { name: "Bo" });
-  assert.equal(bo.querySelector(".ranks__place")?.textContent, "1");
-  rtl.within(bo).getByText(/^MMA · 75% · 3W.–.1L$/);
-  assert.ok(rtl.within(bo).queryByRole("button", { name: "Duel Bo" }));
-  const mine = view.getByRole("listitem", { name: "Ana" });
-  assert.ok(rtl.within(mine).queryByRole("button", { name: /Duel/ }) === null);
-  rtl.fireEvent.click(rtl.within(bo).getByRole("button", { name: "Open Bo's card" }));
-  const card = rtl.within(view.getByRole("dialog", { name: "Bo" }));
-  rtl.fireEvent.click(card.getByRole("button", { name: "Duel Bo" }));
-  assert.ok(view.queryByRole("dialog", { name: "Bo" }) === null, "the card makes way");
-  await view.findByRole("heading", { name: "Challenge Bo" });
-  rtl.fireEvent.click(view.getByRole("button", { name: "Back" }));
-  rtl.fireEvent.click(view.getByRole("button", { name: "Rising" }));
-  await view.findByText("No confirmed public wins in the last 30 days.");
-  rtl.fireEvent.click(view.getByRole("button", { name: "New" }));
-  const cy = await view.findByRole("listitem", { name: "Cy" });
-  rtl.within(cy).getByText("MMA · No result yet");
-  assert.equal(calls.filter((call) => call.url.includes("/ranks")).length, 3);
-  rtl.cleanup();
-});
-
-test("a tap on a Gladiator's name opens their card, on the wall and on the leaderboard", async () => {
-  const wall = await open(me, "/arena");
+test("a tap on a Gladiator's name opens their card on the wall", async () => {
+  const wall = await open(me, "/arena/gladiators");
   const bo = await wall.view.findByRole("article", { name: "BO" });
   wall.rtl.fireEvent.click(wall.rtl.within(bo).getByRole("button", { name: "BO" }));
   await wall.view.findByRole("dialog", { name: "BO" });
   wall.rtl.cleanup();
-
-  const ranks = await open(me, "/arena/ranks", (url) =>
-    url.includes("/ranks")
-      ? { items: [{ ...person("bo", ["BOXING"]), wins: 1, losses: 0, draws: 0, winPercent: 100 }] }
-      : undefined,
-  );
-  const row = await ranks.view.findByRole("listitem", { name: "BO" });
-  ranks.rtl.fireEvent.click(ranks.rtl.within(row).getByText("BO", { selector: "b" }));
-  await ranks.view.findByRole("dialog", { name: "BO" });
-  ranks.rtl.cleanup();
 });

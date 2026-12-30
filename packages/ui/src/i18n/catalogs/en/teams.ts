@@ -269,6 +269,8 @@ const teams = {
   gameMessage: "Message",
   gameMessageSent: "Message sent.",
   gameRefreshFailed: "Sent, but the conversation could not be refreshed.",
+  teamCountry: "Country",
+  teamCountryUnset: "Not specified",
 };
 
 export default teams;

@@ -1,3 +1,5 @@
+import type { CountryCode } from "@hooma/contracts/countries";
+import type { FixtureFilters } from "@hooma/contracts/team-games";
 import { parseStreamLink, streamLinkAddress } from "@hooma/contracts/arena-live";
 import {
   FOOTBALL_FORMAT_PLAYER_COUNTS,
@@ -30,8 +32,12 @@ export class TeamService {
     private readonly pitch?: ApprovedPitchReader,
   ) {}
 
-  publicFixtures(cursor?: string, live?: boolean) {
-    return this.repository.publicFixtures(cursor, live);
+  publicFixtures(cursor?: string, live?: boolean, filters?: FixtureFilters) {
+    return this.repository.publicFixtures(cursor, live, filters);
+  }
+
+  publicTeamIdsInCountry(country: CountryCode) {
+    return this.repository.publicTeamIdsInCountry(country);
   }
 
   async publicFixture(kind: "challenge" | "game", id: string) {

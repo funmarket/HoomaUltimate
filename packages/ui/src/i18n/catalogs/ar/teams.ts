@@ -266,6 +266,8 @@ const teams: TeamsCatalog = {
   gameMessage: "رسالة",
   gameMessageSent: "الرسالة تبعثت.",
   gameRefreshFailed: "تبعثت، أما ما نجّمناش نحيّنو المحادثة.",
+  teamCountry: "البلد",
+  teamCountryUnset: "غير محدد",
 };
 
 export default teams;

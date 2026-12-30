@@ -1,3 +1,5 @@
+import type { CountryCode } from "@hooma/contracts/countries";
+import { fixtureSeasonBounds, type FixtureFilters } from "@hooma/contracts/team-games";
 import { parseStreamLink } from "@hooma/contracts/arena-live";
 import type { PublicTeamFixture } from "@hooma/contracts/team-games";
 import { teamCapabilityTeamFilters } from "@hooma/database";
@@ -44,6 +46,7 @@ function teamCreateData(
     createdByUserId: userId,
     ...(input.motto !== undefined ? { motto: input.motto } : {}),
     ...(input.city !== undefined ? { city: input.city } : {}),
+    ...(input.country !== undefined ? { country: input.country } : {}),
     ...(input.houma !== undefined ? { houma: input.houma } : {}),
     ...(input.badgeUrl !== undefined
       ? {
@@ -71,6 +74,7 @@ function teamUpdateData(input: TeamUpdateInput): Prisma.TeamUncheckedUpdateInput
     ...(input.name !== undefined ? { name: input.name } : {}),
     ...(input.motto !== undefined ? { motto: input.motto } : {}),
     ...(input.city !== undefined ? { city: input.city } : {}),
+    ...(input.country !== undefined ? { country: input.country } : {}),
     ...(input.houma !== undefined ? { houma: input.houma } : {}),
     ...(input.badgeUrl !== undefined
       ? {
@@ -118,6 +122,7 @@ const fixtureSelect = {
       status: true,
       scheduledAt: true,
       broadcastLink: true,
+      officiatingMatch: { select: { phase: true } },
       officialResults: {
         orderBy: { revision: "desc" },
         take: 1,
@@ -158,6 +163,7 @@ const teamDetailSelect = {
   name: true,
   motto: true,
   city: true,
+  country: true,
   houma: true,
   badgeUrl: true,
   badgeMediaId: true,
@@ -192,6 +198,7 @@ const teamSummarySelect = {
   name: true,
   motto: true,
   city: true,
+  country: true,
   houma: true,
   badgeUrl: true,
   badgeMediaId: true,
@@ -777,10 +784,42 @@ export class PrismaTeamRepository implements TeamRepository {
     });
   }
 
-  async publicFixtures(cursor?: string, live = false) {
+  async publicTeamIdsInCountry(country: CountryCode) {
+    const teams = await this.db.team.findMany({
+      where: { ...publicTeamWhere(), country },
+      select: { id: true },
+    });
+    return teams.map(({ id }) => id);
+  }
+
+  async publicFixtures(cursor?: string, live = false, filters: FixtureFilters = {}) {
+    const date = filters.season === undefined ? undefined : fixtureSeasonBounds(filters.season);
+    const and: Prisma.TeamChallengeWhereInput[] = [];
+    if (filters.country) {
+      const team = { ...publicTeamWhere(), country: filters.country };
+      and.push({ OR: [{ challengerTeam: team }, { challengedTeam: team }] });
+    }
+    if (filters.teamId) {
+      and.push({
+        OR: [{ challengerTeamId: filters.teamId }, { challengedTeamId: filters.teamId }],
+      });
+    }
+    if (filters.official) {
+      and.push({ game: { status: "COMPLETED", officialResults: { some: {} } } });
+    }
+    if (date || filters.format) {
+      const format = filters.format ? { format: filters.format } : {};
+      and.push({
+        OR: [
+          { game: null, ...format, ...(date ? { proposedAt: date } : {}) },
+          { game: { ...format, ...(date ? { scheduledAt: date } : {}) } },
+        ],
+      });
+    }
     const rows = await this.db.teamChallenge.findMany({
       where: {
         ...(cursor ? { id: { lt: cursor } } : {}),
+        ...(and.length ? { AND: and } : {}),
         ...(live ? { game: { status: "CONFIRMED", broadcastLink: { not: null } } } : {}),
       },
       orderBy: { id: "desc" },
@@ -818,6 +857,11 @@ export class PrismaTeamRepository implements TeamRepository {
         startsAt: (game ? game.scheduledAt : row.proposedAt)?.toISOString() ?? null,
         status: game?.status ?? row.status,
         score: result ? { home: result.homeScore, away: result.awayScore } : null,
+        inProgress: Boolean(
+          game?.status === "CONFIRMED" &&
+          game.officiatingMatch &&
+          !["READY", "FULL_TIME"].includes(game.officiatingMatch.phase),
+        ),
         stream:
           game?.status === "CONFIRMED" && game.broadcastLink
             ? parseStreamLink(game.broadcastLink)

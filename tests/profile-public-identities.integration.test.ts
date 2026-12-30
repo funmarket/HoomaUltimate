@@ -272,3 +272,45 @@ test("public Passport projects canonical identities and only exposes Player deta
     await resetDatabase();
   }
 });
+
+test("foreground usage awards one weighted outcome per signed-in eligible account", async () => {
+  await resetDatabase();
+  const server = createApp(config, createContainer(config)).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}`;
+  const open = (cookie?: string) =>
+    fetch(`${base}/api/v1/me/active-day`, {
+      method: "POST",
+      headers: { origin: config.WEB_ORIGIN, ...(cookie ? { cookie } : {}) },
+    });
+
+  try {
+    assert.equal((await open()).status, 401);
+    const cookie = await register(base);
+    const user = await db.user.findFirstOrThrow({
+      where: { presentation: { username: "passport-owner" } },
+    });
+
+    assert.equal((await open(cookie)).status, 204);
+    assert.equal(await db.userActiveDay.count({ where: { userId: user.id } }), 0);
+    await updateProfile(base, cookie, {
+      identities: ["ATHLETE", "PLAYER"],
+      player: { skillLevel: "INTERMEDIATE", preferredPositions: ["ST"] },
+    });
+
+    const opens = await Promise.all([open(cookie), open(cookie), open(cookie)]);
+    assert.deepEqual(
+      opens.map((response) => response.status),
+      [204, 204, 204],
+    );
+    assert.equal(await db.userActiveDay.count({ where: { userId: user.id } }), 1);
+    assert.equal((await publicProfile(base)).player?.overallRating, 75);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+    await resetDatabase();
+  }
+});

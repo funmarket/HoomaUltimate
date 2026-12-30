@@ -1,3 +1,6 @@
+import type { createArenaPersonTable } from "../application/arena-person-table.js";
+import { fixtureFiltersSchema } from "@hooma/contracts/team-games";
+import type { createTeamSeasonStatistics } from "../../teams/application/team-season-statistics.js";
 import { Router } from "express";
 import {
   arenaAthleteQuerySchema,
@@ -16,6 +19,8 @@ import { sendArenaPicture } from "./arena-passport.routes.js";
 export function createArenaPublicRouter(
   service: ArenaPublicService,
   passports: ArenaPassportService,
+  table: ReturnType<typeof createTeamSeasonStatistics>["table"],
+  people: ReturnType<typeof createArenaPersonTable>,
 ): Router {
   const router = Router();
   router.use((_request, response, next) => {
@@ -23,6 +28,28 @@ export function createArenaPublicRouter(
     response.set("Cache-Control", "no-store");
     next();
   });
+  router.get(
+    "/leaderboard/players",
+    asyncHandler(async (_request, response) => {
+      response.json(await people("players"));
+    }),
+  );
+  router.get(
+    "/leaderboard/athletes",
+    asyncHandler(async (request, response) => {
+      const cursor =
+        typeof request.query.cursor === "string" && request.query.cursor.length <= 128
+          ? request.query.cursor
+          : null;
+      response.json(await people("athletes", cursor));
+    }),
+  );
+  router.get(
+    "/leaderboard/table",
+    asyncHandler(async (request, response) => {
+      response.json(await table(fixtureFiltersSchema.parse(request.query)));
+    }),
+  );
   router.get(
     "/athletes",
     asyncHandler(async (request, response) => {

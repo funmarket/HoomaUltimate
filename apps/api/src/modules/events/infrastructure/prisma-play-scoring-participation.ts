@@ -1,36 +1,60 @@
 import { FOOTBALL_FORMAT_PLAYER_COUNTS } from "@hooma/contracts";
 import type { PrismaClient } from "@hooma/database";
 
-/** Play-owned organizer and recorded attendance inputs for the private score. */
-export async function readPlayScoringParticipation(db: PrismaClient, userId: string) {
+/** Play-owned organizer and recorded attendance inputs, grouped for all requested Player Cards. */
+export async function readPlayScoringParticipationBatch(
+  db: PrismaClient,
+  userIds: readonly string[],
+) {
+  const totals = new Map(userIds.map((id) => [id, { organized: 0, attended: 0, noShows: 0 }]));
+  if (!userIds.length) return totals;
   const completed = await db.event.findMany({
-    where: { createdByUserId: userId, type: "PLAY", status: "COMPLETED" },
+    where: { createdByUserId: { in: [...userIds] }, type: "PLAY", status: "COMPLETED" },
     select: {
       id: true,
+      createdByUserId: true,
       playDetails: { select: { format: true } },
-      _count: { select: { rsvps: { where: { status: "ATTENDED", userId: { not: userId } } } } },
+      _count: { select: { rsvps: { where: { status: "ATTENDED" } } } },
+      rsvps: {
+        where: { status: "ATTENDED", userId: { in: [...userIds] } },
+        select: { userId: true },
+      },
     },
   });
-  const successful = completed.flatMap(({ id, playDetails, _count }) =>
-    playDetails && _count.rsvps >= FOOTBALL_FORMAT_PLAYER_COUNTS[playDetails.format] * 2 - 1
-      ? [id]
-      : [],
-  );
+  const successful = new Map<string, string[]>();
+  for (const event of completed) {
+    const organizerAttended = event.rsvps.some(({ userId }) => userId === event.createdByUserId);
+    if (
+      !event.playDetails ||
+      event._count.rsvps - Number(organizerAttended) <
+        FOOTBALL_FORMAT_PLAYER_COUNTS[event.playDetails.format] * 2 - 1
+    )
+      continue;
+    const owner = event.createdByUserId;
+    const ids = successful.get(owner) ?? [];
+    ids.push(event.id);
+    successful.set(owner, ids);
+    const row = totals.get(owner)!;
+    row.organized++;
+    row.attended++;
+  }
   const attendance = await db.eventRsvp.groupBy({
-    by: ["status"],
+    by: ["userId", "status"],
     where: {
-      userId,
+      userId: { in: [...userIds] },
       event: { type: "PLAY" },
-      eventId: { notIn: successful },
+      NOT: [...successful.entries()].map(([userId, eventIds]) => ({
+        userId,
+        eventId: { in: eventIds },
+      })),
       status: { in: ["ATTENDED", "NO_SHOW"] },
     },
     _count: { _all: true },
   });
-  return {
-    organized: successful.length,
-    attended:
-      successful.length +
-      (attendance.find(({ status }) => status === "ATTENDED")?._count._all ?? 0),
-    noShows: attendance.find(({ status }) => status === "NO_SHOW")?._count._all ?? 0,
-  };
+  for (const entry of attendance) {
+    const row = totals.get(entry.userId)!;
+    if (entry.status === "ATTENDED") row.attended += entry._count._all;
+    if (entry.status === "NO_SHOW") row.noShows += entry._count._all;
+  }
+  return totals;
 }

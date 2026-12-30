@@ -62,7 +62,19 @@ test("the four tabs and the parts of Challenges are pages of their own, and Back
   const { view, rtl, path, back } = await openArena(me, "/arena", respond);
   const tabs = view.getByRole("navigation", { name: "Arena sections" });
   const current = () => tabs.querySelector('[aria-current="page"]')?.textContent;
-  assert.equal(current(), "Gladiators");
+  assert.equal(current(), "Leaderboard");
+  await view.findByRole("heading", { name: "Matches" });
+  assert.deepEqual(
+    rtl
+      .within(tabs)
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+    ["Leaderboard", "Challenges", "Gladiators", "Train"],
+  );
+  rtl.fireEvent.click(rtl.within(tabs).getByRole("link", { name: "Gladiators" }));
+  await rtl.waitFor(() =>
+    assert.deepEqual([path(), current()], ["/arena/gladiators", "Gladiators"]),
+  );
   assert.equal(view.queryByRole("link", { name: "Athletes" }), null, "Arena is a primary page");
   for (const [name, address, tab, navigation] of [
     ["Challenges", "/arena/challenges", "Challenges"],
@@ -126,37 +138,15 @@ test("a notice opens its challenge, even one further back, and a missing one say
   gone.rtl.cleanup();
 });
 
-test("the theme button lists HOOMA's themes and switches between them", async () => {
-  const chosen: string[] = [];
-  const { view, rtl } = await openArena(me, "/arena", respond, undefined, {
-    choices: [
-      { value: "system", label: "System theme" },
-      { value: "light", label: "Light" },
-    ],
-    current: () => chosen.at(-1) ?? "system",
-    choose: (value) => void chosen.push(value),
-  });
-  rtl.fireEvent.click(view.getByRole("button", { name: "Theme" }));
-  const themes = rtl.within(await view.findByRole("dialog", { name: "Theme" }));
-  const checked = () => themes.getAllByRole("radio").map((one) => one.getAttribute("aria-checked"));
-  assert.deepEqual(checked(), ["true", "false"]);
-  // The same controls as Settings: the theme's name only, with no line under it and no box around it.
-  assert.deepEqual(
-    themes.getAllByRole("radio").map((one) => [one.textContent, one.className]),
-    [
-      ["System theme✓", "hooma-settings-option"],
-      ["Light", "hooma-settings-option"],
-    ],
-  );
-  const i18n = await import("@hooma/ui");
-  await rtl.act(() => i18n.changeInterfaceLanguage("ar", { explicit: false }));
-  assert.ok(themes.getByRole("radio", { name: "فاتح" }));
-  await rtl.act(() => i18n.changeInterfaceLanguage("en", { explicit: false }));
-  rtl.fireEvent.click(themes.getByRole("radio", { name: /^Light/ }));
-  assert.deepEqual([chosen, checked()], [["light"], ["false", "true"]]);
-  rtl.fireEvent.click(themes.getByRole("button", { name: "Close" }));
-  assert.ok(view.queryByRole("dialog") === null);
-  rtl.cleanup();
+test("Arena leaves theme controls in Settings while retaining its banner slot", async () => {
+  const { view, rtl } = await openArena(me, "/arena", respond);
+  try {
+    await view.findByRole("heading", { name: "Matches" });
+    assert.equal(view.queryByRole("button", { name: "Theme" }), null);
+    assert.ok(view.container.querySelector(".arena-top"));
+  } finally {
+    rtl.cleanup();
+  }
 });
 
 test("Teams merges the two public fixture sources and links back to their owners", async () => {
@@ -254,6 +244,92 @@ test("Live keeps the individual feed and opens the original match for a team bro
       /youtube-nocookie\.com\/embed\//,
     );
     assert.ok(calls.some((url) => url.endsWith("/api/public/v1/arena/live")));
+  } finally {
+    rtl.cleanup();
+  }
+});
+
+test("Leaderboard opens Matches by default and serves full-country filters only on fixture views", async () => {
+  const requests: string[] = [];
+  const { view, rtl } = await openArena(null, "/arena", (url) => {
+    requests.push(url);
+    if (url.endsWith("/leaderboard/athletes"))
+      return {
+        items: [
+          {
+            username: "runner",
+            displayName: "Ada Runner",
+            photoUrl: null,
+            score: null,
+            sports: ["RUNNING"],
+            athleteHref: "passport",
+            wins: 1,
+            losses: 1,
+            played: 2,
+            positions: [],
+            team: null,
+          },
+        ],
+        nextCursor: null,
+      };
+    return respond(url);
+  });
+  try {
+    await view.findByRole("heading", { name: "Matches" });
+    const country = view.getByRole("combobox", { name: "Country" });
+    assert.equal(rtl.within(country).getAllByRole("option").length, 251);
+    rtl.fireEvent.change(country, { target: { value: "MA" } });
+    await rtl.waitFor(() =>
+      assert.ok(
+        requests.some((url) => url.includes("challenge-feed") && url.includes("country=MA")),
+      ),
+    );
+    rtl.fireEvent.click(view.getByRole("link", { name: "Athletes", exact: true }));
+    await view.findByRole("heading", { name: "Athletes", exact: true });
+    assert.equal(view.queryByRole("combobox", { name: "Country" }), null);
+    const row = await view.findByRole("link", { name: /Ada Runner/ });
+    assert.equal(row.getAttribute("href"), "/arena/athletes/runner");
+    assert.ok(rtl.within(row).getByText("Running"));
+    assert.equal(row.querySelector(".leaderboard-rating"), null);
+    assert.equal(row.querySelector(".leaderboard-rank"), null);
+    assert.ok(rtl.within(row).getByText(/50% win rate/));
+  } finally {
+    rtl.cleanup();
+  }
+});
+
+test("Leaderboard table uses the canonical Team crest and opens its Team page", async () => {
+  const team = {
+    id: "home",
+    name: "Home Team",
+    badgeUrl: "/api/public/v1/teams/home/identity/badge/content",
+  };
+  const { view, rtl } = await openArena(null, "/arena?view=table", (url) => {
+    if (url.includes("/leaderboard/table?"))
+      return {
+        items: [
+          {
+            rank: 1,
+            team,
+            played: 1,
+            won: 1,
+            drawn: 0,
+            lost: 0,
+            goalsFor: 2,
+            goalsAgainst: 1,
+            goalDifference: 1,
+            points: 3,
+            lastFive: ["W"],
+          },
+        ],
+      };
+    return respond(url);
+  });
+  try {
+    const crest = await view.findByRole("img", { name: "Home Team crest" });
+    assert.equal(crest.getAttribute("src"), team.badgeUrl);
+    assert.equal(crest.closest("a")?.getAttribute("href"), "/teams/home");
+    assert.ok(view.getByText("Home Team"));
   } finally {
     rtl.cleanup();
   }

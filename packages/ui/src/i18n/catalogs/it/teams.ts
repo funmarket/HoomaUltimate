@@ -271,6 +271,8 @@ const teams: TeamsCatalog = {
   gameMessage: "Messaggio",
   gameMessageSent: "Messaggio inviato.",
   gameRefreshFailed: "Inviato, ma la conversazione non è stata aggiornata.",
+  teamCountry: "Paese",
+  teamCountryUnset: "Non specificato",
 };
 
 export default teams;

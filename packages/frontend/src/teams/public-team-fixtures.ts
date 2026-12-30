@@ -1,4 +1,8 @@
-import type { PublicTeamFixture, PublicTeamFixturePage } from "@hooma/contracts/team-games";
+import type {
+  FixtureFilters,
+  PublicTeamFixture,
+  PublicTeamFixturePage,
+} from "@hooma/contracts/team-games";
 import { request, type HoomaTransport } from "../http";
 
 export function publicTeamFixtures(
@@ -7,11 +11,15 @@ export function publicTeamFixtures(
   cursor: string | null,
   live: boolean,
   signal: AbortSignal,
+  filters: FixtureFilters = {},
 ) {
   const path = kind === "challenge" ? "teams/challenge-feed" : "tournaments/fixture-feed";
   const query = new URLSearchParams();
   if (cursor) query.set("cursor", cursor);
   if (live) query.set("live", "true");
+  if (filters.season !== undefined) query.set("season", String(filters.season));
+  if (filters.country) query.set("country", filters.country);
+  if (filters.format) query.set("format", filters.format);
   return request<PublicTeamFixturePage>(transport, `/api/public/v1/${path}?${query}`, { signal });
 }
 
