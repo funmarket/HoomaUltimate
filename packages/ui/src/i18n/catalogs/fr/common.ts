@@ -92,7 +92,7 @@ const common: CommonCatalog = {
     more: "Voir plus",
     retry: "Réessayer",
     countryEmpty:
-      "Aucun résultat pour ces filtres. Les équipes doivent renseigner leur pays dans les paramètres de l’équipe.",
+      "Aucun résultat pour ces filtres. Les équipes doivent renseigner leur pays dans les paramètres de Teams.",
     empty: "Aucune entrée pour ces filtres.",
   },
   arenaLabels: {
