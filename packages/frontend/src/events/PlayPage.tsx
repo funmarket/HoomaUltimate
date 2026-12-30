@@ -36,7 +36,6 @@ import { formatName } from "./play-format";
 import { PlayMatchMap } from "./PlayMatchMap";
 import { PlayMine } from "./PlayMine";
 import { playAgainHref } from "./play-event-prefill";
-import { PlayRequestsPane } from "./PlayRequestsPane";
 import { RefereeDirectory } from "./RefereeDirectory";
 import { OpenMatchFilters } from "./OpenMatchFilters";
 import { NO_MATCH_FILTERS, useOpenMatches } from "./use-open-matches";
@@ -45,7 +44,7 @@ import { keepMapChoice, keptMapChoice } from "./games-view-choice";
 import { usePlayKickoffClock } from "./usePlayKickoffClock";
 import { PLAY_ORGANIZER_HISTORY_LIMIT } from "@hooma/contracts/events";
 
-type PlayView = "games" | "players" | "requests" | "mine";
+type PlayView = "games" | "players" | "referees" | "mine";
 
 const emptySchedule: readonly PublicEvent[] = [];
 
@@ -87,7 +86,7 @@ export function PlayPage({
   const offerFormRef = useRef<HTMLFormElement>(null);
   const inviteFormRef = useRef<HTMLFormElement>(null);
   const [activeView, setActiveView] = useState<PlayView>("games");
-  const [peopleView, setPeopleView] = useState<"players" | "referees">("players");
+  const playerViewGeneration = useRef(0);
   const [organiser, setOrganiser] = useState<PublicEvent["organiser"]>();
   const [showMap, setShowMap] = useState(keptMapChoice);
   const [listings, setListings] = useState<PublicPlayPlayerListing[]>([]);
@@ -279,6 +278,17 @@ export function PlayPage({
     );
   }
 
+  function selectView(view: PlayView) {
+    if (view === activeView) return;
+    if (activeView === "players") {
+      playerViewGeneration.current += 1;
+      setOfferListing(null);
+      setInviteListing(null);
+      setBlocked(null);
+    }
+    setActiveView(view);
+  }
+
   async function startHire(listing: PublicPlayPlayerListing) {
     if (accountLoading || offerLoading || inviteLoading) return;
     if (!me) {
@@ -290,8 +300,10 @@ export function PlayPage({
     setNotice("");
     setOfferLoading(true);
     setInviteListing(null);
+    const generation = playerViewGeneration.current;
     try {
       const teams = await teamOfferApi.recruitingTeams();
+      if (generation !== playerViewGeneration.current) return;
       if (!teams.length) {
         setBlocked({ reason: "team" });
         return;
@@ -301,6 +313,7 @@ export function PlayPage({
       setOfferMessage("");
       setOfferListing(listing);
     } catch (reason) {
+      if (generation !== playerViewGeneration.current) return;
       setBlocked({ reason: playFailure(reason, "prepareOfferError", protectedError) });
     } finally {
       setOfferLoading(false);
@@ -318,8 +331,10 @@ export function PlayPage({
     setNotice("");
     setInviteLoading(true);
     setOfferListing(null);
+    const generation = playerViewGeneration.current;
     try {
       const availableEvents = await playApi.managedEvents();
+      if (generation !== playerViewGeneration.current) return;
       if (!availableEvents.length) {
         setBlocked({ reason: "game" });
         return;
@@ -328,6 +343,7 @@ export function PlayPage({
       setInviteEventId(availableEvents[0]?.id ?? "");
       setInviteListing(listing);
     } catch (reason) {
+      if (generation !== playerViewGeneration.current) return;
       setBlocked({
         reason: playFailure(reason, "prepareInviteError", protectedError),
         about: "inviteTitle",
@@ -436,10 +452,7 @@ export function PlayPage({
         ]
       : listings;
   const selectedPlayer =
-    openPlayer &&
-    openPlayer.accountId === accountId &&
-    activeView === "players" &&
-    peopleView === "players"
+    openPlayer && openPlayer.accountId === accountId && activeView === "players"
       ? visibleListings.find(
           (listing) =>
             listing.id === openPlayer.id && listing.presentation?.username === openPlayer.username,
@@ -449,7 +462,7 @@ export function PlayPage({
   useEffect(() => {
     setOpenPlayer(null);
     setOrganiser(undefined);
-  }, [accountId, activeView, peopleView]);
+  }, [accountId, activeView]);
 
   const visibleSchedule =
     activeView === "mine" ? mineGames : activeView === "games" ? events : emptySchedule;
@@ -560,7 +573,7 @@ export function PlayPage({
             type="button"
             role="tab"
             aria-selected={activeView === "games"}
-            onClick={() => setActiveView("games")}
+            onClick={() => selectView("games")}
           >
             {t("games")}
           </button>
@@ -569,18 +582,18 @@ export function PlayPage({
             type="button"
             role="tab"
             aria-selected={activeView === "players"}
-            onClick={() => setActiveView("players")}
+            onClick={() => selectView("players")}
           >
             {t("players")}
           </button>
           <button
-            className={`play-view-tab${activeView === "requests" ? " is-active" : ""}`}
+            className={`play-view-tab${activeView === "referees" ? " is-active" : ""}`}
             type="button"
             role="tab"
-            aria-selected={activeView === "requests"}
-            onClick={() => setActiveView("requests")}
+            aria-selected={activeView === "referees"}
+            onClick={() => selectView("referees")}
           >
-            Requests
+            {t("referees")}
           </button>
           <button
             className={`play-view-tab${activeView === "mine" ? " is-active" : ""}`}
@@ -589,7 +602,7 @@ export function PlayPage({
             aria-selected={activeView === "mine"}
             id="mine-title"
             onClick={() => {
-              setActiveView("mine");
+              selectView("mine");
               void loadMineGames();
             }}
           >
@@ -690,35 +703,6 @@ export function PlayPage({
       ) : null}
 
       {activeView === "players" ? (
-        <div className="play-people">
-          <div className="hooma-lane--content">
-            <div className="play-people-tabs" role="group" aria-label={t("sections")}>
-              <button
-                type="button"
-                className="hooma-touch-action hooma-touch-action--selection"
-                aria-pressed={peopleView === "players"}
-                onClick={() => setPeopleView("players")}
-              >
-                {t("players")}
-              </button>
-              <button
-                type="button"
-                className="hooma-touch-action hooma-touch-action--selection"
-                aria-pressed={peopleView === "referees"}
-                onClick={() => setPeopleView("referees")}
-              >
-                {t("referees")}
-              </button>
-            </div>
-          </div>
-          {peopleView === "referees" ? (
-            <RefereeDirectory
-              ownUsername={me?.id === accountId ? me?.presentation.username : undefined}
-            />
-          ) : null}
-        </div>
-      ) : null}
-      {activeView === "players" && peopleView === "players" ? (
         <div className="hooma-lane--content">
           <section className="play-section" aria-labelledby="players-looking-title">
             {!accountLoading && !me && signInHref ? (
@@ -992,10 +976,10 @@ export function PlayPage({
         </div>
       ) : null}
 
-      {activeView === "requests" ? (
-        <div className="hooma-lane--content">
-          <PlayRequestsPane />
-        </div>
+      {activeView === "referees" ? (
+        <RefereeDirectory
+          ownUsername={me?.id === accountId ? me?.presentation.username : undefined}
+        />
       ) : null}
 
       {activeView === "mine" ? (

@@ -37,8 +37,8 @@ function json(body: unknown) {
   });
 }
 
-async function exerciseSurfaceSearch(surface: "PLAY" | "ATHLETES") {
-  const dom = installDom(`http://localhost/${surface.toLowerCase()}`);
+test("Athletes search keeps the canonical SPORT-only ATHLETES query", async () => {
+  const dom = installDom("http://localhost/athletes");
   const calls: string[] = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -56,16 +56,13 @@ async function exerciseSurfaceSearch(surface: "PLAY" | "ATHLETES") {
   Object.defineProperty(globalThis, "React", { value: React, writable: true, configurable: true });
   const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.js");
-  const Component =
-    surface === "PLAY"
-      ? (await import("../packages/frontend/src/events/PlayRequestsPane.js")).PlayRequestsPane
-      : (await import("../packages/frontend/src/athletes/AthletesRequestsPane.js"))
-          .AthletesRequestsPane;
+  const { AthletesRequestsPane } =
+    await import("../packages/frontend/src/athletes/AthletesRequestsPane.js");
   const view = render(
     React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
-      React.createElement(Component),
+      React.createElement(AthletesRequestsPane),
     ),
   );
 
@@ -77,13 +74,9 @@ async function exerciseSurfaceSearch(surface: "PLAY" | "ATHLETES") {
     });
     await waitFor(
       () => {
-        const expected =
-          surface === "ATHLETES"
-            ? "GET /api/public/v1/requests?requestType=SPORT&surface=ATHLETES&q=racket+partner"
-            : "GET /api/public/v1/requests?surface=PLAY&q=racket+partner";
         assert.deepEqual(
           calls.filter((call) => call.includes("/requests")),
-          [expected],
+          ["GET /api/public/v1/requests?requestType=SPORT&surface=ATHLETES&q=racket+partner"],
         );
       },
       { timeout: 1000 },
@@ -93,12 +86,4 @@ async function exerciseSurfaceSearch(surface: "PLAY" | "ATHLETES") {
     cleanup();
     dom.window.close();
   }
-}
-
-test("Play search stays inside the canonical PLAY Requests projection", async () => {
-  await exerciseSurfaceSearch("PLAY");
-});
-
-test("Athletes search keeps the canonical SPORT-only ATHLETES query", async () => {
-  await exerciseSurfaceSearch("ATHLETES");
 });

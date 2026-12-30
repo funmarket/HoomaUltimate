@@ -754,6 +754,8 @@ Current foundation requirements include:
 
 # 9. Events and Play
 
+Play opens on Games and offers four tabs in this order: Games, Players, Referees and Mine. Players shows player listings. Referees opens the existing opt-in directory. The separate + Referee action opens Referee Center for the signed-in account and retains its activation flow.
+
 Play offers two compact actions below its banner. Create match opens the existing match composer. Referee enables only the caller's existing Referee identity and opens the Desk after server readback. Guests can sign in and resume the action they chose on Play. Directory visibility remains an explicit choice. The Play date strip shows numeric badges for positive confirmed counts of upcoming games that match the active filters.
 
 Play is HOOMA's football-activity, discovery and participation product. Scheduled games remain canonical Events; player-looking posts and recruitment discovery are separate Play concepts and must not be forced into Event records.
@@ -1200,13 +1202,13 @@ Approved requirements include:
 - displayed Request cards support accessible inline expansion for fuller Request information while `/requests/:requestId` remains the canonical deep-link/full-management route;
 - optional Request media remains Requests-owned metadata plus shared object-storage bytes; feed delivery must avoid eager per-card media-request storms;
 - create flow preserves `Publish as`, audience, taxonomy, location privacy, optional media, timing and conditional product fields rather than dropping canonical fields for visual simplicity;
-- standalone `/requests/new` requires the user to choose `SPORT` or `COMMUNITY`; `/requests/new?surface=PLAY` explicitly locks creation to `SPORT` + `FOOTBALL`, while `/requests/new?surface=ATHLETES` explicitly locks the root to `SPORT` and offers only the non-Football sports returned by the canonical ATHLETES taxonomy; authentication continuation and success navigation must preserve those projection contexts;
+- standalone `/requests/new` and legacy `/requests/new?surface=PLAY` both use the general form, with a choice of `SPORT` or `COMMUNITY`, sign-in continuation to `/requests/new` and success navigation to `/requests`. `/requests/new?surface=ATHLETES` continues to require `SPORT` and offers the non-Football sports returned by the canonical ATHLETES taxonomy. Sign-in and success navigation preserve the Athletes context;
 - an optional precise `fullAddress` may be submitted and persisted, but public/member Request read DTOs must not expose it until an explicit viewer policy authorizes precise-location readback;
 - current lifecycle statuses are `OPEN | IN_PROGRESS | FULFILLED | CANCELLED | EXPIRED`;
 - Request coordination uses one private `HelpRequestResponse` per responder with `PENDING | ACCEPTED | DECLINED | WITHDRAWN`; it is not a public comment/chat thread;
 - accepting a canonical response moves an OPEN Request into `IN_PROGRESS`; managers may accept/decline responses and later fulfill/cancel according to service policy;
 - requester/responder identity presentation comes from canonical Identity readers rather than copied profile fields;
-- Play and Athletes projections must read the same canonical HelpRequest records through `surface=PLAY` and `surface=ATHLETES`; never create `PlayRequest` or `AthletesRequest` persistence;
+- standalone Requests and the Athletes projection read canonical HelpRequest records. Athletes continues to use `surface=ATHLETES`. The existing `surface=PLAY` API contract remains available for compatibility; Play discovery now uses the standalone Requests hub;
 - server-side authorization and audience visibility remain authoritative for every Request read/write.
 
 Requests remains Requests-owned. Donations is implemented in its own API, persistence, media, claim lifecycle, Worker expiry/cleanup and frontend modules as specified in §19A. FundMe is implemented as an independent Fundraising domain with its own contracts, persistence, API, media lifecycle and frontend routes. Neither domain reuses Requests persistence. Release claims require each domain's migrations, application checks and integration suite to pass.

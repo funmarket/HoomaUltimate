@@ -88,8 +88,9 @@ const footballNeed = {
   sortOrder: 10,
 };
 
-const playTaxonomy = {
+const multiSportTaxonomy = {
   sports: [
+    ...requestsTaxonomy.sports,
     {
       sport: "FOOTBALL",
       label: "Football",
@@ -104,7 +105,7 @@ const playTaxonomy = {
       ],
     },
   ],
-  community: { label: "Community" as const, subcategories: [] },
+  community: requestsTaxonomy.community,
 };
 
 const athletesTaxonomy = {
@@ -215,11 +216,11 @@ test("a guest is sent through the current HOOMA auth flow with returnTo preserve
   }
 });
 
-test("guest authentication preserves the exact projection-specific create destination", async () => {
+test("guest authentication resolves legacy Play links to Requests and preserves the Athletes destination", async () => {
   const cases = [
     {
       url: "http://localhost/requests/new?surface=PLAY",
-      returnTo: "/requests/new?surface=PLAY",
+      returnTo: "/requests/new",
     },
     {
       url: "http://localhost/requests/new?surface=ATHLETES",
@@ -340,18 +341,24 @@ test("a signed-in member can publish a Community Request without Sport", async (
   }
 });
 
-test("PLAY create explicitly submits the locked SPORT and FOOTBALL context", async () => {
+test("legacy Play create uses the general taxonomy and returns to Requests", async () => {
   const page = await renderCreatePage({
     me: meResponse,
-    taxonomy: playTaxonomy,
+    taxonomy: multiSportTaxonomy,
     url: "http://localhost/requests/new?surface=PLAY",
   });
   try {
-    await page.waitFor(() => assert.ok(page.view.getByText("Football Request")));
-    assert.ok(page.view.getByText("Create a Football Request for Play."));
-    assert.equal(page.view.queryByRole("button", { name: "Community" }), null);
-    assert.equal(page.view.queryByLabelText("Sport"), null);
-    assert.ok(page.calls.some((call) => call.path === "/api/public/v1/help/taxonomy?surface=PLAY"));
+    const sport = await page.view.findByRole("button", { name: "Sport" });
+    assert.ok(page.view.getByRole("button", { name: "Community" }));
+    assert.equal(sport.getAttribute("aria-pressed"), "false");
+    assert.ok(
+      page.calls.some((call) => call.path === "/api/public/v1/help/taxonomy?surface=REQUESTS"),
+    );
+    page.fireEvent.click(sport);
+    const sportPicker = page.view.getByLabelText("Sport");
+    assert.ok(page.within(sportPicker).getByRole("option", { name: "Running" }));
+    assert.ok(page.within(sportPicker).getByRole("option", { name: "Football" }));
+    page.fireEvent.change(sportPicker, { target: { value: "FOOTBALL" } });
 
     page.fireEvent.change(page.view.getByLabelText("Category"), {
       target: { value: "hts-football-equipment" },
@@ -367,7 +374,7 @@ test("PLAY create explicitly submits the locked SPORT and FOOTBALL context", asy
     });
     page.fireEvent.submit(page.view.getByRole("button", { name: /Publish Request/i }));
 
-    await page.waitFor(() => assert.ok(page.view.getByRole("link", { name: "Back to Play" })));
+    await page.waitFor(() => assert.ok(page.view.getByRole("link", { name: "Back to Requests" })));
     const post = page.calls.find((call) => call.method === "POST");
     assert.ok(post);
     assert.deepEqual(post.body, {
@@ -381,8 +388,8 @@ test("PLAY create explicitly submits the locked SPORT and FOOTBALL context", asy
       description: "Our group needs a football for the next training session.",
     });
     assert.equal(
-      page.view.getByRole("link", { name: "Back to Play" }).getAttribute("href"),
-      "/play",
+      page.view.getByRole("link", { name: "Back to Requests" }).getAttribute("href"),
+      "/requests",
     );
   } finally {
     page.close();

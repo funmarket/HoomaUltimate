@@ -49,7 +49,7 @@ function json(body: unknown) {
   });
 }
 
-async function renderSurface(surface: "REQUESTS" | "PLAY" | "ATHLETES", memberViewer: boolean) {
+async function renderSurface(surface: "REQUESTS" | "ATHLETES", memberViewer: boolean) {
   const dom = installDom(`http://localhost/${surface.toLowerCase()}`);
   const calls: string[] = [];
   const originalFetch = globalThis.fetch;
@@ -76,10 +76,8 @@ async function renderSurface(surface: "REQUESTS" | "PLAY" | "ATHLETES", memberVi
   const Component =
     surface === "REQUESTS"
       ? (await import("../packages/frontend/src/requests/RequestsPage.js")).RequestsPage
-      : surface === "PLAY"
-        ? (await import("../packages/frontend/src/events/PlayRequestsPane.js")).PlayRequestsPane
-        : (await import("../packages/frontend/src/athletes/AthletesRequestsPane.js"))
-            .AthletesRequestsPane;
+      : (await import("../packages/frontend/src/athletes/AthletesRequestsPane.js"))
+          .AthletesRequestsPane;
   const view = render(
     React.createElement(
       HoomaFrontendProvider,
@@ -115,12 +113,12 @@ test("standalone Requests resolves public card media through the canonical deliv
   }
 });
 
-test("Play resolves member card media while preserving the PLAY projection", async () => {
-  const page = await renderSurface("PLAY", true);
+test("standalone Requests resolves member card media through the canonical delivery route", async () => {
+  const page = await renderSurface("REQUESTS", true);
   try {
     const image = await page.view.findByRole("img", { name: /Need training shoes/i });
-    assert.equal(image.getAttribute("src"), "https://cdn.example.test/play.webp");
-    assert.ok(page.calls.includes("GET /api/v1/requests?surface=PLAY"));
+    assert.equal(image.getAttribute("src"), "https://cdn.example.test/requests.webp");
+    assert.ok(page.calls.includes("GET /api/v1/requests"));
     assert.ok(page.calls.includes("GET /api/v1/requests/request-media-1/image/delivery"));
     assert.equal(
       page.calls.some((call) => call.includes("cdn.example.test")),
