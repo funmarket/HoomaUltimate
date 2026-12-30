@@ -3,7 +3,6 @@ import type {
   TeamGameOfficiatingSetup,
   TeamGameOfficiatingSetupState,
 } from "@hooma/contracts/officiating";
-import type { TeamGameSide } from "@hooma/contracts/team-games";
 import type { Prisma, PrismaClient } from "@hooma/database";
 import { TeamError } from "../domain/team-error.js";
 import {
