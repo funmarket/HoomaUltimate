@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import type { PlayerCardWindow } from "../packages/frontend/src/arena/arena-context";
 import { arenaPath } from "../packages/frontend/src/arena/arena-path";
 import { CHALLENGE_TYPES } from "../packages/frontend/src/arena/challenges/arena-challenge-text";
 import { openArena } from "./helpers/arena-page";
@@ -402,6 +404,58 @@ test("Leaderboard Upcoming excludes elapsed unfinished matches and preserves liv
     });
     await view.findByText(/Teams must set their country/);
     assert.equal(view.container.querySelectorAll(".leaderboard-match").length, 0);
+  } finally {
+    rtl.cleanup();
+  }
+});
+
+test("Leaderboard player identity opens the supplied Player Card without leaving the ranking", async () => {
+  const Card: PlayerCardWindow = ({ presentation, onClose }) =>
+    createElement(
+      "div",
+      { role: "dialog", "aria-label": presentation.username },
+      presentation.displayName,
+      createElement("button", { onClick: onClose }, "Close card"),
+    );
+  const { view, rtl, path } = await openArena(
+    null,
+    "/arena?view=players",
+    (url) => {
+      if (url.endsWith("/leaderboard/players")) {
+        return {
+          items: ["ana", "bo"].map((username, index) => ({
+            username,
+            displayName: username === "ana" ? "Ana Player" : "Bo Player",
+            photoUrl: null,
+            score: 90 - index,
+            sports: [],
+            athleteHref: "profile",
+            wins: 0,
+            losses: 0,
+            played: 0,
+            positions: ["GK"],
+            team: null,
+          })),
+          nextCursor: null,
+        };
+      }
+      return respond(url);
+    },
+    undefined,
+    "16+",
+    Card,
+  );
+  try {
+    const first = await view.findByRole("button", { name: /Ana Player/ });
+    rtl.fireEvent.click(rtl.within(first).getByText("Ana Player"));
+    assert.ok(view.getByRole("dialog", { name: "ana" }));
+    assert.equal(path(), "/arena?view=players");
+    rtl.fireEvent.click(view.getByRole("button", { name: "Close card" }));
+    assert.equal(view.queryByRole("dialog"), null);
+    const second = view.getByRole("button", { name: /Bo Player/ });
+    rtl.fireEvent.click(second.querySelector(".leaderboard-avatar")!);
+    assert.ok(view.getByRole("dialog", { name: "bo" }));
+    assert.equal(path(), "/arena?view=players");
   } finally {
     rtl.cleanup();
   }

@@ -545,6 +545,11 @@ body:has(.arena-page:not([data-arena-view="leaderboard"])) {
   align-items: center;
   gap: 8px;
   min-block-size: 60px;
+  inline-size: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
   padding: 8px;
   border: 1px solid var(--hooma-leaderboard-outline);
   border-radius: 11px;

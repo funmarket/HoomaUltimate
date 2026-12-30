@@ -350,6 +350,9 @@ const WatchPage = lazyWithReload(() =>
 const UserWhistleSheet = lazyWithReload(() =>
   import("../../profile/UserWhistleSheet").then((m) => ({ default: m.UserWhistleSheet })),
 );
+const UserCardSheet = lazyWithReload(() =>
+  import("../../profile/UserCardSheet").then((m) => ({ default: m.UserCardSheet })),
+);
 const ArenaPage = lazyWithReload(() =>
   import("@hooma/frontend/entries/arena").then((m) => ({
     default: m.ArenaPage,
@@ -417,6 +420,7 @@ function ArenaRoute() {
       accountLoading={loading}
       accountError={error}
       Whistle={UserWhistleSheet}
+      PlayerCard={UserCardSheet}
       notFound={<NotFoundPage />}
     />
   );

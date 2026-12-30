@@ -8,7 +8,7 @@ import { PageBanner } from "../page-banner/PageBanner";
 import { keepArena } from "../offline/keep-arena";
 import { DumbbellIcon, GladiatorsIcon, SwordsIcon, TrophyIcon } from "../ui/HoomaIcons";
 import { arenaPath } from "./arena-path";
-import type { WhistleWindow } from "./arena-context";
+import type { PlayerCardWindow, WhistleWindow } from "./arena-context";
 import "./arena-page.css";
 
 // Acting on a person loads with the page's parts, so Arena's own frame stays small.
@@ -86,10 +86,12 @@ export function ArenaPage({
   accountLoading,
   accountError,
   Whistle,
+  PlayerCard,
   notFound,
 }: Account & {
   /** The app's own Whistle conversation with one person. */
   readonly Whistle?: WhistleWindow;
+  readonly PlayerCard?: PlayerCardWindow;
   readonly notFound: ReactNode;
 }) {
   const { authenticationHref } = useHoomaFrontend();
@@ -116,12 +118,12 @@ export function ArenaPage({
           }
         />
         <Route element={<WithAccount {...account} />}>
-          <Route index element={<LeaderboardPage />} />
+          <Route index element={<LeaderboardPage PlayerCard={PlayerCard} />} />
           <Route
             path="gladiators"
             element={<GladiatorsSection key={me?.id ?? "guest"} me={me} />}
           />
-          <Route path="ranks" element={<LeaderboardPage />} />
+          <Route path="ranks" element={<LeaderboardPage PlayerCard={PlayerCard} />} />
           <Route element={<BattlesFrame userId={me?.id ?? null} />}>
             <Route path="challenges" element={<FightCard />} />
             <Route path="challenges/teams" element={<TeamFixtures />} />

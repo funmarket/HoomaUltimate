@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { MeResponse } from "@hooma/contracts";
+import type { PlayerCardWindow } from "../../packages/frontend/src/arena/arena-context";
 import { openFlowDom } from "./flow-dom";
 
 /** Arena as the app mounts it: at one address, inside the router, with the app's own not-found page. */
@@ -15,6 +16,7 @@ export async function openArena(
   }>,
   /** What this phone answered to the age question before; null has never been asked. */
   age: "16+" | "under" | null = "16+",
+  PlayerCard?: PlayerCardWindow,
 ) {
   const { React, rtl } = await openFlowDom(respond);
   window.history.replaceState(null, "", address);
@@ -58,6 +60,7 @@ export async function openArena(
             accountLoading: false,
             accountError: "",
             Whistle,
+            ...(PlayerCard ? { PlayerCard } : {}),
             notFound: React.createElement("p", null, "Page not found"),
           }),
         }),
