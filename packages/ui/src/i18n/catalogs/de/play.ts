@@ -84,6 +84,8 @@ const play = {
   invitesWaiting: "Einladungen, etwas wartet",
   playerRecord: "Spielerbilanz",
   noInvites: "Zurzeit keine Einladungen.",
+  mapViewLabel: "Karte",
+  listViewLabel: "Liste",
   showMap: "Karte zeigen",
   showList: "Liste zeigen",
   approximateArea: "Ungefähre Gegend",
@@ -220,6 +222,13 @@ const play = {
   capacity: "Anzahl Plätze",
   format: "Spielformat",
   pitchType: "Platztyp",
+  cardFormat_FIVE_V_FIVE: "Fünf gegen fünf",
+  cardFormat_SIX_V_SIX: "Sechs gegen sechs",
+  cardFormat_SEVEN_V_SEVEN: "Sieben gegen sieben",
+  cardFormat_EIGHT_V_EIGHT: "Acht gegen acht",
+  cardFormat_NINE_V_NINE: "Neun gegen neun",
+  cardFormat_TEN_V_TEN: "Zehn gegen zehn",
+  cardFormat_ELEVEN_V_ELEVEN: "Elf gegen elf",
   fiveAside: "5 gegen 5",
   sevenAside: "7 gegen 7",
   elevenAside: "11 gegen 11",
@@ -456,6 +465,13 @@ const play = {
   organizerRecordsAttendance: "Die Anwesenheit für dieses Spiel erfasst der Organisator.",
   retry: "Erneut versuchen",
   loadMore: "Mehr laden",
+  referee: "Schiedsrichter",
+  openingRefereeCenter: "Schiedsrichterzentrale wird geöffnet…",
+  refereeActivationFailed:
+    "Die Schiedsrichterzentrale konnte nicht geöffnet werden. Versuche es erneut.",
+  previousCalendarMonth: "Vorheriger Monat",
+  nextCalendarMonth: "Nächster Monat",
+  chooseCalendarDate: "Datum wählen",
 } satisfies PlayCatalog;
 
 export default play;

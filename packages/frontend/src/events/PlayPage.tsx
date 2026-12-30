@@ -1,3 +1,4 @@
+import { PlayRefereeAction } from "./PlayRefereeAction";
 import { PlayCatalogPending } from "./PlayCatalogPending";
 import { playFailure, playText } from "./play-copy";
 import { PlayBlockedPrompt, type PlayBlock } from "./PlayBlockedPrompt";
@@ -13,6 +14,7 @@ import {
   type FormEvent,
 } from "react";
 import { Link } from "react-router-dom";
+import { List as ListIcon, Map as MapIcon } from "lucide-react";
 import type { MeResponse } from "@hooma/contracts";
 import type { PlayPlayerAvailabilityInput } from "@hooma/contracts/play";
 import { PickupMatchCard } from "@hooma/ui/play";
@@ -520,7 +522,7 @@ export function PlayPage({
       communityName={event.community?.name ?? t("hoomaMatch")}
       goingCount={event._count.rsvps}
       capacity={event.capacity}
-      format={event.playDetails ? formatName(event.playDetails.format) : null}
+      format={event.playDetails ? formatName(event.playDetails.format, t) : null}
       href={`/events/${event.id}`}
       labels={{
         pickup: t("pickupMatch"),
@@ -534,18 +536,17 @@ export function PlayPage({
   return (
     <section className="play-page">
       {banner}
-      <div className="hooma-lane--content">
-        <Link className="page-banner__action page-banner__action--play" to="/events/new">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M12 5v14M5 12h14"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-            />
-          </svg>
-          {t("createMatch")}
+      <div className="hooma-lane--content play-quick-actions">
+        <Link className="play-quick-action" to="/events/new">
+          <span className="play-quick-action__plus" aria-hidden="true">
+            +
+          </span>
+          <span>{t("createMatch")}</span>
         </Link>
+        <PlayRefereeAction
+          userId={accountId === undefined ? (me?.id ?? null) : accountId}
+          loading={accountLoading}
+        />
       </div>
 
       <div className="hooma-lane--nav">
@@ -624,13 +625,15 @@ export function PlayPage({
               </div>
               <button
                 type="button"
-                className="play-view-tab is-active play-map-toggle"
+                className="play-map-toggle"
+                aria-label={t(showMap ? "showList" : "showMap")}
                 onClick={() => {
                   keepMapChoice(!showMap);
                   setShowMap(!showMap);
                 }}
               >
-                {t(showMap ? "showList" : "showMap")}
+                {showMap ? <ListIcon aria-hidden="true" /> : <MapIcon aria-hidden="true" />}
+                <span>{t(showMap ? "listViewLabel" : "mapViewLabel")}</span>
               </button>
             </div>
             <OpenMatchFilters filters={filters} calendar={calendar} onChange={setFilters} />

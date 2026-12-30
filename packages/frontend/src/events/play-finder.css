@@ -6,12 +6,18 @@
 }
 .play-finder__days {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 4px;
+  grid-auto-flow: column;
+  grid-auto-columns: 54px;
+  gap: 8px;
+  min-inline-size: 0;
+  overflow-x: auto;
+  padding-block: 5px 2px;
+  padding-inline-end: 4px;
 }
 .play-finder__days button {
+  position: relative;
   min-width: 0;
-  min-height: 56px;
+  block-size: 54px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -22,18 +28,35 @@
   background: var(--hooma-palette-surface);
   color: var(--hooma-palette-muted);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.25;
   cursor: pointer;
 }
 .play-finder__days strong {
   color: var(--hooma-palette-text);
   font-size: 17px;
 }
-.play-finder__days i {
-  height: 8px;
-  color: var(--hooma-palette-accent);
-  font-style: normal;
-  line-height: 8px;
+.play-finder__count {
+  position: absolute;
+  inset-block-start: -4px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  min-inline-size: 18px;
+  block-size: 18px;
+  padding-inline: 3px;
+  border: 1px solid var(--hooma-palette-surface);
+  border-radius: 999px;
+  background: var(--app-positive-badge);
+  color: var(--app-positive-badge-text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.play-finder__calendar svg {
+  inline-size: 19px;
+  block-size: 19px;
 }
 .play-finder__days button[aria-pressed="true"] {
   border-color: var(--hooma-palette-accent);

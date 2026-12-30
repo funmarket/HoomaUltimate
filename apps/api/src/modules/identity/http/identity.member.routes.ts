@@ -154,6 +154,13 @@ export function createIdentityMemberRouter(
     }),
   );
 
+  router.post(
+    "/me/profile/identities/referee",
+    asyncHandler(async (request, response) => {
+      response.json(await service.enableProfileIdentity(getAuth(request).userId, "REFEREE"));
+    }),
+  );
+
   router.patch(
     "/me/profile",
     asyncHandler(async (request, response) => {

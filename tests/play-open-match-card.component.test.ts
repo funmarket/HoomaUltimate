@@ -49,7 +49,9 @@ test("the organiser is a photo button beside the card link, not inside it", () =
   assert.match(html, /Organised by<\/span>/);
   assert.equal(html.match(/Sami Trabelsi/g)?.length, 1, "the name is never written on the card");
   assert.doesNotMatch(html, /pitch-mark/);
-  assert.match(html, /Tomorrow · Tue, Dec 29<\/strong><time>08:00 PM<\/time>/);
+  assert.match(html, /pickup-match-card-frame--aligned/);
+  assert.match(html, /pickup-match-card-meta__date-lead/);
+  assert.match(html, /Tomorrow · Tue, Dec 29<\/strong><\/span><time>08:00 PM<\/time>/);
   assert.doesNotMatch(html, /Tue, Dec 29, 08:00 PM/);
 });
 

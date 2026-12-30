@@ -754,6 +754,8 @@ Current foundation requirements include:
 
 # 9. Events and Play
 
+Play offers two compact actions below its banner. Create match opens the existing match composer. Referee enables only the caller's existing Referee identity and opens the Desk after server readback. Guests can sign in and resume the action they chose on Play. Directory visibility remains an explicit choice. The Play date strip shows numeric badges for positive confirmed counts of upcoming games that match the active filters.
+
 Play is HOOMA's football-activity, discovery and participation product. Scheduled games remain canonical Events; player-looking posts and recruitment discovery are separate Play concepts and must not be forced into Event records.
 
 Core Play/Event requirements include:

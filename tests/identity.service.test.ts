@@ -141,6 +141,15 @@ class FakeIdentityRepository implements IdentityRepository {
     return this.profileRecord;
   }
 
+  identityWrites = 0;
+
+  async addProfileIdentity(userId: string, identity: ProfileRecord["identities"][number]) {
+    const record = this.profileRecord;
+    if (!record || record.id !== userId || record.identities.includes(identity)) return;
+    this.identityWrites++;
+    this.profileRecord = { ...record, identities: [...record.identities, identity] };
+  }
+
   async updateProfile(_userId: string, input: ProfileWriteInput): Promise<void> {
     const existingRating = this.profileRecord?.player?.overallRating ?? 50;
     this.profileRecord = {
@@ -270,4 +279,22 @@ test("valid first-time Telegram visitor remains unregistered until explicit acco
     kind: "valid",
     userId: "telegram-user",
   });
+});
+
+test("Referee activation is idempotent and preserves existing profile fields", async () => {
+  const repository = new FakeIdentityRepository();
+  repository.profileRecord = {
+    ...repository.profileRecord!,
+    identities: ["FAN", "ATHLETE", "PLAYER"],
+    player: { skillLevel: "INTERMEDIATE", preferredPositions: ["CM"], overallRating: 50 },
+    refereeDirectoryOptIn: false,
+  };
+  const service = new IdentityService(repository, config);
+  const first = await service.enableProfileIdentity("user-1", "REFEREE");
+  const second = await service.enableProfileIdentity("user-1", "REFEREE");
+  assert.deepEqual(first.identities, ["FAN", "ATHLETE", "PLAYER", "REFEREE"]);
+  assert.deepEqual(second, first);
+  assert.deepEqual(first.player, repository.profileRecord.player);
+  assert.equal(first.refereeDirectoryOptIn, false);
+  assert.equal(repository.identityWrites, 1);
 });

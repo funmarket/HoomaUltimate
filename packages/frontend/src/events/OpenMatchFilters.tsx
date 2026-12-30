@@ -1,13 +1,17 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { FOOTBALL_FORMATS, footballFormatLabel, type FootballFormatInput } from "@hooma/contracts";
 import type { OpenPlayCalendar } from "@hooma/contracts/events";
 import { useHoomaTranslation } from "@hooma/ui";
+import { CalendarIcon } from "../ui/HoomaIcons";
+import { PlayCalendarSheet } from "./PlayCalendarSheet";
+import { usePlayKickoffClock } from "./usePlayKickoffClock";
 import { localDayKey } from "./open-match-days";
 import type { MatchFilters } from "./use-open-matches";
 
 const STRIP_DAYS = 7;
+const noGames: OpenPlayCalendar["items"] = [];
 
-/** Seven days from today with a dot per game, then size, HOOMA and Show full. */
+/** Seven days from today with confirmed game counts, then size, HOOMA and Show full. */
 export function OpenMatchFilters({
   filters,
   calendar,
@@ -18,6 +22,7 @@ export function OpenMatchFilters({
   onChange: (next: MatchFilters) => void;
 }) {
   const { t, language } = useHoomaTranslation("play");
+  const [calendarOpen, setCalendarOpen] = useState(false);
   // Names stay known after a HOOMA drops out of the calendar, so the choice never goes blank.
   const names = useRef(new Map<string, string>());
   for (const item of calendar?.items ?? [])
@@ -26,8 +31,11 @@ export function OpenMatchFilters({
     ([id]) => id === filters.community || calendar?.items.some((item) => item.community?.id === id),
   );
 
-  const matching = (calendar?.items ?? []).filter(
+  const items = calendar?.items ?? noGames;
+  const now = usePlayKickoffClock(items);
+  const matching = items.filter(
     (item) =>
+      Date.parse(item.startsAt) > now &&
       (!filters.format || item.format === filters.format) &&
       (!filters.community || item.community?.id === filters.community),
   );
@@ -41,7 +49,13 @@ export function OpenMatchFilters({
     calendar?.truncated && calendar.items.length
       ? localDayKey(calendar.items[calendar.items.length - 1]!.startsAt)
       : null;
-  const today = new Date();
+  const today = new Date(now);
+  const todayKey = localDayKey(today.toISOString());
+  const count = new Intl.NumberFormat(language, { numberingSystem: "latn" });
+  const gameCount = (key: string) =>
+    !calendar || (calendar.truncated && (!lastKnown || key >= lastKnown))
+      ? null
+      : (perDay.get(key) ?? 0);
   const days = Array.from({ length: STRIP_DAYS }, (_, offset) => {
     const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
     const key = localDayKey(date.toISOString());
@@ -49,7 +63,7 @@ export function OpenMatchFilters({
       key,
       weekday: new Intl.DateTimeFormat(language, { weekday: "short" }).format(date),
       number: new Intl.DateTimeFormat(language, { day: "numeric" }).format(date),
-      games: lastKnown && key >= lastKnown ? 0 : (perDay.get(key) ?? 0),
+      games: gameCount(key),
     };
   });
 
@@ -62,7 +76,9 @@ export function OpenMatchFilters({
           onClick={() => onChange({ ...filters, day: null })}
         >
           <span>{t("allDays")}</span>
-          {calendar && !calendar.truncated ? <strong>{matching.length}</strong> : null}
+          {calendar && !calendar.truncated ? (
+            <strong>{count.format(matching.length)}</strong>
+          ) : null}
         </button>
         {days.map((day) => (
           <button
@@ -78,10 +94,36 @@ export function OpenMatchFilters({
           >
             <span>{day.weekday}</span>
             <strong>{day.number}</strong>
-            <i aria-hidden="true">{"•".repeat(Math.min(day.games, 3))}</i>
+            {day.games ? (
+              <span className="play-finder__count" aria-hidden="true" dir="ltr">
+                {count.format(day.games)}
+              </span>
+            ) : null}
           </button>
         ))}
+        <button
+          type="button"
+          className="play-finder__calendar"
+          aria-label={t("chooseCalendarDate")}
+          aria-haspopup="dialog"
+          aria-expanded={calendarOpen}
+          onClick={() => setCalendarOpen(true)}
+        >
+          <CalendarIcon aria-hidden="true" />
+        </button>
       </div>
+      {calendarOpen ? (
+        <PlayCalendarSheet
+          today={todayKey}
+          selected={filters.day}
+          gameCount={gameCount}
+          onClose={() => setCalendarOpen(false)}
+          onSelect={(day) => {
+            onChange({ ...filters, day });
+            setCalendarOpen(false);
+          }}
+        />
+      ) : null}
       <div className="play-finder__choices">
         <select
           aria-label={t("gameSize")}

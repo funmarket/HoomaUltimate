@@ -70,6 +70,8 @@
    * Gold remains a brand/title accent and must not communicate state.
    */
   --app-positive: #a3e635;
+  --app-positive-badge: #008047;
+  --app-positive-badge-text: #ffffff;
   --app-people-blue: #58bfff;
   --app-warning: #ff913d;
   --app-danger: #ff6b61;
@@ -248,7 +250,6 @@
 }
 
 :root[data-theme="light"] [data-light-action="positive"]:not(:disabled, [aria-disabled="true"]),
-:root[data-theme="light"] .page-banner__action--play,
 :root[data-theme="light"] .watch-section-action--utility,
 :root[data-theme="light"] .hooma-page .hooma-create-action,
 :root[data-theme="light"] .athletes-page .athletes-action--primary:not(:disabled),
