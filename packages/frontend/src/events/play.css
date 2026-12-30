@@ -424,9 +424,25 @@
 
 .play-map-toggle {
   align-self: flex-end;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--hooma-palette-outline) 30%, transparent);
+  border-radius: 10px;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+  font: 600 13px var(--font-ui);
   white-space: nowrap;
   cursor: pointer;
+}
+.play-map-toggle svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
 }
 .play-record {
   min-height: 48px;

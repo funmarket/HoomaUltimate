@@ -83,6 +83,8 @@ const play = {
   invitesWaiting: "الدعوات، لديك جديد",
   playerRecord: "سجل اللاعب",
   noInvites: "لا توجد دعوات حالياً.",
+  mapViewLabel: "الخريطة",
+  listViewLabel: "القائمة",
   showMap: "عرض الخريطة",
   showList: "عرض القائمة",
   approximateArea: "منطقة تقريبية",

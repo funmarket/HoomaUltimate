@@ -83,6 +83,8 @@ const play = {
   invitesWaiting: "Invitations, une réponse attendue",
   playerRecord: "Fiche du joueur",
   noInvites: "Aucune invitation pour le moment.",
+  mapViewLabel: "Carte",
+  listViewLabel: "Liste",
   showMap: "Voir la carte",
   showList: "Voir la liste",
   approximateArea: "Zone approximative",

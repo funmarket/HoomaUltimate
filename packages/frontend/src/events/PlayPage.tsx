@@ -14,6 +14,7 @@ import {
   type FormEvent,
 } from "react";
 import { Link } from "react-router-dom";
+import { List as ListIcon, Map as MapIcon } from "lucide-react";
 import type { MeResponse } from "@hooma/contracts";
 import type { PlayPlayerAvailabilityInput } from "@hooma/contracts/play";
 import { PickupMatchCard } from "@hooma/ui/play";
@@ -624,13 +625,15 @@ export function PlayPage({
               </div>
               <button
                 type="button"
-                className="play-view-tab is-active play-map-toggle"
+                className="play-map-toggle"
+                aria-label={t(showMap ? "showList" : "showMap")}
                 onClick={() => {
                   keepMapChoice(!showMap);
                   setShowMap(!showMap);
                 }}
               >
-                {t(showMap ? "showList" : "showMap")}
+                {showMap ? <ListIcon aria-hidden="true" /> : <MapIcon aria-hidden="true" />}
+                <span>{t(showMap ? "listViewLabel" : "mapViewLabel")}</span>
               </button>
             </div>
             <OpenMatchFilters filters={filters} calendar={calendar} onChange={setFilters} />

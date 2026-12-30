@@ -69,10 +69,16 @@ test("Show map swaps the list for the map, and keeps the games if the map cannot
   try {
     await view.findByText("No point");
     assert.equal(asked[0]!.searchParams.get("location"), "1");
-    rtl.fireEvent.click(view.getByRole("button", { name: "Show map" }));
+    const mapToggle = view.getByRole("button", { name: "Show map" });
+    assert.equal(mapToggle.textContent, "Map");
+    assert.ok(mapToggle.querySelector("svg"));
+    rtl.fireEvent.click(mapToggle);
     await view.findByText("The map could not load.", {}, { timeout: 5000 });
     assert.ok(view.getByText("Friday seven"), "games stay reachable without a map");
-    rtl.fireEvent.click(view.getByRole("button", { name: "Show list" }));
+    const listToggle = view.getByRole("button", { name: "Show list" });
+    assert.equal(listToggle.textContent, "List");
+    assert.ok(listToggle.querySelector("svg"));
+    rtl.fireEvent.click(listToggle);
     assert.ok(view.getByText("No point"));
 
     // The last choice is how Play opens next time, both ways.
