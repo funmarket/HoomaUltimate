@@ -33,7 +33,7 @@ export function LeaderboardPeople({ view }: { readonly view: "players" | "athlet
         <small>{athlete ? text("worldwide") : text("worldwideTop", { count: 20 })}</small>
       </header>
       <p className="leaderboard-scope">{text(athlete ? "athleteScope" : "playerScope")}</p>
-      <ol className="leaderboard-people">
+      <ol className="leaderboard-people" data-view={view}>
         {(list.items ?? []).map((person, i) => (
           <li key={person.username}>
             <Link
