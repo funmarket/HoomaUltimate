@@ -628,11 +628,20 @@ model UserPresentation {
   showDriverVehicleOnPublicProfile Boolean @default(false)
   showPitchOwnershipOnPublicProfile Boolean @default(false)
   refereeDirectoryOptIn Boolean @default(false)
+  homeLocation UserHomeLocation?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([refereeDirectoryOptIn, username])
+}
+
+// Private Identity fact. Public UserPresentation projections cannot include it implicitly.
+model UserHomeLocation {
+  userId String @id
+  countryCode String @db.VarChar(2)
+  city String @db.VarChar(100)
+  presentation UserPresentation @relation(fields: [userId], references: [userId], onDelete: Cascade)
 }
 
 model PlayerProfile {

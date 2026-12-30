@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
 import { Router } from "express";
 import type { ApiConfig } from "@hooma/config";
-import { loginSchema, registerSchema } from "@hooma/contracts";
+import { loginSchema, registerSchema, telegramAccountSetupSchema } from "@hooma/contracts";
 import { refereeDirectoryQuerySchema } from "@hooma/contracts/profile";
 import { telegramLinkClaimSchema } from "@hooma/contracts/auth-linking";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
@@ -50,6 +50,7 @@ export function createIdentityPublicRouter(service: IdentityService, config: Api
       await service.provisionTelegramAccount(
         scheme?.toLowerCase() === "tma" ? rawInitData : undefined,
         webUserId,
+        telegramAccountSetupSchema.parse(request.body ?? {}).homeLocation,
       );
       response.status(201).json({ ok: true });
     }),

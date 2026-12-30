@@ -22,9 +22,9 @@ const member = {
   communities: [],
 };
 
-async function renderAuth(search: string) {
+async function renderAuth(search: string, path = "/login") {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
-    url: `http://localhost/login${search}`,
+    url: `http://localhost${path}${search}`,
   });
   const replaced: string[] = [];
   // jsdom cannot navigate; expose the same location with a recording replace().
@@ -67,13 +67,18 @@ async function renderAuth(search: string) {
   return { ...testing, view, replaced, dom };
 }
 
-function stubApi() {
+function stubApi(onRegister?: (body: unknown) => void) {
   const original = globalThis.fetch;
   let signedIn = false;
-  globalThis.fetch = async (input) => {
+  globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (url.includes("/banners/")) return json({ error: { message: "off" } }, 404);
     if (url.endsWith("/api/public/v1/auth/session")) return signedIn ? json(member) : json(null);
+    if (url.endsWith("/api/public/v1/auth/register")) {
+      onRegister?.(JSON.parse(String(init?.body)));
+      signedIn = true;
+      return json({ ok: true }, 201);
+    }
     if (url.endsWith("/api/public/v1/auth/login")) {
       signedIn = true;
       return json({ ok: true });
@@ -109,4 +114,69 @@ test("signing in with a returnTo navigates there exactly once", async () => {
     restore();
     t.dom.window.close();
   }
+});
+
+for (const withLocationAndTelegram of [false, true]) {
+  test(`signup ${withLocationAndTelegram ? "saves a locality and offers authenticated linking" : "can skip location and linking"}`, async () => {
+    const registrations: unknown[] = [];
+    const restore = stubApi((body) => registrations.push(body));
+    const t = await renderAuth("?returnTo=%2Fteams", "/register");
+    try {
+      t.fireEvent.change(await t.view.findByLabelText("Login username"), {
+        target: { value: "member_a" },
+      });
+      t.fireEvent.change(t.view.getByLabelText("Display username"), {
+        target: { value: "member_a" },
+      });
+      t.fireEvent.change(t.view.getByLabelText("Password"), {
+        target: { value: "correct-horse-1" },
+      });
+      if (withLocationAndTelegram) {
+        t.fireEvent.change(t.view.getByLabelText("Search countries"), {
+          target: { value: "Tunis" },
+        });
+        assert.ok(t.view.getByRole("option", { name: "Tunisia" }));
+        assert.equal(t.view.queryByRole("option", { name: "Germany" }), null);
+        t.fireEvent.change(t.view.getByLabelText("Country"), { target: { value: "TN" } });
+        t.fireEvent.change(t.view.getByLabelText("City"), { target: { value: " Tunis  " } });
+        t.fireEvent.click(t.view.getByRole("button", { name: "Connect Telegram (optional)" }));
+        assert.deepEqual(registrations, []);
+      }
+      t.fireEvent.submit(t.view.getByLabelText("Password").closest("form")!);
+      await t.waitFor(() => assert.equal(t.replaced.length, 1));
+      assert.deepEqual(registrations, [
+        {
+          loginUsername: "member_a",
+          password: "correct-horse-1",
+          displayUsername: "member_a",
+          displayName: null,
+          email: null,
+          ...(withLocationAndTelegram
+            ? { homeLocation: { countryCode: "TN", city: "Tunis" } }
+            : {}),
+        },
+      ]);
+      assert.deepEqual(t.replaced, [
+        withLocationAndTelegram
+          ? "/settings?connectTelegram=1&returnTo=%2Fteams#telegram-link"
+          : "/teams",
+      ]);
+    } finally {
+      t.cleanup();
+      restore();
+      t.dom.window.close();
+    }
+  });
+}
+
+test("Telegram setup only continues to a local application path", async () => {
+  const { safeAuthReturnTo, telegramSetupHref } =
+    await import("../apps/web/src/auth/auth-redirect.ts");
+  assert.equal(safeAuthReturnTo("/teams?tab=games#today"), "/teams?tab=games#today");
+  assert.equal(safeAuthReturnTo("//other.example"), "/");
+  assert.equal(safeAuthReturnTo("/\\other.example"), "/");
+  assert.equal(
+    telegramSetupHref("//other.example"),
+    "/settings?connectTelegram=1&returnTo=%2F#telegram-link",
+  );
 });

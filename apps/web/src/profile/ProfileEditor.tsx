@@ -1,4 +1,5 @@
 import { HoomaBackIcon } from "@hooma/ui/shell";
+import { HomeLocationFields, parseHomeLocation, useHomeLocationDraft } from "./HomeLocationFields";
 import { useProfileText } from "./use-profile-text";
 import { useEffect, useRef, useState, type FormEvent, type InvalidEvent } from "react";
 import { TEAM_POSITION_ROLES, skillLevelSchema } from "@hooma/contracts";
@@ -51,6 +52,7 @@ export function ProfileEditor({
   const [username, setUsername] = useState(profile.presentation.username);
   const [photoUrl, setPhotoUrl] = useState(profile.presentation.photoUrl ?? "");
   const [bio, setBio] = useState(profile.presentation.bio ?? "");
+  const homeLocation = useHomeLocationDraft(profile.homeLocation);
   const [identities, setIdentities] = useState<ProfileIdentity[]>([...profile.identities]);
   const [refereeDirectoryOptIn, setRefereeDirectoryOptIn] = useState(
     profile.refereeDirectoryOptIn ?? false,
@@ -158,6 +160,11 @@ export function ProfileEditor({
       setError(t("uploadOrClearTheSelectedPhotoBeforeSavingProfileChanges"));
       return;
     }
+    const location = parseHomeLocation(homeLocation.value);
+    if (!location.success) {
+      setError(t("homeLocationInvalid"));
+      return;
+    }
     const isPlayer = identities.includes("PLAYER");
     if (isPlayer && !skillLevel) {
       setError(t("chooseAFootballSkillLevelBeforeSavingThePlayerIdentity"));
@@ -173,6 +180,10 @@ export function ProfileEditor({
         username: username.trim(),
         photoUrl: photoUrl.trim() || null,
         bio: bio.trim() || null,
+        ...(location.data?.countryCode !== profile.homeLocation?.countryCode ||
+        location.data?.city !== profile.homeLocation?.city
+          ? { homeLocation: location.data }
+          : {}),
         identities,
         ...(refereeDirectoryChanged
           ? { refereeDirectoryOptIn: identities.includes("REFEREE") && refereeDirectoryOptIn }
@@ -183,6 +194,9 @@ export function ProfileEditor({
       setUsername(updated.presentation.username);
       setPhotoUrl(updated.presentation.photoUrl ?? "");
       setBio(updated.presentation.bio ?? "");
+      if (updated.homeLocation !== undefined) {
+        homeLocation.setValue(updated.homeLocation ?? { countryCode: "", city: "" });
+      }
       setIdentities([...updated.identities]);
       setRefereeDirectoryOptIn(updated.refereeDirectoryOptIn ?? false);
       setRefereeDirectoryChanged(false);
@@ -346,6 +360,7 @@ export function ProfileEditor({
               {bio.length} / {BIO_MAX_LENGTH}
             </small>
           </div>
+          <HomeLocationFields draft={homeLocation} disabled={saving} />
           <details className="profile-edit-optional" ref={nameFields}>
             <summary>{t("nameUsernameAndPhotoSettings")}</summary>
             <div className="profile-edit-basic-grid">

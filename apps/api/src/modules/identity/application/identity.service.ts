@@ -19,6 +19,7 @@ import type {
   MeResponse,
   ProfilePresentationUpdateInput,
   RegisterInput,
+  HomeLocation,
 } from "@hooma/contracts";
 import type {
   LoginMethodsResponse,
@@ -72,6 +73,7 @@ export class IdentityService {
         email: normalizeEmail(input.email),
         displayUsername,
         displayName: defaultDisplayName(input.displayName, input.displayUsername),
+        ...(input.homeLocation !== undefined ? { homeLocation: input.homeLocation } : {}),
       });
       return this.issueSession(userId);
     } catch (error) {
@@ -145,6 +147,7 @@ export class IdentityService {
   async provisionTelegramAccount(
     rawInitData: string | undefined,
     webUserId: string | null = null,
+    homeLocation?: HomeLocation | null,
   ): Promise<{ userId: string }> {
     const identity = this.requireTelegramIdentity(rawInitData);
     const existingTelegramUserId = await this.repository.findTelegramUserId(
@@ -164,7 +167,7 @@ export class IdentityService {
         "Telegram and Web credentials resolve to different users",
       );
     }
-    const userId = await this.repository.upsertTelegramIdentity(identity);
+    const userId = await this.repository.upsertTelegramIdentity(identity, homeLocation);
     await this.reconcilePlatformOwner(userId, identity);
     return { userId };
   }
@@ -296,6 +299,7 @@ export class IdentityService {
     return profileResponseSchema.parse({
       id: profile.id,
       presentation: profile.presentation,
+      homeLocation: profile.homeLocation ?? null,
       identities: [...profile.identities],
       refereeDirectoryOptIn: profile.refereeDirectoryOptIn ?? false,
       player: profile.player
@@ -324,6 +328,7 @@ export class IdentityService {
         photoUrl: input.photoUrl?.trim() || null,
         bio: input.bio?.trim() || null,
         identities: [...input.identities],
+        ...(input.homeLocation !== undefined ? { homeLocation: input.homeLocation } : {}),
         refereeDirectoryOptIn: input.refereeDirectoryOptIn,
         player: input.player
           ? {

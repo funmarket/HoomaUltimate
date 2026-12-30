@@ -543,6 +543,8 @@ Profile projects real canonical relationships, such as:
 
 Clicking a listed entity opens the real entity page. Management entry points appear only when the user has the required server-recognized authority.
 
+Home country and city are a private, optional pair on the member profile. Web registration and first Telegram activation can save the pair, and Edit Profile can change or clear it. Other profile writes preserve it when omitted. Web signup can continue into the existing authenticated Telegram linking flow in Settings, with an option to continue without linking.
+
 ## 6.3 Edit profile
 
 The account menu and owner page use the label My Profile. The ordinary public page uses Profile. `/profile` shows the profile to its owner and `/profile/:username` shows it to everyone else; a person's own public address opens their own page. It links to the Player Card, Driver Card, Referee Center and, as "Athlete Passport", to the owner's Athlete Passport. Edit Profile and every other owner control appear only to the owner, and a visitor sees only cards that open for them. A driver who shows their Driver Card has the whole card on the page, and a visitor finds `Plan a Trip With Me` under it; members without a shown card have nothing in that place. Cancel discards unsaved edits. A successfully uploaded profile photo is already committed and remains visible after Cancel.

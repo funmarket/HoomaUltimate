@@ -32,7 +32,7 @@ async function resetDatabase() {
   await db.user.deleteMany();
 }
 
-async function register(base: string) {
+async function register(base: string, homeLocation?: { countryCode: string; city: string }) {
   const response = await fetch(`${base}/api/public/v1/auth/register`, {
     method: "POST",
     headers: { "content-type": "application/json", origin: config.WEB_ORIGIN },
@@ -41,6 +41,7 @@ async function register(base: string) {
       password: "correct horse battery staple",
       displayUsername: "passport-owner",
       displayName: "Passport Owner",
+      homeLocation,
     }),
   });
   assert.equal(response.status, 201);
@@ -55,8 +56,10 @@ async function updateProfile(
   input: {
     identities: Array<"PLAYER" | "FAN" | "ATHLETE" | "REFEREE">;
     refereeDirectoryOptIn?: boolean;
+    homeLocation?: { countryCode: string; city: string } | null;
     player: { skillLevel: string; preferredPositions: string[] } | null;
   },
+  expectedStatus = 200,
 ) {
   const response = await fetch(`${base}/api/v1/me/profile`, {
     method: "PATCH",
@@ -72,10 +75,11 @@ async function updateProfile(
       bio: "One canonical HOOMA Passport",
       identities: input.identities,
       refereeDirectoryOptIn: input.refereeDirectoryOptIn,
+      homeLocation: input.homeLocation,
       player: input.player,
     }),
   });
-  assert.equal(response.status, 200);
+  assert.equal(response.status, expectedStatus);
   return response;
 }
 
@@ -103,9 +107,22 @@ test("public Passport projects canonical identities and only exposes Player deta
   const base = `http://127.0.0.1:${address.port}`;
 
   try {
-    const cookie = await register(base);
+    const cookie = await register(base, { countryCode: "TN", city: "  Tunis " });
+    const me = async () => {
+      const response = await fetch(`${base}/api/v1/me/profile`, { headers: { cookie } });
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    assert.deepEqual((await me()).homeLocation, { countryCode: "TN", city: "Tunis" });
+    const guest = await fetch(`${base}/api/v1/me/profile`);
+    assert.equal(guest.status, 401);
 
     const initial = await publicProfile(base);
+    assert.equal("homeLocation" in initial, false);
+    assert.equal(
+      "homeLocation" in (initial as unknown as { presentation: object }).presentation,
+      false,
+    );
     assert.deepEqual(initial.identities, []);
     assert.equal(initial.player, null);
 
@@ -115,6 +132,22 @@ test("public Passport projects canonical identities and only exposes Player deta
     });
     const fan = await publicProfile(base);
     assert.deepEqual(fan.identities, ["FAN"]);
+    assert.deepEqual((await me()).homeLocation, { countryCode: "TN", city: "Tunis" });
+    for (const homeLocation of [
+      { countryCode: "XX", city: "Tunis" },
+      { countryCode: "TN", city: "   " },
+    ]) {
+      await updateProfile(base, cookie, { identities: ["FAN"], player: null, homeLocation }, 400);
+    }
+    assert.deepEqual((await me()).homeLocation, { countryCode: "TN", city: "Tunis" });
+    await updateProfile(base, cookie, {
+      identities: ["FAN"],
+      player: null,
+      homeLocation: { countryCode: "TN", city: "La Marsa" },
+    });
+    assert.deepEqual((await me()).homeLocation, { countryCode: "TN", city: "La Marsa" });
+    await updateProfile(base, cookie, { identities: ["FAN"], player: null, homeLocation: null });
+    assert.equal((await me()).homeLocation, null);
     assert.equal(fan.player, null);
 
     await updateProfile(base, cookie, { identities: ["ATHLETE"], player: null });

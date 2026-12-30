@@ -1,3 +1,14 @@
+export function safeAuthReturnTo(value: string | null): string {
+  return value && value.startsWith("/") && !value.startsWith("//") && !/[\\\s]/u.test(value)
+    ? value
+    : "/";
+}
+
+export function telegramSetupHref(returnTo: string): string {
+  const query = new URLSearchParams({ connectTelegram: "1", returnTo: safeAuthReturnTo(returnTo) });
+  return `/settings?${query}#telegram-link`;
+}
+
 type ApiError = Error & { code?: string };
 
 export function redirectIfAuthenticationRequired(reason: unknown): boolean {

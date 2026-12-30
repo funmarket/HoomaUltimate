@@ -1,3 +1,4 @@
+import type { HomeLocation } from "@hooma/contracts";
 import React, { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 import {
   currentInterfaceLanguage,
@@ -11,7 +12,7 @@ type FrontendContextValue = {
   readonly transport: HoomaTransport;
   readonly protectedError: (reason: unknown, fallback: string) => string;
   readonly authenticationHref: (returnTo: string) => string | null;
-  readonly createAccountFromDeliveryIdentity: () => Promise<void>;
+  readonly createAccountFromDeliveryIdentity: (homeLocation?: HomeLocation | null) => Promise<void>;
 };
 
 const FrontendContext = createContext<FrontendContextValue | null>(null);
@@ -55,9 +56,10 @@ export function HoomaFrontendProvider({
       authenticationHref(returnTo) {
         return transport.authenticationHref?.(returnTo) ?? null;
       },
-      async createAccountFromDeliveryIdentity() {
+      async createAccountFromDeliveryIdentity(homeLocation) {
         await request<{ ok: true }>(transport, "/api/public/v1/auth/telegram/account", {
           method: "POST",
+          ...(homeLocation ? { body: JSON.stringify({ homeLocation }) } : {}),
         });
       },
     }),

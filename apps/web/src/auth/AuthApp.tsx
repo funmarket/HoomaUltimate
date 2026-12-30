@@ -1,9 +1,15 @@
 import { useProfileText } from "../profile/use-profile-text";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { DeviceLocationPermissionControl } from "@hooma/frontend/maps";
 import { useHoomaFrontend } from "@hooma/frontend/shell";
 import { useAccount } from "../account/AccountProvider";
+import {
+  HomeLocationFields,
+  parseHomeLocation,
+  useHomeLocationDraft,
+} from "../profile/HomeLocationFields";
+import { safeAuthReturnTo, telegramSetupHref } from "./auth-redirect";
 import {
   completeAthleteSignup,
   AthleteSignupFields,
@@ -12,9 +18,7 @@ import {
 } from "./AthleteSignupOnboarding";
 
 function safeReturnTo(): string {
-  const value = new URLSearchParams(window.location.search).get("returnTo");
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
-  return value;
+  return safeAuthReturnTo(new URLSearchParams(window.location.search).get("returnTo"));
 }
 
 function initialMode(): "login" | "register" | "recover" {
@@ -29,15 +33,25 @@ export function AuthApp() {
   const [notice, setNotice] = useState("");
   const [mode, setMode] = useState<"login" | "register" | "recover">(initialMode);
   const returnTo = useMemo(safeReturnTo, []);
+  const signupDestination = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!loading && me && returnTo !== "/") window.location.replace(returnTo);
+    if (!loading && me && returnTo !== "/") {
+      window.location.replace(signupDestination.current ?? returnTo);
+    }
   }, [loading, me, returnTo]);
 
   async function completeAuthentication(nextPath?: string) {
     setError("");
     // With an explicit returnTo the signed-in effect above owns the redirect, so it happens once.
     if ((await refresh()) && returnTo === "/") window.location.replace(nextPath ?? "/");
+  }
+
+  async function completeRegistration(nextPath?: string, connectTelegram?: boolean) {
+    signupDestination.current = connectTelegram
+      ? telegramSetupHref(returnTo !== "/" ? returnTo : (nextPath ?? "/"))
+      : null;
+    await completeAuthentication(signupDestination.current ?? nextPath);
   }
 
   async function completeWithWarning(message: string) {
@@ -129,7 +143,8 @@ export function AuthApp() {
           />
         ) : mode === "register" ? (
           <RegisterForm
-            onSuccess={completeAuthentication}
+            offerTelegram
+            onSuccess={completeRegistration}
             onCreatedWithWarning={completeWithWarning}
             onError={setError}
           />
@@ -345,10 +360,13 @@ function RegisterForm({
   onCreatedWithWarning,
   onError,
   handle,
+  offerTelegram = false,
 }: RegisterFormCallbacks & { handle?: string }) {
   const { t } = useProfileText();
   const { api, transport } = useHoomaFrontend();
   const athleteSignup = useAthleteSignupSelection();
+  const homeLocation = useHomeLocationDraft();
+  const [connectTelegram, setConnectTelegram] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -360,6 +378,11 @@ function RegisterForm({
       return;
     }
 
+    const location = parseHomeLocation(homeLocation.value);
+    if (!location.success) {
+      onError(t("homeLocationInvalid"));
+      return;
+    }
     const data = new FormData(event.currentTarget);
     setSubmitting(true);
     let accountCreated = false;
@@ -370,10 +393,11 @@ function RegisterForm({
         displayUsername: String(data.get("displayUsername")),
         displayName: String(data.get("displayName")) || null,
         email: String(data.get("email")) || null,
+        ...(location.data ? { homeLocation: location.data } : {}),
       });
       accountCreated = true;
       await completeAthleteSignup(athleteSignup.selection, transport);
-      await onSuccess(athleteSignup.selection.enabled ? "/arena" : undefined);
+      await onSuccess(athleteSignup.selection.enabled ? "/arena" : undefined, connectTelegram);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : t("unableToCreateAccount");
       if (accountCreated) {
@@ -414,6 +438,29 @@ function RegisterForm({
         {t("emailOptional")}
         <input name="email" type="email" autoComplete="email" />
       </label>
+      <HomeLocationFields draft={homeLocation} disabled={submitting} />
+      {offerTelegram ? (
+        <div className="auth-telegram-actions" role="group" aria-label={t("setupTelegramHeading")}>
+          <button
+            type="button"
+            className="hooma-outline-control hooma-action"
+            aria-pressed={connectTelegram}
+            disabled={submitting}
+            onClick={() => setConnectTelegram(true)}
+          >
+            {t("setupConnectTelegram")}
+          </button>
+          <button
+            type="button"
+            className="hooma-outline-control hooma-action"
+            aria-pressed={!connectTelegram}
+            disabled={submitting}
+            onClick={() => setConnectTelegram(false)}
+          >
+            {t("setupSkipTelegram")}
+          </button>
+        </div>
+      ) : null}
       <AthleteSignupFields onboarding={athleteSignup} />
       <DeviceLocationPermissionControl />
       <button
@@ -436,6 +483,8 @@ type LoginFormCallbacks = FormCallbacks & {
   onRecover: () => void;
 };
 
-type RegisterFormCallbacks = FormCallbacks & {
+type RegisterFormCallbacks = Omit<FormCallbacks, "onSuccess"> & {
+  offerTelegram?: boolean;
+  onSuccess: (nextPath?: string, connectTelegram?: boolean) => void | Promise<void>;
   onCreatedWithWarning: (message: string) => void | Promise<void>;
 };
