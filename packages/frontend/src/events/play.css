@@ -260,7 +260,7 @@
 /* Listed cards share the actual kickoff-time track between their link and organiser button. */
 .pickup-match-card-frame--aligned {
   --pickup-card-padding: 15px;
-  --pickup-organiser-size: clamp(70px, 21cqi, 76px);
+  --pickup-organiser-size: clamp(58px, 18cqi, 70px);
   container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr) max-content max-content;
