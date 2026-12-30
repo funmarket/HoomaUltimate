@@ -9,6 +9,7 @@ test("canonical surface projections are enforced before cursor pagination withou
   const repository = new PrismaRequestRepository(db);
   const user = await db.user.create({ data: {} });
   const suffix = user.id.replace(/[^a-zA-Z0-9]/g, "").slice(-12);
+  const city = `Unified Requests ${suffix}`;
   const footballSubcategoryId = `test-rq-surface-football-${suffix}`;
   const runningSubcategoryId = `test-rq-surface-running-${suffix}`;
   const communitySubcategoryId = `test-rq-surface-community-${suffix}`;
@@ -88,6 +89,7 @@ test("canonical surface projections are enforced before cursor pagination withou
       data: {
         createdByUserId: user.id,
         audienceScope: "PUBLIC",
+        city,
         category: "COMMUNITY",
         requestType: "SPORT",
         sport: "FOOTBALL",
@@ -102,6 +104,7 @@ test("canonical surface projections are enforced before cursor pagination withou
       data: {
         createdByUserId: user.id,
         audienceScope: "PUBLIC",
+        city,
         category: "COMMUNITY",
         requestType: "SPORT",
         sport: "RUNNING",
@@ -116,6 +119,7 @@ test("canonical surface projections are enforced before cursor pagination withou
       data: {
         createdByUserId: user.id,
         audienceScope: "PUBLIC",
+        city,
         category: "COMMUNITY",
         requestType: "COMMUNITY",
         sport: null,
@@ -127,7 +131,22 @@ test("canonical surface projections are enforced before cursor pagination withou
       },
     });
 
+    const legacy = await db.helpRequest.create({
+      data: {
+        createdByUserId: user.id,
+        audienceScope: "PUBLIC",
+        city,
+        category: "OTHER",
+        title: "Legacy request without taxonomy",
+        description: "A canonical Request created before taxonomy classification.",
+      },
+    });
     const requestsPage = await repository.listPublic({ surface: "REQUESTS", limit: 10 });
+    const allRequests = await repository.listPublic({ city, limit: 10 });
+    assert.deepEqual(
+      new Set(allRequests.items.map((item) => item.id)),
+      new Set([football.id, running.id, community.id, legacy.id]),
+    );
     const playPage = await repository.listPublic({
       surface: "PLAY",
       requestType: "COMMUNITY",
