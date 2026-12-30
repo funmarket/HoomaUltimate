@@ -73,11 +73,11 @@ test("the User Card preserves a typed draft through one-tap HOOMA-G and localize
         sent.push(JSON.parse(String(init.body)));
         saved = {
           id: loseReceipt ? "recovered" : "save",
-          body: loseReceipt ? "⚽ Golazo!" : "⚽ What a save!",
+          body: loseReceipt ? "⚽ I'm cooked!" : "⚽ What a save!",
           authorUserId: "me1",
           createdAt: new Date(clock + 1).toISOString(),
           expiresAt,
-          hoomaG: loseReceipt ? "goal" : "save",
+          hoomaG: loseReceipt ? "cooked" : "save",
         };
         if (loseReceipt) throw new TypeError("simulated lost receipt");
         return json({ whistle: saved, remainingToday: 8, resetsAt: expiresAt }, 201);
@@ -146,7 +146,7 @@ test("the User Card preserves a typed draft through one-tap HOOMA-G and localize
     rtl.fireEvent.click(trigger);
   });
   const popup = view.getByRole("region", { name: "HOOMA-G" });
-  assert.equal(popup.querySelectorAll("img").length, 11);
+  assert.equal(popup.querySelectorAll("img").length, 33);
   assert.equal((send as HTMLButtonElement).disabled, true, "text send is inactive in the picker");
   assert.deepEqual(sent, []);
   await rtl.act(async () => {
@@ -175,11 +175,11 @@ test("the User Card preserves a typed draft through one-tap HOOMA-G and localize
   loseReceipt = true;
   rtl.fireEvent.click(view.getByRole("button", { name: "HOOMA-G" }));
   await rtl.act(async () => {
-    rtl.fireEvent.click(view.getByRole("button", { name: "اضرب يا بدري!" }));
+    rtl.fireEvent.click(view.getByRole("button", { name: "أنا جبت آخري!" }));
   });
-  assert.deepEqual(sent, [{ hoomaG: "save" }, { hoomaG: "goal" }], "no automatic resend");
+  assert.deepEqual(sent, [{ hoomaG: "save" }, { hoomaG: "cooked" }], "no automatic resend");
   assert.equal(conversationReads, readsBefore + 1);
-  assert.ok(view.getByText("اضرب يا بدري!"), "the committed preset is recovered from history");
+  assert.ok(view.getByText("أنا جبت آخري!"), "the committed preset is recovered from history");
   assert.equal(retainedDraft.value, "keep this draft");
   assert.match(view.container.textContent ?? "", /7\/11/);
   assert.ok(

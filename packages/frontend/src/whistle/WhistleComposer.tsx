@@ -172,7 +172,12 @@ export function WhistleComposer({
                   if (await onSelectPreset?.(preset)) closePicker();
                 }}
               >
-                <img src={hoomaGImage(preset)} alt="" style={hoomaGBallSizing(preset)} />
+                <img
+                  src={hoomaGImage(preset)}
+                  alt=""
+                  style={hoomaGBallSizing(preset)}
+                  loading="lazy"
+                />
               </button>
             );
           })}
