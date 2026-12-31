@@ -1,5 +1,11 @@
 import type { GeographicLocationCandidate } from "@hooma/contracts/geolocation";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { Map as MapLibreMap, Marker, NavigationControl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./osm-raster-map.css";
@@ -34,6 +40,9 @@ export function OsmLocationPicker({
   searchErrorMessage,
   lookupAddress,
   automaticAddressByDefault = false,
+  lookupDeviceFix = false,
+  onGeographicCandidate,
+  onResolvedAddress,
   onConfirm,
   onCancel,
   addressField,
@@ -53,6 +62,16 @@ export function OsmLocationPicker({
   ) => Promise<LocationSearchResult | null>;
   /** Only meaningful with `lookupAddress`: describe every selected point automatically until the user turns it off. */
   readonly automaticAddressByDefault?: boolean;
+  /** Allows the explicitly selected GPS fix to be reverse-geocoded for public venue details. */
+  readonly lookupDeviceFix?: boolean;
+  readonly onGeographicCandidate?: (
+    candidate: GeographicLocationCandidate | null,
+  ) => void;
+  readonly onResolvedAddress?: (
+    point: MapPoint,
+    label: string,
+    candidate: GeographicLocationCandidate | null,
+  ) => void;
   readonly searchErrorMessage?: (reason: unknown) => string;
   readonly onConfirm: (
     point: MapPoint,
@@ -113,7 +132,9 @@ export function OsmLocationPicker({
   const [mapOpen, setMapOpen] = useState(presentation === "full");
   const [mapAttempt, setMapAttempt] = useState(0);
   const [label, setLabel] = useState(initialLabel ?? "");
-  const [search, setSearch] = useState(prefillSearch ? (initialLabel ?? "") : "");
+  const [search, setSearch] = useState(
+    prefillSearch ? (initialLabel ?? "") : "",
+  );
   const [selecting, setPending] = useState<"gps" | "address" | null>(null);
   const addressSearch = useAddressSearch(searchLocations, {
     noResults: addressField?.text.noResults,
@@ -130,7 +151,8 @@ export function OsmLocationPicker({
   const [selectionError, setError] = useState("");
   const error = selectionError || addressSearch.error;
   const labelTooLong = label.trim().length > labelMaxLength;
-  const canConfirm = point !== null && label.trim().length > 0 && !labelTooLong && !pending;
+  const canConfirm =
+    point !== null && label.trim().length > 0 && !labelTooLong && !pending;
 
   function invalidateSelection() {
     addressSearch.cancel();
@@ -164,18 +186,28 @@ export function OsmLocationPicker({
     setPoint(normalized);
     addressSearch.reset();
     setError("");
-    const moved = !point || point.latitude !== normalized.latitude || point.longitude !== longitude;
-    const preserveEditedLabel = labelEditedSinceSelection.current && (!point || pending === "gps");
+    onGeographicCandidate?.(candidate ?? null);
+    const moved =
+      !point ||
+      point.latitude !== normalized.latitude ||
+      point.longitude !== longitude;
+    const preserveEditedLabel =
+      labelEditedSinceSelection.current && (!point || pending === "gps");
     // A description the user typed, saved or chose from a search result is kept on a pin move when the caller
     // asks for it; automatic lookup only replaces descriptions it produced itself or an empty one.
-    const keepNamedLabel = preserveLabelOnMove && !!label.trim() && !labelFromLookup.current;
+    const keepNamedLabel =
+      preserveLabelOnMove && !!label.trim() && !labelFromLookup.current;
     // A device-acquired position is the user's private location until they choose to use it, so it is never
     // sent to the geocoder automatically; the explicit address action remains available for it.
     const resolveAutomatically = addressField
       ? candidateLabel === undefined && !!lookupAddress
-      : automaticAddress && !keepNamedLabel && !deviceFix;
+      : automaticAddress && !keepNamedLabel && (!deviceFix || lookupDeviceFix);
     if (addressField) {
-      onConfirm(normalized, candidateLabel?.trim().slice(0, labelMaxLength) ?? "", candidate);
+      onConfirm(
+        normalized,
+        candidateLabel?.trim().slice(0, labelMaxLength) ?? "",
+        candidate,
+      );
       if (resolveAutomatically) void findAddress(normalized);
       return;
     }
@@ -185,7 +217,9 @@ export function OsmLocationPicker({
     } else if (
       moved &&
       !preserveEditedLabel &&
-      (resolveAutomatically || labelFromLookup.current || (point && !preserveLabelOnMove))
+      (resolveAutomatically ||
+        labelFromLookup.current ||
+        (point && !preserveLabelOnMove))
     ) {
       labelFromLookup.current = false;
       // A description of a saved/search-selected private point cannot silently
@@ -194,7 +228,12 @@ export function OsmLocationPicker({
       setLabel("");
     }
     labelEditedSinceSelection.current = false;
-    if (candidateLabel === undefined && resolveAutomatically && moved && !preserveEditedLabel) {
+    if (
+      candidateLabel === undefined &&
+      resolveAutomatically &&
+      moved &&
+      !preserveEditedLabel
+    ) {
       void findAddress(normalized);
     }
   }
@@ -210,7 +249,10 @@ export function OsmLocationPicker({
     setDeviceReady(true);
     const stopObserving = session.subscribePermission(() => {
       const permission = session.getPermission();
-      if (!selectedFromDevice.current || (permission !== "DENIED" && permission !== "PROMPT"))
+      if (
+        !selectedFromDevice.current ||
+        (permission !== "DENIED" && permission !== "PROMPT")
+      )
         return;
       selectedFromDevice.current = false;
       invalidateSelection();
@@ -220,7 +262,9 @@ export function OsmLocationPicker({
       setPoint(null);
       setLabel("");
       setPending(null);
-      setError("Location permission changed. Search for an address or choose a map point.");
+      setError(
+        "Location permission changed. Search for an address or choose a map point.",
+      );
     });
     return () => {
       stopObserving();
@@ -251,7 +295,9 @@ export function OsmLocationPicker({
     function fail() {
       release();
       setMapReady(false);
-      setMapError("Map unavailable. You can still search for an address or use GPS.");
+      setMapError(
+        "Map unavailable. You can still search for an address or use GPS.",
+      );
     }
 
     try {
@@ -268,13 +314,19 @@ export function OsmLocationPicker({
       mapRef.current = activeMap;
       // A touch-first address map is pinched, not stepped.
       if (!addressField)
-        activeMap.addControl(new NavigationControl({ showCompass: false }), "top-right");
+        activeMap.addControl(
+          new NavigationControl({ showCompass: false }),
+          "top-right",
+        );
       observeOsmMapFailure(activeMap, () => {
         if (map === activeMap) fail();
       });
       activeMap.on("click", (event) => {
         if (map === activeMap)
-          selectRef.current?.({ latitude: event.lngLat.lat, longitude: event.lngLat.lng });
+          selectRef.current?.({
+            latitude: event.lngLat.lat,
+            longitude: event.lngLat.lng,
+          });
       });
       if (position) syncMarker(position);
       setMapReady(true);
@@ -302,7 +354,8 @@ export function OsmLocationPicker({
       )
       .then((result) => {
         if (!result.ok || controller.signal.aborted) return;
-        if (version !== selectionVersion.current || currentPoint.current) return;
+        if (version !== selectionVersion.current || currentPoint.current)
+          return;
         mapRef.current?.jumpTo?.({
           center: toGeoJsonPosition(result.location.coordinates),
           zoom: 14,
@@ -358,7 +411,8 @@ export function OsmLocationPicker({
     setPending("gps");
     const result = await session.acquire(
       {
-        freshness: presentation === "gps-first" ? "FRESH_REQUIRED" : "RECENT_ALLOWED",
+        freshness:
+          presentation === "gps-first" ? "FRESH_REQUIRED" : "RECENT_ALLOWED",
         highAccuracy: true,
         maximumAgeMs: presentation === "gps-first" ? 0 : 60_000,
         timeoutMs: 10_000,
@@ -396,19 +450,34 @@ export function OsmLocationPicker({
       const match = await lookupAddress(next, controller.signal);
       if (!activeRef.current || version !== selectionVersion.current) return;
       if (addressField) {
-        const found = typeof match?.label === "string" ? match.label.trim() : "";
-        if (found) onConfirm(next, found.slice(0, labelMaxLength), match);
-      } else if (match && typeof match.label === "string" && match.label.trim()) {
-        setLabel(match.label.trim().slice(0, labelMaxLength));
+        const found =
+          typeof match?.label === "string" ? match.label.trim() : "";
+        if (found) {
+          onGeographicCandidate?.(match);
+          onConfirm(next, found.slice(0, labelMaxLength), match);
+        }
+      } else if (
+        match &&
+        typeof match.label === "string" &&
+        match.label.trim()
+      ) {
+        onGeographicCandidate?.(match);
+        const resolvedLabel = match.label.trim().slice(0, labelMaxLength);
+        onResolvedAddress?.(next, resolvedLabel, match);
+        setLabel(resolvedLabel);
         labelEditedSinceSelection.current = false;
         labelFromLookup.current = true;
-      } else setError("No address found for this point. You can enter a description.");
+      } else
+        setError(
+          "No address found for this point. You can enter a description.",
+        );
     } catch (reason) {
       if (activeRef.current && version === selectionVersion.current) {
         // In single-field mode the pin is already set and the organizer can type the address.
         if (!addressField)
           setError(
-            searchErrorMessage?.(reason) ?? "Address lookup is unavailable. Enter a description.",
+            searchErrorMessage?.(reason) ??
+              "Address lookup is unavailable. Enter a description.",
           );
       }
     } finally {
@@ -459,7 +528,13 @@ export function OsmLocationPicker({
   const resultList = (
     <>
       {addressSearch.results.length ? (
-        <ul className={addressField ? "osm-address__results" : "osm-location-picker__results"}>
+        <ul
+          className={
+            addressField
+              ? "osm-address__results"
+              : "osm-location-picker__results"
+          }
+        >
           {addressSearch.results.map((result, index) => (
             <li key={`${result.latitude}:${result.longitude}:${index}`}>
               <button
@@ -467,7 +542,10 @@ export function OsmLocationPicker({
                 className="hooma-outline-control hooma-action"
                 onClick={() => {
                   selectRef.current?.(result, result.label, false, result);
-                  mapRef.current?.flyTo({ center: [result.longitude, result.latitude], zoom: 15 });
+                  mapRef.current?.flyTo({
+                    center: [result.longitude, result.latitude],
+                    zoom: 15,
+                  });
                 }}
               >
                 {"canonicalPlace" in result
@@ -651,7 +729,10 @@ export function OsmLocationPicker({
           >
             Look up address for selected point
           </button>
-          <p>Address lookup sends the selected point to the OpenStreetMap geocoding provider.</p>
+          <p>
+            Address lookup sends the selected point to the OpenStreetMap
+            geocoding provider.
+          </p>
           <label className="osm-location-picker__auto">
             <input
               type="checkbox"
@@ -670,10 +751,13 @@ export function OsmLocationPicker({
         </div>
       ) : null}
       <p>
-        Describe the selected point in your own words. This description is not a verified address.
+        Describe the selected point in your own words. This description is not a
+        verified address.
       </p>
       {labelTooLong ? (
-        <p role="alert">Use a description of {labelMaxLength} characters or fewer.</p>
+        <p role="alert">
+          Use a description of {labelMaxLength} characters or fewer.
+        </p>
       ) : null}
       {error ? <p role="alert">{error}</p> : null}
       <div className="osm-location-picker__actions">
@@ -684,7 +768,11 @@ export function OsmLocationPicker({
           disabled={!mapReady}
           onClick={() => {
             const center = mapRef.current?.getCenter();
-            if (center) selectRef.current?.({ latitude: center.lat, longitude: center.lng });
+            if (center)
+              selectRef.current?.({
+                latitude: center.lat,
+                longitude: center.lng,
+              });
           }}
         >
           Select map center

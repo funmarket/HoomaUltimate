@@ -15,11 +15,20 @@ export class PitchOwnerService {
     private readonly platformAdmin: PlatformAdminAccessPort,
   ) {}
 
-  async getManagementState(userId: string, placeId: string): Promise<PitchManagementState> {
+  async getManagementState(
+    userId: string,
+    placeId: string,
+  ): Promise<PitchManagementState> {
     const place = await this.places.getPublic(placeId);
 
-    const verifiedOwnership = await this.places.isVerifiedOwner(placeId, userId);
-    if (!verifiedOwnership && !(await this.platformAdmin.isPlatformAdmin(userId))) {
+    const verifiedOwnership = await this.places.isVerifiedOwner(
+      placeId,
+      userId,
+    );
+    if (
+      !verifiedOwnership &&
+      !(await this.platformAdmin.isPlatformAdmin(userId))
+    ) {
       throw new AppError(
         403,
         "PITCH_MANAGEMENT_ACCESS_DENIED",
@@ -37,13 +46,22 @@ export class PitchOwnerService {
   async getListingEditor(userId: string, placeId: string) {
     const place = await this.places.getPublic(placeId);
     const verifiedOwner = await this.places.isVerifiedOwner(placeId, userId);
-    const originalPublisher = await this.places.canEditPitchListing(placeId, userId);
+    const originalPublisher = await this.places.canEditPitchListing(
+      placeId,
+      userId,
+    );
     const platformAdmin = await this.platformAdmin.isPlatformAdmin(userId);
     if (!verifiedOwner && !originalPublisher && !platformAdmin) {
-      throw new AppError(403, "PITCH_LISTING_EDIT_FORBIDDEN", "Pitch listing edit access required");
+      throw new AppError(
+        403,
+        "PITCH_LISTING_EDIT_FORBIDDEN",
+        "Pitch listing edit access required",
+      );
     }
-    const profile = (await this.repository.getManagementState(placeId)).approvedPitch;
-    if (!profile) throw new AppError(404, "PITCH_NOT_FOUND", "Approved Pitch not found");
+    const profile = (await this.repository.getManagementState(placeId))
+      .approvedPitch;
+    if (!profile)
+      throw new AppError(404, "PITCH_NOT_FOUND", "Approved Pitch not found");
     return {
       place,
       role: verifiedOwner
@@ -52,6 +70,7 @@ export class PitchOwnerService {
           ? "PLATFORM_ADMIN"
           : "ORIGINAL_PUBLISHER",
       summary: profile.summary,
+      listingDetails: profile.listingDetails,
     } as const;
   }
 
@@ -64,7 +83,11 @@ export class PitchOwnerService {
       (await this.platformAdmin.isPlatformAdmin(userId)) ||
       !(await this.places.canEditPitchListing(placeId, userId))
     ) {
-      throw new AppError(403, "PITCH_LISTING_EDIT_FORBIDDEN", "Pitch listing edit access required");
+      throw new AppError(
+        403,
+        "PITCH_LISTING_EDIT_FORBIDDEN",
+        "Pitch listing edit access required",
+      );
     }
     const result = await this.repository.updateListingSummary(
       userId,
@@ -73,7 +96,11 @@ export class PitchOwnerService {
       "LISTING_EDITOR",
     );
     if (result.kind === "EDITOR_REQUIRED") {
-      throw new AppError(403, "PITCH_LISTING_EDIT_FORBIDDEN", "Pitch listing edit access required");
+      throw new AppError(
+        403,
+        "PITCH_LISTING_EDIT_FORBIDDEN",
+        "Pitch listing edit access required",
+      );
     }
     if (result.kind === "APPROVED_PITCH_REQUIRED") {
       throw new AppError(404, "PITCH_NOT_FOUND", "Approved Pitch not found");
@@ -85,10 +112,14 @@ export class PitchOwnerService {
         "Resolve the existing Pitch application first",
       );
     }
-    return { summary: result.summary };
+    return { summary: result.summary, listingDetails: result.listingDetails };
   }
 
-  async submitRevision(userId: string, placeId: string, input: PitchApplicationInput) {
+  async submitRevision(
+    userId: string,
+    placeId: string,
+    input: PitchApplicationInput,
+  ) {
     await this.places.getPublic(placeId);
     if (!(await this.places.isVerifiedOwner(placeId, userId))) {
       throw new AppError(
@@ -97,7 +128,11 @@ export class PitchOwnerService {
         "Verified Place ownership is required before submitting a Pitch application",
       );
     }
-    const application = await this.repository.submitRevision(userId, placeId, input);
+    const application = await this.repository.submitRevision(
+      userId,
+      placeId,
+      input,
+    );
     if (application.kind === "OWNER_REQUIRED") {
       throw new AppError(
         403,
@@ -128,7 +163,11 @@ export class PitchOwnerService {
    * delegates the write to the single listing-summary mutation. The retired
    * venue-wide rate is never read or written.
    */
-  async updateApprovedProfile(userId: string, placeId: string, input: PitchApplicationInput) {
+  async updateApprovedProfile(
+    userId: string,
+    placeId: string,
+    input: PitchApplicationInput,
+  ) {
     await this.places.getPublic(placeId);
     const ownerRequired = () =>
       new AppError(
@@ -160,6 +199,10 @@ export class PitchOwnerService {
         "Resolve the existing Pitch application before making a direct update",
       );
     }
-    return { id: result.id, summary: result.summary, approvedAt: result.approvedAt };
+    return {
+      id: result.id,
+      summary: result.summary,
+      approvedAt: result.approvedAt,
+    };
   }
 }

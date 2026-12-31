@@ -1,9 +1,17 @@
-import type { GeographicLocationCandidate, GeocodedLocation } from "@hooma/contracts/geolocation";
+import type {
+  GeographicLocationCandidate,
+  GeocodedLocation,
+} from "@hooma/contracts/geolocation";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { hasMapCoordinates } from "./place-map-location";
 
 function searchableText(value: string): string {
-  return value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim().replace(/\s+/g, " ");
+  return value
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, " ");
 }
 
 function aliasRank(query: string, aliases: readonly string[]): number {
@@ -15,9 +23,14 @@ function aliasRank(query: string, aliases: readonly string[]): number {
   return 0;
 }
 
-export function matchesPlaceQuery(place: PublicPlaceSummary, query: string): boolean {
+export function matchesPlaceQuery(
+  place: PublicPlaceSummary,
+  query: string,
+): boolean {
   const words = searchableText(query).split(" ");
-  const text = searchableText([place.name, place.address, place.houma, place.city].join(" "));
+  const text = searchableText(
+    [place.name, place.address, place.houma, place.city].join(" "),
+  );
   return words.every((word) => text.includes(word));
 }
 
@@ -33,7 +46,13 @@ export function reconcilePlaceLocations(
       hasMapCoordinates(place)
         ? [
             {
-              canonicalPlace: { id: place.id, name: place.name },
+              canonicalPlace: {
+                id: place.id,
+                name: place.name,
+                city: place.city,
+                countryCode: place.countryCode,
+                houma: place.houma,
+              },
               label: place.address,
               latitude: place.latitude,
               longitude: place.longitude,
@@ -68,7 +87,8 @@ export function reconcilePlaceLocations(
       })
       .sort(
         (left, right) =>
-          aliasRank(normalizedQuery, right.aliases) - aliasRank(normalizedQuery, left.aliases),
+          aliasRank(normalizedQuery, right.aliases) -
+          aliasRank(normalizedQuery, left.aliases),
       )
       .map(({ candidate }) => candidate),
   ];

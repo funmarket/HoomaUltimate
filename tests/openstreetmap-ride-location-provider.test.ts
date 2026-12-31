@@ -45,9 +45,15 @@ test("address search uses the configured OpenStreetMap-compatible endpoint and p
           osm_id: 123,
           category: "boundary",
           type: "administrative",
-          namedetails: { name: "تونس", "name:fr": "Tunis", "name:en": "Tunis", private: "ignored" },
+          namedetails: {
+            name: "تونس",
+            "name:fr": "Tunis",
+            "name:en": "Tunis",
+            private: "ignored",
+          },
           address: {
             city: "Tunis",
+            neighbourhood: "El Menzah",
             country: "Tunisia",
             country_code: "tn",
             state: 7,
@@ -71,7 +77,12 @@ test("address search uses the configured OpenStreetMap-compatible endpoint and p
         category: "boundary",
         type: "administrative",
         names: { local: "تونس", fr: "Tunis", en: "Tunis" },
-        address: { locality: "Tunis", country: "Tunisia", countryCode: "TN" },
+        address: {
+          locality: "Tunis",
+          neighborhood: "El Menzah",
+          country: "Tunisia",
+          countryCode: "TN",
+        },
       },
     },
   ]);
@@ -99,7 +110,9 @@ test("identical address searches use a hashed Redis cache key and do not repeat 
     redis,
     fetcher: async () => {
       calls++;
-      return jsonResponse([{ display_name: "Tunis", lat: "36.8", lon: "10.1" }]);
+      return jsonResponse([
+        { display_name: "Tunis", lat: "36.8", lon: "10.1" },
+      ]);
     },
   });
 
@@ -108,9 +121,13 @@ test("identical address searches use a hashed Redis cache key and do not repeat 
 
   assert.equal(calls, 1);
   assert.ok(
-    redis.commands.some((parts) => parts[0] === "SET" && parts[1]?.includes("geocoder-cache")),
+    redis.commands.some(
+      (parts) => parts[0] === "SET" && parts[1]?.includes("geocoder-cache"),
+    ),
   );
-  assert.ok(redis.commands.every((parts) => !parts[1]?.includes("Private address")));
+  assert.ok(
+    redis.commands.every((parts) => !parts[1]?.includes("Private address")),
+  );
 });
 
 test("reverse lookup preserves the requested point and returns the OpenStreetMap description", async () => {
@@ -123,12 +140,20 @@ test("reverse lookup preserves the requested point and returns the OpenStreetMap
       assert.equal(url.pathname, "/reverse");
       assert.equal(url.searchParams.get("lat"), "36.8");
       assert.equal(url.searchParams.get("lon"), "10.1");
-      return jsonResponse({ display_name: "Tunis", lat: "36.80001", lon: "10.10001" });
+      return jsonResponse({
+        display_name: "Tunis",
+        lat: "36.80001",
+        lon: "10.10001",
+      });
     },
   });
 
   assert.deepEqual(
-    JSON.parse(JSON.stringify(await provider.reverseLocation({ latitude: 36.8, longitude: 10.1 }))),
+    JSON.parse(
+      JSON.stringify(
+        await provider.reverseLocation({ latitude: 36.8, longitude: 10.1 }),
+      ),
+    ),
     {
       label: "Tunis",
       external: { provider: "openstreetmap", names: {}, address: {} },
@@ -146,17 +171,20 @@ test("malformed geocoder results fail closed with sanitized diagnostics", async 
     fetcher: async () => jsonResponse([{ display_name: "Private address" }]),
   });
 
-  await assert.rejects(provider.searchLocations("Private address"), (error: unknown) => {
-    assert.ok(error instanceof Error && "diagnostic" in error);
-    assert.deepEqual(error.diagnostic, {
-      provider: "openstreetmap",
-      operation: "search",
-      category: "invalid_response",
-      status: 200,
-    });
-    assert.doesNotMatch(JSON.stringify(error), /Private address/);
-    return true;
-  });
+  await assert.rejects(
+    provider.searchLocations("Private address"),
+    (error: unknown) => {
+      assert.ok(error instanceof Error && "diagnostic" in error);
+      assert.deepEqual(error.diagnostic, {
+        provider: "openstreetmap",
+        operation: "search",
+        category: "invalid_response",
+        status: 200,
+      });
+      assert.doesNotMatch(JSON.stringify(error), /Private address/);
+      return true;
+    },
+  );
 });
 
 test("Nominatim application-wide request pacing uses a shared Redis reservation", async () => {
@@ -208,11 +236,16 @@ test("explicit point lookup uses the common throttle and bypasses the shared res
     baseUrl: "https://nominatim.openstreetmap.org",
     userAgent: "HOOMA (https://hooma.example.test)",
     redis,
-    fetcher: async () => jsonResponse({ display_name: "Tunis", lat: "36.8", lon: "10.1" }),
+    fetcher: async () =>
+      jsonResponse({ display_name: "Tunis", lat: "36.8", lon: "10.1" }),
   });
   const point = { latitude: 0, longitude: 0 };
   assert.deepEqual(
-    JSON.parse(JSON.stringify(await provider.reverseLocation(point, { bypassCache: true }))),
+    JSON.parse(
+      JSON.stringify(
+        await provider.reverseLocation(point, { bypassCache: true }),
+      ),
+    ),
     {
       ...point,
       label: "Tunis",
@@ -252,10 +285,21 @@ test("place names are an open language set, ordered by the requested languages, 
     },
   });
 
-  const [place] = await provider.searchLocations("Lisboa", { languages: ["pt-BR", "es", "xx!"] });
-  assert.deepEqual(Object.keys(place!.external!.names), ["local", "pt-BR", "es", "fr", "zh-Hans"]);
+  const [place] = await provider.searchLocations("Lisboa", {
+    languages: ["pt-BR", "es", "xx!"],
+  });
+  assert.deepEqual(Object.keys(place!.external!.names), [
+    "local",
+    "pt-BR",
+    "es",
+    "fr",
+    "zh-Hans",
+  ]);
   assert.equal(place!.external!.names["zh-Hans"], "里斯本");
-  assert.equal(new URL(urls[0]!).searchParams.get("accept-language"), "pt-BR,es");
+  assert.equal(
+    new URL(urls[0]!).searchParams.get("accept-language"),
+    "pt-BR,es",
+  );
 
   // A different language preference is a different cache entry; none sends no locale at all.
   await provider.searchLocations("Lisboa", { languages: ["fr"] });

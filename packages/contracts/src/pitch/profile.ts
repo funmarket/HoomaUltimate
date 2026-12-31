@@ -1,5 +1,8 @@
 import { z } from "zod";
-import type { FootballFormatInput } from "../football-format.js";
+import {
+  footballFormatSchema,
+  type FootballFormatInput,
+} from "../football-format.js";
 import { cashCurrencySchema } from "../money.js";
 import {
   PLACE_OWNER_IMAGE_LIMIT,
@@ -8,26 +11,66 @@ import {
   type PlaceSuggestionResult,
   type PublicPlaceSummary,
 } from "../places.js";
-import type { PitchResourceEnvironment, PitchResourceSurfaceType } from "./resources.js";
+import {
+  pitchResourceEnvironmentSchema,
+  pitchResourceSurfaceTypeSchema,
+  type PitchResourceEnvironment,
+  type PitchResourceSurfaceType,
+} from "./resources.js";
+
+export const pitchListingFacilitySchema = z.enum([
+  "LIGHTING",
+  "CHANGING_ROOMS",
+  "SHOWERS",
+  "PARKING",
+  "RESTROOMS",
+  "STANDS",
+  "RESTAURANT_CAFE",
+  "ROOF",
+]);
+
+export const pitchListingDetailsSchema = z
+  .object({
+    environment: pitchResourceEnvironmentSchema,
+    surfaceType: pitchResourceSurfaceTypeSchema,
+    formats: z
+      .array(footballFormatSchema)
+      .min(1)
+      .max(7)
+      .refine((values) => new Set(values).size === values.length),
+    facilities: z
+      .array(pitchListingFacilitySchema)
+      .max(8)
+      .refine((values) => new Set(values).size === values.length),
+  })
+  .strict();
+
+export type PitchListingDetails = z.infer<typeof pitchListingDetailsSchema>;
+export type PitchListingFacility = z.infer<typeof pitchListingFacilitySchema>;
 
 export const pitchCapabilityKindSchema = z.literal("PITCH");
 
 export const pitchRentalCurrencySchema = cashCurrencySchema;
 
-export const pitchReviewTargetSchema = z.enum(["INITIAL_SUGGESTION", "OWNER_REVISION"]);
+export const pitchReviewTargetSchema = z.enum([
+  "INITIAL_SUGGESTION",
+  "OWNER_REVISION",
+]);
 
 export const pitchPlaceSuggestionSchema = z
   .object({
     place: placeSuggestionSchema,
     // Detected venue country and time zone, applied only when a genuinely new Place is created.
     venueLocation: placeVenueLocationPairSchema.optional(),
+    listingDetails: pitchListingDetailsSchema.optional(),
   })
   .superRefine((input, context) => {
     if (input.venueLocation && input.place.submissionOrigin !== "OWNER") {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["venueLocation"],
-        message: "Only an owner submission can set the venue country and time zone",
+        message:
+          "Only an owner submission can set the venue country and time zone",
       });
     }
     const images = input.place.imageUrls.length
@@ -35,7 +78,10 @@ export const pitchPlaceSuggestionSchema = z
       : input.place.imageUrl
         ? [input.place.imageUrl]
         : [];
-    if (input.place.submissionOrigin === "OWNER" && images.length > PLACE_OWNER_IMAGE_LIMIT) {
+    if (
+      input.place.submissionOrigin === "OWNER" &&
+      images.length > PLACE_OWNER_IMAGE_LIMIT
+    ) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["place", "imageUrls"],
@@ -49,7 +95,10 @@ export const pitchApplicationSchema = z.object({
 });
 
 export const pitchListingSummaryUpdateSchema = z
-  .object({ summary: pitchApplicationSchema.shape.summary })
+  .object({
+    summary: pitchApplicationSchema.shape.summary,
+    listingDetails: pitchListingDetailsSchema.optional(),
+  })
   .strict();
 
 export type PitchCapabilityKind = z.infer<typeof pitchCapabilityKindSchema>;
@@ -58,20 +107,26 @@ export type PitchRentalCurrency = z.infer<typeof pitchRentalCurrencySchema>;
 
 export type PitchReviewTarget = z.infer<typeof pitchReviewTargetSchema>;
 
-export type PitchPlaceSuggestionInput = z.infer<typeof pitchPlaceSuggestionSchema>;
+export type PitchPlaceSuggestionInput = z.infer<
+  typeof pitchPlaceSuggestionSchema
+>;
 
 export type PitchPlaceSuggestionResult = PlaceSuggestionResult;
 
 export type PitchApplicationInput = z.infer<typeof pitchApplicationSchema>;
 
-export type PitchListingSummaryUpdateInput = z.infer<typeof pitchListingSummaryUpdateSchema>;
+export type PitchListingSummaryUpdateInput = z.infer<
+  typeof pitchListingSummaryUpdateSchema
+>;
 
-export type PitchListingEditorRole = "ORIGINAL_PUBLISHER" | "VERIFIED_OWNER" | "PLATFORM_ADMIN";
+export type PitchListingEditorRole =
+  "ORIGINAL_PUBLISHER" | "VERIFIED_OWNER" | "PLATFORM_ADMIN";
 
 export interface PitchListingEditorState {
   readonly place: PublicPlaceSummary;
   readonly role: PitchListingEditorRole;
   readonly summary: string | null;
+  readonly listingDetails: PitchListingDetails | null;
 }
 
 export interface PublicPitch {
@@ -79,6 +134,7 @@ export interface PublicPitch {
   readonly directorySource: "OWNER" | "FANHUB" | null;
   readonly hasActiveVerifiedOwnership: boolean;
   readonly summary: string | null;
+  readonly listingDetails?: PitchListingDetails | null;
   readonly resourcePricing?: {
     readonly activeResourceCount: number;
     readonly rates: readonly {
@@ -103,6 +159,7 @@ export interface PublicPitch {
 export interface ManagedPitchApprovedState {
   readonly id: string;
   readonly summary: string | null;
+  readonly listingDetails: PitchListingDetails | null;
   readonly approvedAt: string | null;
 }
 
