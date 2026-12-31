@@ -162,7 +162,9 @@ export function HoomaShell({
     hasPlatformControlAccess,
     onCoachControlRoom: () => navigate("/teams/control"),
     onSettings: () => navigate("/settings"),
-    ...(me ? { onWhistleBoard: () => navigate("/whistle") } : {}),
+    ...(me
+      ? { onWhistleBoard: () => navigate("/whistle"), onMyPlaces: () => navigate("/places/mine") }
+      : {}),
     onPlatformControlRoom: () => navigate("/admin"),
   });
 

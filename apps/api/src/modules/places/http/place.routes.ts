@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import { Router, raw } from "express";
 import { geographicNearbySchema } from "@hooma/contracts/geolocation/nearby";
 import {
+  myPlacesQuerySchema,
   placeExternalImageInputSchema,
   placeImageOrderSchema,
   placeOwnershipClaimSchema,
@@ -52,6 +53,14 @@ export function createPlacesPublicRouter(service: PlaceService, media: PlaceMedi
 
 export function createPlacesMemberRouter(service: PlaceService, media: PlaceMediaService): Router {
   const router = Router();
+  router.get(
+    "/mine",
+    asyncHandler(async (request, response) => {
+      const { after } = myPlacesQuerySchema.parse(request.query);
+      response.set("Cache-Control", "private, no-store");
+      response.json(await service.listMine(getAuth(request).userId, after));
+    }),
+  );
   router.patch(
     "/:placeId/pitch-listing",
     asyncHandler(async (request, response) => {

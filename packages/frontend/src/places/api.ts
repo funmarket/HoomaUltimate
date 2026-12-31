@@ -1,5 +1,6 @@
 import type {
   ManagedPlaceSummary,
+  MyPlacesPageResult,
   PlaceManagementState,
   PlaceExternalImageInput,
   PlaceImageOrderInput,
@@ -40,6 +41,12 @@ function normalizeImage(transport: HoomaTransport, image: PublicPlaceImage): Pub
 
 export function createPlacesApi(transport: HoomaTransport) {
   return {
+    mine: (after?: string, signal?: AbortSignal) =>
+      request<MyPlacesPageResult>(
+        transport,
+        `/api/v1/places/mine${after ? `?after=${encodeURIComponent(after)}` : ""}`,
+        { signal, cache: "no-store" },
+      ),
     directionsVenue: (placeId: string, signal: AbortSignal) =>
       request<DirectionsVenue | null>(
         transport,

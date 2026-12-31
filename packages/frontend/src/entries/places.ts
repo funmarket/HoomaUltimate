@@ -5,3 +5,6 @@ import "../forms/hooma-form.css";
 import "../maps/osm-raster-map.css";
 export * from "../places/PlacesPages";
 export * from "../places/PlaceEditPage";
+
+import "../places/my-places.css";
+export { MyPlacesPage } from "../places/MyPlacesPage";

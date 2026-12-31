@@ -10,6 +10,7 @@ export type {
 export {
   AccountMenuChevronIcon,
   AccountMenuLanguageIcon,
+  AccountMenuPlacesIcon,
   AccountMenuSettingsIcon,
   AccountMenuShieldIcon,
   AccountMenuUserIcon,

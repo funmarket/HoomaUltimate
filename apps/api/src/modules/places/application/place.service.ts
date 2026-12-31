@@ -39,6 +39,10 @@ export class PlaceService {
     return this.repository.listPublic();
   }
 
+  listMine(userId: string, after?: string) {
+    return this.repository.listMine(userId, after);
+  }
+
   /** Public approved Places within the radius of an explicit device position, nearest first. */
   async listPublicNearby(query: GeographicNearbyQuery) {
     const candidates = await this.repository.listPublic(query);

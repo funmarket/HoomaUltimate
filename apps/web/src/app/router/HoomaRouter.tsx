@@ -252,6 +252,9 @@ const PlacesPage = lazyWithReload(() =>
     default: m.PlacesPage,
   })),
 );
+const MyPlacesPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/places").then((m) => ({ default: m.MyPlacesPage })),
+);
 const PlaceDetailPage = lazyWithReload(() =>
   import("@hooma/frontend/entries/places").then((m) => ({
     default: m.PlaceDetailPage,
@@ -424,6 +427,11 @@ function ArenaRoute() {
       notFound={<NotFoundPage />}
     />
   );
+}
+
+function MyPlacesRoute() {
+  const { me } = useAccount();
+  return me ? <MyPlacesPage key={me.id} /> : null;
 }
 
 function AthletesHubRoute() {
@@ -823,6 +831,7 @@ function HoomaRoutes() {
                 <Route path="/rides/request" element={<RideRequestCreatePage />} />
                 <Route path="/rides/offers/new" element={<RideOfferCreatePage />} />
                 <Route path="/places/new" element={<LegacyAddPlaceRoute />} />
+                <Route path="/places/mine" element={<MyPlacesRoute />} />
                 <Route path="/hooma/new" element={<CreateHoomaPage />} />
                 <Route path="/athletes/new" element={<CreateAthletesPage />} />
               </Route>
