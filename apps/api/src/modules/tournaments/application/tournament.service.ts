@@ -50,6 +50,7 @@ interface TournamentVenues {
   pitchGeographies?(
     ids: readonly string[],
   ): Promise<ReadonlyMap<string, { city: string | null; countryCode: string | null }>>;
+  pitchPlaceIdsInCountry?(country: CountryCode): Promise<readonly string[]>;
 }
 
 /** What Tournaments needs to know about a Team; the Teams domain keeps its own authority. */
@@ -138,13 +139,17 @@ export class TournamentService {
   async publicFixtures(
     cursor?: string,
     live?: boolean,
-    { country, ...filters }: FixtureFilters = {},
+    { country, venueCountry, ...filters }: FixtureFilters = {},
   ): Promise<PublicTeamFixturePage> {
     const countryTeamIds = country ? await this.teams.publicTeamIdsInCountry(country) : undefined;
     if (countryTeamIds?.length === 0) return { items: [], nextCursor: null };
+    const venuePlaceIds = venueCountry
+      ? ((await this.venues?.pitchPlaceIdsInCountry?.(venueCountry)) ?? [])
+      : undefined;
     const page = await this.repository.publicFixtures(cursor, live, {
       ...filters,
       ...(countryTeamIds ? { countryTeamIds } : {}),
+      ...(venueCountry ? { venueCountry, venuePlaceIds } : {}),
     });
     const teamIds = [...new Set(page.items.flatMap((row) => [row.homeTeamId, row.awayTeamId]))];
     const placeIds = [

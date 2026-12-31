@@ -24,7 +24,11 @@ export function LeaderboardPage({
   const [season, setSeason] = useState(year);
   const [country, setCountry] = useState<CountryCode | undefined>();
   const [format, setFormat] = useState<FixtureFilters["format"]>();
-  const filters = useMemo(() => ({ season, country, format }), [season, country, format]);
+  const tableFilters = useMemo(() => ({ season, country, format }), [season, country, format]);
+  const matchFilters = useMemo(
+    () => ({ season, venueCountry: country, format }),
+    [season, country, format],
+  );
   const countries = useMemo(() => {
     const names = new Intl.DisplayNames(language, { type: "region" });
     const compare = new Intl.Collator(language);
@@ -65,7 +69,7 @@ export function LeaderboardPage({
             </select>
           </label>
           <label>
-            {text("country")}
+            {text(view === "matches" ? "matchCountry" : "teamCountry")}
             <select
               value={country ?? ""}
               onChange={(event) =>
@@ -98,9 +102,13 @@ export function LeaderboardPage({
           </label>
         </div>
       ) : null}
-      {view === "matches" ? <LeaderboardMatches filters={filters} /> : null}
+      {view === "matches" ? <LeaderboardMatches filters={matchFilters} /> : null}
       {view === "table" ? (
-        <LeaderboardTable filters={filters} countryName={countryName} formatName={formatName} />
+        <LeaderboardTable
+          filters={tableFilters}
+          countryName={countryName}
+          formatName={formatName}
+        />
       ) : null}
       {view === "players" || view === "athletes" ? (
         <LeaderboardPeople key={view} view={view} PlayerCard={PlayerCard} />

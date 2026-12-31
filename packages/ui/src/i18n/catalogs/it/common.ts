@@ -45,7 +45,10 @@ const common: CommonCatalog = {
     players: "Giocatori",
     athletes: "Atleti",
     season: "Stagione",
-    country: "Paese",
+    matchCountry: "Paese della partita",
+    teamCountry: "Paese della squadra",
+    matchesCountryEmpty:
+      "Nessuna partita con un paese della sede confermato corrisponde a questi filtri.",
     format: "Formato",
     worldwide: "Mondiale",
     allFormats: "Tutti i formati",

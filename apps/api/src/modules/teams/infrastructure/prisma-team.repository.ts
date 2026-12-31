@@ -808,6 +808,24 @@ export class PrismaTeamRepository implements TeamRepository {
       const team = { ...publicTeamWhere(), country: filters.country };
       and.push({ OR: [{ challengerTeam: team }, { challengedTeam: team }] });
     }
+    if (filters.venueCountry) {
+      const venueCountry = filters.venueCountry;
+      const currentGameVenue = {
+        OR: [
+          { placeId: { not: null }, place: { is: { countryCode: venueCountry } } },
+          { placeId: null, venueCountryCode: venueCountry },
+        ],
+      } satisfies Prisma.TeamGameWhereInput;
+      const proposedChallengeVenue = {
+        OR: [
+          { placeId: { not: null }, place: { is: { countryCode: venueCountry } } },
+          { placeId: null, venueCountryCode: venueCountry },
+        ],
+      } satisfies Prisma.TeamChallengeWhereInput;
+      and.push({
+        OR: [{ game: { is: currentGameVenue } }, { game: null, ...proposedChallengeVenue }],
+      });
+    }
     if (filters.teamId) {
       and.push({
         OR: [{ challengerTeamId: filters.teamId }, { challengedTeamId: filters.teamId }],
