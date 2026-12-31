@@ -144,7 +144,8 @@ export function LeaderboardMatches({ filters }: { readonly filters: FixtureFilte
       <LeaderboardFoot
         list={list}
         empty={groups.size === 0}
-        countryFiltered={Boolean(filters.country)}
+        countryFiltered={Boolean(filters.venueCountry)}
+        countryEmptyKey="matchesCountryEmpty"
       />
     </>
   );
@@ -154,8 +155,10 @@ export function LeaderboardFoot({
   list,
   empty,
   countryFiltered = false,
+  countryEmptyKey = "countryEmpty",
 }: {
   readonly countryFiltered?: boolean;
+  readonly countryEmptyKey?: string;
   readonly list: ReturnType<typeof usePublicList<unknown>>;
   readonly empty: boolean;
 }) {
@@ -169,7 +172,7 @@ export function LeaderboardFoot({
         more: text("more"),
         retry: text("retry"),
       }}
-      empty={empty ? text(countryFiltered ? "countryEmpty" : "empty") : null}
+      empty={empty ? text(countryFiltered ? countryEmptyKey : "empty") : null}
     />
   );
 }

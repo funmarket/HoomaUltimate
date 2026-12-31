@@ -278,17 +278,44 @@ test("Leaderboard opens Matches by default and serves full-country filters only 
   });
   try {
     await view.findByRole("heading", { name: "Matches" });
-    const country = view.getByRole("combobox", { name: "Country" });
+    const country = view.getByRole("combobox", { name: "Match country" });
     assert.equal(rtl.within(country).getAllByRole("option").length, 251);
     rtl.fireEvent.change(country, { target: { value: "MA" } });
+    await rtl.waitFor(() => {
+      for (const feed of ["challenge-feed", "fixture-feed"]) {
+        assert.ok(
+          requests.some((url) => {
+            const request = new URL(url, "https://hooma.test");
+            return (
+              request.pathname.endsWith(feed) &&
+              request.searchParams.get("venueCountry") === "MA" &&
+              !request.searchParams.has("country")
+            );
+          }),
+        );
+      }
+    });
+    rtl.fireEvent.click(view.getByRole("link", { name: "Table", exact: true }));
+    await view.findByRole("heading", { name: "Team standings" });
+    const teamCountry = view.getByRole("combobox", { name: "Team country" });
+    assert.equal(rtl.within(teamCountry).getAllByRole("option").length, 251);
+    assert.equal((teamCountry as HTMLSelectElement).value, "MA");
     await rtl.waitFor(() =>
       assert.ok(
-        requests.some((url) => url.includes("challenge-feed") && url.includes("country=MA")),
+        requests.some((url) => {
+          const request = new URL(url, "https://hooma.test");
+          return (
+            request.pathname.endsWith("/leaderboard/table") &&
+            request.searchParams.get("country") === "MA" &&
+            !request.searchParams.has("venueCountry")
+          );
+        }),
       ),
     );
     rtl.fireEvent.click(view.getByRole("link", { name: "Athletes", exact: true }));
     await view.findByRole("heading", { name: "Athletes", exact: true });
-    assert.equal(view.queryByRole("combobox", { name: "Country" }), null);
+    assert.equal(view.queryByRole("combobox", { name: "Match country" }), null);
+    assert.equal(view.queryByRole("combobox", { name: "Team country" }), null);
     const row = await view.findByRole("link", { name: /Ada Runner/ });
     assert.equal(row.getAttribute("href"), "/arena/athletes/runner");
     assert.ok(rtl.within(row).getByText("Running"));
@@ -354,7 +381,7 @@ test("Leaderboard Upcoming excludes elapsed unfinished matches and preserves liv
   };
   const { view, rtl } = await openArena(null, "/arena", (url) => {
     if (url.includes("/tournaments/fixture-feed")) {
-      if (url.includes("country=TN")) return { items: [], nextCursor: null };
+      if (url.includes("venueCountry=TN")) return { items: [], nextCursor: null };
       return {
         items: [
           { ...common, id: "expired", startsAt: new Date(Date.now() - 86400000).toISOString() },
@@ -399,10 +426,10 @@ test("Leaderboard Upcoming excludes elapsed unfinished matches and preserves liv
       view.container.querySelector(".leaderboard-match")?.getAttribute("href"),
       "/tournaments/t1/matches/result",
     );
-    rtl.fireEvent.change(view.getByRole("combobox", { name: "Country" }), {
+    rtl.fireEvent.change(view.getByRole("combobox", { name: "Match country" }), {
       target: { value: "TN" },
     });
-    await view.findByText(/Teams must set their country/);
+    await view.findByText("No fixtures with confirmed venue country match these filters.");
     assert.equal(view.container.querySelectorAll(".leaderboard-match").length, 0);
   } finally {
     rtl.cleanup();

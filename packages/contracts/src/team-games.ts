@@ -74,6 +74,7 @@ export type PublicTeamFixturePage = { items: PublicTeamFixture[]; nextCursor: st
 export const fixtureFiltersSchema = z.object({
   season: z.coerce.number().int().min(1900).max(9998).optional(),
   country: countryCodeSchema.optional(),
+  venueCountry: countryCodeSchema.optional(),
   format: footballFormatSchema.optional(),
   official: z.literal("true").optional(),
 });

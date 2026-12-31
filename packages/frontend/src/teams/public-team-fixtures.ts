@@ -19,6 +19,7 @@ export function publicTeamFixtures(
   if (live) query.set("live", "true");
   if (filters.season !== undefined) query.set("season", String(filters.season));
   if (filters.country) query.set("country", filters.country);
+  if (filters.venueCountry) query.set("venueCountry", filters.venueCountry);
   if (filters.format) query.set("format", filters.format);
   return request<PublicTeamFixturePage>(transport, `/api/public/v1/${path}?${query}`, { signal });
 }

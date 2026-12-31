@@ -659,6 +659,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       pitchVenue: async (placeId) => (await approvedPitchReader.getApproved(placeId)).place,
       communityVenue: (communityId) => communityService.getPublic(communityId),
       pitchGeographies: (placeIds) => pitchRepository.approvedGeographies(placeIds),
+      pitchPlaceIdsInCountry: (country) => pitchRepository.approvedPlaceIdsInCountry(country),
     },
   );
   const teamSeasonStatistics = createTeamSeasonStatistics(

@@ -450,12 +450,28 @@ export class PrismaTournamentRepository implements TournamentRepository {
       format,
       official,
       countryTeamIds,
+      venueCountry,
+      venuePlaceIds,
       teamId,
     }: Omit<FixtureFilters, "country"> & {
       countryTeamIds?: readonly string[];
+      venuePlaceIds?: readonly string[];
     } = {},
   ) {
     const team = countryTeamIds ? { teamId: { in: [...countryTeamIds] } } : undefined;
+    const venueCountryConditions: Prisma.TournamentMatchWhereInput[] = venueCountry
+      ? [
+          ...(venuePlaceIds ?? []).map((placeId) => ({
+            venue: { path: ["placeId"], equals: placeId },
+          })),
+          {
+            AND: [
+              { venue: { path: ["kind"], equals: "ADDRESS" } },
+              { venue: { path: ["venueCountryCode"], equals: venueCountry } },
+            ],
+          },
+        ]
+      : [];
     const rows = await this.db.tournamentMatch.findMany({
       where: {
         ...(cursor ? { id: { lt: cursor } } : {}),
@@ -468,6 +484,7 @@ export class PrismaTournamentRepository implements TournamentRepository {
         AND: [
           ...(team ? [{ OR: [{ home: team }, { away: team }] }] : []),
           ...(teamId ? [{ OR: [{ home: { teamId } }, { away: { teamId } }] }] : []),
+          ...(venueCountry ? [{ OR: venueCountryConditions }] : []),
         ],
         ...(format || live
           ? {
@@ -523,8 +540,9 @@ export class PrismaTournamentRepository implements TournamentRepository {
           format: row.tournament.format,
           startsAt: row.scheduledAt?.toISOString() ?? null,
           ...(venue?.kind === "PITCH" ? { venuePlaceId: venue.placeId } : {}),
-          ...(venue?.venueCity && { venueCity: venue.venueCity }),
-          ...(venue?.venueCountryCode && { venueCountryCode: venue.venueCountryCode }),
+          ...(venue?.kind !== "PITCH" && venue?.venueCity && { venueCity: venue.venueCity }),
+          ...(venue?.kind !== "PITCH" &&
+            venue?.venueCountryCode && { venueCountryCode: venue.venueCountryCode }),
           status,
           inProgress: Boolean(
             row.tournament.status === "IN_PROGRESS" &&
