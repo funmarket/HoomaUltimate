@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { randomUUID } from "node:crypto";
+import { PrismaPlaceRepository } from "../apps/api/src/modules/places/infrastructure/prisma-place.repository.js";
+import { pitchPlaceReservationGuard } from "../apps/api/src/modules/pitch/infrastructure/pitch-place-reservation-guard.persistence.js";
 import { getDatabaseClient } from "@hooma/database";
 import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/prisma-audit-writer.js";
 import { PrismaPitchRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch.repository.js";
@@ -296,5 +299,81 @@ test("an OWNER registration stores the detected venue zone on a new Place and ne
     await cleanup([bare.place.id], []);
   } finally {
     await cleanup(placeId ? [placeId] : [], [first.id, second.id]);
+  }
+});
+
+test("distinct Pitch venues sharing contact stay separate and remain editable; exact retry reuses Place", async () => {
+  const suffix = randomUUID();
+  const fan = await db.user.create({ data: {} });
+  const other = await db.user.create({ data: {} });
+  const audit = new PrismaAuditWriter(db);
+  const pitches = new PrismaPitchRepository(db, audit);
+  const places = new PrismaPlaceRepository(db, audit, pitchPlaceReservationGuard);
+  const ids: string[] = [];
+  const photoId = randomUUID();
+  const phone = "+216 71 234 567";
+  const websiteUrl = "https://example.test/" + suffix;
+  const first = pitchInput(suffix + "-one", "OWNER");
+  const second = pitchInput(suffix + "-two", "FANHUB");
+  const firstInput = { ...first, place: { ...first.place, phone, websiteUrl } };
+  const secondInput = { ...second, place: { ...second.place, phone, websiteUrl } };
+  try {
+    const a = await pitches.suggestPlace(other.id, firstInput);
+    assert.equal(a.outcome, "CREATED");
+    ids.push(a.place.id);
+    const b = await pitches.suggestPlace(fan.id, secondInput);
+    assert.equal(b.outcome, "CREATED");
+    ids.push(b.place.id);
+    assert.notEqual(a.place.id, b.place.id);
+    const retry = await pitches.suggestPlace(fan.id, secondInput);
+    assert.equal(retry.outcome, "EXISTING");
+    assert.equal(retry.place.id, b.place.id);
+
+    assert.equal(await places.canContributePendingPitchMedia(b.place.id, fan.id), true);
+    assert.equal(await places.canContributePendingPitchMedia(b.place.id, other.id), false);
+    assert.equal(await places.canContributePendingPitchMedia(a.place.id, fan.id), false);
+    assert.equal(await places.canManageOwnerMedia(b.place.id, fan.id), false);
+    assert.equal(await places.hasVerifiedOwnership(b.place.id, fan.id), false);
+    assert.equal(await pitches.getApprovedByPlace(b.place.id), null);
+    await places.prepareImageUpload(b.place.id, photoId, "fixture/" + photoId);
+    await assert.rejects(
+      () => places.addPreparedImage(b.place.id, photoId, "fixture/" + photoId, 4, other.id),
+      /Pending Pitch contributor access required/,
+    );
+    const added = await places.addPreparedImage(
+      b.place.id,
+      photoId,
+      "fixture/" + photoId,
+      4,
+      fan.id,
+    );
+    assert.equal(added.id, photoId);
+    assert.deepEqual(
+      (await places.reorderImages(b.place.id, [photoId], fan.id)).map((image) => image.id),
+      [photoId],
+    );
+    await db.place.update({ where: { id: b.place.id }, data: { moderationStatus: "APPROVED" } });
+    await db.placeCapability.update({
+      where: { placeId_kind: { placeId: b.place.id, kind: "PITCH" } },
+      data: { status: "APPROVED" },
+    });
+    assert.equal(await places.canContributePendingPitchMedia(b.place.id, fan.id), false);
+    await assert.rejects(
+      () => places.reorderImages(b.place.id, [photoId], fan.id),
+      /Pending Pitch contributor access required/,
+    );
+    const updated = await places.updatePitchListing(b.place.id, fan.id, {
+      address: "Updated venue address " + suffix,
+    });
+    assert.equal(updated?.address, "Updated venue address " + suffix);
+    assert.equal(updated?.phone, phone);
+    assert.equal(updated?.submissionOrigin, "FANHUB");
+    assert.equal(
+      (await pitches.listApproved("FANHUB")).some((row) => row.place.id === b.place.id),
+      true,
+    );
+  } finally {
+    await db.outboxEvent.deleteMany({ where: { id: photoId } });
+    await cleanup(ids, [fan.id, other.id]);
   }
 });

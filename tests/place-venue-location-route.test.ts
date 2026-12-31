@@ -88,7 +88,12 @@ test("venue location contracts: onlyIfUnset needs a full pair, and only owners r
     false,
   );
   const base = {
-    place: { name: "Pitch", address: "1 Road", submissionOrigin: "OWNER" as const },
+    place: {
+      name: "Pitch",
+      address: "1 Road",
+      phone: "+216 71 123 456",
+      submissionOrigin: "OWNER" as const,
+    },
   };
   const venueLocation = { countryCode: "TN", timezone: "Africa/Tunis" };
   assert.equal(pitchPlaceSuggestionSchema.safeParse({ ...base, venueLocation }).success, true);
@@ -107,4 +112,27 @@ test("venue location contracts: onlyIfUnset needs a full pair, and only owners r
     }).success,
     false,
   );
+});
+
+test("new Pitch requires a venue phone for both origins; ordinary Place suggestions stay compatible", async () => {
+  const { pitchPlaceSuggestionSchema } = await import("@hooma/contracts/pitch");
+  const { placeSuggestionSchema } = await import("@hooma/contracts/places");
+  for (const submissionOrigin of ["OWNER", "FANHUB"] as const) {
+    const place = { name: "Pitch", address: "1 Road", submissionOrigin };
+    assert.equal(pitchPlaceSuggestionSchema.safeParse({ place }).success, false);
+    assert.equal(
+      pitchPlaceSuggestionSchema.safeParse({ place: { ...place, phone: " " } }).success,
+      false,
+    );
+    assert.equal(
+      pitchPlaceSuggestionSchema.safeParse({ place: { ...place, phone: "letters" } }).success,
+      false,
+    );
+    assert.equal(
+      pitchPlaceSuggestionSchema.safeParse({ place: { ...place, phone: "+216 71 123 456" } })
+        .success,
+      true,
+    );
+    assert.equal(placeSuggestionSchema.safeParse(place).success, true);
+  }
 });

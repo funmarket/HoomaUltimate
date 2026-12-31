@@ -66,6 +66,9 @@ export function PitchTicket({ item }: { readonly item: PublicPitch }) {
       >
         <p className="pitch-ticket__eyebrow" dir="auto">
           {t("rental")}
+          {item.place.submissionOrigin ? (
+            <> · {t(item.place.submissionOrigin === "FANHUB" ? "byFanOption" : "ownerOption")}</>
+          ) : null}
         </p>
       </BadgeHeading>
       <a

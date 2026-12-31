@@ -1089,7 +1089,7 @@ test("shared geolocation retains member authorization, Ride compatibility and ow
       };
       const created = await send(
         isPitch ? "/api/v1/pitch/suggestions" : "/api/v1/places",
-        isPitch ? { place: venue } : venue,
+        isPitch ? { place: { ...venue, phone: "+21620000000" } } : venue,
         owner.cookie,
       );
       assert.equal(created.status, 201, await created.clone().text());

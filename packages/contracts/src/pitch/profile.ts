@@ -53,6 +53,14 @@ export const pitchRentalCurrencySchema = cashCurrencySchema;
 
 export const pitchReviewTargetSchema = z.enum(["INITIAL_SUGGESTION", "OWNER_REVISION"]);
 
+export const pitchContactPhoneSchema = z
+  .string()
+  .trim()
+  .max(60)
+  .refine((value) => /^[+\d\s().-]+$/.test(value) && value.replace(/\D/g, "").length >= 5, {
+    message: "A valid venue phone number is required",
+  });
+
 export const pitchPlaceSuggestionSchema = z
   .object({
     place: placeSuggestionSchema,
@@ -61,6 +69,13 @@ export const pitchPlaceSuggestionSchema = z
     listingDetails: pitchListingDetailsSchema.optional(),
   })
   .superRefine((input, context) => {
+    if (!pitchContactPhoneSchema.safeParse(input.place.phone).success) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["place", "phone"],
+        message: "A valid venue phone number is required",
+      });
+    }
     if (input.venueLocation && input.place.submissionOrigin !== "OWNER") {
       context.addIssue({
         code: z.ZodIssueCode.custom,

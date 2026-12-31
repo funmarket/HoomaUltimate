@@ -180,6 +180,7 @@ test("the rendered canonical ticket preserves verification truth, dynamic conten
     assert.doesNotMatch(fanVerified, /aria-label="By Fan"/);
     assert.equal((fanVerified.match(/class="hooma-badge"/g) || []).length, 1);
     assert.match(fanVerified, /aria-label="Verified Owner"/);
+    assert.match(fanVerified, /By Fan/);
     assert.doesNotMatch(fanVerified, /aria-label="By Owner"/);
   } finally {
     if (previousReact) Object.defineProperty(globalThis, "React", previousReact);

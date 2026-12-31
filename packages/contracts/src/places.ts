@@ -34,6 +34,7 @@ export function placeImageObjectKey(placeId: string, imageId: string): string {
 }
 
 export const PLACE_OWNER_IMAGE_LIMIT = 3;
+export const PLACE_FAN_PITCH_SUBMISSION_IMAGE_LIMIT = 4;
 export const PLACE_APP_ADMIN_IMAGE_LIMIT = 6;
 export const PLACE_IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export const PLACE_IMAGE_MAX_BYTES = 5 * 1024 * 1024;

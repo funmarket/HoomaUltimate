@@ -216,6 +216,7 @@ async function fillAndSubmit(
     readonly countryCode?: string;
     readonly city?: string;
     readonly addPhoto?: boolean;
+    readonly phone?: string;
     readonly chooseGeocodedVenue?: boolean;
   } = {},
 ) {
@@ -280,6 +281,9 @@ async function fillAndSubmit(
   if (options.origin !== "FANHUB") {
     assert.ok(page.view.getByText(/review this Pitch and its ownership claim separately/));
   }
+  page.fireEvent.change(page.view.getByLabelText(/Phone/), {
+    target: { value: options.phone ?? "+216 71 123 456" },
+  });
   page.fireEvent.click(page.view.getByRole("button", { name: "Submit Pitch" }));
 }
 
@@ -449,6 +453,39 @@ test("failed photo upload leaves the submitted Place in place and retries only i
     assert.equal(page.calls.filter((call) => call.path === "/api/v1/pitch/suggestions").length, 1);
     assert.equal(page.calls.filter((call) => call.path.endsWith("/images/upload")).length, 2);
     assert.equal(page.calls.filter((call) => call.path.endsWith("/images/order")).length, 1);
+  } finally {
+    page.close();
+  }
+});
+
+test("Fan Pitch accepts a file and uploads it only after creating the pending Place", async () => {
+  const page = await renderPitchAddPage(createdResponse);
+  try {
+    await fillAndSubmit(page, { origin: "FANHUB", addPhoto: true });
+    await page.waitFor(() => assert.ok(page.view.getByText("Photos uploaded.")));
+    const post = page.calls.find((call) => call.path === "/api/v1/pitch/suggestions");
+    assert.equal(
+      (post?.body as { place: { phone: string; submissionOrigin: string } }).place.phone,
+      "+216 71 123 456",
+    );
+    assert.equal(
+      (post?.body as { place: { submissionOrigin: string } }).place.submissionOrigin,
+      "FANHUB",
+    );
+    assert.equal(page.calls.filter((call) => call.path.endsWith("/images/upload")).length, 1);
+    assert.equal(page.calls.filter((call) => call.path.endsWith("/images/order")).length, 1);
+  } finally {
+    page.close();
+  }
+});
+test("Fan duplicate never uploads photos to the existing Place", async () => {
+  const page = await renderPitchAddPage({ ...createdResponse, outcome: "EXISTING" });
+  try {
+    await fillAndSubmit(page, { origin: "FANHUB", addPhoto: true });
+    await page.waitFor(() =>
+      assert.ok(page.view.getByRole("heading", { name: "No duplicate created" })),
+    );
+    assert.equal(page.calls.filter((call) => call.path.endsWith("/images/upload")).length, 0);
   } finally {
     page.close();
   }

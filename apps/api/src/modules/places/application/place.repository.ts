@@ -46,6 +46,7 @@ export interface PlaceRepository {
   archive(placeId: string): Promise<void>;
   hasVerifiedOwnership(placeId: string, userId: string): Promise<boolean>;
   canManageOwnerMedia(placeId: string, userId: string): Promise<boolean>;
+  canContributePendingPitchMedia(placeId: string, userId: string): Promise<boolean>;
   getImage(placeId: string, imageId: string): Promise<PlaceImageRecord | null>;
   addImage(
     placeId: string,
@@ -59,6 +60,7 @@ export interface PlaceRepository {
     imageId: string,
     objectKey: string,
     maxImages: number,
+    pendingPitchContributorId?: string,
   ): Promise<PublicPlaceImage>;
   replaceImage(
     placeId: string,
@@ -69,7 +71,11 @@ export interface PlaceRepository {
     prepared: boolean,
   ): Promise<PublicPlaceImage>;
   deleteImage(placeId: string, imageId: string): Promise<PublicPlaceImage | null>;
-  reorderImages(placeId: string, imageIds: readonly string[]): Promise<readonly PublicPlaceImage[]>;
+  reorderImages(
+    placeId: string,
+    imageIds: readonly string[],
+    pendingPitchContributorId?: string,
+  ): Promise<readonly PublicPlaceImage[]>;
   claimOwnership(
     userId: string,
     placeId: string,
