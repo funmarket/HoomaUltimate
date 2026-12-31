@@ -263,6 +263,7 @@ export class PrismaPlaceRepository implements PlaceRepository {
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.address !== undefined ? { address: input.address } : {}),
         ...(input.city !== undefined ? { city: input.city } : {}),
+        ...(input.countryCode !== undefined ? { countryCode: input.countryCode } : {}),
         ...(input.houma !== undefined ? { houma: input.houma } : {}),
         ...(input.latitude !== undefined ? { latitude: input.latitude } : {}),
         ...(input.longitude !== undefined ? { longitude: input.longitude } : {}),
@@ -303,6 +304,12 @@ export class PrismaPlaceRepository implements PlaceRepository {
       // Automatic initialization never overwrites: any existing country or time zone is returned
       // unchanged. The Place row is locked above, so concurrent initializers serialize here.
       if (input.onlyIfUnset && (before.countryCode !== null || before.timezone !== null)) {
+        return before;
+      }
+      if (
+        input.onlyIfTimezoneUnset &&
+        (before.timezone !== null || before.countryCode !== input.countryCode)
+      ) {
         return before;
       }
       // Only an actual time-zone change is guarded: an existing reservation keeps its instant, but

@@ -15,6 +15,9 @@ export interface TeamGameScheduleProposalRecord {
   readonly placeId: string | null;
   readonly venueName: string | null;
   readonly address: string | null;
+  readonly place?: { city: string | null; countryCode: string | null } | null;
+  readonly venueCity?: string | null;
+  readonly venueCountryCode?: string | null;
   readonly status: "PENDING" | "ACCEPTED" | "DECLINED" | "WITHDRAWN" | "SUPERSEDED";
   readonly respondedAt: Date | null;
   readonly createdAt: Date;
@@ -26,6 +29,8 @@ export interface ProposalDetails {
   placeId: string | null;
   venueName: string | null;
   address: string | null;
+  venueCity?: string | null;
+  venueCountryCode?: string | null;
 }
 
 export type ScheduleWriteResult<T> =

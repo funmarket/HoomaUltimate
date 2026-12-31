@@ -1,4 +1,6 @@
 import { FOOTBALL_FORMATS, footballFormatLabel } from "@hooma/contracts";
+import { useHoomaTranslation } from "@hooma/ui/i18n";
+import { venueGeographyLabel } from "../maps/venue-geography-label";
 import { HoomaBackIcon } from "@hooma/ui/shell";
 import { TeamMatchCard } from "@hooma/ui/team";
 import { useEffect, useMemo, useState } from "react";
@@ -136,6 +138,12 @@ function MatchDetails({
     [transport, game.challenge, game.status, game.id],
   );
   const sporting = useVisibleSportingRead(load, needsMatchScoreRefresh);
+  const { language } = useHoomaTranslation("teams");
+  const geography = venueGeographyLabel(
+    game.placeId ? game.place?.city : game.venueCity,
+    game.placeId ? game.place?.countryCode : game.venueCountryCode,
+    language,
+  );
   const status = STATUS[game.status];
   const format = FOOTBALL_FORMATS.find((candidate) => candidate === game.format);
   return (
@@ -166,7 +174,9 @@ function MatchDetails({
             : {})}
           dateLabel={game.scheduledAt ? friendlyDate(game.scheduledAt) : t("timeLater")}
           formatLabel={format ? footballFormatLabel(format) : null}
-          venue={game.place?.name || game.venueName || game.address || t("placeLater")}
+          venue={[game.place?.name || game.venueName || game.address || t("placeLater"), geography]
+            .filter(Boolean)
+            .join(" · ")}
           message={game.challenge?.message ?? null}
         >
           {game.place || game.challenge ? (
@@ -188,6 +198,7 @@ function MatchDetails({
         key={game.id}
         gameId={game.id}
         scheduledAt={game.scheduledAt}
+        savedVenue={game}
         teams={{ HOME: game.homeTeam, AWAY: game.awayTeam }}
         onGameChanged={onChanged}
       />

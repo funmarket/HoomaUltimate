@@ -7,7 +7,8 @@ export {
   telegramAccountSetupSchema,
   type HomeLocation,
 } from "./home-location.js";
-import { isIso3166Alpha2 } from "./iso-3166-alpha-2.js";
+import { manualVenueGeography } from "./venue-geography.js";
+export { venueCitySchema } from "./venue-geography.js";
 import { locationReverseInputSchema } from "./geolocation.js";
 export { ISO_3166_ALPHA_2_CODES } from "./iso-3166-alpha-2.js";
 import {
@@ -224,6 +225,7 @@ export const teamChallengeCreateSchema = z
     placeId: z.string().min(1).optional().nullable(),
     venueName: z.string().trim().min(1).max(120).optional().nullable(),
     address: z.string().trim().max(240).optional().nullable(),
+    ...manualVenueGeography,
     message: z.string().trim().max(300).optional().nullable(),
   })
   .superRefine((input, context) => {
@@ -341,7 +343,7 @@ export const eventCreateSchema = z
         displayFrequency: playDisplayFrequencySchema.optional(),
         pitchType: playPitchTypeSchema.optional(),
         pitchSurface: playPitchSurfaceSchema.optional(),
-        venueCountryCode: z.string().refine(isIso3166Alpha2).optional(),
+        ...manualVenueGeography,
         /** Exact point for an Other location game, placed on the map; both coordinates or none. */
         venuePin: locationReverseInputSchema.optional().nullable(),
         pitchContribution: playPitchContributionSchema.optional(),
@@ -518,6 +520,7 @@ export const eventUpdateSchema = z.object({
       reconfirmationEnabled: z.boolean().optional(),
       /** Re-pin an Other location game; null clears the pin; absent keeps it (cleared by an address change). */
       venuePin: locationReverseInputSchema.nullable().optional(),
+      ...manualVenueGeography,
     })
     .optional(),
   watch: watchEventDetailsSchema.optional(),

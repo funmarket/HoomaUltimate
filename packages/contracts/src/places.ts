@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isIso3166Alpha2 } from "./iso-3166-alpha-2.js";
+import { countryCodeSchema } from "./countries.js";
 import { isIanaTimeZone } from "./time/iana-time-zone.js";
 
 export const placeSubmissionOriginSchema = z.enum(["OWNER", "FANHUB"]);
@@ -76,6 +76,7 @@ const placeSuggestionBaseSchema = z.object({
   name: z.string().trim().min(2).max(160),
   address: z.string().trim().min(3).max(300),
   city: z.string().trim().max(100).optional().nullable(),
+  countryCode: countryCodeSchema.optional().nullable(),
   houma: z.string().trim().max(100).optional().nullable(),
   latitude: z.number().min(-90).max(90).optional().nullable(),
   longitude: z.number().min(-180).max(180).optional().nullable(),
@@ -103,10 +104,7 @@ export const placeUpdateSchema = placeSuggestionBaseSchema
 
 export const placePitchListingUpdateSchema = placeUpdateSchema.omit({ menuItems: true });
 
-const venueCountryCodeSchema = z
-  .string()
-  .regex(/^[A-Z]{2}$/)
-  .refine(isIso3166Alpha2, "Use an assigned ISO 3166-1 alpha-2 code");
+const venueCountryCodeSchema = countryCodeSchema;
 const venueTimezoneSchema = z.string().min(1).max(100).refine(isIanaTimeZone);
 
 /** A venue's country and IANA time zone, both present (used when a new Place is registered). */
@@ -120,6 +118,7 @@ export const placeVenueLocationUpdateSchema = z
     timezone: venueTimezoneSchema.nullable(),
     // Automatic initialization: write only when the Place has neither value, atomically.
     onlyIfUnset: z.boolean().optional(),
+    onlyIfTimezoneUnset: z.literal(true).optional(),
   })
   .strict()
   .refine(
@@ -127,7 +126,8 @@ export const placeVenueLocationUpdateSchema = z
     "Country and time zone must both be set or both be cleared",
   )
   .refine(
-    ({ countryCode, onlyIfUnset }) => !onlyIfUnset || countryCode !== null,
+    ({ countryCode, onlyIfUnset, onlyIfTimezoneUnset }) =>
+      (!onlyIfUnset && !onlyIfTimezoneUnset) || countryCode !== null,
     "Automatic initialization needs both a country and a time zone",
   );
 

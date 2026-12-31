@@ -115,12 +115,20 @@ const fixtureSelect = {
   format: true,
   proposedAt: true,
   status: true,
+  placeId: true,
+  venueCity: true,
+  venueCountryCode: true,
+  place: { select: { city: true, countryCode: true } },
   game: {
     select: {
       id: true,
       format: true,
       status: true,
       scheduledAt: true,
+      placeId: true,
+      venueCity: true,
+      venueCountryCode: true,
+      place: { select: { city: true, countryCode: true } },
       broadcastLink: true,
       officiatingMatch: { select: { phase: true } },
       officialResults: {
@@ -267,6 +275,8 @@ const gameChallengeSelect = {
 } satisfies Prisma.TeamChallengeSelect;
 
 const gamePlaceSelect = {
+  city: true,
+  countryCode: true,
   id: true,
   name: true,
   address: true,
@@ -845,6 +855,9 @@ export class PrismaTeamRepository implements TeamRepository {
     const teams = new Map((await this.getPublicIdentities(ids)).map((team) => [team.id, team]));
     return rows.map((row) => {
       const { game } = row;
+      const venue = game ?? row;
+      const venueCity = venue.placeId ? venue.place?.city : venue.venueCity;
+      const venueCountryCode = venue.placeId ? venue.place?.countryCode : venue.venueCountryCode;
       const result = game?.officialResults[0];
       return {
         id: row.id,
@@ -857,6 +870,8 @@ export class PrismaTeamRepository implements TeamRepository {
         startsAt: (game ? game.scheduledAt : row.proposedAt)?.toISOString() ?? null,
         status: game?.status ?? row.status,
         score: result ? { home: result.homeScore, away: result.awayScore } : null,
+        ...(venueCity && { venueCity }),
+        ...(venueCountryCode && { venueCountryCode }),
         inProgress: Boolean(
           game?.status === "CONFIRMED" &&
           game.officiatingMatch &&
@@ -908,6 +923,9 @@ export class PrismaTeamRepository implements TeamRepository {
           placeId: input.placeId ?? null,
           venueName: input.placeId ? null : (input.venueName ?? null),
           address: input.placeId ? null : (input.address ?? null),
+          venueCity: input.placeId || !input.address ? null : (input.venueCity ?? null),
+          venueCountryCode:
+            input.placeId || !input.address ? null : (input.venueCountryCode ?? null),
           createdByUserId: userId,
           ...(input.message !== undefined ? { message: input.message } : {}),
         },

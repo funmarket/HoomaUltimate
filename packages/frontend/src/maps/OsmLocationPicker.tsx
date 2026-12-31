@@ -54,7 +54,11 @@ export function OsmLocationPicker({
   /** Only meaningful with `lookupAddress`: describe every selected point automatically until the user turns it off. */
   readonly automaticAddressByDefault?: boolean;
   readonly searchErrorMessage?: (reason: unknown) => string;
-  readonly onConfirm: (point: MapPoint, label: string) => void;
+  readonly onConfirm: (
+    point: MapPoint,
+    label: string,
+    candidate?: GeographicLocationCandidate | null,
+  ) => void;
   readonly onCancel: () => void;
   /**
    * One input for everything: typing searches, and a chosen result, a map tap or GPS applies at once
@@ -83,7 +87,13 @@ export function OsmLocationPicker({
   const mapRef = useRef<MapLibreMap | null>(null);
   const markerRef = useRef<Marker | null>(null);
   const selectRef = useRef<
-    ((point: MapPoint, candidateLabel?: string, deviceFix?: boolean) => void) | null
+    | ((
+        point: MapPoint,
+        candidateLabel?: string,
+        deviceFix?: boolean,
+        candidate?: GeographicLocationCandidate,
+      ) => void)
+    | null
   >(null);
   const deviceLocation = useRef<DeviceLocationSession | null>(null);
   const selectionRequest = useRef<AbortController | null>(null);
@@ -130,7 +140,12 @@ export function OsmLocationPicker({
   }
 
   // Private callers do not supply address lookup. Public Place editors can opt in per session.
-  function selectPoint(next: MapPoint, candidateLabel?: string, deviceFix = false) {
+  function selectPoint(
+    next: MapPoint,
+    candidateLabel?: string,
+    deviceFix = false,
+    candidate?: GeographicLocationCandidate,
+  ) {
     if (!activeRef.current) return;
     const longitude =
       next.longitude < -180 || next.longitude > 180
@@ -160,7 +175,7 @@ export function OsmLocationPicker({
       ? candidateLabel === undefined && !!lookupAddress
       : automaticAddress && !keepNamedLabel && !deviceFix;
     if (addressField) {
-      onConfirm(normalized, candidateLabel?.trim().slice(0, labelMaxLength) ?? "");
+      onConfirm(normalized, candidateLabel?.trim().slice(0, labelMaxLength) ?? "", candidate);
       if (resolveAutomatically) void findAddress(normalized);
       return;
     }
@@ -382,7 +397,7 @@ export function OsmLocationPicker({
       if (!activeRef.current || version !== selectionVersion.current) return;
       if (addressField) {
         const found = typeof match?.label === "string" ? match.label.trim() : "";
-        if (found) onConfirm(next, found.slice(0, labelMaxLength));
+        if (found) onConfirm(next, found.slice(0, labelMaxLength), match);
       } else if (match && typeof match.label === "string" && match.label.trim()) {
         setLabel(match.label.trim().slice(0, labelMaxLength));
         labelEditedSinceSelection.current = false;
@@ -451,7 +466,7 @@ export function OsmLocationPicker({
                 type="button"
                 className="hooma-outline-control hooma-action"
                 onClick={() => {
-                  selectRef.current?.(result, result.label);
+                  selectRef.current?.(result, result.label, false, result);
                   mapRef.current?.flyTo({ center: [result.longitude, result.latitude], zoom: 15 });
                 }}
               >

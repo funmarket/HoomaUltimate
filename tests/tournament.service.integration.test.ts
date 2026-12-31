@@ -1017,7 +1017,12 @@ test("venue-only fixture changes preserve the exact kickoff instant and require 
     const match = started.matches[0]!;
     const kickoff = "2030-11-03T06:30:47.813Z";
     await f.service.schedule(f.organizer.id, f.tournament.id, match.id, { scheduledAt: kickoff });
-    const venue = { kind: "ADDRESS", address: "19 Rue du Stade" } as const;
+    const venue = {
+      kind: "ADDRESS",
+      address: "19 Rue du Stade",
+      venueCity: "Tunis",
+      venueCountryCode: "TN",
+    } as const;
     await assert.rejects(f.service.schedule(f.outsider.id, f.tournament.id, match.id, { venue }), {
       code: "TOURNAMENT_FORBIDDEN",
     });

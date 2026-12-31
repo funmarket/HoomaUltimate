@@ -1,3 +1,4 @@
+import { countryCodeSchema } from "@hooma/contracts/countries";
 import {
   geocodedLocationSchema,
   locationLanguageTagSchema,
@@ -182,6 +183,7 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
           region: text(address.state),
           postcode: text(address.postcode),
           country: text(address.country),
+          countryCode: countryCodeSchema.safeParse(text(address.country_code)?.toUpperCase()).data,
         },
       },
     });

@@ -144,6 +144,7 @@ export function PitchListingEditPage() {
         <PlaceForm
           metadataOnly
           showMenu={false}
+          showCountry
           initialPlace={place}
           submitLabel="Save Pitch listing"
           pending={pending}

@@ -133,6 +133,19 @@ export class PrismaPitchRepository implements PitchRepository {
     return rows.map((row) => row.placeId);
   }
 
+  async approvedGeographies(placeIds: readonly string[]) {
+    const rows = await this.db.placeCapability.findMany({
+      where: {
+        placeId: { in: [...placeIds] },
+        kind: "PITCH",
+        status: "APPROVED",
+        place: { moderationStatus: "APPROVED", archivedAt: null },
+      },
+      select: { placeId: true, place: { select: { city: true, countryCode: true } } },
+    });
+    return new Map(rows.map(({ placeId, place }) => [placeId, place]));
+  }
+
   async listApproved(): Promise<readonly PublicPitch[]> {
     const rows = await this.db.placeCapability.findMany({
       where: {

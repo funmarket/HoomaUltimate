@@ -3,6 +3,9 @@ import { placeSuggestionSchema } from "@hooma/contracts/places";
 import { Suspense, useMemo, useRef, useState } from "react";
 import { lazyWithReload } from "@hooma/ui/lazy";
 import { useHoomaFrontend } from "../context";
+import { useHoomaTranslation } from "@hooma/ui/i18n";
+import english from "@hooma/ui/profile-english";
+import { VenueCountryField } from "../maps/VenueCountryField";
 import { reverseLocation, searchLocations } from "../maps/location-api";
 import { createPlacesApi } from "./api";
 import { reconcilePlaceLocations } from "./place-discovery";
@@ -24,10 +27,21 @@ type Props = {
   readonly value: PlaceLocationDraft;
   readonly onChange: (draft: PlaceLocationDraft) => void;
   readonly city?: string | null;
+  readonly countryCode?: string | null;
+  readonly showCountry?: boolean;
   readonly houma?: string | null;
 };
 
-export function PlaceLocationFields({ value, onChange, city, houma }: Props) {
+export function PlaceLocationFields({
+  value,
+  onChange,
+  city,
+  houma,
+  countryCode,
+  showCountry,
+}: Props) {
+  const { t: profileText } = useHoomaTranslation("profile");
+  const [country, setCountry] = useState(countryCode ?? "");
   const [mode, setMode] = useState<"full" | "gps-first" | null>(null);
 
   function edit(draft: PlaceLocationDraft) {
@@ -91,9 +105,12 @@ export function PlaceLocationFields({ value, onChange, city, houma }: Props) {
       ) : null}
       <div className="hooma-form__grid">
         <label className="hooma-field">
-          <span>City</span>
-          <input name="city" defaultValue={city ?? ""} />
+          <span>{profileText("homeLocationCity", { defaultValue: english.homeLocationCity })}</span>
+          <input name="city" defaultValue={city ?? ""} maxLength={100} />
         </label>
+        {showCountry ? (
+          <VenueCountryField value={country} onChange={setCountry} name="countryCode" />
+        ) : null}
         <label className="hooma-field">
           <span>Houma</span>
           <input name="houma" defaultValue={houma ?? ""} />

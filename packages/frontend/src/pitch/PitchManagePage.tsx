@@ -8,10 +8,7 @@ import { PitchManageDashboard } from "./PitchManageDashboard";
 import { PitchPhotoManager } from "./PitchPhotoManager";
 import { PitchResourceManager } from "./PitchResourceManager";
 import { PitchSetupChecklist } from "./PitchSetupChecklist";
-import {
-  PitchVenueLocationEditor,
-  PitchVenueLocationInitializer,
-} from "./PitchVenueLocationEditor";
+import { PitchVenueLocationEditor } from "./PitchVenueLocationEditor";
 import {
   pitchManageHref,
   usePitchManageSection,
@@ -123,9 +120,6 @@ export function PitchManagePage() {
         {error ? <p className="error">{error}</p> : null}
         {management ? (
           <>
-            {owner ? (
-              <PitchVenueLocationInitializer place={management.place} onSaved={loadManagement} />
-            ) : null}
             {!visibleSection ? (
               <>
                 <PitchManageDashboard
@@ -178,7 +172,11 @@ export function PitchManagePage() {
               />
             ) : null}
             {visibleSection === "location" ? (
-              <PitchVenueLocationEditor place={management.place} onSaved={loadManagement} />
+              <PitchVenueLocationEditor
+                place={management.place}
+                onSaved={loadManagement}
+                canConfigureTimezone={owner}
+              />
             ) : null}
             {visibleSection === "setup" ? (
               <PitchSetupChecklist

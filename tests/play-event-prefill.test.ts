@@ -88,6 +88,8 @@ test("Play Again reuses editable details without putting private data or the sch
     playDetails: {
       pitchType: "FIVE_A_SIDE",
       pitchSurface: "SYNTHETIC_TURF",
+      venueCity: "Tunis",
+      venueCountryCode: "TN",
       skillLevel: "MIXED",
       format: "FIVE_V_FIVE",
       visibility: "PRIVATE",
@@ -110,6 +112,8 @@ test("Play Again reuses editable details without putting private data or the sch
     name: previous.venueName,
     address: previous.address,
     pin: null,
+    city: "Tunis",
+    countryCode: "TN",
   });
   const pinned = playEventPrefillFromMatch({
     ...previous,

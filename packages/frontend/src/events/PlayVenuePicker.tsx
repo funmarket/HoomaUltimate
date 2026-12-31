@@ -25,8 +25,7 @@ export function PlayVenuePicker({
   /** Names the initial pitch while the list loads, or once the list no longer holds it. */
   readonly initialPlaceName?: string | undefined;
   readonly initialManualVenue?:
-    | { readonly name: string; readonly address: string; readonly pin?: ManualVenue["pin"] }
-    | undefined;
+    (Omit<ManualVenue, "pin"> & { readonly pin?: ManualVenue["pin"] }) | undefined;
   /** The venue may be left open. */
   readonly optional?: boolean;
   /** A third kind of venue, with its own fields. */
@@ -42,6 +41,8 @@ export function PlayVenuePicker({
     name: initialManualVenue?.name ?? "",
     address: initialManualVenue?.address ?? "",
     pin: initialManualVenue?.pin ?? null,
+    city: initialManualVenue?.city ?? null,
+    countryCode: initialManualVenue?.countryCode ?? null,
   });
   const [choice, setChoice] = useState<VenueChoice | undefined>(
     extra?.initial

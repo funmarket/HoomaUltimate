@@ -139,6 +139,15 @@ function present(proposal: TeamGameScheduleProposalRecord) {
     placeId: proposal.placeId,
     venueName: proposal.venueName,
     address: proposal.address,
+    ...(proposal.placeId
+      ? {
+          ...(proposal.place?.city && { venueCity: proposal.place.city }),
+          ...(proposal.place?.countryCode && { venueCountryCode: proposal.place.countryCode }),
+        }
+      : {
+          ...(proposal.venueCity && { venueCity: proposal.venueCity }),
+          ...(proposal.venueCountryCode && { venueCountryCode: proposal.venueCountryCode }),
+        }),
     status: proposal.status,
     respondedAt: proposal.respondedAt?.toISOString() ?? null,
     createdAt: proposal.createdAt.toISOString(),

@@ -118,14 +118,18 @@ test("Play Again puts one blank schedule before venue; fresh creation keeps venu
   assert.match(prefill, /endsAt: watchMode \|\| isPlayAgain \? ""/);
 });
 
-test("venue country comes from the chosen Pitch or the submitted address, not stale form state", async () => {
+test("Play sends only manual geography and reads Pitch geography from the canonical Place", async () => {
   const page = await readFile("packages/frontend/src/events/play-create-request.ts", "utf8");
-  assert.match(
-    page,
-    /pitches\.find\(\(pitch\) => pitch\.place\.id === placeId\)\?\.place\.countryCode/,
+  const repo = await readFile(
+    "apps/api/src/modules/events/infrastructure/prisma-event.repository.ts",
+    "utf8",
   );
-  assert.match(page, /countryFromVenueAddress\(address, language\)/);
-  assert.doesNotMatch(page, /name="country|countryOverride|setPitchCountry/);
+  assert.match(page, /placeId \? \{\} : readVenueGeography\(data\)/);
+  assert.doesNotMatch(page, /countryFromVenueAddress/);
+  assert.match(
+    repo,
+    /venueCountryCode: event\.placeId\s*\?\s*\(event\.place\?\.countryCode \?\? null\)/,
+  );
 });
 
 test("older matches retain their pitch type without calling it a surface", async () => {

@@ -76,6 +76,7 @@ test("a Pitch venue map-location save persists and reloads without disturbing Pl
     const location = {
       address: `12 Confirmed Avenue ${suffix}`,
       city: "La Marsa",
+      countryCode: "TN" as const,
       houma: "Gammarth",
       latitude: 36.8065432,
       longitude: 10.1815432,
@@ -87,6 +88,7 @@ test("a Pitch venue map-location save persists and reloads without disturbing Pl
       {
         address: reloaded.address,
         city: reloaded.city,
+        countryCode: reloaded.countryCode,
         houma: reloaded.houma,
         latitude: reloaded.latitude,
         longitude: reloaded.longitude,

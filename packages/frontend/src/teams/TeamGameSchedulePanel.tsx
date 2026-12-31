@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { TeamGameSide } from "@hooma/contracts/team-games";
+import type { TeamGameSummary } from "../api";
+import { useHoomaTranslation } from "@hooma/ui/i18n";
+import { venueGeographyLabel } from "../maps/venue-geography-label";
 import { useHoomaFrontend } from "../context";
 import { PlayFlowBoundary } from "../events/PlayFlowOpening";
 import { lazyWithReload } from "@hooma/ui/lazy";
@@ -23,12 +26,15 @@ export function TeamGameSchedulePanel({
   gameId,
   tactics,
   onConfirmed,
+  savedVenue,
 }: {
   gameId: string;
+  savedVenue?: TeamGameSummary | undefined;
   tactics: TeamGameTactics;
   onConfirmed: () => void;
 }) {
   const t = useTeamsText();
+  const { language } = useHoomaTranslation("teams");
   const failure = useTeamsFailure();
   const { transport } = useHoomaFrontend();
   const api = useMemo(() => createTeamGameApi(transport), [transport]);
@@ -76,6 +82,11 @@ export function TeamGameSchedulePanel({
   }
 
   const pending = proposals?.find((proposal) => proposal.status === "PENDING") ?? null;
+  const pendingGeography = venueGeographyLabel(
+    pending?.venueCity,
+    pending?.venueCountryCode,
+    language,
+  );
   const pendingIsMine = pending
     ? mySide !== null && pending.proposedByTeamId === teamOf(mySide)
     : false;
@@ -91,6 +102,7 @@ export function TeamGameSchedulePanel({
         <div className="team-game__proposal">
           <strong>{friendlyDateRange(pending.startsAt, pending.endsAt)}</strong>
           {pending.venueName ? <span dir="auto">{pending.venueName}</span> : null}
+          {pendingGeography ? <span dir="auto">{pendingGeography}</span> : null}
           <p>{t(pendingIsMine ? "gameYourProposal" : "gameTheirProposal")}</p>
         </div>
       ) : proposals ? (
@@ -144,6 +156,7 @@ export function TeamGameSchedulePanel({
       {proposing && mySide ? (
         <PlayFlowBoundary onExit={() => setProposing(false)} overlay>
           <TeamGameKickoffComposer
+            savedVenue={savedVenue}
             title={t(pending ? "gameReplaceProposal" : "gameProposeKickoff")}
             onClose={() => setProposing(false)}
             onPropose={async (when) => {

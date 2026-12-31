@@ -1,4 +1,10 @@
 const pitch = {
+  venueTimezone: "Venue time zone (IANA)",
+  venueTimezoneInvalid: "Enter a valid venue time zone.",
+  saveVenueTimezone: "Save venue time zone",
+  venueTimezone: "Venue time zone (IANA)",
+  venueTimezoneInvalid: "Enter a valid venue time zone.",
+  saveVenueTimezone: "Save venue time zone",
   fanSubmissionConfirmation:
     "Once approved, your Pitch will appear in the directory with the By Fan badge. If its owner claims it later, the original submission source remains unchanged.",
   findTitle: "Search available pitches",

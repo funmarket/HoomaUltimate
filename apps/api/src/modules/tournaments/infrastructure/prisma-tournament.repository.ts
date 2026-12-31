@@ -497,12 +497,14 @@ export class PrismaTournamentRepository implements TournamentRepository {
         awayScore: true,
         home: { select: { teamId: true } },
         away: { select: { teamId: true } },
+        venue: true,
         tournament: { select: { id: true, name: true, format: true, status: true } },
         revisions: { orderBy: { revision: "desc" }, take: 1, select: { source: true } },
       },
     });
     const items: PublicTournamentFixture[] = rows.slice(0, 30).flatMap((row) => {
       if (!row.home || !row.away) return [];
+      const venue = tournamentVenueSchema.safeParse(row.venue).data;
       const status = row.completedAt
         ? "COMPLETED"
         : row.tournament.status === "CANCELLED"
@@ -520,6 +522,9 @@ export class PrismaTournamentRepository implements TournamentRepository {
           awayTeamId: row.away.teamId,
           format: row.tournament.format,
           startsAt: row.scheduledAt?.toISOString() ?? null,
+          ...(venue?.kind === "PITCH" ? { venuePlaceId: venue.placeId } : {}),
+          ...(venue?.venueCity && { venueCity: venue.venueCity }),
+          ...(venue?.venueCountryCode && { venueCountryCode: venue.venueCountryCode }),
           status,
           inProgress: Boolean(
             row.tournament.status === "IN_PROGRESS" &&

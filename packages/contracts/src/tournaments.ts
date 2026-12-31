@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { manualVenueGeography } from "./venue-geography.js";
 import { extraTimeRulesInputSchema, extraTimeRulesSchema } from "./officiating.js";
 import { footballFormatSchema } from "./football-format.js";
 import { isIanaTimeZone } from "./time/iana-time-zone.js";
@@ -31,15 +32,22 @@ export const tournamentVenueSelectionSchema = z.discriminatedUnion("kind", [
       kind: z.literal("ADDRESS"),
       address: z.string().trim().min(1).max(240),
       name: z.string().trim().min(1).max(120).optional(),
+      ...manualVenueGeography,
     })
     .strict(),
   z.object({ kind: z.literal("COMMUNITY"), communityId: z.string().min(1).max(100) }).strict(),
 ]);
 
 export const tournamentVenueSchema = z.discriminatedUnion("kind", [
-  tournamentVenueSelectionSchema.options[0].extend({ name: z.string().min(1) }),
+  tournamentVenueSelectionSchema.options[0].extend({
+    name: z.string().min(1),
+    ...manualVenueGeography,
+  }),
   tournamentVenueSelectionSchema.options[1],
-  tournamentVenueSelectionSchema.options[2].extend({ name: z.string().min(1) }),
+  tournamentVenueSelectionSchema.options[2].extend({
+    name: z.string().min(1),
+    ...manualVenueGeography,
+  }),
 ]);
 
 export type TournamentVenueSelection = z.infer<typeof tournamentVenueSelectionSchema>;

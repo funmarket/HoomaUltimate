@@ -1,3 +1,4 @@
+import { venueGeographyLabel } from "../maps/venue-geography-label";
 import { PlayCatalogPending } from "./PlayCatalogPending";
 import { playText } from "./play-copy";
 import { setInterfaceProduct, useHoomaTranslation } from "@hooma/ui";
@@ -293,7 +294,16 @@ export function EventDetailPage({
   }
   const location = isWatch
     ? event.place?.name || watchText("venuePending")
-    : event.place?.name || event.venueName || event.address || t("venuePending");
+    : [
+        event.place?.name || event.venueName || event.address || t("venuePending"),
+        venueGeographyLabel(
+          event.playDetails?.venueCity,
+          event.playDetails?.venueCountryCode,
+          watchLanguage,
+        ),
+      ]
+        .filter(Boolean)
+        .join(" · ");
   // A visitor sees Join like anyone else; pressing it asks for an account and comes back here.
   const canJoin =
     actions?.canJoin ??

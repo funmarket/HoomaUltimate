@@ -1,6 +1,9 @@
 import type { PitchCatalog } from "../types.js";
 
 const pitch: PitchCatalog = {
+  venueTimezone: "Fuso orario del campo (IANA)",
+  venueTimezoneInvalid: "Inserisci un fuso orario valido.",
+  saveVenueTimezone: "Salva fuso orario",
   fanSubmissionConfirmation:
     "Una volta approvato, il tuo campo apparirà nell’elenco con il badge «Da un tifoso». Se il proprietario lo rivendica in seguito, l’origine della segnalazione resterà invariata.",
   findTitle: "Dove si gioca?",

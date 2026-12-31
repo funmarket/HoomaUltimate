@@ -1,3 +1,4 @@
+import { countryCodeSchema } from "@hooma/contracts/countries";
 import { HoomaBackIcon } from "@hooma/ui/shell";
 import { PlayCatalogPending } from "./PlayCatalogPending";
 import { playFailure, playText } from "./play-copy";
@@ -41,6 +42,8 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
                 name: loaded.venueName ?? "",
                 address: loaded.address ?? "",
                 pin: loaded.venuePin ?? null,
+                city: loaded.playDetails?.venueCity ?? null,
+                countryCode: loaded.playDetails?.venueCountryCode ?? null,
               }
             : null,
         );
@@ -122,7 +125,13 @@ export function EditEventPage({ eventId }: { readonly eventId: string }) {
         play: {
           visibility,
           reconfirmationEnabled,
-          ...(venue ? { venuePin: venue.pin } : {}),
+          ...(venue
+            ? {
+                venuePin: venue.pin,
+                venueCity: venue.city?.trim() || null,
+                venueCountryCode: countryCodeSchema.safeParse(venue.countryCode).data ?? null,
+              }
+            : {}),
         },
       });
       setEvent(updated);

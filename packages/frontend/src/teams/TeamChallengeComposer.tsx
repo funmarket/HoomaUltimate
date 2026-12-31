@@ -9,6 +9,7 @@ import { PlayFlowDialog } from "../events/PlayFlowDialog";
 import { PlayFormatChoices } from "../events/PlayFormatChoices";
 import { PlayStep, PlayStepFlow } from "../events/PlayStepFlow";
 import { PlaySummary, summaryStart } from "../events/PlaySummary";
+import { readVenueGeography } from "../maps/venue-geography";
 import { PlayVenuePicker } from "../events/PlayVenuePicker";
 import { PlayWhenField } from "../events/PlayWhenField";
 import {
@@ -118,6 +119,7 @@ export function TeamChallengeComposer({
         placeId,
         venueName: placeId ? null : text("venueName"),
         address: placeId ? null : text("address"),
+        ...(!placeId && text("address") ? readVenueGeography(data) : {}),
       });
       onSent();
     } catch (reason) {

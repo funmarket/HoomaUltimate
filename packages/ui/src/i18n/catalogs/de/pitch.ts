@@ -1,6 +1,9 @@
 import type { PitchCatalog } from "../types.js";
 
 const pitch: PitchCatalog = {
+  venueTimezone: "Zeitzone des Platzes (IANA)",
+  venueTimezoneInvalid: "Gib eine gültige Zeitzone für den Platz ein.",
+  saveVenueTimezone: "Zeitzone speichern",
   fanSubmissionConfirmation:
     "Nach der Freigabe erscheint dein Spielfeld mit dem Abzeichen „Von Fans“ im Verzeichnis. Wenn der Eigentümer es später beansprucht, bleibt die ursprüngliche Einreichungsquelle erhalten.",
   findTitle: "Wo kicken wir?",

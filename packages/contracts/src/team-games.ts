@@ -63,6 +63,8 @@ export type PublicTeamFixture = {
     | "CANCELLED"
     | "ABANDONED";
   score: { home: number; away: number } | null;
+  venueCity?: string | null;
+  venueCountryCode?: string | null;
   inProgress?: boolean;
   stream: ArenaStreamLink | null;
 };

@@ -34,7 +34,14 @@ export function TournamentVenuePicker({
       initialPlaceId={saved?.kind === "PITCH" ? saved.placeId : ""}
       initialPlaceName={saved?.kind === "PITCH" ? saved.name : undefined}
       initialManualVenue={
-        saved?.kind === "ADDRESS" ? { name: saved.name ?? "", address: saved.address } : undefined
+        saved?.kind === "ADDRESS"
+          ? {
+              name: saved.name ?? "",
+              address: saved.address,
+              city: saved.venueCity ?? null,
+              countryCode: saved.venueCountryCode ?? null,
+            }
+          : undefined
       }
       optional
       extra={{

@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
+import { venueCitySchema } from "@hooma/contracts";
+import { countryCodeSchema } from "@hooma/contracts/countries";
 import { teamGameSideSchema } from "@hooma/contracts/team-games";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
 import { getAuth } from "../../identity/http/auth-request.js";
@@ -13,6 +15,8 @@ const proposalBody = z
     placeId: z.string().min(1).nullable().optional(),
     venueName: z.string().trim().min(1).max(120).nullable().optional(),
     address: z.string().trim().min(1).max(240).nullable().optional(),
+    venueCity: venueCitySchema.nullable().optional(),
+    venueCountryCode: countryCodeSchema.nullable().optional(),
   })
   .strict();
 
@@ -37,6 +41,8 @@ export function createTeamGameScheduleRouter(service: TeamGameScheduleService): 
           placeId: body.placeId ?? null,
           venueName: body.venueName ?? null,
           address: body.address ?? null,
+          venueCity: body.venueCity ?? null,
+          venueCountryCode: body.venueCountryCode ?? null,
         }),
       );
     }),

@@ -5,6 +5,7 @@ import type { FootballFormat } from "./team-formation-presets";
 import { createTeamGameApi, type TeamGameTactics } from "./team-game-api";
 import { TeamGameCancelControl } from "./TeamGameCancelControl";
 import { TeamGameCheckInCard } from "./TeamGameCheckInCard";
+import type { TeamGameSummary } from "../api";
 import { TeamGameSchedulePanel } from "./TeamGameSchedulePanel";
 import { TeamGameSideBoard } from "./TeamGameSideBoard";
 import { useTeamsFailure, useTeamsText } from "./use-teams-text";
@@ -15,8 +16,10 @@ export function TeamGameTacticsPanel({
   scheduledAt = null,
   teams,
   onGameChanged,
+  savedVenue,
 }: {
   readonly gameId: string;
+  readonly savedVenue?: TeamGameSummary | undefined;
   readonly scheduledAt?: string | null;
   readonly teams?: { readonly HOME: TeamGameCardTeam; readonly AWAY: TeamGameCardTeam };
   /** The match itself changed (kickoff agreed, cancelled), so its header is out of date. */
@@ -86,7 +89,12 @@ export function TeamGameTacticsPanel({
         ))}
       </div>
       <TeamGameCheckInCard gameId={gameId} confirmed={tactics.game.status === "CONFIRMED"} />
-      <TeamGameSchedulePanel gameId={gameId} tactics={tactics} onConfirmed={gameChanged} />
+      <TeamGameSchedulePanel
+        gameId={gameId}
+        tactics={tactics}
+        onConfirmed={gameChanged}
+        savedVenue={savedVenue}
+      />
       {!closed &&
       (tactics.editable.HOME || tactics.editable.AWAY) &&
       (!scheduledAt || new Date(scheduledAt).getTime() > Date.now()) ? (

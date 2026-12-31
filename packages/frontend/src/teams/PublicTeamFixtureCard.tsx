@@ -3,6 +3,7 @@ import type { PublicTeamFixture } from "@hooma/contracts/team-games";
 import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { TeamMatchCard } from "@hooma/ui/team";
 import { Link } from "react-router-dom";
+import { venueGeographyLabel } from "../maps/venue-geography-label";
 import { StreamPlayer } from "../arena/live/StreamPlayer";
 import { publicFixtureHref } from "./public-team-fixtures";
 import { useTeamsText } from "./use-teams-text";
@@ -50,6 +51,7 @@ export function PublicTeamFixtureCard({
             : teamsText("timeLater")
         }
         formatLabel={footballFormatLabel(fixture.format)}
+        venue={venueGeographyLabel(fixture.venueCity, fixture.venueCountryCode, language) || null}
         {...(score ? { centerLabel: `${score.home} : ${score.away}`, scoreVisible: true } : {})}
       >
         {link ? <Link to={publicFixtureHref(fixture)}>{t("arenaLabels.openFixture")}</Link> : null}

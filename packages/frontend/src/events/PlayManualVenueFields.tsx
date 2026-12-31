@@ -3,6 +3,8 @@ import { useHoomaTranslation } from "@hooma/ui";
 import { lazyWithReload } from "@hooma/ui/lazy";
 import { Suspense } from "react";
 import { useHoomaFrontend } from "../context";
+import english from "@hooma/ui/profile-english";
+import { VenueCountryField } from "../maps/VenueCountryField";
 import { reverseLocation, searchLocations } from "../maps/location-api";
 import { type ManualVenue, venueAfterAddressEdit, venueAfterPinConfirm } from "./play-manual-venue";
 import "./play-venue.css";
@@ -28,9 +30,27 @@ export function PlayManualVenueFields({
   readonly optional?: boolean;
 }) {
   const { t } = useHoomaTranslation("play");
+  const { t: profileText } = useHoomaTranslation("profile");
   const { transport, protectedError } = useHoomaFrontend();
   const details = (
     <>
+      <label className="play-field">
+        <span>{profileText("homeLocationCity", { defaultValue: english.homeLocationCity })}</span>
+        <input
+          className="play-input"
+          name="venueCity"
+          value={value.city ?? ""}
+          maxLength={100}
+          autoComplete="address-level2"
+          dir="auto"
+          onChange={(event) => onChange({ ...value, city: event.target.value })}
+        />
+      </label>
+      <VenueCountryField
+        value={value.countryCode ?? ""}
+        className="play-field"
+        onChange={(countryCode) => onChange({ ...value, countryCode })}
+      />
       {value.pin ? (
         <>
           <input type="hidden" name="venueLatitude" value={value.pin.latitude} />
@@ -59,18 +79,21 @@ export function PlayManualVenueFields({
   return (
     <Suspense
       fallback={
-        <label className="play-field">
-          <span>{t("address")}</span>
-          <input
-            className="play-input"
-            name="address"
-            required={!optional}
-            maxLength={240}
-            value={value.address}
-            onChange={(event) => onChange(venueAfterAddressEdit(value, event.target.value))}
-          />
-          <small>{t("playVenueMapLoading")}</small>
-        </label>
+        <>
+          <label className="play-field">
+            <span>{t("address")}</span>
+            <input
+              className="play-input"
+              name="address"
+              required={!optional}
+              maxLength={240}
+              value={value.address}
+              onChange={(event) => onChange(venueAfterAddressEdit(value, event.target.value))}
+            />
+            <small>{t("playVenueMapLoading")}</small>
+          </label>
+          {details}
+        </>
       }
     >
       <OsmLocationPicker
@@ -95,7 +118,9 @@ export function PlayManualVenueFields({
         searchLocations={(query, signal) => searchLocations(transport, query, signal)}
         lookupAddress={(point, signal) => reverseLocation(transport, point, signal)}
         searchErrorMessage={(reason) => protectedError(reason, t("playVenueSearchUnavailable"))}
-        onConfirm={(point, label) => onChange(venueAfterPinConfirm(value, point, label))}
+        onConfirm={(point, label, candidate) =>
+          onChange(venueAfterPinConfirm(value, point, label, candidate))
+        }
         onCancel={() => onChange({ ...value, pin: null })}
       />
     </Suspense>

@@ -9,6 +9,8 @@ enum TeamGameScheduleProposalStatus {
 }
 
 model TeamGameScheduleProposal {
+  venueCity String? @db.VarChar(100)
+  venueCountryCode String? @db.VarChar(2)
   id                String                         @id @default(cuid())
   gameId            String
   proposedByTeamId  String
