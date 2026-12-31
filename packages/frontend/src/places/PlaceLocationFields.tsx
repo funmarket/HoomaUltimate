@@ -102,13 +102,8 @@ export function PlaceLocationFields({
           onChange={(event) => {
             const address = event.target.value;
             const changed = address.trim() !== value.address.trim();
-            edit(
-              changed
-                ? { address, latitude: "", longitude: "" }
-                : { ...value, address },
-            );
-            if (changed)
-              onGeographyChange?.({ city: "", countryCode: "", houma: "" });
+            edit(changed ? { address, latitude: "", longitude: "" } : { ...value, address });
+            if (changed) onGeographyChange?.({ city: "", countryCode: "", houma: "" });
           }}
         />
       </label>
@@ -116,9 +111,7 @@ export function PlaceLocationFields({
         type="button"
         className="hooma-outline-control hooma-action"
         aria-expanded={mode === "full"}
-        onClick={() =>
-          setMode((current) => (current === "full" ? null : "full"))
-        }
+        onClick={() => setMode((current) => (current === "full" ? null : "full"))}
       >
         {mode === "full"
           ? (labels?.closePicker ?? "Close location picker")
@@ -128,9 +121,7 @@ export function PlaceLocationFields({
         type="button"
         className="hooma-outline-control hooma-action"
         aria-expanded={mode === "gps-first"}
-        onClick={() =>
-          setMode((current) => (current === "gps-first" ? null : "gps-first"))
-        }
+        onClick={() => setMode((current) => (current === "gps-first" ? null : "gps-first"))}
       >
         {mode === "gps-first"
           ? (labels?.closeGpsPicker ?? "Close GPS-first picker")
@@ -139,9 +130,7 @@ export function PlaceLocationFields({
       {mode ? (
         <Suspense
           fallback={
-            <p role="status">
-              {labels?.loadingLocationPicker ?? "Loading location picker…"}
-            </p>
+            <p role="status">{labels?.loadingLocationPicker ?? "Loading location picker…"}</p>
           }
         >
           <PlaceMapPicker
@@ -150,18 +139,12 @@ export function PlaceLocationFields({
             value={value}
             autoFillGeography={autoFillGeography}
             preserveLabelOnMove={preserveLabelOnMove}
-            onConfirm={edit}
-            onGeographyCandidate={(candidate) => {
-              const geography = geographyFromCandidate(candidate);
-              onGeographyChange?.(geography);
-            }}
-            onResolvedAddress={(point, address, candidate) => {
-              onGeographyChange?.(geographyFromCandidate(candidate));
-              onChange({
-                address,
-                latitude: String(Number(point.latitude.toFixed(7))),
-                longitude: String(Number(point.longitude.toFixed(7))),
-              });
+            labels={labels}
+            onConfirm={(draft, candidate) => {
+              if (autoFillGeography && candidate !== undefined) {
+                onGeographyChange?.(geographyFromCandidate(candidate));
+              }
+              edit(draft);
             }}
             onCancel={() => setMode(null)}
           />
@@ -242,9 +225,7 @@ export function PlaceLocationFields({
               max="90"
               step="any"
               value={value.latitude}
-              onChange={(event) =>
-                edit({ ...value, latitude: event.target.value })
-              }
+              onChange={(event) => edit({ ...value, latitude: event.target.value })}
             />
           </label>
           <label className="hooma-field">
@@ -258,9 +239,7 @@ export function PlaceLocationFields({
               max="180"
               step="any"
               value={value.longitude}
-              onChange={(event) =>
-                edit({ ...value, longitude: event.target.value })
-              }
+              onChange={(event) => edit({ ...value, longitude: event.target.value })}
             />
           </label>
         </div>
@@ -292,28 +271,25 @@ function PlaceMapPicker({
   autoFillGeography,
   preserveLabelOnMove,
   onConfirm,
-  onGeographyCandidate,
-  onResolvedAddress,
+  labels,
   onCancel,
 }: {
   readonly value: PlaceLocationDraft;
   readonly presentation: "full" | "gps-first";
   readonly autoFillGeography: boolean;
   readonly preserveLabelOnMove: boolean;
-  readonly onConfirm: (draft: PlaceLocationDraft) => void;
-  readonly onGeographyCandidate?: (
-    candidate: GeographicLocationCandidate | null,
-  ) => void;
-  readonly onResolvedAddress?: (
-    point: { latitude: number; longitude: number },
-    address: string,
-    candidate: GeographicLocationCandidate | null,
+  readonly labels?: Props["labels"];
+  readonly onConfirm: (
+    draft: PlaceLocationDraft,
+    candidate?: GeographicLocationCandidate | null,
   ) => void;
   readonly onCancel: () => void;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const catalog = useRef<ReturnType<typeof placesApi.list> | null>(null);
+  // The map owns a draft until Confirm; Cancel must not modify the parent venue.
+  const candidate = useRef<GeographicLocationCandidate | null | undefined>(undefined);
 
   function loadCatalog() {
     if (catalog.current) return catalog.current;
@@ -336,9 +312,7 @@ function PlaceMapPicker({
         presentation={presentation}
         initial={hasMapCoordinates(coordinates) ? coordinates : null}
         initialLabel={value.address}
-        prefillSearch={
-          locationSearchInputSchema.safeParse({ query: value.address }).success
-        }
+        prefillSearch={locationSearchInputSchema.safeParse({ query: value.address }).success}
         preserveLabelOnMove={preserveLabelOnMove}
         labelMaxLength={300}
         searchLocations={async (query, signal) => {
@@ -351,58 +325,41 @@ function PlaceMapPicker({
             query,
             external.status === "fulfilled" ? external.value : [],
           );
-          if (external.status === "rejected" && !matches.length)
-            throw external.reason;
+          if (external.status === "rejected" && !matches.length) throw external.reason;
           return matches;
         }}
-        lookupAddress={(point, signal) =>
-          reverseLocation(transport, point, signal)
-        }
+        lookupAddress={(point, signal) => reverseLocation(transport, point, signal)}
         searchErrorMessage={(error) =>
           protectedError(
             error,
-            labels?.locationSearchError ??
-              "Location search is temporarily unavailable",
+            labels?.locationSearchError ?? "Location search is temporarily unavailable",
           )
         }
         automaticAddressByDefault={autoFillGeography}
         lookupDeviceFix={autoFillGeography}
-        onGeographicCandidate={
-          autoFillGeography ? onGeographyCandidate : undefined
-        }
-        onResolvedAddress={
-          autoFillGeography
-            ? (point, address, candidate) =>
-                onResolvedAddress?.(point, address, candidate)
-            : undefined
-        }
-        onConfirm={(point, description) => {
-          if (!description.trim()) {
-            if (!autoFillGeography) {
-              setAddressError(
-                labels?.invalidAddress ??
-                  "Enter an address between 3 and 300 characters.",
-              );
-              return;
+        {...(autoFillGeography
+          ? {
+              onGeographicCandidate: (next: GeographicLocationCandidate | null) => {
+                candidate.current = next;
+              },
             }
-            onConfirm({
-              address: "",
+          : {})}
+        onConfirm={(point, description) => {
+          const address = placeSuggestionSchema.shape.address.safeParse(description);
+          if (!address.success) {
+            setAddressError(
+              labels?.invalidAddress ?? "Enter an address between 3 and 300 characters.",
+            );
+            return;
+          }
+          onConfirm(
+            {
+              address: address.data,
               latitude: String(Number(point.latitude.toFixed(7))),
               longitude: String(Number(point.longitude.toFixed(7))),
-            });
-            return;
-          }
-          const address =
-            placeSuggestionSchema.shape.address.safeParse(description);
-          if (!address.success) {
-            setAddressError("Enter an address between 3 and 300 characters.");
-            return;
-          }
-          onConfirm({
-            address: address.data,
-            latitude: String(Number(point.latitude.toFixed(7))),
-            longitude: String(Number(point.longitude.toFixed(7))),
-          });
+            },
+            candidate.current,
+          );
         }}
         onCancel={onCancel}
       />

@@ -71,8 +71,7 @@ const pitch: PitchCatalog = {
   floodlit: "إنارة ليلية",
   rateFrom: "من {{amount}} {{currency}} / ساعة",
   reservePitch: "احجز ملعبك",
-  selectFieldDate:
-    "اختار الملعب والتاريخ. المواعيد والأسعار حسب جدول الملعب الحالي.",
+  selectFieldDate: "اختار الملعب والتاريخ. المواعيد والأسعار حسب جدول الملعب الحالي.",
   selectField: "اختار ملعب",
   noRentable: "ما فيش ملاعب متاحة للكراء توا.",
   previousDays: "الأيام اللي فاتت",
@@ -131,8 +130,7 @@ const pitch: PitchCatalog = {
   ownerOptionDescription:
     "أرسل الملعب وطلب إثبات الملكية للمراجعة كلٌّ على حدة. لا يمنح ذلك صلاحية الإدارة.",
   fanHubOption: "فان هَب",
-  fanHubOptionDescription:
-    "اقترح ملعبًا للمجتمع. لا يمنح ذلك الملكية أو صلاحية الإدارة.",
+  fanHubOptionDescription: "اقترح ملعبًا للمجتمع. لا يمنح ذلك الملكية أو صلاحية الإدارة.",
   locationQuestion: "أين يقع ملعبك؟",
   detailsQuestion: "أخبرنا عن الملعب",
   mediaQuestion: "اعرض ملعبك",
@@ -184,10 +182,8 @@ const pitch: PitchCatalog = {
   pitchLocationSearchError: "البحث عن الموقع غير متاح مؤقتًا.",
   existingPlaceFound: "تم العثور على مكان موجود",
   noDuplicateCreated: "لم يتم إنشاء نسخة مكررة",
-  existingPlaceKept:
-    "لدى HOOMA هذا الملعب بالفعل كسجل مكان موحّد. تم الاحتفاظ بالمكان وسجل مصدره.",
-  archivedPlaceNotice:
-    "هذا المكان مؤرشف. لم يتم إنشاء مكان مادي جديد لتجنب تكرار السجل.",
+  existingPlaceKept: "لدى HOOMA هذا الملعب بالفعل كسجل مكان موحّد. تم الاحتفاظ بالمكان وسجل مصدره.",
+  archivedPlaceNotice: "هذا المكان مؤرشف. لم يتم إنشاء مكان مادي جديد لتجنب تكرار السجل.",
   pendingPlaceNotice: "هذا المكان بانتظار مراجعة مسؤول التطبيق.",
   viewExistingPlace: "عرض المكان الموجود",
   continuePitchSetup: "متابعة إعداد الملعب بعد التحقق من الملكية",

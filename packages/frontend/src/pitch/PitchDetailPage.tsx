@@ -3,15 +3,12 @@ import { venueGeographyLabel } from "../maps/venue-geography-label";
 import { usePitchText } from "./use-pitch-text";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
-import { footballFormatLabel } from "@hooma/contracts/football-format";
+import { footballFormatLabel } from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
 import { PlaceGallery } from "../places/PlaceGallery";
 import { PlaceLocationMap } from "../places/PlaceLocationMap";
-import {
-  hasMapCoordinates,
-  openStreetMapHref,
-} from "../places/place-map-location";
+import { hasMapCoordinates, openStreetMapHref } from "../places/place-map-location";
 import { createPlacesApi } from "../places/api";
 import { InfoIcon, PhoneIcon, PinIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
@@ -29,8 +26,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   const [loading, setLoading] = useState(true);
   const [verifiedOwner, setVerifiedOwner] = useState(false);
   const [canEditListing, setCanEditListing] = useState(false);
-  const claimRequested =
-    new URLSearchParams(window.location.search).get("claim") === "1";
+  const claimRequested = new URLSearchParams(window.location.search).get("claim") === "1";
   const [claimOpen, setClaimOpen] = useState(false);
   const [selectedResourceId, setSelectedResourceId] = useState("");
   const [claimPending, setClaimPending] = useState(false);
@@ -44,8 +40,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   useEffect(() => {
     const sequence = ++requestSequence.current;
     const isCurrentRequest = () =>
-      requestSequence.current === sequence &&
-      currentPlaceId.current === placeId;
+      requestSequence.current === sequence && currentPlaceId.current === placeId;
     setLoading(true);
     setItem(null);
     setVerifiedOwner(false);
@@ -78,11 +73,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       })
       .catch((reason) => {
         if (!isCurrentRequest()) return;
-        if (
-          reason instanceof HoomaApiError &&
-          [401, 403].includes(reason.status)
-        )
-          return;
+        if (reason instanceof HoomaApiError && [401, 403].includes(reason.status)) return;
       });
 
     void pitchApi
@@ -105,8 +96,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
     const claimPlaceId = placeId;
     const sequence = requestSequence.current;
     const isCurrentClaim = () =>
-      requestSequence.current === sequence &&
-      currentPlaceId.current === claimPlaceId;
+      requestSequence.current === sequence && currentPlaceId.current === claimPlaceId;
     setClaimPending(true);
     setError("");
     setErrorPlaceId(null);
@@ -129,8 +119,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   }
 
   const currentItem = item?.place.id === placeId ? item : null;
-  const currentError =
-    errorPlaceId === placeId ? (error ?? t("pitchLoadError")) : "";
+  const currentError = errorPlaceId === placeId ? (error ?? t("pitchLoadError")) : "";
 
   if (loading || (!currentItem && !currentError))
     return (
@@ -172,8 +161,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
     : hasFieldRates
       ? t("fieldRates")
       : t("ratesPending");
-  const description =
-    currentItem.summary ?? place.description ?? t("rentThroughHooma");
+  const description = currentItem.summary ?? place.description ?? t("rentThroughHooma");
 
   return (
     <section className="pitch-detail-page">
@@ -221,19 +209,14 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
           <div className="pitch-detail-rate" aria-label={t("hourlyPrice")}>
             <strong>{rate}</strong>
             <span>
-              {startingRate
-                ? t("startingHourly", { currency: startingRate.currency })
-                : ""}
+              {startingRate ? t("startingHourly", { currency: startingRate.currency }) : ""}
             </span>
           </div>
         </header>
       </div>
 
       <div className="hooma-lane--content">
-        <section
-          className="pitch-contact-card"
-          aria-labelledby="pitch-address-heading"
-        >
+        <section className="pitch-contact-card" aria-labelledby="pitch-address-heading">
           <h2 id="pitch-address-heading">
             <PinIcon size={24} /> {t("address")}
           </h2>
@@ -251,11 +234,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
               href={openStreetMapHref(place)}
               target="_blank"
               rel="noreferrer"
-              aria-label={
-                place.houma
-                  ? t("viewArea", { area: place.houma })
-                  : t("viewMap")
-              }
+              aria-label={place.houma ? t("viewArea", { area: place.houma }) : t("viewMap")}
             >
               <PinIcon size={19} /> <bdi>{place.houma || t("viewMap")}</bdi>
             </a>
@@ -274,9 +253,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
                   <bdi dir="ltr">{place.phone}</bdi>
                 </a>
               ) : null}
-              {place.email ? (
-                <a href={`mailto:${place.email}`}>{place.email}</a>
-              ) : null}
+              {place.email ? <a href={`mailto:${place.email}`}>{place.email}</a> : null}
               {place.websiteUrl ? (
                 <a href={place.websiteUrl} target="_blank" rel="noreferrer">
                   {t("website")}
@@ -294,10 +271,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       ) : null}
 
       <div className="hooma-lane--content">
-        <section
-          className="pitch-detail-about"
-          aria-labelledby="pitch-about-heading"
-        >
+        <section className="pitch-detail-about" aria-labelledby="pitch-about-heading">
           <h2 id="pitch-about-heading">
             <InfoIcon /> {t("about")}
           </h2>
@@ -314,11 +288,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
               </div>
               <div>
                 <dt>{t("formats")}</dt>
-                <dd>
-                  {currentItem.listingDetails.formats
-                    .map(footballFormatLabel)
-                    .join(" · ")}
-                </dd>
+                <dd>{currentItem.listingDetails.formats.map(footballFormatLabel).join(" · ")}</dd>
               </div>
               {currentItem.listingDetails.facilities.length ? (
                 <div>
@@ -353,25 +323,17 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
         {hasMapCoordinates(place) ? (
           <PitchVenueDirections placeId={place.id} />
         ) : (
-          <PlaceLocationMap
-            place={place}
-            markerSrc="/brand/map-pin-registered-pitch.svg"
-          />
+          <PlaceLocationMap place={place} markerSrc="/brand/map-pin-registered-pitch.svg" />
         )}
       </div>
 
       {claimOpen && !hasActiveVerifiedOwnership ? (
         <div className="hooma-lane--content">
-          <form
-            className="panel pitch-claim-form"
-            onSubmit={(event) => void claim(event)}
-          >
+          <form className="panel pitch-claim-form" onSubmit={(event) => void claim(event)}>
             <div>
               <p className="eyebrow">CLAIM THIS PITCH</p>
               <h2>{place.name}</h2>
-              <p className="muted">
-                Tell the App Admin how you own or manage this venue.
-              </p>
+              <p className="muted">Tell the App Admin how you own or manage this venue.</p>
             </div>
             <label>
               Ownership or management evidence
@@ -402,9 +364,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
             selectedResourceId={selectedResourceId}
             onSelect={(resourceId) => {
               setSelectedResourceId(resourceId);
-              document
-                .getElementById("pitch-book")
-                ?.scrollIntoView({ block: "start" });
+              document.getElementById("pitch-book")?.scrollIntoView({ block: "start" });
             }}
           />
         </div>

@@ -55,8 +55,7 @@ const pitch: PitchCatalog = {
   noPhoto: "Photo du terrain indisponible",
   loadingPitch: "Chargement du terrain…",
   pitchUnavailable: "Terrain indisponible",
-  notPublic:
-    "Ce terrain n’est pas approuvé ou accessible au public actuellement.",
+  notPublic: "Ce terrain n’est pas approuvé ou accessible au public actuellement.",
   back: "Retour à Pitch",
   rentThroughHooma: "Réserve ce terrain de foot sur HOOMA.",
   sections: "Rubriques Pitch",
@@ -111,24 +110,19 @@ const pitch: PitchCatalog = {
   OUTDOOR: "Extérieur",
   INDOOR: "Intérieur",
   COVERED: "Couvert",
-  locationDenied:
-    "Accès à la position refusé. Tu peux encore chercher par zone.",
-  locationUnavailable:
-    "Ta position est indisponible. Tu peux chercher par zone.",
+  locationDenied: "Accès à la position refusé. Tu peux encore chercher par zone.",
+  locationUnavailable: "Ta position est indisponible. Tu peux chercher par zone.",
   locationTimeout: "Localisation trop longue. Réessaie ou cherche par zone.",
-  locationUnsupported:
-    "Cet appareil ne permet pas la localisation. Tu peux chercher par zone.",
+  locationUnsupported: "Cet appareil ne permet pas la localisation. Tu peux chercher par zone.",
   locationInvalidOptions: "Impossible de demander la position. Réessaie.",
   locationInvalid: "Position reçue invalide. Réessaie.",
   locationStale: "Pas de position récente. Réessaie.",
   locationAccuracy: "Ta position est trop imprécise. Réessaie.",
-  locationError:
-    "Impossible de trouver ta position. Tu peux chercher par zone.",
+  locationError: "Impossible de trouver ta position. Tu peux chercher par zone.",
   pitchLoadError: "Impossible de charger les terrains",
   calendarLoadError: "Impossible de charger le calendrier",
   availabilityLoadError: "Impossible de charger les disponibilités",
-  slotNoLonger:
-    "Le terrain et l’heure choisis ne sont plus libres. Choisis un autre créneau.",
+  slotNoLonger: "Le terrain et l’heure choisis ne sont plus libres. Choisis un autre créneau.",
   rebook:
     "Les détails précédents sont préremplis. Choisis un créneau libre pour le même terrain ; le tarif et les règles seront revérifiés.",
   preferredTime: "Heure locale souhaitée : {{time}}.",
@@ -171,8 +165,7 @@ const pitch: PitchCatalog = {
     "L’administrateur examinera séparément le terrain et la demande de propriété. Aucun droit de gestion n’est accordé avant approbation.",
   photoRetry: "Réessayer l’envoi des photos",
   photosUploaded: "Photos envoyées.",
-  photoUploadError:
-    "Terrain soumis. Certaines photos n’ont pas encore pu être envoyées.",
+  photoUploadError: "Terrain soumis. Certaines photos n’ont pas encore pu être envoyées.",
   submissionError: "Impossible de soumettre le terrain",
   reviewSummary: "Résumé de la demande",
   LIGHTING: "Éclairage",
@@ -189,8 +182,7 @@ const pitch: PitchCatalog = {
   closeGpsPicker: "Fermer la carte GPS",
   loadingLocationPicker: "Chargement de la carte…",
   invalidPitchAddress: "Saisissez une adresse de 3 à 300 caractères.",
-  pitchLocationSearchError:
-    "La recherche de lieu est temporairement indisponible.",
+  pitchLocationSearchError: "La recherche de lieu est temporairement indisponible.",
   existingPlaceFound: "Lieu existant trouvé",
   noDuplicateCreated: "Aucun doublon créé",
   existingPlaceKept:

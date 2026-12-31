@@ -46,21 +46,11 @@ test("an approved community Pitch allows its verified owner to update it without
   const placeService = new PlaceService(places, allowAdmin, {
     resolve: async (value) => value,
   });
-  const pitchRepository = new PrismaPitchRepository(
-    db,
-    new PrismaAuditWriter(db),
-  );
+  const pitchRepository = new PrismaPitchRepository(db, new PrismaAuditWriter(db));
   const pitchReader = new ApprovedPitchReader(pitchRepository);
   const pitchSuggestions = new PitchSuggestionService(pitchRepository);
-  const pitchOwner = new PitchOwnerService(
-    pitchRepository,
-    placeService,
-    ownerPort,
-  );
-  const pitchModeration = new PitchModerationService(
-    pitchRepository,
-    allowAdmin,
-  );
+  const pitchOwner = new PitchOwnerService(pitchRepository, placeService, ownerPort);
+  const pitchModeration = new PitchModerationService(pitchRepository, allowAdmin);
 
   let placeId: string | null = null;
   let claimId: string | null = null;
@@ -100,11 +90,7 @@ test("an approved community Pitch allows its verified owner to update it without
     });
     assert.ok(pendingCapability);
     assert.equal(pendingCapability.status, "PENDING");
-    assert.equal(
-      pendingCapability.hourlyRateMinor,
-      null,
-      "no venue-wide rate is recorded",
-    );
+    assert.equal(pendingCapability.hourlyRateMinor, null, "no venue-wide rate is recorded");
     assert.deepEqual(pendingCapability.listingDetails, {
       environment: "OUTDOOR",
       surfaceType: "ARTIFICIAL_TURF",
@@ -113,25 +99,16 @@ test("an approved community Pitch allows its verified owner to update it without
     });
 
     const queueItem = (await pitchModeration.pending(admin.id)).find(
-      (item) =>
-        item.target === "INITIAL_SUGGESTION" && item.place.id === placeId,
+      (item) => item.target === "INITIAL_SUGGESTION" && item.place.id === placeId,
     );
     assert.ok(queueItem);
-    assert.deepEqual(
-      queueItem.listingDetails,
-      pendingCapability.listingDetails,
-    );
+    assert.deepEqual(queueItem.listingDetails, pendingCapability.listingDetails);
 
     assert.deepEqual(
-      await pitchModeration.review(
-        admin.id,
-        "INITIAL_SUGGESTION",
-        pendingCapability.id,
-        {
-          decision: "APPROVE",
-          note: "Confirmed as a real football pitch with reviewed rental pricing",
-        },
-      ),
+      await pitchModeration.review(admin.id, "INITIAL_SUGGESTION", pendingCapability.id, {
+        decision: "APPROVE",
+        note: "Confirmed as a real football pitch with reviewed rental pricing",
+      }),
       { ok: true },
     );
 
@@ -150,14 +127,10 @@ test("an approved community Pitch allows its verified owner to update it without
 
     const publicBeforeClaim = await pitchReader.getApproved(placeId);
     assert.equal(publicBeforeClaim.place.id, placeId);
-    assert.deepEqual(
-      publicBeforeClaim.listingDetails,
-      pendingCapability.listingDetails,
-    );
+    assert.deepEqual(publicBeforeClaim.listingDetails, pendingCapability.listingDetails);
 
     const claim = await places.claimOwnership(claimant.id, placeId, {
-      evidence:
-        "Venue lease and management documents are available for App review.",
+      evidence: "Venue lease and management documents are available for App review.",
     });
     claimId = claim.id;
     assert.equal(claim.status, "PENDING");
@@ -182,17 +155,10 @@ test("an approved community Pitch allows its verified owner to update it without
     const beforeOwnerUpdate = await db.placeCapability.findUniqueOrThrow({
       where: { placeId_kind: { placeId, kind: "PITCH" } },
     });
-    const updated = await pitchOwner.updateListingSummary(
-      claimant.id,
-      placeId,
-      {
-        summary: "Verified owner manages the community Pitch directly.",
-      },
-    );
-    assert.equal(
-      updated.summary,
-      "Verified owner manages the community Pitch directly.",
-    );
+    const updated = await pitchOwner.updateListingSummary(claimant.id, placeId, {
+      summary: "Verified owner manages the community Pitch directly.",
+    });
+    assert.equal(updated.summary, "Verified owner manages the community Pitch directly.");
 
     // Legacy PATCH /manage compatibility adapter (ADR-073): same single mutation, legacy gates and codes.
     const legacyBody = pitchApplicationSchema.parse({
@@ -200,23 +166,13 @@ test("an approved community Pitch allows its verified owner to update it without
       hourlyRateMinor: 9999,
       currency: "TND",
     });
-    assert.deepEqual(
-      Object.keys(legacyBody),
-      ["summary"],
-      "retired rate keys are stripped",
-    );
-    const legacy = await pitchOwner.updateApprovedProfile(
-      claimant.id,
-      placeId,
-      legacyBody,
-    );
+    assert.deepEqual(Object.keys(legacyBody), ["summary"], "retired rate keys are stripped");
+    const legacy = await pitchOwner.updateApprovedProfile(claimant.id, placeId, legacyBody);
     assert.equal(legacy.summary, legacyBody.summary);
     await assert.rejects(
       () => pitchOwner.updateApprovedProfile(suggester.id, placeId, legacyBody),
       (error: unknown) =>
-        error instanceof Error &&
-        "code" in error &&
-        error.code === "VERIFIED_PLACE_OWNER_REQUIRED",
+        error instanceof Error && "code" in error && error.code === "VERIFIED_PLACE_OWNER_REQUIRED",
       "the original publisher does not inherit the listing-summary right on the legacy route",
     );
     assert.equal(
@@ -242,10 +198,7 @@ test("an approved community Pitch allows its verified owner to update it without
     const afterOwnerUpdate = await db.placeCapability.findUniqueOrThrow({
       where: { placeId_kind: { placeId, kind: "PITCH" } },
     });
-    assert.equal(
-      afterOwnerUpdate.reviewedByUserId,
-      beforeOwnerUpdate.reviewedByUserId,
-    );
+    assert.equal(afterOwnerUpdate.reviewedByUserId, beforeOwnerUpdate.reviewedByUserId);
     assert.equal(
       afterOwnerUpdate.reviewedAt?.toISOString(),
       beforeOwnerUpdate.reviewedAt?.toISOString(),
@@ -264,9 +217,7 @@ test("an approved community Pitch allows its verified owner to update it without
           summary: "Approved Pitch owners use direct operational saves.",
         }),
       (error: unknown) =>
-        error instanceof Error &&
-        "code" in error &&
-        error.code === "PITCH_DIRECT_UPDATE_REQUIRED",
+        error instanceof Error && "code" in error && error.code === "PITCH_DIRECT_UPDATE_REQUIRED",
     );
   } finally {
     if (claimId) {

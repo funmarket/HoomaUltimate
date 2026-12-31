@@ -5,8 +5,7 @@ const pitch: PitchCatalog = {
     "Una volta approvato, il tuo campo apparirà nell’elenco con il badge «Da un tifoso». Se il proprietario lo rivendica in seguito, l’origine della segnalazione resterà invariata.",
   findTitle: "Dove si gioca?",
   findEyebrow: "TROVA IL CAMPO",
-  liveRates:
-    "Orari e prezzi seguono la disponibilità aggiornata della struttura.",
+  liveRates: "Orari e prezzi seguono la disponibilità aggiornata della struttura.",
   searchFilters: "Ricerca e filtri",
   searchHint: "Luogo, data, formato e disponibilità",
   searchForm: "Cerca orari disponibili",
@@ -73,8 +72,7 @@ const pitch: PitchCatalog = {
   floodlit: "Illuminato",
   rateFrom: "Da {{amount}} {{currency}} / ora",
   reservePitch: "Prenota il tuo campo",
-  selectFieldDate:
-    "Scegli campo e data. Disponibilità e tariffe seguono il calendario aggiornato.",
+  selectFieldDate: "Scegli campo e data. Disponibilità e tariffe seguono il calendario aggiornato.",
   selectField: "Scegli campo",
   noRentable: "Nessun campo da affittare al momento.",
   previousDays: "Giorni precedenti",
@@ -111,12 +109,10 @@ const pitch: PitchCatalog = {
   OUTDOOR: "All’aperto",
   INDOOR: "Al coperto",
   COVERED: "Coperto",
-  locationDenied:
-    "Accesso alla posizione negato. Puoi ancora cercare per zona.",
+  locationDenied: "Accesso alla posizione negato. Puoi ancora cercare per zona.",
   locationUnavailable: "La posizione non è disponibile. Puoi cercare per zona.",
   locationTimeout: "Ricerca della posizione scaduta. Riprova o cerca per zona.",
-  locationUnsupported:
-    "Il dispositivo non supporta la posizione. Puoi cercare per zona.",
+  locationUnsupported: "Il dispositivo non supporta la posizione. Puoi cercare per zona.",
   locationInvalidOptions: "Impossibile richiedere la posizione. Riprova.",
   locationInvalid: "Posizione ricevuta non valida. Riprova.",
   locationStale: "Nessuna posizione recente. Riprova.",
@@ -125,8 +121,7 @@ const pitch: PitchCatalog = {
   pitchLoadError: "Impossibile caricare i campi",
   calendarLoadError: "Impossibile caricare il calendario",
   availabilityLoadError: "Impossibile caricare le disponibilità",
-  slotNoLonger:
-    "Il campo e l’orario scelti non sono più liberi. Scegli un altro orario.",
+  slotNoLonger: "Il campo e l’orario scelti non sono più liberi. Scegli un altro orario.",
   rebook:
     "I dati precedenti sono precompilati. Scegli un orario libero per lo stesso campo: prezzi e regole verranno ricontrollati.",
   preferredTime: "Ora locale preferita: {{time}}.",
@@ -169,8 +164,7 @@ const pitch: PitchCatalog = {
     "L’amministratore esaminerà separatamente il campo e la richiesta di proprietà. I diritti di gestione non vengono concessi prima dell’approvazione.",
   photoRetry: "Riprova il caricamento delle foto",
   photosUploaded: "Foto caricate.",
-  photoUploadError:
-    "Campo inviato. Alcune foto non sono ancora state caricate.",
+  photoUploadError: "Campo inviato. Alcune foto non sono ancora state caricate.",
   submissionError: "Impossibile inviare il campo",
   reviewSummary: "Riepilogo dell’invio",
   LIGHTING: "Illuminazione",
@@ -187,16 +181,14 @@ const pitch: PitchCatalog = {
   closeGpsPicker: "Chiudi mappa GPS",
   loadingLocationPicker: "Caricamento mappa…",
   invalidPitchAddress: "Inserisci un indirizzo da 3 a 300 caratteri.",
-  pitchLocationSearchError:
-    "La ricerca della posizione non è disponibile al momento.",
+  pitchLocationSearchError: "La ricerca della posizione non è disponibile al momento.",
   existingPlaceFound: "Luogo esistente trovato",
   noDuplicateCreated: "Nessun duplicato creato",
   existingPlaceKept:
     "HOOMA ha già questo luogo come Place canonico. Il luogo e la sua cronologia sono stati conservati.",
   archivedPlaceNotice:
     "Questa Place è archiviata. Non è stato creato un nuovo luogo per evitare duplicati.",
-  pendingPlaceNotice:
-    "Questa Place è già in attesa della revisione dell’amministratore.",
+  pendingPlaceNotice: "Questa Place è già in attesa della revisione dell’amministratore.",
   viewExistingPlace: "Visualizza Place esistente",
   continuePitchSetup: "Continua dopo la verifica della proprietà",
   claimPlace: "Rivendica questa Place",

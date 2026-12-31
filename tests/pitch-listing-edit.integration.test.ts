@@ -8,10 +8,7 @@ import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/
 
 const db = getDatabaseClient();
 const repository = new PrismaPlaceRepository(db, {} as never);
-const pitchRepository = new PrismaPitchRepository(
-  db,
-  new PrismaAuditWriter(db),
-);
+const pitchRepository = new PrismaPitchRepository(db, new PrismaAuditWriter(db));
 
 test("original Pitch publishers can edit only before another active owner and Places media survives", async () => {
   const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -78,8 +75,7 @@ test("original Pitch publishers can edit only before another active owner and Pl
     },
     { resolve: async (value) => value },
   );
-  const readMenu = () =>
-    db.placeMenuItem.findMany({ where: { placeId: fanhub.id } });
+  const readMenu = () => db.placeMenuItem.findMany({ where: { placeId: fanhub.id } });
 
   try {
     const unsupported = {
@@ -87,41 +83,25 @@ test("original Pitch publishers can edit only before another active owner and Pl
       menuItems: [],
     };
     for (const userId of [publisher.id, admin.id]) {
-      await assert.rejects(
-        placeService.updatePitchListing(userId, fanhub.id, unsupported),
-        {
-          name: "ZodError",
-        },
-      );
+      await assert.rejects(placeService.updatePitchListing(userId, fanhub.id, unsupported), {
+        name: "ZodError",
+      });
     }
     assert.deepEqual(await readMenu(), [menu]);
 
     for (const place of places) {
-      assert.equal(
-        await repository.canEditPitchListing(place.id, publisher.id),
-        true,
-      );
-      assert.equal(
-        await repository.canEditPitchListing(place.id, unrelated.id),
-        false,
-      );
+      assert.equal(await repository.canEditPitchListing(place.id, publisher.id), true);
+      assert.equal(await repository.canEditPitchListing(place.id, unrelated.id), false);
       const location = {
         address: `25 Confirmed Pitch Road ${place.submissionOrigin}`,
         latitude: 36.8123456,
         longitude: 10.1787654,
       };
-      const updated = await placeService.updatePitchListing(
-        publisher.id,
-        place.id,
-        {
-          ...location,
-          description: `Edited by publisher ${place.submissionOrigin}`,
-        },
-      );
-      assert.equal(
-        updated?.description,
-        `Edited by publisher ${place.submissionOrigin}`,
-      );
+      const updated = await placeService.updatePitchListing(publisher.id, place.id, {
+        ...location,
+        description: `Edited by publisher ${place.submissionOrigin}`,
+      });
+      assert.equal(updated?.description, `Edited by publisher ${place.submissionOrigin}`);
       assert.equal(updated?.moderationStatus, "APPROVED");
       const reopened = await placeService.getPublic(place.id);
       assert.deepEqual(
@@ -165,14 +145,8 @@ test("original Pitch publishers can edit only before another active owner and Pl
         verifiedByUserId: admin.id,
       },
     });
-    assert.equal(
-      await repository.canEditPitchListing(fanhub.id, publisher.id),
-      false,
-    );
-    assert.equal(
-      await repository.canEditPitchListing(fanhub.id, verifiedOwner.id),
-      true,
-    );
+    assert.equal(await repository.canEditPitchListing(fanhub.id, publisher.id), false);
+    assert.equal(await repository.canEditPitchListing(fanhub.id, verifiedOwner.id), true);
     assert.equal(
       (
         await pitchRepository.updateListingSummary(
@@ -227,21 +201,13 @@ test("original Pitch publishers can edit only before another active owner and Pl
       }),
       null,
     );
-    const ownerUpdate = await placeService.updatePitchListing(
-      verifiedOwner.id,
-      fanhub.id,
-      {
-        description: "Verified owner update",
-      },
-    );
+    const ownerUpdate = await placeService.updatePitchListing(verifiedOwner.id, fanhub.id, {
+      description: "Verified owner update",
+    });
     assert.equal(ownerUpdate?.description, "Verified owner update");
-    const adminUpdate = await placeService.updatePitchListing(
-      admin.id,
-      fanhub.id,
-      {
-        description: "Platform Admin update",
-      },
-    );
+    const adminUpdate = await placeService.updatePitchListing(admin.id, fanhub.id, {
+      description: "Platform Admin update",
+    });
     assert.equal(adminUpdate?.description, "Platform Admin update");
     assert.deepEqual(await readMenu(), [menu]);
     assert.deepEqual(

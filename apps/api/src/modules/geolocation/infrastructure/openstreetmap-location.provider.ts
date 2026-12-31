@@ -12,10 +12,7 @@ import type {
   LocationCoordinates,
   LocationResult,
 } from "../application/location-provider.js";
-import {
-  isLocationCoordinate,
-  readLocationResponse,
-} from "./location-response.js";
+import { isLocationCoordinate, readLocationResponse } from "./location-response.js";
 import type { RedisClient } from "../../../infrastructure/redis/redis-client.js";
 
 type Fetcher = typeof fetch;
@@ -27,9 +24,7 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 function text(value: unknown): string | undefined {
-  return typeof value === "string"
-    ? value.trim().slice(0, 300) || undefined
-    : undefined;
+  return typeof value === "string" ? value.trim().slice(0, 300) || undefined : undefined;
 }
 
 const CACHE_TTL_SECONDS = 86_400;
@@ -73,36 +68,29 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
     const normalizedQuery = query.trim().replace(/\s+/g, " ");
     if (!normalizedQuery) return [];
     const languages = preferredLanguages(options?.languages);
-    return this.cached(
-      "search",
-      `${languages.join(",")}|${normalizedQuery}`,
-      async () => {
-        const url = new URL("search", this.baseUrl);
-        url.searchParams.set("q", normalizedQuery);
-        url.searchParams.set("format", "jsonv2");
-        url.searchParams.set("addressdetails", "1");
-        url.searchParams.set("namedetails", "1");
-        url.searchParams.set("limit", "5");
-        if (languages.length)
-          url.searchParams.set("accept-language", languages.join(","));
-        const payload = await readLocationResponse(
-          this.fetcher,
-          url,
-          { provider: "openstreetmap", operation: "search" },
-          this.requestHeaders(),
-        );
-        if (!Array.isArray(payload))
-          throw new LocationProviderError({
-            provider: "openstreetmap",
-            operation: "search",
-            category: "invalid_response",
-            status: 200,
-          });
-        return payload
-          .slice(0, 5)
-          .map((entry) => this.parseResult(entry, "search", languages));
-      },
-    );
+    return this.cached("search", `${languages.join(",")}|${normalizedQuery}`, async () => {
+      const url = new URL("search", this.baseUrl);
+      url.searchParams.set("q", normalizedQuery);
+      url.searchParams.set("format", "jsonv2");
+      url.searchParams.set("addressdetails", "1");
+      url.searchParams.set("namedetails", "1");
+      url.searchParams.set("limit", "5");
+      if (languages.length) url.searchParams.set("accept-language", languages.join(","));
+      const payload = await readLocationResponse(
+        this.fetcher,
+        url,
+        { provider: "openstreetmap", operation: "search" },
+        this.requestHeaders(),
+      );
+      if (!Array.isArray(payload))
+        throw new LocationProviderError({
+          provider: "openstreetmap",
+          operation: "search",
+          category: "invalid_response",
+          status: 200,
+        });
+      return payload.slice(0, 5).map((entry) => this.parseResult(entry, "search", languages));
+    });
   }
 
   async reverseLocation(
@@ -117,8 +105,7 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
       url.searchParams.set("format", "jsonv2");
       url.searchParams.set("addressdetails", "1");
       url.searchParams.set("namedetails", "1");
-      if (languages.length)
-        url.searchParams.set("accept-language", languages.join(","));
+      if (languages.length) url.searchParams.set("accept-language", languages.join(","));
       const payload = await readLocationResponse(
         this.fetcher,
         url,
@@ -153,13 +140,9 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
   ): LocationResult {
     const result = record(value);
     const latitude =
-      typeof result.lat === "string" && result.lat.trim()
-        ? Number(result.lat)
-        : result.lat;
+      typeof result.lat === "string" && result.lat.trim() ? Number(result.lat) : result.lat;
     const longitude =
-      typeof result.lon === "string" && result.lon.trim()
-        ? Number(result.lon)
-        : result.lon;
+      typeof result.lon === "string" && result.lon.trim() ? Number(result.lon) : result.lon;
     if (
       typeof result.display_name !== "string" ||
       !result.display_name.trim() ||
@@ -173,18 +156,14 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
         status: 200,
       });
     const address = record(result.address);
-    const countryCode = countryCodeSchema.safeParse(
-      text(address.country_code)?.toUpperCase(),
-    ).data;
+    const countryCode = countryCodeSchema.safeParse(text(address.country_code)?.toUpperCase()).data;
     const names = record(result.namedetails);
     const id =
       typeof result.osm_id === "number" && Number.isSafeInteger(result.osm_id)
         ? String(result.osm_id)
         : text(result.osm_id);
     const reference =
-      (result.osm_type === "node" ||
-        result.osm_type === "way" ||
-        result.osm_type === "relation") &&
+      (result.osm_type === "node" || result.osm_type === "way" || result.osm_type === "relation") &&
       id &&
       /^[1-9]\d*$/.test(id)
         ? `${result.osm_type}/${id}`
@@ -201,14 +180,11 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
         names: openNames(names, languages),
         address: {
           road: text(address.road),
-          locality:
-            text(address.city) ?? text(address.town) ?? text(address.village),
+          locality: text(address.city) ?? text(address.town) ?? text(address.village),
           region: text(address.state),
           postcode: text(address.postcode),
           neighborhood:
-            text(address.neighbourhood) ??
-            text(address.suburb) ??
-            text(address.quarter),
+            text(address.neighbourhood) ?? text(address.suburb) ?? text(address.quarter),
           country: text(address.country),
           ...(countryCode && { countryCode }),
         },
@@ -221,9 +197,7 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
     input: string,
     load: () => Promise<readonly LocationResult[]>,
   ): Promise<readonly LocationResult[]> {
-    const key = `hooma:ride:openstreetmap:geocoder-cache:v3:${createHash(
-      "sha256",
-    )
+    const key = `hooma:ride:openstreetmap:geocoder-cache:v3:${createHash("sha256")
       .update(`${this.baseUrl.href}:${operation}:${input.toLocaleLowerCase()}`)
       .digest("hex")}`;
     const cached = await this.readCache(key);
@@ -242,15 +216,11 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
     return results;
   }
 
-  private async readCache(
-    key: string,
-  ): Promise<readonly LocationResult[] | null> {
+  private async readCache(key: string): Promise<readonly LocationResult[] | null> {
     const value = await this.options.redis.command(["GET", key]);
     if (typeof value !== "string") return null;
     try {
-      const parsed = geocodedLocationSchema
-        .array()
-        .safeParse(JSON.parse(value));
+      const parsed = geocodedLocationSchema.array().safeParse(JSON.parse(value));
       if (parsed.success) return parsed.data;
     } catch {
       // An invalid cached value is ignored and replaced by a validated response.
@@ -258,9 +228,7 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
     return null;
   }
 
-  private async reserveRequestSlot(
-    operation: "search" | "reverse",
-  ): Promise<void> {
+  private async reserveRequestSlot(operation: "search" | "reverse"): Promise<void> {
     const delay = await this.options.redis.command([
       "EVAL",
       RESERVE_SLOT_SCRIPT,
@@ -281,9 +249,7 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
 }
 
 /** Valid, de-duplicated tags (most preferred first), bounded so a header cannot fragment the cache. */
-function preferredLanguages(
-  languages: readonly string[] | undefined,
-): readonly string[] {
+function preferredLanguages(languages: readonly string[] | undefined): readonly string[] {
   const seen = new Set<string>();
   for (const value of languages ?? []) {
     if (locationLanguageTagSchema.safeParse(value).success) seen.add(value);
@@ -309,15 +275,13 @@ function openNames(
     if (!key.startsWith("name:")) continue;
     const tag = key.slice(5);
     const name = text(value);
-    if (name && locationLanguageTagSchema.safeParse(tag).success)
-      variants.push([tag, name]);
+    if (name && locationLanguageTagSchema.safeParse(tag).success) variants.push([tag, name]);
   }
   const rank = (tag: string) => {
     const index = preferred.indexOf(tag);
     return index === -1 ? preferred.length : index;
   };
   variants.sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]));
-  for (const [tag, name] of variants.slice(0, maxLocationNameLanguages))
-    result[tag] = name;
+  for (const [tag, name] of variants.slice(0, maxLocationNameLanguages)) result[tag] = name;
   return result;
 }

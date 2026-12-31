@@ -5,8 +5,7 @@ const pitch: PitchCatalog = {
     "Nach der Freigabe erscheint dein Spielfeld mit dem Abzeichen „Von Fans“ im Verzeichnis. Wenn der Eigentümer es später beansprucht, bleibt die ursprüngliche Einreichungsquelle erhalten.",
   findTitle: "Wo kicken wir?",
   findEyebrow: "FINDE DEINEN PLATZ",
-  liveRates:
-    "Zeiten und Preise kommen aus dem aktuellen Belegungsplan der Anlage.",
+  liveRates: "Zeiten und Preise kommen aus dem aktuellen Belegungsplan der Anlage.",
   searchFilters: "Suche und Filter",
   searchHint: "Ort, Datum, Spielformat und Verfügbarkeit",
   searchForm: "Freie Spielzeiten suchen",
@@ -34,8 +33,7 @@ const pitch: PitchCatalog = {
   emptyPitches: "Hier gibt es noch keine Plätze",
   approvedPitches: "Freigegebene Plätze erscheinen hier.",
   noSlots: "Keine freien Plätze gefunden",
-  tryAnother:
-    "Probier ein anderes Datum, eine andere Uhrzeit oder einen anderen Ort.",
+  tryAnother: "Probier ein anderes Datum, eine andere Uhrzeit oder einen anderen Ort.",
   availableSlots: "Freie Spielzeiten",
   availableField: "FREIER PLATZ",
   perHour: "/ Stunde",
@@ -57,8 +55,7 @@ const pitch: PitchCatalog = {
   noPhoto: "Platzfoto nicht verfügbar",
   loadingPitch: "Platz wird geladen…",
   pitchUnavailable: "Platz nicht verfügbar",
-  notPublic:
-    "Dieser Platz ist derzeit nicht freigegeben oder öffentlich verfügbar.",
+  notPublic: "Dieser Platz ist derzeit nicht freigegeben oder öffentlich verfügbar.",
   back: "Zurück zu Pitch",
   rentThroughHooma: "Buche diesen Fußballplatz über HOOMA.",
   sections: "Pitch-Bereiche",
@@ -113,27 +110,21 @@ const pitch: PitchCatalog = {
   OUTDOOR: "Draußen",
   INDOOR: "Halle",
   COVERED: "Überdacht",
-  locationDenied:
-    "Standortzugriff verweigert. Du kannst weiterhin nach Gebiet suchen.",
-  locationUnavailable:
-    "Dein Standort ist nicht verfügbar. Du kannst nach Gebiet suchen.",
+  locationDenied: "Standortzugriff verweigert. Du kannst weiterhin nach Gebiet suchen.",
+  locationUnavailable: "Dein Standort ist nicht verfügbar. Du kannst nach Gebiet suchen.",
   locationTimeout:
     "Die Standortsuche hat zu lange gedauert. Versuch es erneut oder suche nach Gebiet.",
   locationUnsupported:
     "Das Gerät unterstützt keine Standortbestimmung. Du kannst nach Gebiet suchen.",
-  locationInvalidOptions:
-    "Standort konnte nicht angefragt werden. Versuch es erneut.",
-  locationInvalid:
-    "Das Gerät meldete einen ungültigen Standort. Versuch es erneut.",
+  locationInvalidOptions: "Standort konnte nicht angefragt werden. Versuch es erneut.",
+  locationInvalid: "Das Gerät meldete einen ungültigen Standort. Versuch es erneut.",
   locationStale: "Kein aktueller Standort verfügbar. Versuch es erneut.",
   locationAccuracy: "Der Standort war zu ungenau. Versuch es erneut.",
-  locationError:
-    "Dein Standort konnte nicht ermittelt werden. Du kannst nach Gebiet suchen.",
+  locationError: "Dein Standort konnte nicht ermittelt werden. Du kannst nach Gebiet suchen.",
   pitchLoadError: "Plätze konnten nicht geladen werden",
   calendarLoadError: "Kalender konnte nicht geladen werden",
   availabilityLoadError: "Verfügbarkeit konnte nicht geladen werden",
-  slotNoLonger:
-    "Der gewählte Platz und Termin sind nicht mehr frei. Wähle eine andere Zeit.",
+  slotNoLonger: "Der gewählte Platz und Termin sind nicht mehr frei. Wähle eine andere Zeit.",
   rebook:
     "Die bisherigen Angaben sind vorausgefüllt. Wähle eine freie Zeit für denselben Platz; Preis und Buchungsregeln werden erneut geprüft.",
   preferredTime: "Bevorzugte Ortszeit: {{time}}.",
@@ -156,8 +147,7 @@ const pitch: PitchCatalog = {
   chooseGps: "GPS verwenden",
   streetAddress: "Adresse",
   shortAbout: "Über diesen Platz",
-  photosHelpOwner:
-    "Lade bis zu 3 Fotos hoch. Das erste Foto ist das Titelbild.",
+  photosHelpOwner: "Lade bis zu 3 Fotos hoch. Das erste Foto ist das Titelbild.",
   photosHelpFanHub: "Füge bis zu 4 öffentliche Bildlinks hinzu.",
   addImageLink: "Bildlink hinzufügen",
   imageLink: "Bild-URL",
@@ -177,8 +167,7 @@ const pitch: PitchCatalog = {
     "Der App-Admin prüft den Platz und den Eigentumsantrag getrennt. Verwaltungsrechte gibt es erst nach der Genehmigung.",
   photoRetry: "Foto-Uploads erneut versuchen",
   photosUploaded: "Fotos hochgeladen.",
-  photoUploadError:
-    "Platz eingereicht. Einige Fotos konnten noch nicht hochgeladen werden.",
+  photoUploadError: "Platz eingereicht. Einige Fotos konnten noch nicht hochgeladen werden.",
   submissionError: "Platz konnte nicht eingereicht werden",
   reviewSummary: "Zusammenfassung",
   LIGHTING: "Beleuchtung",
@@ -195,16 +184,14 @@ const pitch: PitchCatalog = {
   closeGpsPicker: "GPS-Karte schließen",
   loadingLocationPicker: "Karte wird geladen…",
   invalidPitchAddress: "Gib eine Adresse mit 3 bis 300 Zeichen ein.",
-  pitchLocationSearchError:
-    "Die Standortsuche ist vorübergehend nicht verfügbar.",
+  pitchLocationSearchError: "Die Standortsuche ist vorübergehend nicht verfügbar.",
   existingPlaceFound: "Vorhandener Ort gefunden",
   noDuplicateCreated: "Kein Duplikat erstellt",
   existingPlaceKept:
     "HOOMA führt diesen Ort bereits als kanonischen Place. Ort und Herkunftsverlauf bleiben erhalten.",
   archivedPlaceNotice:
     "Dieser Place ist archiviert. Zur Vermeidung eines Duplikats wurde kein neuer Ort erstellt.",
-  pendingPlaceNotice:
-    "Dieser Place wartet bereits auf die Prüfung durch den App-Admin.",
+  pendingPlaceNotice: "Dieser Place wartet bereits auf die Prüfung durch den App-Admin.",
   viewExistingPlace: "Vorhandenen Place ansehen",
   continuePitchSetup: "Nach Bestätigung des Eigentums fortfahren",
   claimPlace: "Diesen Place beanspruchen",

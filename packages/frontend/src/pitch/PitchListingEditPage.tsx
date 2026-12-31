@@ -20,16 +20,12 @@ export function PitchListingEditPage() {
   const { transport, protectedError } = useHoomaFrontend();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const pitchApi = useMemo(() => createPitchApi(transport), [transport]);
-  const placeId =
-    new URLSearchParams(window.location.search).get("placeId") ?? "";
-  const [editorState, setEditorState] =
-    useState<PitchListingEditorState | null>(null);
+  const placeId = new URLSearchParams(window.location.search).get("placeId") ?? "";
+  const [editorState, setEditorState] = useState<PitchListingEditorState | null>(null);
   const [pending, setPending] = useState(false);
   const [summaryPending, setSummaryPending] = useState(false);
   const [summary, setSummary] = useState("");
-  const [details, setDetails] = useState<PitchListingDetailsDraft>(
-    emptyPitchListingDetails,
-  );
+  const [details, setDetails] = useState<PitchListingDetailsDraft>(emptyPitchListingDetails);
   const [notice, setNotice] = useState("");
   const [summaryNotice, setSummaryNotice] = useState("");
   const [error, setError] = useState("");
@@ -50,8 +46,7 @@ export function PitchListingEditPage() {
         setDetails(value.listingDetails ?? emptyPitchListingDetails());
       })
       .catch((reason) => {
-        if (active)
-          setError(protectedError(reason, "Unable to open Pitch listing"));
+        if (active) setError(protectedError(reason, "Unable to open Pitch listing"));
       });
     return () => {
       active = false;
@@ -65,9 +60,7 @@ export function PitchListingEditPage() {
     setNotice("");
     try {
       const updated = await placesApi.updatePitchListing(placeId, input);
-      setEditorState((current) =>
-        current ? { ...current, place: updated } : current,
-      );
+      setEditorState((current) => (current ? { ...current, place: updated } : current));
       setNotice("Pitch listing saved.");
     } catch (reason) {
       setError(protectedError(reason, "Unable to save Pitch listing"));
@@ -100,9 +93,7 @@ export function PitchListingEditPage() {
       });
       setSummary(updated.summary);
       setEditorState((current) =>
-        current
-          ? { ...current, listingDetails: updated.listingDetails }
-          : current,
+        current ? { ...current, listingDetails: updated.listingDetails } : current,
       );
       setSummaryNotice("Pitch overview saved.");
     } catch (reason) {
@@ -123,19 +114,14 @@ export function PitchListingEditPage() {
   if (!place)
     return (
       <div className="hooma-lane--content">
-        <p className={error ? "error" : "status"}>
-          {error || "Loading Pitch listing…"}
-        </p>
+        <p className={error ? "error" : "status"}>{error || "Loading Pitch listing…"}</p>
       </div>
     );
 
   return (
     <div className="hooma-lane--content">
       <section className="place-page place-form-page">
-        <a
-          className="hooma-back-link"
-          href={`/pitch/${encodeURIComponent(place.id)}`}
-        >
+        <a className="hooma-back-link" href={`/pitch/${encodeURIComponent(place.id)}`}>
           <HoomaBackIcon />
           {place.name}
         </a>
@@ -143,10 +129,7 @@ export function PitchListingEditPage() {
           <div>
             <p className="eyebrow">PITCH LISTING</p>
             <h1>Edit Pitch</h1>
-            <p>
-              Update the public venue details. Pitch ownership and operations
-              stay separate.
-            </p>
+            <p>Update the public venue details. Pitch ownership and operations stay separate.</p>
           </div>
         </header>
         {editorState?.role !== "PLATFORM_ADMIN" ? (
@@ -168,9 +151,8 @@ export function PitchListingEditPage() {
             </label>
             <PitchListingDetailsFields value={details} onChange={setDetails} />
             <p className="muted">
-              Public listing facts describe the venue. Resource pricing,
-              schedules, reservations, and payment confirmation stay with the
-              verified owner.
+              Public listing facts describe the venue. Resource pricing, schedules, reservations,
+              and payment confirmation stay with the verified owner.
             </p>
             <button type="submit" disabled={summaryPending}>
               {summaryPending ? "Saving…" : "Save Pitch overview"}

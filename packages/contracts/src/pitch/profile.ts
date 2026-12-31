@@ -1,8 +1,5 @@
 import { z } from "zod";
-import {
-  footballFormatSchema,
-  type FootballFormatInput,
-} from "../football-format.js";
+import { footballFormatSchema, type FootballFormatInput } from "../football-format.js";
 import { cashCurrencySchema } from "../money.js";
 import {
   PLACE_OWNER_IMAGE_LIMIT,
@@ -52,10 +49,7 @@ export const pitchCapabilityKindSchema = z.literal("PITCH");
 
 export const pitchRentalCurrencySchema = cashCurrencySchema;
 
-export const pitchReviewTargetSchema = z.enum([
-  "INITIAL_SUGGESTION",
-  "OWNER_REVISION",
-]);
+export const pitchReviewTargetSchema = z.enum(["INITIAL_SUGGESTION", "OWNER_REVISION"]);
 
 export const pitchPlaceSuggestionSchema = z
   .object({
@@ -69,8 +63,7 @@ export const pitchPlaceSuggestionSchema = z
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["venueLocation"],
-        message:
-          "Only an owner submission can set the venue country and time zone",
+        message: "Only an owner submission can set the venue country and time zone",
       });
     }
     const images = input.place.imageUrls.length
@@ -78,10 +71,7 @@ export const pitchPlaceSuggestionSchema = z
       : input.place.imageUrl
         ? [input.place.imageUrl]
         : [];
-    if (
-      input.place.submissionOrigin === "OWNER" &&
-      images.length > PLACE_OWNER_IMAGE_LIMIT
-    ) {
+    if (input.place.submissionOrigin === "OWNER" && images.length > PLACE_OWNER_IMAGE_LIMIT) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["place", "imageUrls"],
@@ -107,20 +97,15 @@ export type PitchRentalCurrency = z.infer<typeof pitchRentalCurrencySchema>;
 
 export type PitchReviewTarget = z.infer<typeof pitchReviewTargetSchema>;
 
-export type PitchPlaceSuggestionInput = z.infer<
-  typeof pitchPlaceSuggestionSchema
->;
+export type PitchPlaceSuggestionInput = z.infer<typeof pitchPlaceSuggestionSchema>;
 
 export type PitchPlaceSuggestionResult = PlaceSuggestionResult;
 
 export type PitchApplicationInput = z.infer<typeof pitchApplicationSchema>;
 
-export type PitchListingSummaryUpdateInput = z.infer<
-  typeof pitchListingSummaryUpdateSchema
->;
+export type PitchListingSummaryUpdateInput = z.infer<typeof pitchListingSummaryUpdateSchema>;
 
-export type PitchListingEditorRole =
-  "ORIGINAL_PUBLISHER" | "VERIFIED_OWNER" | "PLATFORM_ADMIN";
+export type PitchListingEditorRole = "ORIGINAL_PUBLISHER" | "VERIFIED_OWNER" | "PLATFORM_ADMIN";
 
 export interface PitchListingEditorState {
   readonly place: PublicPlaceSummary;

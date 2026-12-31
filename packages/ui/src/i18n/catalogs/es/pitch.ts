@@ -26,8 +26,7 @@ const pitch: PitchCatalog = {
   nearMe: "Cerca de mí",
   myBookings: "Mis reservas",
   addPitch: "Añadir una cancha",
-  locationPrivacy:
-    "Tu ubicación actual se usa solo en esta búsqueda y no se guarda en tu perfil.",
+  locationPrivacy: "Tu ubicación actual se usa solo en esta búsqueda y no se guarda en tu perfil.",
   nearbyRadius: "Buscando a menos de 25 km de tu ubicación.",
   checkingAvailability: "Comprobando disponibilidad…",
   emptyPitches: "Aún no hay canchas aquí",
@@ -72,8 +71,7 @@ const pitch: PitchCatalog = {
   floodlit: "Con iluminación",
   rateFrom: "Desde {{amount}} {{currency}} / hora",
   reservePitch: "Reserva tu cancha",
-  selectFieldDate:
-    "Elige cancha y fecha. Los horarios y precios siguen el calendario actual.",
+  selectFieldDate: "Elige cancha y fecha. Los horarios y precios siguen el calendario actual.",
   selectField: "Elegir cancha",
   noRentable: "No hay canchas para alquilar ahora.",
   previousDays: "Días anteriores",
@@ -111,11 +109,9 @@ const pitch: PitchCatalog = {
   INDOOR: "Interior",
   COVERED: "Cubierta",
   locationDenied: "Permiso de ubicación denegado. Puedes buscar por zona.",
-  locationUnavailable:
-    "Tu ubicación no está disponible. Puedes buscar por zona.",
+  locationUnavailable: "Tu ubicación no está disponible. Puedes buscar por zona.",
   locationTimeout: "La ubicación tardó demasiado. Reintenta o busca por zona.",
-  locationUnsupported:
-    "El dispositivo no permite localizarte. Puedes buscar por zona.",
+  locationUnsupported: "El dispositivo no permite localizarte. Puedes buscar por zona.",
   locationInvalidOptions: "No se pudo solicitar la ubicación. Reintenta.",
   locationInvalid: "La ubicación recibida no es válida. Reintenta.",
   locationStale: "No hay una ubicación reciente. Reintenta.",
@@ -124,8 +120,7 @@ const pitch: PitchCatalog = {
   pitchLoadError: "No se pudieron cargar las canchas",
   calendarLoadError: "No se pudo cargar el calendario",
   availabilityLoadError: "No se pudo cargar la disponibilidad",
-  slotNoLonger:
-    "La cancha y la hora elegidas ya no están disponibles. Elige otro horario.",
+  slotNoLonger: "La cancha y la hora elegidas ya no están disponibles. Elige otro horario.",
   rebook:
     "Los datos previos ya están cargados. Elige un horario libre para la misma cancha; se revisarán el precio y las reglas.",
   preferredTime: "Hora local preferida: {{time}}.",
@@ -185,16 +180,14 @@ const pitch: PitchCatalog = {
   closeGpsPicker: "Cerrar mapa GPS",
   loadingLocationPicker: "Cargando mapa…",
   invalidPitchAddress: "Introduce una dirección de entre 3 y 300 caracteres.",
-  pitchLocationSearchError:
-    "La búsqueda de ubicación no está disponible temporalmente.",
+  pitchLocationSearchError: "La búsqueda de ubicación no está disponible temporalmente.",
   existingPlaceFound: "Se encontró un lugar existente",
   noDuplicateCreated: "No se creó un duplicado",
   existingPlaceKept:
     "HOOMA ya tiene este lugar como Place canónico. Se conservaron el lugar y su historial de origen.",
   archivedPlaceNotice:
     "Este Place está archivado. No se creó otro lugar físico para evitar duplicados.",
-  pendingPlaceNotice:
-    "Este Place ya está pendiente de revisión del administrador.",
+  pendingPlaceNotice: "Este Place ya está pendiente de revisión del administrador.",
   viewExistingPlace: "Ver Place existente",
   continuePitchSetup: "Continuar tras verificar la propiedad",
   claimPlace: "Reclamar este Place",

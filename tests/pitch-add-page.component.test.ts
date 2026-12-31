@@ -133,17 +133,15 @@ async function renderPitchAddPage(
       configurable: true,
       writable: true,
     });
-    const { cleanup, fireEvent, render, waitFor } =
-      await import("@testing-library/react");
-    const { HoomaFrontendProvider } =
-      await import("../packages/frontend/src/context.tsx");
-    const { PitchAddPage } =
-      await import("../packages/frontend/src/pitch/PitchAddPage.tsx");
+    const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { MemoryRouter } = await import("react-router-dom");
+    const { PitchAddPage } = await import("../packages/frontend/src/pitch/PitchAddPage.tsx");
     const view = render(
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
-        React.createElement(PitchAddPage),
+        React.createElement(MemoryRouter, null, React.createElement(PitchAddPage)),
       ),
     );
     return {
@@ -152,13 +150,9 @@ async function renderPitchAddPage(
       fireEvent,
       waitFor,
       file: (name: string) =>
-        new (dom.window as unknown as { File: typeof File }).File(
-          ["pitch"],
-          name,
-          {
-            type: "image/jpeg",
-          },
-        ),
+        new (dom.window as unknown as { File: typeof File }).File(["pitch"], name, {
+          type: "image/jpeg",
+        }),
       close: () => {
         cleanup();
         globalThis.fetch = originalFetch;
@@ -166,8 +160,7 @@ async function renderPitchAddPage(
           if (descriptor) Object.defineProperty(globalThis, key, descriptor);
           else Reflect.deleteProperty(globalThis, key);
         }
-        if (previousReact)
-          Object.defineProperty(globalThis, "React", previousReact);
+        if (previousReact) Object.defineProperty(globalThis, "React", previousReact);
         else Reflect.deleteProperty(globalThis, "React");
         dom.window.close();
       },
@@ -193,9 +186,7 @@ async function fillAndSubmit(
   } = {},
 ) {
   await page.waitFor(() =>
-    assert.ok(
-      page.view.getByRole("heading", { name: "Who is adding this pitch?" }),
-    ),
+    assert.ok(page.view.getByRole("heading", { name: "Who is adding this pitch?" })),
   );
   if (options.origin === "FANHUB") {
     page.fireEvent.click(page.view.getByRole("button", { name: /FanHub/ }));
@@ -208,12 +199,9 @@ async function fillAndSubmit(
     target: { value: "1 Stadium Road" },
   });
   if (options.countryCode) {
-    page.fireEvent.change(
-      page.view.getByRole("combobox", { name: "Country" }),
-      {
-        target: { value: options.countryCode },
-      },
-    );
+    page.fireEvent.change(page.view.getByRole("combobox", { name: "Country" }), {
+      target: { value: options.countryCode },
+    });
   }
   if (options.city) {
     page.fireEvent.change(page.view.getByLabelText("City"), {
@@ -222,9 +210,7 @@ async function fillAndSubmit(
   }
   page.fireEvent.click(page.view.getByRole("button", { name: "Next" }));
   page.fireEvent.click(page.view.getByRole("button", { name: "Outdoor" }));
-  page.fireEvent.click(
-    page.view.getByRole("button", { name: "Artificial turf" }),
-  );
+  page.fireEvent.click(page.view.getByRole("button", { name: "Artificial turf" }));
   page.fireEvent.click(page.view.getByRole("button", { name: "5 v 5" }));
   page.fireEvent.click(page.view.getByRole("button", { name: "Next" }));
   if (options.addPhoto) {
@@ -247,12 +233,8 @@ test("Pitch Add reuses five guided steps and submits typed details through the P
   });
   try {
     await fillAndSubmit(page);
-    await page.waitFor(() =>
-      assert.ok(page.view.getByRole("link", { name: "Claim this Place" })),
-    );
-    const post = page.calls.find(
-      (call) => call.path === "/api/v1/pitch/suggestions",
-    );
+    await page.waitFor(() => assert.ok(page.view.getByRole("link", { name: "Claim this Place" })));
+    const post = page.calls.find((call) => call.path === "/api/v1/pitch/suggestions");
     assert.ok(post);
     const body = post.body as {
       place: { submissionOrigin: string };
@@ -265,16 +247,10 @@ test("Pitch Add reuses five guided steps and submits typed details through the P
       formats: ["FIVE_V_FIVE"],
       facilities: [],
     });
-    assert.equal(
-      "pitch" in (post.body as object),
-      false,
-      "no venue-wide rate is submitted",
-    );
+    assert.equal("pitch" in (post.body as object), false, "no venue-wide rate is submitted");
     assert.equal(page.view.queryByLabelText("Hourly rental price *"), null);
     assert.equal(
-      page.view
-        .getByRole("link", { name: "Claim this Place" })
-        .getAttribute("href"),
+      page.view.getByRole("link", { name: "Claim this Place" }).getAttribute("href"),
       "/places/place-1?claim=1",
     );
     assert.equal(
@@ -301,26 +277,18 @@ test("FanHub duplicate does not expose owner claim or Pitch management actions",
   try {
     await fillAndSubmit(page, { origin: "FANHUB" });
     await page.waitFor(() =>
-      assert.ok(
-        page.view.getByRole("heading", { name: "No duplicate created" }),
-      ),
+      assert.ok(page.view.getByRole("heading", { name: "No duplicate created" })),
     );
-    assert.equal(
-      page.view.queryByRole("link", { name: "Claim this Place" }),
-      null,
-    );
+    assert.equal(page.view.queryByRole("link", { name: "Claim this Place" }), null);
     assert.equal(
       page.view.queryByRole("link", {
         name: "Continue Pitch setup after ownership is verified",
       }),
       null,
     );
-    const post = page.calls.find(
-      (call) => call.path === "/api/v1/pitch/suggestions",
-    );
+    const post = page.calls.find((call) => call.path === "/api/v1/pitch/suggestions");
     assert.equal(
-      (post?.body as { place: { submissionOrigin: string } }).place
-        .submissionOrigin,
+      (post?.body as { place: { submissionOrigin: string } }).place.submissionOrigin,
       "FANHUB",
     );
   } finally {
@@ -328,10 +296,7 @@ test("FanHub duplicate does not expose owner claim or Pitch management actions",
   }
 });
 
-async function withDeviceZone<T>(
-  zone: string,
-  run: () => Promise<T>,
-): Promise<T> {
+async function withDeviceZone<T>(zone: string, run: () => Promise<T>): Promise<T> {
   const original = Intl.DateTimeFormat.prototype.resolvedOptions;
   Intl.DateTimeFormat.prototype.resolvedOptions = function () {
     return { ...original.call(this), timeZone: zone };
@@ -351,23 +316,15 @@ const createdResponse: SuggestionResponse = {
   archivedAt: null,
 };
 
-async function submitAndGetPost(
-  zone: string,
-  origin: "OWNER" | "FANHUB",
-  countryCode = "XK",
-) {
+async function submitAndGetPost(zone: string, origin: "OWNER" | "FANHUB", countryCode = "XK") {
   return withDeviceZone(zone, async () => {
     const page = await renderPitchAddPage(createdResponse);
     try {
       await fillAndSubmit(page, { origin, countryCode, city: "Prizren" });
       await page.waitFor(() =>
-        assert.ok(
-          page.calls.some((call) => call.path === "/api/v1/pitch/suggestions"),
-        ),
+        assert.ok(page.calls.some((call) => call.path === "/api/v1/pitch/suggestions")),
       );
-      return page.calls.find(
-        (call) => call.path === "/api/v1/pitch/suggestions",
-      )?.body as object;
+      return page.calls.find((call) => call.path === "/api/v1/pitch/suggestions")?.body as object;
     } finally {
       page.close();
     }
@@ -406,36 +363,15 @@ test("failed photo upload leaves the submitted Place in place and retries only i
   try {
     await fillAndSubmit(page, { addPhoto: true });
     await page.waitFor(() =>
-      assert.ok(
-        page.view.getByText(
-          "Pitch submitted. Some photos could not upload yet.",
-        ),
-      ),
+      assert.ok(page.view.getByText("Pitch submitted. Some photos could not upload yet.")),
     );
-    assert.equal(
-      page.calls.filter((call) => call.path === "/api/v1/pitch/suggestions")
-        .length,
-      1,
-    );
-    page.fireEvent.click(
-      page.view.getByRole("button", { name: "Retry photo uploads" }),
-    );
-    await page.waitFor(() =>
-      assert.ok(page.view.getByText("Photos uploaded.")),
-    );
-    assert.equal(
-      page.calls.filter((call) => call.path === "/api/v1/pitch/suggestions")
-        .length,
-      1,
-    );
-    assert.equal(
-      page.calls.filter((call) => call.path.endsWith("/images/upload")).length,
-      2,
-    );
-    assert.equal(
-      page.calls.filter((call) => call.path.endsWith("/images/order")).length,
-      1,
-    );
+    assert.equal(page.calls.filter((call) => call.path === "/api/v1/pitch/suggestions").length, 1);
+    page.fireEvent.click(page.view.getByRole("button", { name: "Retry photo uploads" }));
+    await page.waitFor(() => assert.ok(page.view.getByText("Photos uploaded.")));
+    assert.equal(page.view.queryByRole("button", { name: "Retry photo uploads" }), null);
+    assert.equal(page.calls.filter((call) => call.path === "/api/v1/pitch/suggestions").length, 1);
+    assert.equal(page.calls.filter((call) => call.path.endsWith("/images/upload")).length, 2);
+    assert.equal(page.calls.filter((call) => call.path.endsWith("/images/order")).length, 1);
   } finally {
     page.close();
   }

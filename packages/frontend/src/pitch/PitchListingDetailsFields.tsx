@@ -1,8 +1,4 @@
-import {
-  FOOTBALL_FORMATS,
-  footballFormatLabel,
-  type FootballFormatInput,
-} from "@hooma/contracts/football-format";
+import { FOOTBALL_FORMATS, footballFormatLabel, type FootballFormatInput } from "@hooma/contracts";
 import {
   pitchListingFacilitySchema,
   pitchResourceEnvironmentSchema,
@@ -25,8 +21,7 @@ export function emptyPitchListingDetails(): PitchListingDetailsDraft {
 export function completePitchListingDetails(
   draft: PitchListingDetailsDraft,
 ): PitchListingDetails | null {
-  if (!draft.environment || !draft.surfaceType || !draft.formats.length)
-    return null;
+  if (!draft.environment || !draft.surfaceType || !draft.formats.length) return null;
   return {
     environment: draft.environment,
     surfaceType: draft.surfaceType,
@@ -44,15 +39,13 @@ export function PitchListingDetailsFields({
 }) {
   const { t } = usePitchText();
   const toggle = <T extends string>(items: readonly T[], item: T) =>
-    items.includes(item)
-      ? items.filter((value) => value !== item)
-      : [...items, item];
+    items.includes(item) ? items.filter((value) => value !== item) : [...items, item];
 
   return (
     <div className="pitch-add-details">
       <fieldset className="play-group">
         <legend>{t("environment")}</legend>
-        <div className="play-options">
+        <div className="play-options play-options--pills">
           {pitchResourceEnvironmentSchema.options.map((item) => (
             <button
               key={item}
@@ -68,7 +61,7 @@ export function PitchListingDetailsFields({
       </fieldset>
       <fieldset className="play-group">
         <legend>{t("surface")}</legend>
-        <div className="play-options">
+        <div className="play-options play-options--pills">
           {pitchResourceSurfaceTypeSchema.options.map((item) => (
             <button
               key={item}
@@ -84,28 +77,24 @@ export function PitchListingDetailsFields({
       </fieldset>
       <fieldset className="play-group">
         <legend>{t("formats")}</legend>
-        <div className="play-options">
+        <div className="play-options play-options--pills">
           {FOOTBALL_FORMATS.map((item) => (
             <button
               key={item}
               type="button"
               className="play-option"
               aria-pressed={value.formats.includes(item)}
-              onClick={() =>
-                onChange({ ...value, formats: toggle(value.formats, item) })
-              }
+              onClick={() => onChange({ ...value, formats: toggle(value.formats, item) })}
             >
               {footballFormatLabel(item)}
             </button>
           ))}
         </div>
-        {!value.formats.length ? (
-          <p className="play-hint">{t("selectOneFormat")}</p>
-        ) : null}
+        {!value.formats.length ? <p className="play-hint">{t("selectOneFormat")}</p> : null}
       </fieldset>
       <fieldset className="play-group">
         <legend>{t("facilities")}</legend>
-        <div className="play-options">
+        <div className="play-options play-options--pills">
           {pitchListingFacilitySchema.options.map((item) => (
             <button
               key={item}

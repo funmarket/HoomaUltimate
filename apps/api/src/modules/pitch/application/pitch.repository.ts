@@ -21,8 +21,7 @@ export interface PendingPitchReview {
   readonly status: "PENDING" | "APPROVED" | "REJECTED";
   readonly placeStatus?: "PENDING" | "APPROVED" | "REJECTED";
   readonly summary: string | null;
-  readonly listingDetails?:
-    import("@hooma/contracts/pitch").PitchListingDetails | null;
+  readonly listingDetails?: import("@hooma/contracts/pitch").PitchListingDetails | null;
   readonly createdAt: string;
   readonly reviewedAt: string | null;
   readonly reviewNote: string | null;
@@ -42,8 +41,7 @@ export type PitchListingSummaryUpdateOutcome =
       readonly kind: "UPDATED";
       readonly id: string;
       readonly summary: string;
-      readonly listingDetails:
-        import("@hooma/contracts/pitch").PitchListingDetails | null;
+      readonly listingDetails: import("@hooma/contracts/pitch").PitchListingDetails | null;
       readonly approvedAt: string | null;
     }
   | { readonly kind: "EDITOR_REQUIRED" }
@@ -59,9 +57,7 @@ export type PitchRevisionSubmissionOutcome =
 export interface PitchRepository {
   listApproved(): Promise<readonly PublicPitch[]>;
   /** Returns the subset of the given Place IDs that are approved, registered pitches. */
-  filterApprovedPlaceIds(
-    placeIds: readonly string[],
-  ): Promise<readonly string[]>;
+  filterApprovedPlaceIds(placeIds: readonly string[]): Promise<readonly string[]>;
   getApprovedByPlace(placeId: string): Promise<PublicPitch | null>;
   suggestPlace(
     userId: string,

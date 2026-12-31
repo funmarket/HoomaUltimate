@@ -17,9 +17,7 @@ export const labeledGeographicPointSchema = locationReverseInputSchema.extend({
   label: z.string().trim().min(1).max(240),
 });
 
-export type LabeledGeographicPoint = Readonly<
-  z.infer<typeof labeledGeographicPointSchema>
->;
+export type LabeledGeographicPoint = Readonly<z.infer<typeof labeledGeographicPointSchema>>;
 
 export type DirectionsVenue = {
   readonly coordinates: Pick<LabeledGeographicPoint, "latitude" | "longitude">;
@@ -35,9 +33,7 @@ export const drivingDirectionsInputSchema = z
 const locationText = z.string().trim().min(1).max(300);
 
 /** BCP 47-style language tag as it appears in OSM `name:<tag>` keys (for example `es`, `pt-BR`, `zh-Hans`). */
-export const locationLanguageTagSchema = z
-  .string()
-  .regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}$/);
+export const locationLanguageTagSchema = z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}$/);
 
 /** Upper bound on language variants kept per place; the geocoder may return many more. */
 export const maxLocationNameLanguages = 12;
@@ -55,21 +51,16 @@ export const geocodedLocationSchema = locationReverseInputSchema.extend({
       type: locationText.optional(),
       /** `local` is the place's own name; every other key is a language tag (open set, not a fixed list). */
       names: z
-        .record(
-          z.union([z.literal("local"), locationLanguageTagSchema]),
-          locationText,
-        )
-        .refine(
-          (names) => Object.keys(names).length <= maxLocationNameLanguages + 1,
-          {
-            message: "Too many name languages",
-          },
-        ),
+        .record(z.union([z.literal("local"), locationLanguageTagSchema]), locationText)
+        .refine((names) => Object.keys(names).length <= maxLocationNameLanguages + 1, {
+          message: "Too many name languages",
+        }),
       address: z.object({
         road: locationText.optional(),
         locality: locationText.optional(),
         region: locationText.optional(),
         postcode: locationText.optional(),
+        neighborhood: locationText.optional(),
         country: locationText.optional(),
         countryCode: countryCodeSchema.optional(),
       }),
@@ -79,19 +70,20 @@ export const geocodedLocationSchema = locationReverseInputSchema.extend({
 
 export type GeocodedLocation = Readonly<z.infer<typeof geocodedLocationSchema>>;
 
-export const canonicalPlaceLocationSchema = geocodedLocationSchema
-  .omit({ external: true })
-  .extend({
-    canonicalPlace: z
-      .object({ id: z.string().min(1), name: locationText })
-      .strict(),
-  });
+export const canonicalPlaceLocationSchema = geocodedLocationSchema.omit({ external: true }).extend({
+  canonicalPlace: z
+    .object({
+      id: z.string().min(1),
+      name: locationText,
+      city: locationText.nullable().optional(),
+      countryCode: countryCodeSchema.nullable().optional(),
+      houma: locationText.nullable().optional(),
+    })
+    .strict(),
+});
 
-export type CanonicalPlaceLocation = Readonly<
-  z.infer<typeof canonicalPlaceLocationSchema>
->;
-export type GeographicLocationCandidate =
-  GeocodedLocation | CanonicalPlaceLocation;
+export type CanonicalPlaceLocation = Readonly<z.infer<typeof canonicalPlaceLocationSchema>>;
+export type GeographicLocationCandidate = GeocodedLocation | CanonicalPlaceLocation;
 
 export type DrivingRoute = {
   readonly distanceMeters: number;

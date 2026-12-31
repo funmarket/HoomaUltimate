@@ -24,8 +24,7 @@ const pitch = {
   nearMe: "Near me",
   myBookings: "My bookings",
   addPitch: "Add a Pitch",
-  locationPrivacy:
-    "Uses one fresh location for this search; it is not saved to your profile.",
+  locationPrivacy: "Uses one fresh location for this search; it is not saved to your profile.",
   nearbyRadius: "Searching within 25 km of your current location.",
   checkingAvailability: "Checking real availability…",
   emptyPitches: "No pitches in this section yet",
@@ -108,13 +107,10 @@ const pitch = {
   OUTDOOR: "Outdoor",
   INDOOR: "Indoor",
   COVERED: "Covered",
-  locationDenied:
-    "Location permission was denied. You can still search by area.",
-  locationUnavailable:
-    "Your location is unavailable. You can still search by area.",
+  locationDenied: "Location permission was denied. You can still search by area.",
+  locationUnavailable: "Your location is unavailable. You can still search by area.",
   locationTimeout: "Location took too long. Try again or search by area.",
-  locationUnsupported:
-    "This device does not support location. You can still search by area.",
+  locationUnsupported: "This device does not support location. You can still search by area.",
   locationInvalidOptions: "Location could not be requested. Try again.",
   locationInvalid: "Your device returned an invalid location. Try again.",
   locationStale: "A fresh location was unavailable. Try again.",

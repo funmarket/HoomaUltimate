@@ -78,10 +78,7 @@ function pitchRentalCurrency(value: string | null): PitchRentalCurrency | null {
   return isCashCurrency(value) ? value : null;
 }
 
-function pitchSummary(
-  row: PitchRow,
-  images: readonly PlaceImageRow[] = [],
-): PublicPitch {
+function pitchSummary(row: PitchRow, images: readonly PlaceImageRow[] = []): PublicPitch {
   const hasActiveVerifiedOwnership = row.place.ownerships.length > 0;
   const resourceRates = row.pitchResources.flatMap((resource) => {
     const resourceCurrency = pitchRentalCurrency(resource.currency);
@@ -104,28 +101,20 @@ function pitchSummary(
           },
         ];
   });
-  const resourceCurrencies = new Set(
-    resourceRates.map((rate) => rate.currency),
-  );
+  const resourceCurrencies = new Set(resourceRates.map((rate) => rate.currency));
   const startingRate =
     resourceRates.length && resourceCurrencies.size === 1
       ? {
-          amountMinor: Math.min(
-            ...resourceRates.map((rate) => rate.amountMinor),
-          ),
+          amountMinor: Math.min(...resourceRates.map((rate) => rate.amountMinor)),
           currency: resourceRates[0]!.currency,
         }
       : null;
   return {
     id: row.id,
-    directorySource: pitchDirectorySource(
-      row.place.submissionOrigin,
-      hasActiveVerifiedOwnership,
-    ),
+    directorySource: pitchDirectorySource(row.place.submissionOrigin, hasActiveVerifiedOwnership),
     hasActiveVerifiedOwnership,
     summary: row.summary,
-    listingDetails:
-      pitchListingDetailsSchema.safeParse(row.listingDetails).data ?? null,
+    listingDetails: pitchListingDetailsSchema.safeParse(row.listingDetails).data ?? null,
     resourcePricing: {
       activeResourceCount: row.pitchResources.length,
       rates: resourceRates,
@@ -141,9 +130,7 @@ export class PrismaPitchRepository implements PitchRepository {
     private readonly auditWriter: AuditWriter,
   ) {}
 
-  async filterApprovedPlaceIds(
-    placeIds: readonly string[],
-  ): Promise<readonly string[]> {
+  async filterApprovedPlaceIds(placeIds: readonly string[]): Promise<readonly string[]> {
     if (placeIds.length === 0) return [];
     const rows = await this.db.placeCapability.findMany({
       where: {
@@ -157,9 +144,7 @@ export class PrismaPitchRepository implements PitchRepository {
     return rows.map((row) => row.placeId);
   }
 
-  async approvedPlaceIdsInCountry(
-    country: CountryCode,
-  ): Promise<readonly string[]> {
+  async approvedPlaceIdsInCountry(country: CountryCode): Promise<readonly string[]> {
     const rows = await this.db.placeCapability.findMany({
       where: {
         kind: "PITCH",
@@ -294,11 +279,7 @@ export class PrismaPitchRepository implements PitchRepository {
           reviewedAt: true,
           reviewNote: true,
         },
-        orderBy: [
-          { reviewedAt: "desc" },
-          { createdAt: "desc" },
-          { id: "desc" },
-        ],
+        orderBy: [{ reviewedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
       }),
     ]);
 
@@ -308,8 +289,7 @@ export class PrismaPitchRepository implements PitchRepository {
             id: approved.id,
             summary: approved.summary,
             listingDetails:
-              pitchListingDetailsSchema.safeParse(approved.listingDetails)
-                .data ?? null,
+              pitchListingDetailsSchema.safeParse(approved.listingDetails).data ?? null,
             approvedAt: approved.reviewedAt?.toISOString() ?? null,
           }
         : null,
@@ -332,11 +312,7 @@ export class PrismaPitchRepository implements PitchRepository {
     };
   }
 
-  async submitRevision(
-    userId: string,
-    placeId: string,
-    input: PitchApplicationInput,
-  ) {
+  async submitRevision(userId: string, placeId: string, input: PitchApplicationInput) {
     return this.db.$transaction<PitchRevisionSubmissionOutcome>(async (tx) => {
       if (!(await lockActiveVerifiedPlaceOwner(tx, placeId, userId))) {
         return { kind: "OWNER_REQUIRED" };
@@ -360,10 +336,7 @@ export class PrismaPitchRepository implements PitchRepository {
         });
         return { kind: "CREATED", ...application };
       } catch (error) {
-        if (
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === "P2002"
-        ) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
           return { kind: "PENDING" };
         }
         throw error;
@@ -377,78 +350,74 @@ export class PrismaPitchRepository implements PitchRepository {
     input: PitchListingSummaryUpdateInput,
     authority: PitchListingSummaryAuthority,
   ): Promise<PitchListingSummaryUpdateOutcome> {
-    return this.db.$transaction(
-      async (tx): Promise<PitchListingSummaryUpdateOutcome> => {
-        const authorized =
-          authority === "VERIFIED_OWNER"
-            ? await lockActiveVerifiedPlaceOwner(tx, placeId, userId)
-            : await lockPitchListingEditor(tx, placeId, userId);
-        if (!authorized) {
-          return { kind: "EDITOR_REQUIRED" };
-        }
-        const current = await tx.placeCapability.findFirst({
-          where: {
-            placeId,
-            kind: "PITCH",
-            status: "APPROVED",
-            place: { moderationStatus: "APPROVED", archivedAt: null },
-          },
-          select: { id: true, summary: true, listingDetails: true },
-        });
-        if (!current) return { kind: "APPROVED_PITCH_REQUIRED" };
-        const pendingApplications = await tx.placeCapabilityApplication.count({
-          where: { placeId, kind: "PITCH", status: "PENDING" },
-        });
-        if (pendingApplications > 0) return { kind: "REVIEW_PENDING" };
+    return this.db.$transaction(async (tx): Promise<PitchListingSummaryUpdateOutcome> => {
+      const authorized =
+        authority === "VERIFIED_OWNER"
+          ? await lockActiveVerifiedPlaceOwner(tx, placeId, userId)
+          : await lockPitchListingEditor(tx, placeId, userId);
+      if (!authorized) {
+        return { kind: "EDITOR_REQUIRED" };
+      }
+      const current = await tx.placeCapability.findFirst({
+        where: {
+          placeId,
+          kind: "PITCH",
+          status: "APPROVED",
+          place: { moderationStatus: "APPROVED", archivedAt: null },
+        },
+        select: { id: true, summary: true, listingDetails: true },
+      });
+      if (!current) return { kind: "APPROVED_PITCH_REQUIRED" };
+      const pendingApplications = await tx.placeCapabilityApplication.count({
+        where: { placeId, kind: "PITCH", status: "PENDING" },
+      });
+      if (pendingApplications > 0) return { kind: "REVIEW_PENDING" };
 
-        const updated = await tx.placeCapability.update({
-          where: { id: current.id },
-          data: {
-            summary: input.summary,
-            ...(input.listingDetails
-              ? {
-                  listingDetails: input.listingDetails as Prisma.InputJsonValue,
-                }
-              : {}),
-          },
-          select: {
-            id: true,
-            summary: true,
-            listingDetails: true,
-            reviewedAt: true,
-          },
-        });
-        await this.auditWriter.writeInTransaction(
-          {
-            actorUserId: userId,
-            action: "PITCH_LISTING_SUMMARY_UPDATED",
-            entityType: "PlaceCapability",
-            entityId: updated.id,
-            metadata: {
-              placeId,
-              before: {
-                summary: current.summary,
-                listingDetails: current.listingDetails,
-              },
-              after: {
-                summary: updated.summary,
-                listingDetails: updated.listingDetails,
-              },
+      const updated = await tx.placeCapability.update({
+        where: { id: current.id },
+        data: {
+          summary: input.summary,
+          ...(input.listingDetails
+            ? {
+                listingDetails: input.listingDetails as Prisma.InputJsonValue,
+              }
+            : {}),
+        },
+        select: {
+          id: true,
+          summary: true,
+          listingDetails: true,
+          reviewedAt: true,
+        },
+      });
+      await this.auditWriter.writeInTransaction(
+        {
+          actorUserId: userId,
+          action: "PITCH_LISTING_SUMMARY_UPDATED",
+          entityType: "PlaceCapability",
+          entityId: updated.id,
+          metadata: {
+            placeId,
+            before: {
+              summary: current.summary,
+              listingDetails: current.listingDetails,
+            },
+            after: {
+              summary: updated.summary,
+              listingDetails: updated.listingDetails,
             },
           },
-          tx,
-        );
-        return {
-          kind: "UPDATED",
-          id: updated.id,
-          summary: updated.summary ?? input.summary,
-          listingDetails:
-            pitchListingDetailsSchema.safeParse(updated.listingDetails).data ??
-            null,
-          approvedAt: updated.reviewedAt?.toISOString() ?? null,
-        };
-      },
-    );
+        },
+        tx,
+      );
+      return {
+        kind: "UPDATED",
+        id: updated.id,
+        summary: updated.summary ?? input.summary,
+        listingDetails: pitchListingDetailsSchema.safeParse(updated.listingDetails).data ?? null,
+        approvedAt: updated.reviewedAt?.toISOString() ?? null,
+      };
+    });
   }
 
   async pendingInitialPlaceIds(): Promise<readonly string[]> {
@@ -538,8 +507,7 @@ export class PrismaPitchRepository implements PitchRepository {
         status: row.status,
         placeStatus: row.place.moderationStatus,
         summary: row.summary,
-        listingDetails:
-          pitchListingDetailsSchema.safeParse(row.listingDetails).data ?? null,
+        listingDetails: pitchListingDetailsSchema.safeParse(row.listingDetails).data ?? null,
         createdAt: row.createdAt.toISOString(),
         reviewedAt: row.reviewedAt?.toISOString() ?? null,
         reviewNote: row.reviewNote,
@@ -548,10 +516,7 @@ export class PrismaPitchRepository implements PitchRepository {
           username: row.place.suggestedBy.presentation!.username,
           displayName: row.place.suggestedBy.presentation!.displayName,
         },
-        place: canonicalPlaceSummary(
-          row.place,
-          byPlace.get(row.place.id) ?? [],
-        ),
+        place: canonicalPlaceSummary(row.place, byPlace.get(row.place.id) ?? []),
       }));
 
     const revisions: PendingPitchReview[] = revisionRows
@@ -569,10 +534,7 @@ export class PrismaPitchRepository implements PitchRepository {
           username: row.applicant.presentation!.username,
           displayName: row.applicant.presentation!.displayName,
         },
-        place: canonicalPlaceSummary(
-          row.place,
-          byPlace.get(row.place.id) ?? [],
-        ),
+        place: canonicalPlaceSummary(row.place, byPlace.get(row.place.id) ?? []),
       }));
 
     return [...initial, ...revisions].sort((left, right) =>
@@ -624,15 +586,7 @@ export class PrismaPitchRepository implements PitchRepository {
       });
       if (!capabilityResult.count) return false;
 
-      if (
-        !(await reviewPendingPlace(
-          tx,
-          actorUserId,
-          pitch.placeId,
-          input,
-          reviewedAt,
-        ))
-      ) {
+      if (!(await reviewPendingPlace(tx, actorUserId, pitch.placeId, input, reviewedAt))) {
         throw new Error("PITCH_INITIAL_PLACE_STATE_CHANGED");
       }
 
