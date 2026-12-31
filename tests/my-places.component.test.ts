@@ -98,6 +98,18 @@ test("My Places opens existing controls without granting a contributor the owner
         ),
       );
       await waitFor(() => assert.ok(view.getByText("Fan pitch")));
+      assert.ok(view.getByRole("heading", { name: "Places & Listings" }));
+      assert.ok(within(view.getByRole("region", { name: "My Places" })).getByText("Owner pitch"));
+      assert.ok(within(view.getByRole("region", { name: "My Places" })).getByText("Fan pitch"));
+      assert.ok(
+        within(view.getByRole("region", { name: "My Listings" })).getByText(
+          /when Venues & Classes is available/,
+        ),
+      );
+      assert.equal(
+        within(view.getByRole("region", { name: "My Listings" })).queryByRole("link"),
+        null,
+      );
       const row = (name: string) => within(view.getByText(name).closest("li")!);
       assert.equal(row("Fan pitch").getByRole("link").getAttribute("href"), "/pitch/fan");
       assert.equal(

@@ -36,7 +36,7 @@ function PlaceRow({ item }: { readonly item: MyPlaceItem }) {
           {isPitch ? t("minePitch") : t("minePlace")} · {statusLabel}
           {item.verifiedOwner ? ` · ${t("mineVerified")}` : ""}
         </p>
-        <h3 dir="auto">{item.name}</h3>
+        <h4 dir="auto">{item.name}</h4>
         <p dir="auto">{[item.city, item.houma, item.countryCode].filter(Boolean).join(" · ")}</p>
         {item.verifiedOwner && item.submittedByMe ? <small>{t("mineSubmitted")}</small> : null}
       </div>
@@ -95,7 +95,7 @@ export function MyPlacesPage() {
     return () => request.current?.abort();
   }, [load]);
 
-  const listings = items.filter((item) => !item.verifiedOwner);
+  const added = items.filter((item) => !item.verifiedOwner);
   const owned = items.filter((item) => item.verifiedOwner);
   return (
     <div className="hooma-lane--content">
@@ -104,48 +104,55 @@ export function MyPlacesPage() {
           <h1 id="my-places-title">{t("mineTitle")}</h1>
           <p>{t("mineIntro")}</p>
         </header>
-        {error ? (
-          <div role="alert" className="error-box">
-            {t("mineError")}{" "}
-            <button
-              type="button"
-              className="hooma-touch-action"
-              onClick={() => void load(items.length ? (cursor ?? undefined) : undefined)}
-            >
-              {t("mineRetry")}
+        <section aria-labelledby="my-places-group">
+          <h2 id="my-places-group">{t("minePlaces")}</h2>
+          {error ? (
+            <div role="alert" className="error-box">
+              {t("mineError")}{" "}
+              <button
+                type="button"
+                className="hooma-touch-action"
+                onClick={() => void load(items.length ? (cursor ?? undefined) : undefined)}
+              >
+                {t("mineRetry")}
+              </button>
+            </div>
+          ) : null}
+          {!loading && !error && !items.length ? (
+            <p className="state-card">{t("mineEmpty")}</p>
+          ) : null}
+          {added.length ? (
+            <section aria-label={t("mineAdded")}>
+              <h3>{t("mineAdded")}</h3>
+              <ul>
+                {added.map((item) => (
+                  <PlaceRow key={item.id} item={item} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {owned.length ? (
+            <section aria-label={t("mineOwned")}>
+              <h3>{t("mineOwned")}</h3>
+              <ul>
+                {owned.map((item) => (
+                  <PlaceRow key={item.id} item={item} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {loading ? (
+            <p role="status">{t("loading")}</p>
+          ) : cursor && !error ? (
+            <button type="button" className="hooma-touch-action" onClick={() => void load(cursor)}>
+              {t("mineMore")}
             </button>
-          </div>
-        ) : null}
-        {!loading && !error && !items.length ? (
-          <p className="state-card">{t("mineEmpty")}</p>
-        ) : null}
-        {listings.length ? (
-          <section aria-label={t("mineListings")}>
-            <h2>{t("mineListings")}</h2>
-            <ul>
-              {listings.map((item) => (
-                <PlaceRow key={item.id} item={item} />
-              ))}
-            </ul>
-          </section>
-        ) : null}
-        {owned.length ? (
-          <section aria-label={t("mineOwned")}>
-            <h2>{t("mineOwned")}</h2>
-            <ul>
-              {owned.map((item) => (
-                <PlaceRow key={item.id} item={item} />
-              ))}
-            </ul>
-          </section>
-        ) : null}
-        {loading ? (
-          <p role="status">{t("loading")}</p>
-        ) : cursor && !error ? (
-          <button type="button" className="hooma-touch-action" onClick={() => void load(cursor)}>
-            {t("mineMore")}
-          </button>
-        ) : null}
+          ) : null}
+        </section>
+        <section aria-labelledby="my-listings-group">
+          <h2 id="my-listings-group">{t("mineListings")}</h2>
+          <p className="muted">{t("mineListingsComing")}</p>
+        </section>
       </section>
     </div>
   );

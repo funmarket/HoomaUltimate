@@ -156,7 +156,7 @@ function renderMenu(context, options = {}) {
 const menuElement = () => document.querySelector(".hooma-account-menu");
 
 // prettier-ignore
-test("ordinary authenticated user sees My Profile, My Places, Settings and sign out", async () => {
+test("ordinary authenticated user sees My Profile, Places & Listings, Settings and sign out", async () => {
   const context = await setup();
   try {
     const { view, calls } = renderMenu(context, { managedTeams: false, platformAccess: false });
@@ -165,7 +165,7 @@ test("ordinary authenticated user sees My Profile, My Places, Settings and sign 
     assert.ok(view.getByText("@johnsmith"));
     assert.ok(view.getByRole("button", { name: /My Profile/ }));
     assert.ok(view.getByText("Settings & Security"));
-    context.fireEvent.click(view.getByRole("button", { name: /My Places/ }));
+    context.fireEvent.click(view.getByRole("button", { name: /Places & Listings/ }));
     assert.deepEqual(calls.myPlaces, [true]);
     assert.ok(view.getByRole("button", { name: /Sign out/ }));
 
