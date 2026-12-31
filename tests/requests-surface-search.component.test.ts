@@ -37,15 +37,23 @@ function json(body: unknown) {
   });
 }
 
-test("Athletes search keeps the canonical SPORT-only ATHLETES query", async () => {
-  const dom = installDom("http://localhost/athletes");
+test("Standalone search retains all roots until the user selects a Request type", async () => {
+  const dom = installDom("http://localhost/requests");
   const calls: string[] = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     calls.push(`${init?.method ?? "GET"} ${url.pathname}${url.search}`);
     if (url.pathname === "/api/public/v1/auth/session") return json(null);
-    if (url.pathname === "/api/public/v1/help/taxonomy") return json(requestsTaxonomy);
+    if (url.pathname === "/api/public/v1/help/taxonomy") {
+      return json({
+        ...requestsTaxonomy,
+        sports: [
+          ...requestsTaxonomy.sports,
+          { ...requestsTaxonomy.sports[0], sport: "FOOTBALL", label: "Football" },
+        ],
+      });
+    }
     if (url.pathname === "/api/public/v1/requests") {
       return json({ items: [], nextCursor: null });
     }
@@ -56,17 +64,17 @@ test("Athletes search keeps the canonical SPORT-only ATHLETES query", async () =
   Object.defineProperty(globalThis, "React", { value: React, writable: true, configurable: true });
   const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.js");
-  const { AthletesRequestsPane } =
-    await import("../packages/frontend/src/athletes/AthletesRequestsPane.js");
+  const { RequestsPage } = await import("../packages/frontend/src/requests/RequestsPage.js");
   const view = render(
     React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
-      React.createElement(AthletesRequestsPane),
+      React.createElement(RequestsPage),
     ),
   );
 
   try {
+    await waitFor(() => assert.ok(view.getByRole("button", { name: "All Requests" })));
     await waitFor(() => assert.ok(view.getByText("No Requests are listed yet.")));
     calls.length = 0;
     fireEvent.change(view.getByLabelText("Search Requests"), {
@@ -76,11 +84,26 @@ test("Athletes search keeps the canonical SPORT-only ATHLETES query", async () =
       () => {
         assert.deepEqual(
           calls.filter((call) => call.includes("/requests")),
-          ["GET /api/public/v1/requests?requestType=SPORT&surface=ATHLETES&q=racket+partner"],
+          ["GET /api/public/v1/requests?q=racket+partner"],
         );
       },
       { timeout: 1000 },
     );
+    fireEvent.click(view.getByRole("button", { name: "Community" }));
+    await waitFor(() => {
+      const query = new URL(
+        calls
+          .filter((call) => call.includes("/requests"))
+          .at(-1)!
+          .slice(4),
+        "http://api.test",
+      ).searchParams;
+      assert.equal(query.get("requestType"), "COMMUNITY");
+      assert.equal(query.get("q"), "racket partner");
+      assert.equal(query.has("surface"), false);
+    });
+    fireEvent.click(view.getByRole("button", { name: "Sport" }));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: "Football" })));
   } finally {
     globalThis.fetch = originalFetch;
     cleanup();

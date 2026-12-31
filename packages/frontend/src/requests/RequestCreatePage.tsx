@@ -1,6 +1,7 @@
+import { useAthletesText } from "../athletes/use-athletes-text";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { MeResponse } from "@hooma/contracts";
-import type { HelpTaxonomyResponse, HelpTaxonomySurface } from "@hooma/contracts/help-taxonomy";
+import type { HelpTaxonomyResponse } from "@hooma/contracts/help-taxonomy";
 import {
   helpRequestCreateSchema,
   helpRequestExternalImageInputSchema,
@@ -20,21 +21,11 @@ function optionalIso(value: string): string | undefined {
 }
 
 export function RequestCreatePage() {
+  const { t: athletesText } = useAthletesText();
   const { api, transport, protectedError, authenticationHref } = useHoomaFrontend();
   const requestsApi = useMemo(() => createRequestsApi(transport), [transport]);
-  const taxonomySurface = useMemo<HelpTaxonomySurface>(() => {
-    if (typeof window === "undefined") return "REQUESTS";
-    const surface = new URLSearchParams(window.location.search).get("surface");
-    return surface === "ATHLETES" ? "ATHLETES" : "REQUESTS";
-  }, []);
-  const createHref =
-    taxonomySurface === "REQUESTS" ? "/requests/new" : `/requests/new?surface=${taxonomySurface}`;
-  const returnHref = taxonomySurface === "ATHLETES" ? "/athletes?tab=requests" : "/requests";
-  const returnLabel = taxonomySurface === "ATHLETES" ? "Back to Athletes" : "Back to Requests";
-  const introduction =
-    taxonomySurface === "ATHLETES"
-      ? "Create a sport Request with the Athletes taxonomy."
-      : "Ask the community for help around sport or community needs.";
+  const createHref = "/requests/new";
+  const returnHref = "/requests";
   const [me, setMe] = useState<MeResponse | null>(null);
   const [taxonomy, setTaxonomy] = useState<HelpTaxonomyResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -46,7 +37,7 @@ export function RequestCreatePage() {
   const [imageUrl, setImageUrl] = useState("");
   const [publisher, setPublisher] = useState("personal");
   const [audience, setAudience] = useState("public");
-  const [requestType, setRequestType] = useState(taxonomySurface === "REQUESTS" ? "" : "SPORT");
+  const [requestType, setRequestType] = useState("");
   const [sport, setSport] = useState("");
   const [subcategoryId, setSubcategoryId] = useState("");
   const [needId, setNeedId] = useState("");
@@ -65,7 +56,7 @@ export function RequestCreatePage() {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([api.identity.meOptional(), requestsApi.taxonomy(taxonomySurface)])
+    void Promise.all([api.identity.meOptional(), requestsApi.taxonomy("REQUESTS")])
       .then(([current, currentTaxonomy]) => {
         if (!active) return;
         setMe(current);
@@ -80,7 +71,7 @@ export function RequestCreatePage() {
     return () => {
       active = false;
     };
-  }, [api, protectedError, requestsApi, taxonomySurface]);
+  }, [api, protectedError, requestsApi]);
 
   const publisherOptions = useMemo(() => {
     if (!me) return [];
@@ -98,10 +89,10 @@ export function RequestCreatePage() {
         .filter((community) => community.role === "FOUNDER" || community.role === "MODERATOR")
         .map((community) => ({
           value: `athletes:${community.id}`,
-          label: `Athletes · ${community.name}`,
+          label: athletesText("squadPublisher", { name: community.name }),
         })),
     ];
-  }, [me]);
+  }, [athletesText, me]);
 
   const audienceOptions = useMemo(() => {
     if (!me) return [];
@@ -112,10 +103,10 @@ export function RequestCreatePage() {
       })),
       ...me.athletesCommunities.map((community) => ({
         value: `athletes:${community.id}`,
-        label: `Athletes members · ${community.name}`,
+        label: athletesText("squadMembers", { name: community.name }),
       })),
     ];
-  }, [me]);
+  }, [athletesText, me]);
 
   const selectedSport =
     requestType === "SPORT" ? taxonomy?.sports.find((entry) => entry.sport === sport) : undefined;
@@ -159,7 +150,7 @@ export function RequestCreatePage() {
   }
 
   function selectRequestType(nextRequestType: "SPORT" | "COMMUNITY") {
-    if (taxonomySurface !== "REQUESTS" || requestType === nextRequestType) return;
+    if (requestType === nextRequestType) return;
     setRequestType(nextRequestType);
     setSport("");
     setSubcategoryId("");
@@ -317,7 +308,7 @@ export function RequestCreatePage() {
                 className="help-action hooma-outline-control hooma-action hooma-outline-control--quiet"
                 href={returnHref}
               >
-                {returnLabel}
+                Back to Requests
               </a>
             </div>
           </section>
@@ -333,7 +324,7 @@ export function RequestCreatePage() {
           <div className="help-hero__copy">
             <span className="eyebrow">REQUESTS</span>
             <h1>New Request</h1>
-            <p>{introduction}</p>
+            <p>Ask the community for help around sport or community needs.</p>
           </div>
         </header>
 
@@ -344,38 +335,25 @@ export function RequestCreatePage() {
               <p>Choose the Request taxonomy first, then add the remaining details.</p>
             </div>
             <div className="request-form__grid">
-              {taxonomySurface === "REQUESTS" ? (
-                <div className="request-field request-field--full">
-                  <span className="request-field__label">Request type</span>
-                  <div
-                    className="request-create-root-switch"
-                    role="group"
-                    aria-label="Request type"
+              <div className="request-field request-field--full">
+                <span className="request-field__label">Request type</span>
+                <div className="request-create-root-switch" role="group" aria-label="Request type">
+                  <button
+                    type="button"
+                    aria-pressed={requestType === "SPORT"}
+                    onClick={() => selectRequestType("SPORT")}
                   >
-                    <button
-                      type="button"
-                      aria-pressed={requestType === "SPORT"}
-                      onClick={() => selectRequestType("SPORT")}
-                    >
-                      Sport
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={requestType === "COMMUNITY"}
-                      onClick={() => selectRequestType("COMMUNITY")}
-                    >
-                      Community
-                    </button>
-                  </div>
+                    Sport
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={requestType === "COMMUNITY"}
+                    onClick={() => selectRequestType("COMMUNITY")}
+                  >
+                    Community
+                  </button>
                 </div>
-              ) : (
-                <div className="request-create-context request-field--full" role="status">
-                  <strong>Athletes Sport Request</strong>
-                  <span>
-                    This Request is locked to Sport; choose an available non-Football sport.
-                  </span>
-                </div>
-              )}
+              </div>
 
               {requestType === "SPORT" ? (
                 <div className="request-field">

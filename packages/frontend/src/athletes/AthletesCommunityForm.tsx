@@ -5,6 +5,7 @@ import { useHoomaFrontend } from "../context";
 import { useDismissibleLayer } from "../navigation/dismissible-layers";
 import { externalIdentityUrl } from "./identity-url-option";
 import { sports, sportLabel } from "./sports";
+import { useAthletesText } from "./use-athletes-text";
 
 export function AthletesCommunityForm({
   community,
@@ -16,6 +17,7 @@ export function AthletesCommunityForm({
   readonly onCancel: () => void;
 }) {
   const { api, protectedError } = useHoomaFrontend();
+  const { t } = useAthletesText();
   // Editing lives inside the community route: Back closes the editor first.
   useDismissibleLayer(onCancel, Boolean(community));
   const [sport, setSport] = useState<AthletesSport>(community?.sport ?? "RUNNING");
@@ -102,7 +104,8 @@ export function AthletesCommunityForm({
       }
       if (mounted.current) onSaved(saved.id);
     } catch (reason) {
-      if (mounted.current) setError(protectedError(reason, "Unable to save Athletes community"));
+      protectedError(reason, t("saveSquadError"));
+      if (mounted.current) setError(t("saveSquadError"));
     } finally {
       submitting.current = false;
       if (mounted.current) setCreating(false);
@@ -124,11 +127,11 @@ export function AthletesCommunityForm({
         >
           <span className="athletes-card__motif" aria-hidden="true" />
           <div className="athletes-hero__content">
-            <span className="eyebrow">{community ? "COMMUNITY SETTINGS" : "CREATE ATHLETES"}</span>
-            <h1>
-              {community ? `Edit ${community.name}` : `Build your ${sportLabel(sport)} circle.`}
-            </h1>
-            <p>Choose the sport first. The community carries that identity from creation onward.</p>
+            <span className="eyebrow">
+              {community ? t("communitySettings") : t("createCommunity")}
+            </span>
+            <h1>{community ? t("editCommunity") : t("createCommunity")}</h1>
+            <p>{t("squadSportIntro")}</p>
           </div>
         </section>
       </div>
@@ -173,14 +176,14 @@ export function AthletesCommunityForm({
 
           <div className="athletes-form-grid">
             <label className="athletes-field">
-              <span>Name</span>
+              <span>{t("squadName")}</span>
               <input
                 name="name"
                 defaultValue={community?.name ?? ""}
                 required
                 minLength={2}
                 maxLength={100}
-                placeholder="Community name"
+                placeholder={t("squadName")}
               />
             </label>
             <label className="athletes-field">
@@ -298,7 +301,7 @@ export function AthletesCommunityForm({
                 defaultValue={community?.description ?? ""}
                 maxLength={600}
                 rows={4}
-                placeholder="What brings this community together?"
+                placeholder={t("squadDescription")}
               />
             </label>
           </div>
@@ -321,7 +324,7 @@ export function AthletesCommunityForm({
               />
               <span>
                 <strong>Public</strong>
-                <small>People can discover this Athletes community.</small>
+                <small>{t("squadPublicDescription")}</small>
               </span>
             </label>
             <label
@@ -398,7 +401,11 @@ export function AthletesCommunityForm({
               <span className="athletes-action__icon" aria-hidden="true">
                 +
               </span>
-              {creating ? "Saving…" : community ? "Save changes" : "Create community"}
+              {creating
+                ? t("savingSquad")
+                : community
+                  ? t("saveSquadChanges")
+                  : t("createCommunity")}
             </button>
           </div>
         </form>

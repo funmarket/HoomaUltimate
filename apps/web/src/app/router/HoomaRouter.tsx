@@ -434,7 +434,8 @@ function MyPlacesRoute() {
   return me ? <MyPlacesPage key={me.id} /> : null;
 }
 
-function AthletesHubRoute() {
+function AthletesHubRoute({ showVenues = false }: { readonly showVenues?: boolean }) {
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { authenticationHref } = useHoomaFrontend();
   const { me, loading, error } = useAccount();
@@ -450,8 +451,13 @@ function AthletesHubRoute() {
     if (href) navigate(href);
   }
 
+  if (!showVenues && searchParams.get("tab") === "requests") {
+    return <Navigate to="/requests" replace />;
+  }
+
   return (
     <AthletesPage
+      showVenues={showVenues}
       me={me}
       onCreateCommunity={createCommunity}
       createCommunityDisabled={loading || Boolean(error && !me)}
@@ -885,6 +891,7 @@ function HoomaRoutes() {
               <Route path="/hooma/:communityId/edit" element={<HoomaEditRoute />} />
               <Route path="/hooma/:communityId" element={<HoomaDetailRoute />} />
               <Route path="/athletes" element={<AthletesHubRoute />} />
+              <Route path="/athletes/venues" element={<AthletesHubRoute showVenues />} />
               <Route path="/athletes/gear-up" element={<GearUpPage />} />
               <Route path="/athletes/gear-up/add-store" element={<AddGearUpShopPage />} />
               <Route

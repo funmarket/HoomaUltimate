@@ -30,7 +30,7 @@ export function useAthletesDetail(id: string) {
       if (!active()) return;
       setDetail(next);
     } catch (reason) {
-      if (active()) setError(protectedError(reason, "Unable to load Athletes community"));
+      if (active()) setError(protectedError(reason, "Unable to load Squad"));
     } finally {
       if (active()) setLoading(false);
     }

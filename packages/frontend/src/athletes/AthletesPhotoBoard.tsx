@@ -1,3 +1,4 @@
+import { useAthletesText } from "./use-athletes-text";
 import {
   ATHLETES_PHOTO_CONTENT_TYPES,
   ATHLETES_PHOTO_MAX_BYTES,
@@ -38,6 +39,7 @@ export function AthletesPhotoBoard({
   viewerRole,
 }: AthletesPhotoBoardProps) {
   const { api, protectedError } = useHoomaFrontend();
+  const { t } = useAthletesText();
   const [photos, setPhotos] = useState<AthletesPhotoMetadata[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -126,7 +128,7 @@ export function AthletesPhotoBoard({
         <div>
           <span className="eyebrow">ATHLETES · MEMBERS ONLY</span>
           <h2 id={headingId}>Photo Board</h2>
-          <p>Founder-curated photos for this Athletes community.</p>
+          <p>{t("squadPhotoBoardDescription")}</p>
         </div>
         <span className="athletes-section-count" aria-label={`${photos.length} photos`}>
           {photos.length}
