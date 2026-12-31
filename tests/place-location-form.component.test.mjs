@@ -209,3 +209,111 @@ test("venue links prefer valid coordinates and fall back to canonical address on
     assert.equal(fallback.searchParams.get("query"), "Main & First, Centre, Tunis");
   }
 });
+
+test("Pitch location confirmation commits address and geography together; cancelling preserves the prior venue", async () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost" });
+  const old = new Map();
+  for (const key of [
+    "window",
+    "document",
+    "navigator",
+    "HTMLElement",
+    "Node",
+    "Event",
+    "FormData",
+    "fetch",
+    "React",
+  ]) {
+    old.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    if (key in dom.window && key !== "fetch") {
+      Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true });
+    }
+  }
+  Object.defineProperty(globalThis, "fetch", {
+    configurable: true,
+    value: async (url) => {
+      if (String(url) === "http://localhost/api/public/v1/places") return Response.json([]);
+      assert.equal(String(url), "http://localhost/api/v1/geolocation/search");
+      return Response.json([
+        {
+          label: "Confirmed new pitch",
+          latitude: 48.85,
+          longitude: 2.35,
+          external: {
+            provider: "openstreetmap",
+            names: {},
+            address: { locality: "Paris", countryCode: "FR", neighborhood: "Centre" },
+          },
+        },
+      ]);
+    },
+  });
+  try {
+    const React = await import("react");
+    Object.defineProperty(globalThis, "React", { value: React, configurable: true });
+    const { render, fireEvent, cleanup } = await import("@testing-library/react");
+    const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { PlaceLocationFields } =
+      await import("../packages/frontend/src/places/PlaceLocationFields.tsx");
+    function Venue() {
+      const [location, setLocation] = React.useState({
+        address: "Original venue",
+        latitude: "36.8",
+        longitude: "10.17",
+      });
+      const [geo, setGeo] = React.useState({
+        city: "Tunis",
+        countryCode: "TN",
+        houma: "Original Hooma",
+      });
+      return React.createElement(PlaceLocationFields, {
+        ...geo,
+        value: location,
+        onChange: setLocation,
+        onGeographyChange: setGeo,
+        showCountry: true,
+        showCoordinates: false,
+        autoFillGeography: true,
+        preserveLabelOnMove: false,
+      });
+    }
+    const view = render(
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://localhost" } },
+        React.createElement(Venue),
+      ),
+    );
+    try {
+      const values = () => [
+        view.getByLabelText("Address *").value,
+        view.getByLabelText("City").value,
+        view.getByRole("combobox", { name: "Country" }).value,
+        view.getByLabelText("Houma").value,
+      ];
+      const choose = async () => {
+        fireEvent.click(view.getByRole("button", { name: "Choose on map or search" }));
+        const search = await view.findByLabelText("Address or place");
+        fireEvent.change(search, { target: { value: "new pitch" } });
+        fireEvent.click(view.getByText("Search"));
+        fireEvent.click(await view.findByRole("button", { name: "Confirmed new pitch" }));
+      };
+      const original = ["Original venue", "Tunis", "TN", "Original Hooma"];
+      await choose();
+      assert.deepEqual(values(), original);
+      fireEvent.click(view.getByText("Cancel"));
+      assert.deepEqual(values(), original);
+      await choose();
+      fireEvent.click(view.getByText("Confirm location"));
+      assert.deepEqual(values(), ["Confirmed new pitch", "Paris", "FR", "Centre"]);
+    } finally {
+      cleanup();
+    }
+  } finally {
+    for (const [key, value] of old) {
+      if (value) Object.defineProperty(globalThis, key, value);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    dom.window.close();
+  }
+});

@@ -60,6 +60,7 @@ export const geocodedLocationSchema = locationReverseInputSchema.extend({
         locality: locationText.optional(),
         region: locationText.optional(),
         postcode: locationText.optional(),
+        neighborhood: locationText.optional(),
         country: locationText.optional(),
         countryCode: countryCodeSchema.optional(),
       }),
@@ -70,7 +71,15 @@ export const geocodedLocationSchema = locationReverseInputSchema.extend({
 export type GeocodedLocation = Readonly<z.infer<typeof geocodedLocationSchema>>;
 
 export const canonicalPlaceLocationSchema = geocodedLocationSchema.omit({ external: true }).extend({
-  canonicalPlace: z.object({ id: z.string().min(1), name: locationText }).strict(),
+  canonicalPlace: z
+    .object({
+      id: z.string().min(1),
+      name: locationText,
+      city: locationText.nullable().optional(),
+      countryCode: countryCodeSchema.nullable().optional(),
+      houma: locationText.nullable().optional(),
+    })
+    .strict(),
 });
 
 export type CanonicalPlaceLocation = Readonly<z.infer<typeof canonicalPlaceLocationSchema>>;

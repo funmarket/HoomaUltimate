@@ -643,12 +643,21 @@ try {
         );
       }
       const pitchAddPage = await readFile(pitchAddPagePath, "utf8");
+      // The guided Pitch flow replaces the generic Place form, not the shared Place services.
       if (
         !pitchAddPage.includes("createPitchApi(transport)") ||
-        !pitchAddPage.includes("<PlaceForm")
+        !pitchAddPage.includes("pitchApi.suggestPlace(") ||
+        !pitchAddPage.includes('from "../places/PlaceLocationFields"') ||
+        !pitchAddPage.includes("<PlaceLocationFields") ||
+        !pitchAddPage.includes('from "../events/PlayStepFlow"') ||
+        !pitchAddPage.includes("<PlayStepFlow") ||
+        !pitchAddPage.includes('from "../places/api"') ||
+        !pitchAddPage.includes("createPlacesApi(transport)") ||
+        !pitchAddPage.includes("placesApi.uploadImage(") ||
+        !pitchAddPage.includes("placesApi.reorderImages(")
       ) {
         violations.push(
-          "packages/frontend/src/pitch/PitchAddPage.tsx: Pitch Add must own submission while reusing the canonical Place form",
+          "packages/frontend/src/pitch/PitchAddPage.tsx: Pitch Add must own submission and reuse the shared step flow, Place location fields and media API",
         );
       }
     } catch {

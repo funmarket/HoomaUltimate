@@ -45,9 +45,15 @@ test("address search uses the configured OpenStreetMap-compatible endpoint and p
           osm_id: 123,
           category: "boundary",
           type: "administrative",
-          namedetails: { name: "تونس", "name:fr": "Tunis", "name:en": "Tunis", private: "ignored" },
+          namedetails: {
+            name: "تونس",
+            "name:fr": "Tunis",
+            "name:en": "Tunis",
+            private: "ignored",
+          },
           address: {
             city: "Tunis",
+            neighbourhood: "El Menzah",
             country: "Tunisia",
             country_code: "tn",
             state: 7,
@@ -71,7 +77,12 @@ test("address search uses the configured OpenStreetMap-compatible endpoint and p
         category: "boundary",
         type: "administrative",
         names: { local: "تونس", fr: "Tunis", en: "Tunis" },
-        address: { locality: "Tunis", country: "Tunisia", countryCode: "TN" },
+        address: {
+          locality: "Tunis",
+          neighborhood: "El Menzah",
+          country: "Tunisia",
+          countryCode: "TN",
+        },
       },
     },
   ]);
@@ -123,7 +134,11 @@ test("reverse lookup preserves the requested point and returns the OpenStreetMap
       assert.equal(url.pathname, "/reverse");
       assert.equal(url.searchParams.get("lat"), "36.8");
       assert.equal(url.searchParams.get("lon"), "10.1");
-      return jsonResponse({ display_name: "Tunis", lat: "36.80001", lon: "10.10001" });
+      return jsonResponse({
+        display_name: "Tunis",
+        lat: "36.80001",
+        lon: "10.10001",
+      });
     },
   });
 
@@ -252,7 +267,9 @@ test("place names are an open language set, ordered by the requested languages, 
     },
   });
 
-  const [place] = await provider.searchLocations("Lisboa", { languages: ["pt-BR", "es", "xx!"] });
+  const [place] = await provider.searchLocations("Lisboa", {
+    languages: ["pt-BR", "es", "xx!"],
+  });
   assert.deepEqual(Object.keys(place!.external!.names), ["local", "pt-BR", "es", "fr", "zh-Hans"]);
   assert.equal(place!.external!.names["zh-Hans"], "里斯本");
   assert.equal(new URL(urls[0]!).searchParams.get("accept-language"), "pt-BR,es");

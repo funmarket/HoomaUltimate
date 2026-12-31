@@ -3,12 +3,20 @@ import { useEffect, useMemo, useState } from "react";
 import type { ManagedPlaceSummary } from "@hooma/contracts/places";
 import type { PlaceUpdateInput } from "@hooma/contracts/places";
 import type { PitchListingEditorState } from "@hooma/contracts/pitch";
+import {
+  PitchListingDetailsFields,
+  completePitchListingDetails,
+  emptyPitchListingDetails,
+  type PitchListingDetailsDraft,
+} from "./PitchListingDetailsFields";
+import { usePitchText } from "./use-pitch-text";
 import { useHoomaFrontend } from "../context";
 import { createPlacesApi } from "../places/api";
 import { PlaceForm } from "../places/PlaceForm";
 import { createPitchApi } from "./api";
 
 export function PitchListingEditPage() {
+  const { t } = usePitchText();
   const { transport, protectedError } = useHoomaFrontend();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const pitchApi = useMemo(() => createPitchApi(transport), [transport]);
@@ -17,6 +25,7 @@ export function PitchListingEditPage() {
   const [pending, setPending] = useState(false);
   const [summaryPending, setSummaryPending] = useState(false);
   const [summary, setSummary] = useState("");
+  const [details, setDetails] = useState<PitchListingDetailsDraft>(emptyPitchListingDetails);
   const [notice, setNotice] = useState("");
   const [summaryNotice, setSummaryNotice] = useState("");
   const [error, setError] = useState("");
@@ -34,6 +43,7 @@ export function PitchListingEditPage() {
         if (!active) return;
         setEditorState(value);
         setSummary(value.summary ?? "");
+        setDetails(value.listingDetails ?? emptyPitchListingDetails());
       })
       .catch((reason) => {
         if (active) setError(protectedError(reason, "Unable to open Pitch listing"));
@@ -66,8 +76,25 @@ export function PitchListingEditPage() {
     setSummaryError("");
     setSummaryNotice("");
     try {
-      const updated = await pitchApi.updateListingSummary(placeId, { summary: summary.trim() });
+      const listingDetails = completePitchListingDetails(details);
+      const hasDetails = Boolean(
+        details.environment ||
+        details.surfaceType ||
+        details.formats.length ||
+        details.facilities.length,
+      );
+      if (hasDetails && !listingDetails) {
+        setSummaryError(t("selectOneFormat"));
+        return;
+      }
+      const updated = await pitchApi.updateListingSummary(placeId, {
+        summary: summary.trim(),
+        ...(listingDetails ? { listingDetails } : {}),
+      });
       setSummary(updated.summary);
+      setEditorState((current) =>
+        current ? { ...current, listingDetails: updated.listingDetails } : current,
+      );
       setSummaryNotice("Pitch overview saved.");
     } catch (reason) {
       setSummaryError(protectedError(reason, "Unable to save Pitch overview"));
@@ -122,9 +149,10 @@ export function PitchListingEditPage() {
                 onChange={(event) => setSummary(event.currentTarget.value)}
               />
             </label>
+            <PitchListingDetailsFields value={details} onChange={setDetails} />
             <p className="muted">
-              Public listing text only. Resource pricing, schedules, reservations, and payment
-              confirmation stay with the verified owner.
+              Public listing facts describe the venue. Resource pricing, schedules, reservations,
+              and payment confirmation stay with the verified owner.
             </p>
             <button type="submit" disabled={summaryPending}>
               {summaryPending ? "Saving…" : "Save Pitch overview"}

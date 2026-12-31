@@ -877,6 +877,7 @@ model PlaceCapability {
   kind             PlaceCapabilityKind
   status           ModerationStatus    @default(PENDING)
   summary          String?
+  listingDetails   Json?
   hourlyRateMinor  Int?
   currency         String?             @db.VarChar(3)
   reviewedByUserId String?

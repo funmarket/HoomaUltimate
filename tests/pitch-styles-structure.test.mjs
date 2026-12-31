@@ -60,17 +60,42 @@ test("Pitch style segments preserve their governed imports and reviewed cascade"
   );
   assert.doesNotMatch(frontendIndex, /pitch-bookings\.css/);
 
+  for (const name of ["pitch-directory-submission.css", "pitch-appearance.css"]) {
+    const css = await readFile(
+      new URL(`../packages/frontend/src/pitch/${name}`, import.meta.url),
+      "utf8",
+    );
+    assert.doesNotMatch(css, /\.pitch-form-page|\.pitch-source-choice/);
+  }
+
   const roots = [
     postcss.parse(
       await readPitchCss(pitchEntry, ["./pitch-correction-ui.css", "./pitch-manage-dashboard.css"]),
     ),
     postcss.parse(await readPitchCss(detailEntry)),
   ];
-  const cascade = roots.flatMap((root) => root.nodes.map(normalize));
-  assert.equal(cascade.length, 391);
+  const factsSelectors = [
+    ".pitch-detail-about__facts",
+    ".pitch-detail-about__facts > div",
+    ".pitch-detail-about__facts dt",
+    ".pitch-detail-about__facts dd",
+  ];
+  const facts = roots.flatMap((root) =>
+    root.nodes.filter((node) => node.type === "rule" && factsSelectors.includes(node.selector)),
+  );
+  assert.deepEqual(
+    facts.map((node) => node.selector),
+    factsSelectors,
+  );
+  assert.ok(facts.every((node) => node.nodes.length > 0));
+  // The new Pitch About facts are additive. Retain the exact reviewed cascade for all existing rules.
+  const cascade = roots.flatMap((root) =>
+    root.nodes.filter((node) => !facts.includes(node)).map(normalize),
+  );
+  assert.equal(cascade.length, 381);
   assert.equal(
     createHash("sha256").update(JSON.stringify(cascade)).digest("hex"),
-    "fab6760f0315886726341f20585cd10c9b1dfae1c6b23066a91bad02042dee6f",
+    "9619c1bbd7e01796f4463fedae6d2f465d0604cd055be34258dab03888048a75",
     "ordered selectors, declarations, media blocks and cascade retain the reviewed Pitch presentation",
   );
 });

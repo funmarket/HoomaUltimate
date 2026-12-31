@@ -25,7 +25,10 @@ const allowAdmin: PlatformAdminAccessPort = {
   async requireCapability() {},
 };
 // A verified owner edits the listing as an owner, never as a platform admin.
-const ownerPort: PlatformAdminAccessPort = { ...allowAdmin, isPlatformAdmin: async () => false };
+const ownerPort: PlatformAdminAccessPort = {
+  ...allowAdmin,
+  isPlatformAdmin: async () => false,
+};
 
 test("an approved community Pitch allows its verified owner to update it without changing provenance or review history", async () => {
   const suffix = Date.now().toString(36);
@@ -71,6 +74,12 @@ test("an approved community Pitch allows its verified owner to update it without
         menuItems: [],
         submissionOrigin: "FANHUB",
       },
+      listingDetails: {
+        environment: "OUTDOOR",
+        surfaceType: "ARTIFICIAL_TURF",
+        formats: ["FIVE_V_FIVE", "SEVEN_V_SEVEN"],
+        facilities: ["LIGHTING", "CHANGING_ROOMS"],
+      },
     });
     assert.equal(suggested.outcome, "CREATED");
     placeId = suggested.place.id;
@@ -82,11 +91,18 @@ test("an approved community Pitch allows its verified owner to update it without
     assert.ok(pendingCapability);
     assert.equal(pendingCapability.status, "PENDING");
     assert.equal(pendingCapability.hourlyRateMinor, null, "no venue-wide rate is recorded");
+    assert.deepEqual(pendingCapability.listingDetails, {
+      environment: "OUTDOOR",
+      surfaceType: "ARTIFICIAL_TURF",
+      formats: ["FIVE_V_FIVE", "SEVEN_V_SEVEN"],
+      facilities: ["LIGHTING", "CHANGING_ROOMS"],
+    });
 
     const queueItem = (await pitchModeration.pending(admin.id)).find(
       (item) => item.target === "INITIAL_SUGGESTION" && item.place.id === placeId,
     );
     assert.ok(queueItem);
+    assert.deepEqual(queueItem.listingDetails, pendingCapability.listingDetails);
 
     assert.deepEqual(
       await pitchModeration.review(admin.id, "INITIAL_SUGGESTION", pendingCapability.id, {
@@ -111,6 +127,7 @@ test("an approved community Pitch allows its verified owner to update it without
 
     const publicBeforeClaim = await pitchReader.getApproved(placeId);
     assert.equal(publicBeforeClaim.place.id, placeId);
+    assert.deepEqual(publicBeforeClaim.listingDetails, pendingCapability.listingDetails);
 
     const claim = await places.claimOwnership(claimant.id, placeId, {
       evidence: "Venue lease and management documents are available for App review.",
@@ -187,7 +204,9 @@ test("an approved community Pitch allows its verified owner to update it without
       beforeOwnerUpdate.reviewedAt?.toISOString(),
     );
     assert.equal(
-      await db.placeCapabilityApplication.count({ where: { placeId, kind: "PITCH" } }),
+      await db.placeCapabilityApplication.count({
+        where: { placeId, kind: "PITCH" },
+      }),
       0,
       "direct owner updates do not create parallel moderation history",
     );

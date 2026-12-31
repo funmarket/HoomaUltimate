@@ -145,7 +145,15 @@ test("duplicate OWNER intent preserves existing provenance and authority state",
     assert.equal(first.outcome, "CREATED");
     placeId = first.place.id;
 
-    const second = await repository.suggestPlace(ownerUser.id, pitchInput(suffix, "OWNER"));
+    const second = await repository.suggestPlace(ownerUser.id, {
+      ...pitchInput(suffix, "OWNER"),
+      listingDetails: {
+        environment: "INDOOR",
+        surfaceType: "HARD_SURFACE",
+        formats: ["ELEVEN_V_ELEVEN"],
+        facilities: ["ROOF"],
+      },
+    });
     assert.equal(second.outcome, "EXISTING");
     assert.equal(second.place.id, placeId);
 
@@ -178,6 +186,15 @@ test("duplicate OWNER intent preserves existing provenance and authority state",
       0,
     );
     assert.equal(await db.placeCapability.count({ where: { placeId, kind: "PITCH" } }), 1);
+    const capability = await db.placeCapability.findUniqueOrThrow({
+      where: { placeId_kind: { placeId, kind: "PITCH" } },
+      select: { listingDetails: true },
+    });
+    assert.equal(
+      capability.listingDetails,
+      null,
+      "duplicate suggestions cannot attach details to an existing Pitch",
+    );
   } finally {
     await cleanup(placeId ? [placeId] : [], [fanHubUser.id, ownerUser.id]);
   }
@@ -207,7 +224,9 @@ test("duplicate OWNER Pitch intent on an approved non-Pitch Place does not inven
     assert.equal(result.status, "APPROVED");
     assert.equal(result.archivedAt, null);
     assert.equal(
-      await db.placeCapability.count({ where: { placeId: place.id, kind: "PITCH" } }),
+      await db.placeCapability.count({
+        where: { placeId: place.id, kind: "PITCH" },
+      }),
       0,
       "a duplicate suggestion must not silently create an unreviewed Pitch capability",
     );

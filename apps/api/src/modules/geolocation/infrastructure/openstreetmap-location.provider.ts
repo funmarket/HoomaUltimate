@@ -183,6 +183,8 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
           locality: text(address.city) ?? text(address.town) ?? text(address.village),
           region: text(address.state),
           postcode: text(address.postcode),
+          neighborhood:
+            text(address.neighbourhood) ?? text(address.suburb) ?? text(address.quarter),
           country: text(address.country),
           ...(countryCode && { countryCode }),
         },

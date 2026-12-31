@@ -1,0 +1,122 @@
+.pitch-add-flow {
+  inline-size: min(100%, 520px);
+  margin-inline: auto;
+}
+
+.pitch-add-flow__origins {
+  display: grid;
+  gap: 12px;
+}
+
+.pitch-add-flow__origin {
+  display: grid;
+  gap: 8px;
+  min-block-size: 76px;
+  padding: 16px;
+  border: 1px solid var(--play-line);
+  border-radius: 12px;
+  background: var(--play-card);
+  color: var(--play-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.pitch-add-flow__origin[aria-pressed="true"] {
+  border-color: var(--play-accent);
+  background: var(--play-selected);
+  color: var(--play-selected-text);
+}
+
+.pitch-add-flow__origin span {
+  color: var(--play-muted);
+  line-height: 1.45;
+}
+
+.pitch-add-flow__about {
+  min-block-size: 118px;
+  resize: vertical;
+}
+
+.pitch-add-flow__photos {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pitch-add-flow__photos li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+  padding: 8px;
+  border: 1px solid var(--play-line);
+  border-radius: 10px;
+  background: var(--play-card);
+  color: var(--play-text);
+}
+
+.pitch-add-flow__photos img {
+  flex: none;
+  inline-size: 52px;
+  block-size: 44px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--play-field);
+}
+
+.pitch-add-flow__photos span {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pitch-add-flow__photos button {
+  min-inline-size: 40px;
+  min-block-size: 40px;
+  border: 1px solid var(--play-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--play-text);
+}
+
+.pitch-add-flow__photos button:disabled {
+  opacity: 0.45;
+}
+
+.pitch-add-flow__link-add {
+  display: grid;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+
+.pitch-add-flow__review {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--play-line);
+  border-radius: 12px;
+  background: var(--play-card);
+  color: var(--play-text);
+}
+
+.pitch-add-flow__review :is(h2, h3, p) {
+  margin: 0;
+}
+
+.pitch-add-flow__review h2 {
+  font-size: 20px;
+}
+
+.pitch-add-flow__review h3 {
+  margin-block-start: 12px;
+  font-size: 15px;
+}
+
+.pitch-add-flow__note {
+  color: var(--play-muted);
+}

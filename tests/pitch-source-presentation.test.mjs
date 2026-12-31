@@ -47,16 +47,24 @@ test("Pitch add flow exposes provenance choice and the required owner-review not
   const add = source("packages/frontend/src/pitch/PitchAddPage.tsx");
 
   assert.match(add, /useState<PlaceSubmissionOrigin>\("OWNER"\)/);
-  assert.match(add, /WHO IS ADDING THIS PITCH\?/);
-  assert.match(add, />\s*By Owner\s*</);
-  assert.match(add, />\s*FanHub\s*</);
+  assert.match(add, /title=\{t\("originQuestion"\)\}/);
+  assert.equal(pitchEnglish.originQuestion, "Who is adding this pitch?");
+  assert.match(add, /\["OWNER", "ownerOption", "ownerOptionDescription"\]/);
+  assert.match(add, /\["FANHUB", "fanHubOption", "fanHubOptionDescription"\]/);
+  assert.equal(pitchEnglish.ownerOption, "By Owner");
+  assert.equal(pitchEnglish.fanHubOption, "FanHub");
   assert.match(
     add,
-    /Admin review required — A Pitch submitted By Owner and its ownership claim are reviewed separately\. Submitting as owner does not grant verified ownership or management access until approved\./,
+    /origin === "OWNER" \?\s*(?:\(\s*)?<p className="play-hint">\{t\("ownerReviewConfirmation"\)\}<\/p>/,
   );
-  assert.match(add, /place: \{ \.\.\.place, submissionOrigin \}/);
-  assert.match(add, /ADD A PITCH/);
-  assert.match(add, /Add a football pitch/);
+  assert.match(
+    pitchEnglish.ownerReviewConfirmation,
+    /review this Pitch and its ownership claim separately\. No verified ownership or management authority is granted until approval\./,
+  );
+  assert.match(add, /submissionOrigin: origin/);
+  assert.equal(pitchEnglish.addPitch, "Add a Pitch");
+  assert.equal(pitchEnglish.addPitchHeading, "Add a football pitch");
+  assert.match(add, /aria-label=\{t\("addPitchHeading"\)\}/);
   assert.doesNotMatch(add, /Suggest a football pitch|Suggest Pitch|Pitch suggested/);
 });
 
@@ -67,7 +75,9 @@ test("Pitch submission is owned by Pitch while Places keeps its independent Spot
 
   assert.match(add, /createPitchApi\(transport\)/);
   assert.match(add, /createPlacesApi\(transport\)/);
-  assert.match(add, /placesApi\.uploadImage\(result\.place\.id, file\)/);
+  assert.match(add, /origin === "OWNER" && result\.outcome === "CREATED"/);
+  assert.match(add, /uploadPhotos\(result\.place\.id, queue\)/);
+  assert.match(add, /placesApi\.uploadImage\(placeId, photo\.file\)/);
   assert.doesNotMatch(
     places,
     /PitchRentalCurrency|pitchHourlyRate|isPitchSuggestion|pitchApi\.suggestPlace/,
@@ -82,6 +92,7 @@ test("Duplicate Pitch submissions keep Place ownership canonical and offer verif
 
   assert.match(add, /\/places\/\$\{placeId\}\?claim=1/);
   assert.match(add, /\/pitch\/manage\?placeId=\$\{encodeURIComponent\(placeId\)\}/);
-  assert.match(add, /Continue Pitch setup after ownership is verified/);
+  assert.match(add, /\{t\("continuePitchSetup"\)\}/);
+  assert.equal(pitchEnglish.continuePitchSetup, "Continue Pitch setup after ownership is verified");
   assert.doesNotMatch(add, /\/pitch\/\$\{placeId\}\?claim=1/);
 });

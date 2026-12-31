@@ -3,6 +3,7 @@ import { venueGeographyLabel } from "../maps/venue-geography-label";
 import { usePitchText } from "./use-pitch-text";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
+import { footballFormatLabel } from "@hooma/contracts";
 import { useHoomaFrontend } from "../context";
 import { HoomaApiError } from "../http";
 import { PlaceGallery } from "../places/PlaceGallery";
@@ -275,6 +276,32 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
             <InfoIcon /> {t("about")}
           </h2>
           <p dir="auto">{place.description || currentItem.summary || "—"}</p>
+          {currentItem.listingDetails ? (
+            <dl className="pitch-detail-about__facts">
+              <div>
+                <dt>{t("environment")}</dt>
+                <dd>{t(currentItem.listingDetails.environment)}</dd>
+              </div>
+              <div>
+                <dt>{t("surface")}</dt>
+                <dd>{t(currentItem.listingDetails.surfaceType)}</dd>
+              </div>
+              <div>
+                <dt>{t("formats")}</dt>
+                <dd>{currentItem.listingDetails.formats.map(footballFormatLabel).join(" · ")}</dd>
+              </div>
+              {currentItem.listingDetails.facilities.length ? (
+                <div>
+                  <dt>{t("facilities")}</dt>
+                  <dd>
+                    {currentItem.listingDetails.facilities
+                      .map((facility) => t(facility))
+                      .join(" · ")}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          ) : null}
         </section>
       </div>
 

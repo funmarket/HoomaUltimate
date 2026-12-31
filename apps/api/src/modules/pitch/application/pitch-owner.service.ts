@@ -52,6 +52,7 @@ export class PitchOwnerService {
           ? "PLATFORM_ADMIN"
           : "ORIGINAL_PUBLISHER",
       summary: profile.summary,
+      listingDetails: profile.listingDetails,
     } as const;
   }
 
@@ -85,7 +86,7 @@ export class PitchOwnerService {
         "Resolve the existing Pitch application first",
       );
     }
-    return { summary: result.summary };
+    return { summary: result.summary, listingDetails: result.listingDetails };
   }
 
   async submitRevision(userId: string, placeId: string, input: PitchApplicationInput) {
@@ -160,6 +161,10 @@ export class PitchOwnerService {
         "Resolve the existing Pitch application before making a direct update",
       );
     }
-    return { id: result.id, summary: result.summary, approvedAt: result.approvedAt };
+    return {
+      id: result.id,
+      summary: result.summary,
+      approvedAt: result.approvedAt,
+    };
   }
 }

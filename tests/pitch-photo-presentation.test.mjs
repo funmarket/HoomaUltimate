@@ -8,12 +8,19 @@ function source(path) {
 
 test("By Owner Add Pitch exposes upload plus URL intake capped at three", () => {
   const add = source("packages/frontend/src/pitch/PitchAddPage.tsx");
-  const form = source("packages/frontend/src/places/PlaceForm.tsx");
-
-  assert.match(add, /maxImages=\{submissionOrigin === "OWNER" \? 3 : 4\}/);
-  assert.match(add, /allowUploads=\{submissionOrigin === "OWNER"\}/);
-  assert.match(form, /accept="image\/jpeg,image\/png,image\/webp"/);
-  assert.match(form, /URL and upload photos share the same \{maxImages\}-photo limit/);
+  assert.match(add, /const photoLimit = origin === "OWNER" \? 3 : 4/);
+  assert.match(
+    add,
+    /origin === "OWNER" \? photos : photos\.filter\(\(photo\) => photo\.kind === "link"\)/,
+  );
+  assert.match(
+    add,
+    /origin === "OWNER" \? \(\s*<label className="play-field">\s*<span>\{t\("photos"\)\}<\/span>\s*<input/,
+  );
+  assert.match(add, /accept="image\/jpeg,image\/png,image\/webp"/);
+  assert.match(add, /\.slice\(0, Math\.max\(0, photoLimit - visiblePhotos\.length\)\)/);
+  assert.match(add, /visiblePhotos\.length >= photoLimit \|\|/);
+  assert.match(add, /if \(visiblePhotos\.length > photoLimit\)/);
 });
 
 test("Pitch Manage uses the same canonical Place gallery for owner and App Admin limits", () => {

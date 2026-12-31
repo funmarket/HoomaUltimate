@@ -1,6 +1,7 @@
 import type {
   PitchApplicationInput,
   PitchManagementState,
+  PitchListingDetails,
   PitchListingSummaryUpdateInput,
   PitchPlaceSuggestionInput,
   PitchPlaceSuggestionResult,
@@ -21,6 +22,7 @@ export interface PendingPitchReview {
   readonly status: "PENDING" | "APPROVED" | "REJECTED";
   readonly placeStatus?: "PENDING" | "APPROVED" | "REJECTED";
   readonly summary: string | null;
+  readonly listingDetails?: PitchListingDetails | null;
   readonly createdAt: string;
   readonly reviewedAt: string | null;
   readonly reviewNote: string | null;
@@ -40,6 +42,7 @@ export type PitchListingSummaryUpdateOutcome =
       readonly kind: "UPDATED";
       readonly id: string;
       readonly summary: string;
+      readonly listingDetails: PitchListingDetails | null;
       readonly approvedAt: string | null;
     }
   | { readonly kind: "EDITOR_REQUIRED" }

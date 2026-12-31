@@ -1,5 +1,6 @@
 import type { GeographicLocationCandidate, GeocodedLocation } from "@hooma/contracts/geolocation";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
+import { countryCodeSchema } from "@hooma/contracts/countries";
 import { hasMapCoordinates } from "./place-map-location";
 
 function searchableText(value: string): string {
@@ -33,7 +34,13 @@ export function reconcilePlaceLocations(
       hasMapCoordinates(place)
         ? [
             {
-              canonicalPlace: { id: place.id, name: place.name },
+              canonicalPlace: {
+                id: place.id,
+                name: place.name,
+                city: place.city,
+                countryCode: countryCodeSchema.safeParse(place.countryCode).data ?? null,
+                houma: place.houma,
+              },
               label: place.address,
               latitude: place.latitude,
               longitude: place.longitude,

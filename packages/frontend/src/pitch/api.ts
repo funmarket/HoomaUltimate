@@ -11,6 +11,7 @@ import type {
   PitchAvailabilityWatchCreateInput,
   PitchAvailabilityWatchSummary,
   PitchListingEditorState,
+  PitchListingDetails,
   PitchListingSummaryUpdateInput,
   PitchOwnerCalendarDay,
   PitchOwnerCalendarMonth,
@@ -128,11 +129,13 @@ export function createPitchApi(transport: HoomaTransport) {
       return { ...editor, place: normalizePlaceMedia(transport, editor.place) };
     },
     updateListingSummary: (placeId: string, input: PitchListingSummaryUpdateInput) =>
-      request<{ summary: string }>(
-        transport,
-        `/api/v1/pitch/${encodeURIComponent(placeId)}/listing-summary`,
-        { method: "PATCH", body: JSON.stringify(input) },
-      ),
+      request<{
+        summary: string;
+        listingDetails: PitchListingDetails | null;
+      }>(transport, `/api/v1/pitch/${encodeURIComponent(placeId)}/listing-summary`, {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }),
     getRentalQuote: (placeId: string, resourceId: string, input: PitchRentalQuoteRequest) =>
       request<PitchRentalQuote>(
         transport,

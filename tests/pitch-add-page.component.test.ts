@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import test from "node:test";
 import { JSDOM } from "jsdom";
+
+// Use the same CSS import handling as the existing Place location component test.
+registerHooks({
+  resolve(specifier, context, next) {
+    return specifier.endsWith(".css")
+      ? { url: "data:text/javascript,export%20default%20%7B%7D", shortCircuit: true }
+      : next(specifier, context);
+  },
+});
 
 type SuggestionResponse = {
   readonly outcome: "CREATED" | "EXISTING";
@@ -10,6 +20,7 @@ type SuggestionResponse = {
     readonly name: string;
     readonly address: string;
     readonly city: string | null;
+    readonly countryCode?: string | null;
     readonly houma: string | null;
     readonly latitude: number | null;
     readonly longitude: number | null;
@@ -35,6 +46,7 @@ function existingPlace(): SuggestionResponse["place"] {
     name: "Football Ground",
     address: "1 Stadium Road",
     city: "Tunis",
+    countryCode: "TN",
     houma: "El Menzah",
     latitude: null,
     longitude: null,
@@ -50,7 +62,10 @@ function existingPlace(): SuggestionResponse["place"] {
   };
 }
 
-async function renderPitchAddPage(response: SuggestionResponse) {
+async function renderPitchAddPage(
+  response: SuggestionResponse,
+  options: { readonly failFirstPhotoUpload?: boolean } = {},
+) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/pitch/new",
   });
@@ -69,6 +84,7 @@ async function renderPitchAddPage(response: SuggestionResponse) {
   );
   const originalFetch = globalThis.fetch;
   const calls: Array<{ path: string; method: string; body: unknown }> = [];
+  let photoUploads = 0;
 
   for (const key of keys) {
     Object.defineProperty(globalThis, key, {
@@ -90,6 +106,29 @@ async function renderPitchAddPage(response: SuggestionResponse) {
         headers: { "content-type": "application/json" },
       });
     }
+    if (url.pathname.endsWith("/images/upload")) {
+      photoUploads += 1;
+      if (options.failFirstPhotoUpload && photoUploads === 1) {
+        return new Response(JSON.stringify({ error: "temporary" }), {
+          status: 503,
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          id: "image-1",
+          placeId: "place-1",
+          imageUrl: "https://media.example.test/place-1/image-1",
+          sortOrder: 0,
+        }),
+        { status: 201, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (url.pathname.endsWith("/images/order")) {
+      return new Response(JSON.stringify([]), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
     return new Response(JSON.stringify({}), {
       status: 404,
       headers: { "content-type": "application/json" },
@@ -106,12 +145,13 @@ async function renderPitchAddPage(response: SuggestionResponse) {
     });
     const { cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
     const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
+    const { MemoryRouter } = await import("react-router-dom");
     const { PitchAddPage } = await import("../packages/frontend/src/pitch/PitchAddPage.tsx");
     const view = render(
       React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
-        React.createElement(PitchAddPage),
+        React.createElement(MemoryRouter, null, React.createElement(PitchAddPage)),
       ),
     );
     return {
@@ -119,6 +159,10 @@ async function renderPitchAddPage(response: SuggestionResponse) {
       calls,
       fireEvent,
       waitFor,
+      file: (name: string) =>
+        new (dom.window as unknown as { File: typeof File }).File(["pitch"], name, {
+          type: "image/jpeg",
+        }),
       close: () => {
         cleanup();
         globalThis.fetch = originalFetch;
@@ -142,19 +186,66 @@ async function renderPitchAddPage(response: SuggestionResponse) {
   }
 }
 
-async function fillAndSubmit(page: Awaited<ReturnType<typeof renderPitchAddPage>>) {
-  page.fireEvent.change(page.view.getByLabelText("Place name *"), {
+async function fillAndSubmit(
+  page: Awaited<ReturnType<typeof renderPitchAddPage>>,
+  options: {
+    readonly origin?: "OWNER" | "FANHUB";
+    readonly countryCode?: string;
+    readonly city?: string;
+    readonly addPhoto?: boolean;
+  } = {},
+) {
+  await page.waitFor(() =>
+    assert.ok(page.view.getByRole("heading", { name: "Who is adding this pitch?" })),
+  );
+  const next = async () => {
+    await page.waitFor(() =>
+      assert.equal(
+        (page.view.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled,
+        false,
+      ),
+    );
+    page.fireEvent.click(page.view.getByRole("button", { name: "Next" }));
+  };
+  if (options.origin === "FANHUB") {
+    page.fireEvent.click(page.view.getByRole("button", { name: /FanHub/ }));
+  }
+  await next();
+  page.fireEvent.change(page.view.getByLabelText("Pitch name"), {
     target: { value: "Football Ground" },
   });
-  page.fireEvent.change(page.view.getByLabelText("Address *"), {
+  page.fireEvent.change(page.view.getByLabelText("Street address"), {
     target: { value: "1 Stadium Road" },
   });
-  const form = page.view.getByRole("button", { name: "Add Pitch" }).closest("form");
-  assert.ok(form);
-  page.fireEvent.submit(form);
+  if (options.countryCode) {
+    page.fireEvent.change(page.view.getByRole("combobox", { name: "Country" }), {
+      target: { value: options.countryCode },
+    });
+  }
+  if (options.city) {
+    page.fireEvent.change(page.view.getByLabelText("City"), {
+      target: { value: options.city },
+    });
+  }
+  await next();
+  page.fireEvent.click(page.view.getByRole("button", { name: "Outdoor" }));
+  page.fireEvent.click(page.view.getByRole("button", { name: "Artificial turf" }));
+  page.fireEvent.click(page.view.getByRole("button", { name: "5 v 5" }));
+  await next();
+  if (options.addPhoto) {
+    const input = page.view.getByLabelText("Photos") as HTMLInputElement;
+    page.fireEvent.change(input, {
+      target: { files: [page.file("pitch.jpg")] },
+    });
+  }
+  await next();
+  if (options.origin !== "FANHUB") {
+    assert.ok(page.view.getByText(/review this Pitch and its ownership claim separately/));
+  }
+  page.fireEvent.click(page.view.getByRole("button", { name: "Submit Pitch" }));
 }
 
-test("Pitch Add submits through Pitch API and duplicate owner setup uses canonical Place claim", async () => {
+test("Pitch Add reuses five guided steps and submits typed details through the Pitch API", async () => {
   const page = await renderPitchAddPage({
     outcome: "EXISTING",
     place: existingPlace(),
@@ -163,18 +254,21 @@ test("Pitch Add submits through Pitch API and duplicate owner setup uses canonic
     archivedAt: null,
   });
   try {
-    assert.ok(page.view.getByText("WHO IS ADDING THIS PITCH?"));
-    assert.ok(page.view.getByText(/Admin review required/));
-    assert.equal(page.view.queryByText("Menu"), null);
     await fillAndSubmit(page);
     await page.waitFor(() => assert.ok(page.view.getByRole("link", { name: "Claim this Place" })));
-
     const post = page.calls.find((call) => call.path === "/api/v1/pitch/suggestions");
     assert.ok(post);
-    assert.deepEqual(
-      (post.body as { place: { submissionOrigin: string } }).place.submissionOrigin,
-      "OWNER",
-    );
+    const body = post.body as {
+      place: { submissionOrigin: string };
+      listingDetails: unknown;
+    };
+    assert.equal(body.place.submissionOrigin, "OWNER");
+    assert.deepEqual(body.listingDetails, {
+      environment: "OUTDOOR",
+      surfaceType: "ARTIFICIAL_TURF",
+      formats: ["FIVE_V_FIVE"],
+      facilities: [],
+    });
     assert.equal("pitch" in (post.body as object), false, "no venue-wide rate is submitted");
     assert.equal(page.view.queryByLabelText("Hourly rental price *"), null);
     assert.equal(
@@ -183,7 +277,9 @@ test("Pitch Add submits through Pitch API and duplicate owner setup uses canonic
     );
     assert.equal(
       page.view
-        .getByRole("link", { name: "Continue Pitch setup after ownership is verified" })
+        .getByRole("link", {
+          name: "Continue Pitch setup after ownership is verified",
+        })
         .getAttribute("href"),
       "/pitch/manage?placeId=place-1",
     );
@@ -201,14 +297,15 @@ test("FanHub duplicate does not expose owner claim or Pitch management actions",
     archivedAt: null,
   });
   try {
-    page.fireEvent.click(page.view.getByRole("tab", { name: "FanHub" }));
-    await fillAndSubmit(page);
+    await fillAndSubmit(page, { origin: "FANHUB" });
     await page.waitFor(() =>
       assert.ok(page.view.getByRole("heading", { name: "No duplicate created" })),
     );
     assert.equal(page.view.queryByRole("link", { name: "Claim this Place" }), null);
     assert.equal(
-      page.view.queryByRole("link", { name: "Continue Pitch setup after ownership is verified" }),
+      page.view.queryByRole("link", {
+        name: "Continue Pitch setup after ownership is verified",
+      }),
       null,
     );
     const post = page.calls.find((call) => call.path === "/api/v1/pitch/suggestions");
@@ -245,13 +342,7 @@ async function submitAndGetPost(zone: string, origin: "OWNER" | "FANHUB", countr
   return withDeviceZone(zone, async () => {
     const page = await renderPitchAddPage(createdResponse);
     try {
-      assert.equal(page.view.queryByLabelText(/time zone/i), null);
-      page.fireEvent.change(page.view.getByRole("combobox", { name: "Country" }), {
-        target: { value: countryCode },
-      });
-      page.fireEvent.change(page.view.getByLabelText("City"), { target: { value: "Prizren" } });
-      if (origin === "FANHUB") page.fireEvent.click(page.view.getByRole("tab", { name: "FanHub" }));
-      await fillAndSubmit(page);
+      await fillAndSubmit(page, { origin, countryCode, city: "Prizren" });
       await page.waitFor(() =>
         assert.ok(page.calls.some((call) => call.path === "/api/v1/pitch/suggestions")),
       );
@@ -262,13 +353,12 @@ async function submitAndGetPost(zone: string, origin: "OWNER" | "FANHUB", countr
   });
 }
 
-test("owner and FanHub submissions use confirmed geography regardless of the device zone", async () => {
+test("owner and FanHub use manually confirmed venue geography, not device zone", async () => {
   for (const [zone, origin] of [
     ["Africa/Tunis", "OWNER"],
     ["UTC", "FANHUB"],
   ] as const) {
     const body = await submitAndGetPost(zone, origin);
-    assert.equal("venueLocation" in body, false);
     assert.deepEqual(
       Object.fromEntries(
         Object.entries((body as { place: object }).place).filter(
@@ -280,10 +370,31 @@ test("owner and FanHub submissions use confirmed geography regardless of the dev
   }
 });
 
-test("owner registration automatically stores the matching device zone without a manual field", async () => {
+test("owner registration uses the selected country and venue time zone", async () => {
   const body = await submitAndGetPost("Africa/Tunis", "OWNER", "TN");
   assert.deepEqual((body as { venueLocation: unknown }).venueLocation, {
     countryCode: "TN",
     timezone: "Africa/Tunis",
   });
+});
+
+test("failed photo upload leaves the submitted Place in place and retries only its photo", async () => {
+  const page = await renderPitchAddPage(createdResponse, {
+    failFirstPhotoUpload: true,
+  });
+  try {
+    await fillAndSubmit(page, { addPhoto: true });
+    await page.waitFor(() =>
+      assert.ok(page.view.getByText("Pitch submitted. Some photos could not upload yet.")),
+    );
+    assert.equal(page.calls.filter((call) => call.path === "/api/v1/pitch/suggestions").length, 1);
+    page.fireEvent.click(page.view.getByRole("button", { name: "Retry photo uploads" }));
+    await page.waitFor(() => assert.ok(page.view.getByText("Photos uploaded.")));
+    assert.equal(page.view.queryByRole("button", { name: "Retry photo uploads" }), null);
+    assert.equal(page.calls.filter((call) => call.path === "/api/v1/pitch/suggestions").length, 1);
+    assert.equal(page.calls.filter((call) => call.path.endsWith("/images/upload")).length, 2);
+    assert.equal(page.calls.filter((call) => call.path.endsWith("/images/order")).length, 1);
+  } finally {
+    page.close();
+  }
 });
