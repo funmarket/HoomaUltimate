@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { lazyWithReload } from "@hooma/ui/lazy";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import type { GeographicLocationCandidate } from "@hooma/contracts/geolocation";
@@ -70,6 +70,9 @@ export function AddressField({
   const [suggesting, setSuggesting] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const namedByMap = useRef(false);
+  const areaRequest = useRef<AbortController | null>(null);
+  const rawMapPoint = useRef<GeographicCoordinates | null>(null);
+  useEffect(() => () => areaRequest.current?.abort(), []);
   const search = useCallback(
     (query: string, signal: AbortSignal) => searchLocations(transport, query, signal),
     [transport],
@@ -82,7 +85,14 @@ export function AddressField({
     .slice(0, 6);
   const keepsName = keepTypedName && query !== "" && !namedByMap.current;
 
+  function cancelAreaLookup() {
+    areaRequest.current?.abort();
+    areaRequest.current = null;
+    rawMapPoint.current = null;
+  }
+
   function type(value: string) {
+    cancelAreaLookup();
     namedByMap.current = false;
     savedName.current = null;
     setResolvedArea("");
@@ -95,7 +105,13 @@ export function AddressField({
     candidate?: GeographicLocationCandidate | null,
   ) {
     const spot = { latitude: point.latitude, longitude: point.longitude };
-    if (showResolvedArea) setResolvedArea(rideAreaFromCandidate(candidate, language));
+    areaRequest.current?.abort();
+    areaRequest.current = null;
+    const raw = rawMapPoint.current;
+    const alreadyResolving = raw?.latitude === spot.latitude && raw.longitude === spot.longitude;
+    rawMapPoint.current = !candidate && !found ? spot : null;
+    const area = rideAreaFromCandidate(candidate, language);
+    if (showResolvedArea) setResolvedArea(area);
     if (!found && keepsName) {
       if (showResolvedArea) savedName.current = { point: spot, label: text.trim() };
       return onLocationConfirm(spot, text.trim(), candidate);
@@ -106,7 +122,32 @@ export function AddressField({
       return onLocationConfirm(spot, retained.label, candidate);
     }
     namedByMap.current = true;
-    onLocationConfirm(spot, found.slice(0, maxLength) || coordinatesLabel(spot), candidate);
+    const selectedLabel = found.slice(0, maxLength) || coordinatesLabel(spot);
+    onLocationConfirm(spot, selectedLabel, candidate);
+
+    // Some address search results have coordinates but no locality. Resolve only those choices;
+    // map taps already have their own reverse lookup, and approved Places own their geography.
+    if (
+      candidate &&
+      !("canonicalPlace" in candidate) &&
+      !area &&
+      !alreadyResolving &&
+      (!keepTypedName || showResolvedArea)
+    ) {
+      const controller = new AbortController();
+      areaRequest.current = controller;
+      void reverseLocation(transport, spot, controller.signal)
+        .then((resolved) => {
+          if (controller.signal.aborted || areaRequest.current !== controller) return;
+          const resolvedLabel = rideAreaFromCandidate(resolved, language);
+          if (!resolvedLabel) return;
+          if (showResolvedArea) setResolvedArea(resolvedLabel);
+          onLocationConfirm(spot, selectedLabel, resolved);
+        })
+        .catch(() => {
+          // The selected private point remains valid; the public area can be entered manually.
+        });
+    }
   }
 
   function close() {
@@ -197,6 +238,7 @@ export function AddressField({
               className="ride-button ride-address-field__map"
               onClick={() => {
                 close();
+                cancelAreaLookup();
                 setMapOpen(true);
               }}
             >
@@ -216,6 +258,7 @@ export function AddressField({
               key={place.id}
               onClick={() => {
                 close();
+                cancelAreaLookup();
                 savedName.current = null;
                 setResolvedArea("");
                 onSelectPlace?.(place);
