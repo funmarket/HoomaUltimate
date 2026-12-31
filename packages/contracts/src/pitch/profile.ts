@@ -24,6 +24,8 @@ export const pitchListingFacilitySchema = z.enum([
   "STANDS",
   "RESTAURANT_CAFE",
   "ROOF",
+  "SAUNA",
+  "SHOPPING_MALL",
 ]);
 
 export const pitchListingDetailsSchema = z
@@ -37,7 +39,7 @@ export const pitchListingDetailsSchema = z
       .refine((values) => new Set(values).size === values.length),
     facilities: z
       .array(pitchListingFacilitySchema)
-      .max(8)
+      .max(pitchListingFacilitySchema.options.length)
       .refine((values) => new Set(values).size === values.length),
   })
   .strict();

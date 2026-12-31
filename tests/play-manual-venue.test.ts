@@ -71,3 +71,27 @@ test("structured map results fill geography and a new address clears it", () => 
   assert.equal(venueAfterAddressEdit(confirmed, "A different venue").countryCode, null);
   assert.equal(venueAfterAddressEdit(confirmed, "A different venue").city, null);
 });
+
+test("an unlabeled new map point never inherits geography from a previous manual address", () => {
+  const previous: ManualVenue = {
+    ...typed,
+    city: "Tunis",
+    countryCode: "TN",
+  };
+  const selected = venueAfterPinConfirm(previous, { latitude: 48.85, longitude: 2.35 }, "");
+  assert.equal(selected.city, null);
+  assert.equal(selected.countryCode, null);
+  assert.deepEqual(selected.pin, { latitude: 48.85, longitude: 2.35 });
+  const resolved = venueAfterPinConfirm(selected, selected.pin!, "Paris", {
+    label: "Paris",
+    latitude: 48.85,
+    longitude: 2.35,
+    external: {
+      provider: "openstreetmap",
+      names: {},
+      address: { locality: "Paris", countryCode: "FR" },
+    },
+  });
+  assert.equal(resolved.city, "Paris");
+  assert.equal(resolved.countryCode, "FR");
+});

@@ -1,4 +1,5 @@
 import type { GeographicLocationCandidate } from "@hooma/contracts/geolocation";
+import { geographyFromCandidate } from "../maps/venue-geography";
 
 export type VenuePin = { readonly latitude: number; readonly longitude: number };
 
@@ -28,22 +29,29 @@ export function venueAfterPinConfirm(
   };
   const address = label.trim();
   if (address) {
-    const found = candidate && "external" in candidate ? candidate.external?.address : undefined;
+    const geography = geographyFromCandidate(candidate);
     return {
       ...current,
       address,
       pin,
       pinUnnamed: false,
-      ...(found?.locality || current.city !== undefined
-        ? { city: found?.locality?.slice(0, 100) ?? null }
+      ...(geography.city || current.city !== undefined
+        ? { city: geography.city.slice(0, 100) || null }
         : {}),
-      ...(found?.countryCode || current.countryCode !== undefined
-        ? { countryCode: found?.countryCode ?? null }
+      ...(geography.countryCode || current.countryCode !== undefined
+        ? { countryCode: geography.countryCode || null }
         : {}),
     };
   }
   // Something typed before the pin was placed describes it; otherwise the point itself is the address.
-  if (!current.pin && current.address.trim()) return { ...current, pin };
+  if (!current.pin && current.address.trim()) {
+    return {
+      ...current,
+      pin,
+      ...(current.city !== undefined ? { city: null } : {}),
+      ...(current.countryCode !== undefined ? { countryCode: null } : {}),
+    };
+  }
   return {
     ...current,
     address: `${pin.latitude.toFixed(5)}, ${pin.longitude.toFixed(5)}`,

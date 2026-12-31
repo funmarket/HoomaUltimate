@@ -141,8 +141,6 @@ const pitch: PitchCatalog = {
   pitchName: "Nom du terrain",
   cityLabel: "Ville",
   countryLabel: "Pays",
-  searchOrMap: "Rechercher ou choisir sur la carte",
-  chooseGps: "Utiliser le GPS",
   streetAddress: "Adresse",
   shortAbout: "À propos du terrain",
   photosHelpOwner: "Ajoutez jusqu’à 3 photos. La première sera la couverture.",
@@ -176,12 +174,9 @@ const pitch: PitchCatalog = {
   STANDS: "Tribunes",
   RESTAURANT_CAFE: "Restaurant / café",
   ROOF: "Toit",
+  SAUNA: "Sauna",
+  SHOPPING_MALL: "Centre commercial",
   photos: "Photos",
-  locationHint: "Choisissez un point ou recherchez, puis confirmez l’adresse.",
-  closePicker: "Fermer la carte",
-  closeGpsPicker: "Fermer la carte GPS",
-  loadingLocationPicker: "Chargement de la carte…",
-  invalidPitchAddress: "Saisissez une adresse de 3 à 300 caractères.",
   pitchLocationSearchError: "La recherche de lieu est temporairement indisponible.",
   existingPlaceFound: "Lieu existant trouvé",
   noDuplicateCreated: "Aucun doublon créé",
@@ -195,7 +190,6 @@ const pitch: PitchCatalog = {
   claimPlace: "Revendiquer cette Place",
   formats: "Formats pris en charge",
   facilities: "Équipements",
-  locationFieldLabel: "Lieu",
 };
 
 export default pitch;

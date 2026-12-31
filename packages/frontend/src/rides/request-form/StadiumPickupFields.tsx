@@ -1,7 +1,8 @@
 import { useRef } from "react";
 import { AddressField } from "../AddressField";
 import type { useRequestPickup } from "./useRequestPickup";
-import { useTownName } from "../useTownName";
+import { rideAreaFromCandidate } from "../ride-area-label";
+import { useHoomaTranslation } from "@hooma/ui";
 
 /** A Match Day stadium pickup: its private location, and the public area on its own. */
 export function StadiumPickupFields({
@@ -9,7 +10,7 @@ export function StadiumPickupFields({
 }: {
   readonly pickup: ReturnType<typeof useRequestPickup>;
 }) {
-  const town = useTownName();
+  const { language } = useHoomaTranslation("common");
   // An area the map filled may be replaced by the next map choice; a typed one is never touched.
   const filledArea = useRef("");
   const areaRef = useRef(pickup.areaLabel);
@@ -19,6 +20,7 @@ export function StadiumPickupFields({
     const current = areaRef.current.trim();
     if (current && current !== filledArea.current) return;
     filledArea.current = found;
+    areaRef.current = found;
     pickup.setAreaLabel(found);
   };
 
@@ -32,15 +34,20 @@ export function StadiumPickupFields({
         onTextChange={(value) => {
           pickup.setAddressText(value);
           pickup.setLocation(null);
+          if (areaRef.current === filledArea.current) fillArea("");
         }}
-        onLocationConfirm={(point, confirmedLabel) => {
+        onLocationConfirm={(point, confirmedLabel, candidate) => {
           pickup.setAddressText(confirmedLabel);
           pickup.setLocation({
             label: confirmedLabel,
             latitude: point.latitude,
             longitude: point.longitude,
           });
-          void town.name(point, fillArea);
+          const area = rideAreaFromCandidate(candidate, language);
+          const moved =
+            pickup.location?.latitude !== point.latitude ||
+            pickup.location?.longitude !== point.longitude;
+          if (area || moved) fillArea(area);
         }}
       />
       <label className="play-field">
@@ -50,6 +57,7 @@ export function StadiumPickupFields({
           value={pickup.areaLabel}
           onChange={(event) => pickup.setAreaLabel(event.target.value)}
           placeholder="Neighbourhood or town"
+          maxLength={160}
           required
         />
       </label>

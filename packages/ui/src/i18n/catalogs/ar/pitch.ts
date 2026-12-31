@@ -138,8 +138,6 @@ const pitch: PitchCatalog = {
   pitchName: "اسم الملعب",
   cityLabel: "المدينة",
   countryLabel: "الدولة",
-  searchOrMap: "ابحث أو اختر على الخريطة",
-  chooseGps: "استخدم GPS",
   streetAddress: "عنوان الشارع",
   shortAbout: "نبذة عن الملعب",
   photosHelpOwner: "ارفع حتى 3 صور. الصورة الأولى هي الغلاف.",
@@ -173,12 +171,9 @@ const pitch: PitchCatalog = {
   STANDS: "مدرجات",
   RESTAURANT_CAFE: "مطعم / مقهى",
   ROOF: "سقف",
+  SAUNA: "ساونا",
+  SHOPPING_MALL: "مركز تجاري",
   photos: "الصور",
-  locationHint: "اختر نقطة أو ابحث ثم أكّد العنوان.",
-  closePicker: "إغلاق محدد الموقع",
-  closeGpsPicker: "إغلاق محدد GPS",
-  loadingLocationPicker: "جارٍ تحميل محدد الموقع…",
-  invalidPitchAddress: "أدخل عنوانًا يتراوح بين 3 و300 حرف.",
   pitchLocationSearchError: "البحث عن الموقع غير متاح مؤقتًا.",
   existingPlaceFound: "تم العثور على مكان موجود",
   noDuplicateCreated: "لم يتم إنشاء نسخة مكررة",
@@ -190,7 +185,6 @@ const pitch: PitchCatalog = {
   claimPlace: "المطالبة بهذا المكان",
   formats: "الصيغ المتاحة",
   facilities: "المرافق",
-  locationFieldLabel: "الموقع",
 };
 
 export default pitch;

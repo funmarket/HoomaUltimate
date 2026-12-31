@@ -20,6 +20,7 @@ import { detectedVenueLocation } from "../places/venue-timezone";
 import { PlayFlowOpening } from "../events/PlayFlowOpening";
 import { PlayStep, PlayStepFlow } from "../events/PlayStepFlow";
 import { prepareInterfaceOverlay, useHoomaTranslation } from "@hooma/ui/i18n";
+import "../events/play-venue.css";
 import "./pitch-add-flow.css";
 
 type Photo = { file: File; index: number };
@@ -86,6 +87,7 @@ export function PitchAddPage() {
   const pitchApi = useMemo(() => createPitchApi(transport), [transport]);
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const [origin, setOrigin] = useState<PlaceSubmissionOrigin>("OWNER");
+  const [step, setStep] = useState("origin");
   const [location, setLocation] = useState<PlaceLocationDraft>(emptyLocation);
   const [city, setCity] = useState("");
   const [countryCode, setCountryCode] = useState("");
@@ -334,6 +336,7 @@ export function PitchAddPage() {
       >
         <PlayStepFlow
           errorStep={errorStep}
+          onStepChange={setStep}
           onExit={leaveFlow}
           publish={{
             label: pending ? t("submittingPitch") : t("submitPitch"),
@@ -370,22 +373,27 @@ export function PitchAddPage() {
               ))}
             </div>
           </PlayStep>
-          <PlayStep id="location" title={t("locationQuestion")}>
-            <label className="play-field">
-              <span>{t("pitchName")}</span>
-              <input
-                className="play-input"
-                name="name"
-                value={name}
-                minLength={2}
-                maxLength={160}
-                required
-                onChange={(event) => setName(event.currentTarget.value)}
-              />
-            </label>
+          <PlayStep id="where" title={t("locationQuestion")}>
             <PlaceLocationFields
               value={location}
               onChange={setLocation}
+              flow={{
+                active: step === "where",
+                children: (
+                  <label className="play-field">
+                    <span>{t("pitchName")}</span>
+                    <input
+                      className="play-input"
+                      name="name"
+                      value={name}
+                      minLength={2}
+                      maxLength={160}
+                      required
+                      onChange={(event) => setName(event.currentTarget.value)}
+                    />
+                  </label>
+                ),
+              }}
               city={city}
               countryCode={countryCode}
               houma={houma}
@@ -399,17 +407,9 @@ export function PitchAddPage() {
                 setHouma(next.houma);
               }}
               labels={{
-                location: t("locationFieldLabel"),
                 address: t("streetAddress"),
-                chooseOnMap: t("searchOrMap"),
-                chooseGps: t("chooseGps"),
                 city: t("cityLabel"),
                 houma: t("houma"),
-                closePicker: t("closePicker"),
-                closeGpsPicker: t("closeGpsPicker"),
-                locationHint: t("locationHint"),
-                loadingLocationPicker: t("loadingLocationPicker"),
-                invalidAddress: t("invalidPitchAddress"),
                 locationSearchError: t("pitchLocationSearchError"),
               }}
             />

@@ -95,15 +95,21 @@
   margin-inline: calc(-1 * var(--play-gutter));
 }
 
-.play-step[data-step="where"] .osm-address__map {
-  --osm-address-drop: 150px;
+.play-step[data-step="where"]:has(> .play-venue > .play-options) {
+  --play-venue-map-drop: 150px;
+  --play-venue-head-overlap: 132px;
+}
 
-  /* Head, title and switch above it. */
-  margin-block-start: calc(-1 * (var(--play-head) + 132px));
+.play-step[data-step="where"] .osm-address__map {
+  --osm-address-drop: var(--play-venue-map-drop, 90px);
+
+  /* A heading-only map step and the venue switch share this presentation. */
+  margin-block-start: calc(-1 * (var(--play-head) + var(--play-venue-head-overlap, 72px)));
 }
 
 .play-step[data-step="where"] .osm-address__map > .osm-map-recovery {
-  padding: calc(var(--play-head) + 144px) var(--play-gutter) 32px;
+  padding: calc(var(--play-head) + var(--play-venue-head-overlap, 72px) + 12px) var(--play-gutter)
+    32px;
   text-align: center;
 }
 

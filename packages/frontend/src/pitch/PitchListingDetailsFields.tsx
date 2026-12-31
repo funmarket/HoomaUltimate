@@ -5,7 +5,32 @@ import {
   pitchResourceSurfaceTypeSchema,
   type PitchListingDetails,
 } from "@hooma/contracts/pitch";
+import {
+  Armchair,
+  Bath,
+  CarFront,
+  House,
+  Lightbulb,
+  Shirt,
+  ShoppingBag,
+  ShowerHead,
+  ThermometerSun,
+  Utensils,
+} from "lucide-react";
 import { usePitchText } from "./use-pitch-text";
+
+const facilityIcons = {
+  LIGHTING: Lightbulb,
+  CHANGING_ROOMS: Shirt,
+  SHOWERS: ShowerHead,
+  PARKING: CarFront,
+  RESTROOMS: Bath,
+  STANDS: Armchair,
+  RESTAURANT_CAFE: Utensils,
+  ROOF: House,
+  SAUNA: ThermometerSun,
+  SHOPPING_MALL: ShoppingBag,
+} satisfies Record<PitchListingDetails["facilities"][number], typeof Lightbulb>;
 
 export type PitchListingDetailsDraft = {
   readonly environment: PitchListingDetails["environment"] | null;
@@ -94,23 +119,27 @@ export function PitchListingDetailsFields({
       </fieldset>
       <fieldset className="play-group">
         <legend>{t("facilities")}</legend>
-        <div className="play-options play-options--pills">
-          {pitchListingFacilitySchema.options.map((item) => (
-            <button
-              key={item}
-              type="button"
-              className="play-option"
-              aria-pressed={value.facilities.includes(item)}
-              onClick={() =>
-                onChange({
-                  ...value,
-                  facilities: toggle(value.facilities, item),
-                })
-              }
-            >
-              {t(item)}
-            </button>
-          ))}
+        <div className="play-options">
+          {pitchListingFacilitySchema.options.map((item) => {
+            const Icon = facilityIcons[item];
+            return (
+              <button
+                key={item}
+                type="button"
+                className="play-option"
+                aria-pressed={value.facilities.includes(item)}
+                onClick={() =>
+                  onChange({
+                    ...value,
+                    facilities: toggle(value.facilities, item),
+                  })
+                }
+              >
+                <Icon className="play-icon" aria-hidden="true" />
+                <span>{t(item)}</span>
+              </button>
+            );
+          })}
         </div>
       </fieldset>
     </div>

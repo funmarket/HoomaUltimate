@@ -198,6 +198,7 @@ function PitchOrStadiumDestination({
       {destination.type === "CUSTOM" ? (
         <AddressField
           label="Stadium name or location"
+          showResolvedArea
           text={destination.customDestinationLabel}
           location={destination.customDestinationLocation}
           onTextChange={(value) =>
@@ -272,6 +273,7 @@ function OrdinaryDestination({
     <>
       <AddressField
         label={label}
+        showResolvedArea
         text={text}
         location={destination.type === "PLACE" ? null : destination.customDestinationLocation}
         onTextChange={(value) =>
