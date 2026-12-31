@@ -6,6 +6,7 @@ import {
 export type PitchSearchFilters = Pick<
   PitchAvailabilitySearchQuery,
   | "placeId"
+  | "submissionOrigin"
   | "q"
   | "city"
   | "houma"
@@ -19,6 +20,7 @@ export type PitchSearchFilters = Pick<
 
 const SEARCH_KEYS = [
   "placeId",
+  "submissionOrigin",
   "q",
   "city",
   "houma",
@@ -43,10 +45,22 @@ export function parsePitchSearchFilters(search: string, fallbackDate: string): P
     date: input.date ?? fallbackDate,
   });
   if (!parsed.success) return { date: fallbackDate };
-  const { placeId, q, city, houma, format, surfaceType, environment, date, fromTime, toTime } =
-    parsed.data;
+  const {
+    placeId,
+    submissionOrigin,
+    q,
+    city,
+    houma,
+    format,
+    surfaceType,
+    environment,
+    date,
+    fromTime,
+    toTime,
+  } = parsed.data;
   return {
     ...(placeId === undefined ? {} : { placeId }),
+    ...(submissionOrigin === undefined ? {} : { submissionOrigin }),
     ...(q === undefined ? {} : { q }),
     ...(city === undefined ? {} : { city }),
     ...(houma === undefined ? {} : { houma }),

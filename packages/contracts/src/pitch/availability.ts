@@ -24,7 +24,10 @@ const pitchSearchEndMinuteSchema = z.string().regex(/^(?:(?:[01]\d|2[0-3]):[0-5]
 
 export const pitchAvailabilitySearchQuerySchema = z
   .object({
+    // Effective directory classification remains available for existing clients.
     source: placeSubmissionOriginSchema.optional(),
+    // Original submission provenance is independent of later verified ownership.
+    submissionOrigin: placeSubmissionOriginSchema.optional(),
     placeId: z.string().trim().min(1).max(120).optional(),
     resourceId: z.string().trim().min(1).max(120).optional(),
     q: z.string().trim().min(1).max(120).optional(),

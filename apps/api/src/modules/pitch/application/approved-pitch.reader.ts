@@ -1,11 +1,12 @@
+import type { PlaceSubmissionOrigin } from "@hooma/contracts/places";
 import { AppError } from "../../../http/errors/app-error.js";
 import type { PitchRepository } from "./pitch.repository.js";
 
 export class ApprovedPitchReader {
   constructor(private readonly repository: PitchRepository) {}
 
-  listApproved() {
-    return this.repository.listApproved();
+  listApproved(submissionOrigin?: PlaceSubmissionOrigin) {
+    return this.repository.listApproved(submissionOrigin);
   }
 
   /** Narrow eligibility read for other domains: which of these Places are approved pitches. */

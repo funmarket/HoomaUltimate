@@ -609,6 +609,7 @@ test("the phone search panel collapses by default, keeps its filters and collaps
   );
   const previousReact = Object.getOwnPropertyDescriptor(globalThis, "React");
   const originalFetch = globalThis.fetch;
+  const paths: string[] = [];
   for (const key of keys) {
     Object.defineProperty(globalThis, key, {
       configurable: true,
@@ -618,6 +619,7 @@ test("the phone search panel collapses by default, keeps its filters and collaps
   }
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
+    paths.push(`${url.pathname}${url.search}`);
     if (url.pathname.endsWith("/pitch/search"))
       return Response.json({ items: [], nextCursor: null });
     if (url.pathname.endsWith("/pitch")) return Response.json([]);
@@ -651,6 +653,16 @@ test("the phone search panel collapses by default, keeps its filters and collaps
     assert.match(toggle.textContent ?? "", /2030-06-12 · 5v5/);
     assert.ok(view.getByRole("button", { name: "Use my current location" }));
     assert.ok(view.getByRole("link", { name: "My bookings" }));
+    fireEvent.change(view.getByLabelText("Submitted by"), { target: { value: "FANHUB" } });
+    await waitFor(() => {
+      assert.ok(paths.some((path) => path === "/api/public/v1/pitch?submissionOrigin=FANHUB"));
+      assert.ok(
+        paths.some(
+          (path) => path.includes("/pitch/search?") && path.includes("submissionOrigin=FANHUB"),
+        ),
+      );
+    });
+    assert.equal((view.getByLabelText("Submitted by") as HTMLSelectElement).value, "FANHUB");
 
     fireEvent.click(toggle);
     assert.equal(toggle.getAttribute("aria-expanded"), "true");
@@ -666,6 +678,7 @@ test("the phone search panel collapses by default, keeps its filters and collaps
       const current = view.getByRole("button", { name: /Search & filters/ });
       assert.equal(current.getAttribute("aria-expanded"), "false");
       assert.match(current.textContent ?? "", /Sfax/);
+      assert.equal((view.getByLabelText("Submitted by") as HTMLSelectElement).value, "FANHUB");
     });
     cleanup();
   } finally {

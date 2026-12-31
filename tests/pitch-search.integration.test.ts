@@ -4,6 +4,8 @@ import { getDatabaseClient } from "@hooma/database";
 import { pitchAvailabilitySearchQuerySchema } from "@hooma/contracts/pitch";
 import { PrismaPitchSearchRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch-search.repository.js";
 import { PitchSearchService } from "../apps/api/src/modules/pitch/application/pitch-search.service.js";
+import { PrismaPitchRepository } from "../apps/api/src/modules/pitch/infrastructure/prisma-pitch.repository.js";
+import { PrismaAuditWriter } from "../apps/api/src/modules/audit/infrastructure/prisma-audit-writer.js";
 
 const db = getDatabaseClient();
 
@@ -198,10 +200,21 @@ test("Pitch search classification follows active Places ownership while preservi
         source,
       });
 
+    const directory = new PrismaPitchRepository(db, new PrismaAuditWriter(db));
+    const byOrigin = (submissionOrigin: "OWNER" | "FANHUB") =>
+      pitchAvailabilitySearchQuerySchema.parse({
+        date: "2030-03-04",
+        placeId: place.id,
+        submissionOrigin,
+        q: place.name,
+      });
     const beforeApproval = await service.search(query("FANHUB"));
     assert.equal(beforeApproval.items[0]?.place.directorySource, "FANHUB");
     assert.equal(beforeApproval.items[0]?.place.hasActiveVerifiedOwnership, false);
     assert.deepEqual((await service.search(query("OWNER"))).items, []);
+    assert.deepEqual((await service.search({ ...query("OWNER"), q: place.name })).items, []);
+    assert.ok((await directory.listApproved("FANHUB")).some((item) => item.place.id === place.id));
+    assert.ok(!(await directory.listApproved("OWNER")).some((item) => item.place.id === place.id));
 
     const ownership = await db.placeOwnership.create({
       data: { placeId: place.id, userId: publisher.id, verifiedByUserId: admin.id },
@@ -210,6 +223,13 @@ test("Pitch search classification follows active Places ownership while preservi
     assert.equal(afterApproval.items[0]?.place.directorySource, "OWNER");
     assert.equal(afterApproval.items[0]?.place.hasActiveVerifiedOwnership, true);
     assert.deepEqual((await service.search(query("FANHUB"))).items, []);
+    const byFan = await service.search(byOrigin("FANHUB"));
+    assert.equal(byFan.items[0]?.place.hasActiveVerifiedOwnership, true);
+    assert.equal(byFan.items[0]?.place.submissionOrigin, "FANHUB");
+    assert.deepEqual((await service.search(byOrigin("OWNER"))).items, []);
+    assert.ok((await directory.listApproved()).some((item) => item.place.id === place.id));
+    assert.ok((await directory.listApproved("FANHUB")).some((item) => item.place.id === place.id));
+    assert.ok(!(await directory.listApproved("OWNER")).some((item) => item.place.id === place.id));
     assert.equal(
       (
         await db.place.findUniqueOrThrow({
@@ -233,5 +253,44 @@ test("Pitch search classification follows active Places ownership while preservi
     await db.pitchResource.delete({ where: { id: resource.id } });
     await db.place.delete({ where: { id: place.id } });
     await db.user.deleteMany({ where: { id: { in: [publisher.id, admin.id] } } });
+  }
+});
+
+test("Pitch directory filters approved Places by original submission source and keeps unknown in All", async () => {
+  const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  const publisher = await db.user.create({ data: {} });
+  const ids: string[] = [];
+  try {
+    for (const [index, submissionOrigin, status] of [
+      [0, "OWNER", "APPROVED"],
+      [1, "FANHUB", "APPROVED"],
+      [2, null, "APPROVED"],
+      [3, "FANHUB", "PENDING"],
+    ] as const) {
+      const place = await db.place.create({
+        data: {
+          slug: `pitch-origin-${suffix}-${index}`,
+          name: `Pitch origin ${suffix} ${index}`,
+          address: `${index} Provenance Road`,
+          suggestedByUserId: publisher.id,
+          submissionOrigin,
+          moderationStatus: status,
+          capabilities: { create: { kind: "PITCH", status } },
+        },
+      });
+      ids.push(place.id);
+    }
+    const directory = new PrismaPitchRepository(db, new PrismaAuditWriter(db));
+    const selected = (items: readonly { place: { id: string } }[]) =>
+      items
+        .map((item) => item.place.id)
+        .filter((id) => ids.includes(id))
+        .sort();
+    assert.deepEqual(selected(await directory.listApproved()), ids.slice(0, 3).sort());
+    assert.deepEqual(selected(await directory.listApproved("OWNER")), [ids[0]]);
+    assert.deepEqual(selected(await directory.listApproved("FANHUB")), [ids[1]]);
+  } finally {
+    await db.place.deleteMany({ where: { id: { in: ids } } });
+    await db.user.delete({ where: { id: publisher.id } });
   }
 });

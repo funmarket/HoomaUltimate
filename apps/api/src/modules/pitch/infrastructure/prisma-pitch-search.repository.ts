@@ -85,7 +85,8 @@ export class PrismaPitchSearchRepository implements PitchSearchRepository {
       moderationStatus: "APPROVED",
       archivedAt: null,
       timezone: { not: null },
-      ...(query.source !== undefined ? directorySourceWhere(query.source) : {}),
+      ...(query.source !== undefined ? { AND: [directorySourceWhere(query.source)] } : {}),
+      ...(query.submissionOrigin ? { submissionOrigin: query.submissionOrigin } : {}),
       ...(query.city ? { city: { contains: query.city, mode: "insensitive" } } : {}),
       ...(query.houma ? { houma: { contains: query.houma, mode: "insensitive" } } : {}),
       ...(query.q

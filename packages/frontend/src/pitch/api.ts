@@ -53,6 +53,7 @@ import {
 } from "@hooma/contracts/pitch";
 import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
+import type { PlaceSubmissionOrigin } from "@hooma/contracts/places";
 import { HoomaApiError, request, type HoomaTransport } from "../http";
 import { normalizePlaceMedia } from "../places/api";
 
@@ -103,11 +104,13 @@ export function createPitchApi(transport: HoomaTransport) {
         `/api/public/v1/pitch/search?${params.toString()}`,
       );
     },
-    list: async (signal?: AbortSignal) =>
+    list: async (signal?: AbortSignal, submissionOrigin?: PlaceSubmissionOrigin) =>
       (
         await request<PublicPitch[]>(
           transport,
-          "/api/public/v1/pitch",
+          submissionOrigin
+            ? `/api/public/v1/pitch?submissionOrigin=${encodeURIComponent(submissionOrigin)}`
+            : "/api/public/v1/pitch",
           signal ? { signal } : undefined,
         )
       ).map((pitch) => ({

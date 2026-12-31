@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { placeSubmissionOriginSchema } from "@hooma/contracts/places";
 import {
   pitchAvailabilitySearchQuerySchema,
   pitchOwnerCalendarDayQuerySchema,
@@ -81,7 +82,13 @@ export function createPitchPublicRouter(
   );
   router.get(
     "/",
-    asyncHandler(async (_request, response) => response.json(await reader.listApproved())),
+    asyncHandler(async (request, response) =>
+      response.json(
+        await reader.listApproved(
+          placeSubmissionOriginSchema.optional().parse(request.query.submissionOrigin),
+        ),
+      ),
+    ),
   );
   router.get(
     "/:placeId",

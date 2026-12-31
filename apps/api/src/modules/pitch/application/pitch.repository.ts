@@ -7,7 +7,7 @@ import type {
   PitchPlaceSuggestionResult,
   PublicPitch,
 } from "@hooma/contracts/pitch";
-import type { PublicPlaceSummary } from "@hooma/contracts/places";
+import type { PlaceSubmissionOrigin, PublicPlaceSummary } from "@hooma/contracts/places";
 
 export type PitchReviewTarget = "INITIAL_SUGGESTION" | "OWNER_REVISION";
 
@@ -56,7 +56,7 @@ export type PitchRevisionSubmissionOutcome =
   | { readonly kind: "PENDING" };
 
 export interface PitchRepository {
-  listApproved(): Promise<readonly PublicPitch[]>;
+  listApproved(submissionOrigin?: PlaceSubmissionOrigin): Promise<readonly PublicPitch[]>;
   /** Returns the subset of the given Place IDs that are approved, registered pitches. */
   filterApprovedPlaceIds(placeIds: readonly string[]): Promise<readonly string[]>;
   getApprovedByPlace(placeId: string): Promise<PublicPitch | null>;
