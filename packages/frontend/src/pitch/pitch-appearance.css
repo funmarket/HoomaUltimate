@@ -32,23 +32,6 @@
   background: var(--app-subtle);
   color: var(--app-text-strong);
 }
-:root[data-theme="light"] .pitch-form-page .pitch-source-choice,
-:root[data-theme="light"] .pitch-form-page .hooma-form__section {
-  border-color: var(--app-outline);
-  background: var(--hooma-palette-surface);
-  color: var(--app-text);
-  box-shadow: var(--app-elevate);
-}
-:root[data-theme="light"]
-  :is(
-    .pitch-form-page .hooma-field input,
-    .pitch-form-page .hooma-field select,
-    .pitch-form-page .hooma-field textarea
-  ) {
-  border-color: var(--hooma-field-outline);
-  background: var(--hooma-field-fill);
-  color: var(--hooma-field-ink);
-}
 :root[data-theme="light"] :is(.pitch-action--primary, .pitch-detail-action--secondary) {
   border-color: var(--app-people-blue);
   background: var(--hooma-palette-surface);
