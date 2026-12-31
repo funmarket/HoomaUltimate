@@ -275,7 +275,6 @@ const gameChallengeSelect = {
 } satisfies Prisma.TeamChallengeSelect;
 
 const gamePlaceSelect = {
-  city: true,
   countryCode: true,
   id: true,
   name: true,

@@ -49,3 +49,25 @@ test("a pin alone is a complete location: its coordinates stand in until a label
   const moved = venueAfterPinConfirm(tapped, { latitude: 36.9, longitude: 10.2 }, "");
   assert.equal(moved.address, "36.90000, 10.20000");
 });
+
+test("structured map results fill geography and a new address clears it", () => {
+  const candidate = {
+    label: "Stadium, Prizren",
+    latitude: 42.2,
+    longitude: 20.7,
+    external: {
+      provider: "openstreetmap" as const,
+      address: { locality: "Prizren", countryCode: "XK" as const },
+    },
+  };
+  const confirmed = venueAfterPinConfirm(
+    { name: "", address: "", pin: null },
+    candidate,
+    candidate.label,
+    candidate,
+  );
+  assert.equal(confirmed.city, "Prizren");
+  assert.equal(confirmed.countryCode, "XK");
+  assert.equal(venueAfterAddressEdit(confirmed, "A different venue").countryCode, null);
+  assert.equal(venueAfterAddressEdit(confirmed, "A different venue").city, null);
+});

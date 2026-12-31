@@ -210,7 +210,6 @@ export type TeamControlDetail = {
   lineups?: TeamLineupView[];
 };
 export type TeamGamePlace = {
-  city?: string | null;
   countryCode?: string | null;
   id: string;
   name: string;
