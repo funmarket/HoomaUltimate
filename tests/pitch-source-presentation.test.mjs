@@ -75,7 +75,8 @@ test("Pitch submission is owned by Pitch while Places keeps its independent Spot
 
   assert.match(add, /createPitchApi\(transport\)/);
   assert.match(add, /createPlacesApi\(transport\)/);
-  assert.match(add, /origin === "OWNER" && result\.outcome === "CREATED"/);
+  assert.match(add, /if \(result\.outcome === "CREATED"\) \{/);
+  assert.doesNotMatch(add, /origin === "OWNER" && result\.outcome === "CREATED"/);
   assert.match(add, /uploadPhotos\(result\.place\.id, queue\)/);
   assert.match(add, /placesApi\.uploadImage\(placeId, photo\.file\)/);
   assert.doesNotMatch(

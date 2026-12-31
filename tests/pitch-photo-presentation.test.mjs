@@ -6,18 +6,27 @@ function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 }
 
-test("By Owner Add Pitch exposes upload plus URL intake capped at three", () => {
+test("Both Pitch submission origins expose uploads plus URL intake with canonical limits", () => {
   const add = source("packages/frontend/src/pitch/PitchAddPage.tsx");
-  assert.match(add, /const photoLimit = origin === "OWNER" \? 3 : 4/);
+  const contracts = source("packages/contracts/src/places.ts");
+  assert.match(contracts, /PLACE_OWNER_IMAGE_LIMIT = 3;/);
+  assert.match(contracts, /PLACE_FAN_PITCH_SUBMISSION_IMAGE_LIMIT = 4;/);
   assert.match(
     add,
-    /origin === "OWNER" \? photos : photos\.filter\(\(photo\) => photo\.kind === "link"\)/,
+    /origin === "OWNER" \? PLACE_OWNER_IMAGE_LIMIT : PLACE_FAN_PITCH_SUBMISSION_IMAGE_LIMIT/,
   );
+  assert.match(add, /const visiblePhotos = photos;/);
+  assert.doesNotMatch(add, /photos\.filter\(\(photo\) => photo\.kind === "link"\)/);
   assert.match(
     add,
-    /origin === "OWNER" \? \(\s*<label className="play-field">\s*<span>\{t\("photos"\)\}<\/span>\s*<input/,
+    /<label className="play-field">\s*<span>\{t\("photos"\)\}<\/span>\s*<input/,
+  );
+  assert.doesNotMatch(
+    add,
+    /origin === "OWNER" \? \(\s*<label className="play-field">\s*<span>\{t\("photos"\)\}/,
   );
   assert.match(add, /accept="image\/jpeg,image\/png,image\/webp"/);
+  assert.match(add, /t\("addImageLink"\)/);
   assert.match(add, /\.slice\(0, Math\.max\(0, photoLimit - visiblePhotos\.length\)\)/);
   assert.match(add, /visiblePhotos\.length >= photoLimit \|\|/);
   assert.match(add, /if \(visiblePhotos\.length > photoLimit\)/);
