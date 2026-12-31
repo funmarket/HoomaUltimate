@@ -45,7 +45,7 @@ export function createPlacesApi(transport: HoomaTransport) {
       request<MyPlacesPageResult>(
         transport,
         `/api/v1/places/mine${after ? `?after=${encodeURIComponent(after)}` : ""}`,
-        { signal, cache: "no-store" },
+        { ...(signal ? { signal } : {}), cache: "no-store" },
       ),
     directionsVenue: (placeId: string, signal: AbortSignal) =>
       request<DirectionsVenue | null>(
