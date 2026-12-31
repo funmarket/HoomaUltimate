@@ -1,11 +1,14 @@
 import { Suspense, useCallback, useRef, useState } from "react";
 import { lazyWithReload } from "@hooma/ui/lazy";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
+import type { GeographicLocationCandidate } from "@hooma/contracts/geolocation";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";
 import { reverseLocation, searchLocations } from "../maps/location-api";
 import { useAddressSearch } from "../maps/use-address-search";
 import { placeLabel } from "./RideApprovedPlaceSelect";
+import { rideAreaFromCandidate } from "./ride-area-label";
+import { useHoomaTranslation } from "@hooma/ui";
 
 const OsmLocationPicker = lazyWithReload(() =>
   import("../maps/OsmLocationPicker").then((module) => ({ default: module.OsmLocationPicker })),
@@ -36,6 +39,7 @@ export function AddressField({
   required = true,
   maxLength = 160,
   keepTypedName = true,
+  showResolvedArea = false,
 }: {
   readonly label: string;
   readonly text: string;
@@ -44,7 +48,11 @@ export function AddressField({
   readonly near?: GeographicCoordinates | null | undefined;
   readonly onTextChange: (value: string) => void;
   /** A tapped point arrives twice: at once, then again with its address when that is known. */
-  readonly onLocationConfirm: (point: GeographicCoordinates, label: string) => void;
+  readonly onLocationConfirm: (
+    point: GeographicCoordinates,
+    label: string,
+    candidate?: GeographicLocationCandidate | null,
+  ) => void;
   readonly places?: readonly PublicPlaceSummary[];
   readonly onSelectPlace?: (place: PublicPlaceSummary) => void;
   readonly showMap?: boolean;
@@ -52,8 +60,13 @@ export function AddressField({
   readonly maxLength?: number;
   /** A name the member typed stays when they set its point; otherwise the point's address replaces it. */
   readonly keepTypedName?: boolean;
+  /** Show the resolved city/country privately while editing a destination. */
+  readonly showResolvedArea?: boolean;
 }) {
   const { transport, protectedError } = useHoomaFrontend();
+  const { language } = useHoomaTranslation("common");
+  const [resolvedArea, setResolvedArea] = useState("");
+  const savedName = useRef<{ point: GeographicCoordinates; label: string } | null>(null);
   const [suggesting, setSuggesting] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const namedByMap = useRef(false);
@@ -71,14 +84,29 @@ export function AddressField({
 
   function type(value: string) {
     namedByMap.current = false;
+    savedName.current = null;
+    setResolvedArea("");
     onTextChange(value);
   }
 
-  function choose(point: GeographicCoordinates, found: string) {
+  function choose(
+    point: GeographicCoordinates,
+    found: string,
+    candidate?: GeographicLocationCandidate | null,
+  ) {
     const spot = { latitude: point.latitude, longitude: point.longitude };
-    if (!found && keepsName) return onLocationConfirm(spot, text.trim());
+    if (showResolvedArea) setResolvedArea(rideAreaFromCandidate(candidate, language));
+    if (!found && keepsName) {
+      if (showResolvedArea) savedName.current = { point: spot, label: text.trim() };
+      return onLocationConfirm(spot, text.trim(), candidate);
+    }
+    const retained = savedName.current;
+    savedName.current = null;
+    if (retained?.point.latitude === spot.latitude && retained.point.longitude === spot.longitude) {
+      return onLocationConfirm(spot, retained.label, candidate);
+    }
     namedByMap.current = true;
-    onLocationConfirm(spot, found.slice(0, maxLength) || coordinatesLabel(spot));
+    onLocationConfirm(spot, found.slice(0, maxLength) || coordinatesLabel(spot), candidate);
   }
 
   function close() {
@@ -96,7 +124,7 @@ export function AddressField({
             near={near ?? null}
             labelMaxLength={maxLength}
             searchLocations={search}
-            {...(keepsName
+            {...(keepsName && !showResolvedArea
               ? {}
               : {
                   lookupAddress: (point: GeographicCoordinates, signal: AbortSignal) =>
@@ -121,9 +149,12 @@ export function AddressField({
                 useCurrentLocation: "Use my location",
               },
               children: (
-                <button type="button" className="ride-button" onClick={() => setMapOpen(false)}>
-                  Hide map
-                </button>
+                <>
+                  {showResolvedArea && resolvedArea ? <small>{resolvedArea}</small> : null}
+                  <button type="button" className="ride-button" onClick={() => setMapOpen(false)}>
+                    Hide map
+                  </button>
+                </>
               ),
             }}
           />
@@ -185,6 +216,8 @@ export function AddressField({
               key={place.id}
               onClick={() => {
                 close();
+                savedName.current = null;
+                setResolvedArea("");
                 onSelectPlace?.(place);
               }}
             >
@@ -202,7 +235,7 @@ export function AddressField({
               key={`${result.latitude}:${result.longitude}:${result.label}`}
               onClick={() => {
                 close();
-                choose(result, result.label.trim());
+                choose(result, result.label.trim(), result);
               }}
             >
               {result.label}
@@ -212,6 +245,7 @@ export function AddressField({
       ) : null}
       {suggesting && addresses.searching ? <small role="status">Searching…</small> : null}
       {suggesting && addresses.error ? <small role="alert">{addresses.error}</small> : null}
+      {showResolvedArea && resolvedArea && location ? <small>{resolvedArea}</small> : null}
       {showMap && location ? (
         <small>Point set on the map. Changing the text clears it.</small>
       ) : null}

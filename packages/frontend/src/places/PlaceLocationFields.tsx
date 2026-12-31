@@ -9,6 +9,7 @@ import { useHoomaFrontend } from "../context";
 import { useHoomaTranslation } from "@hooma/ui/i18n";
 import english from "@hooma/ui/profile-english";
 import { VenueCountryField } from "../maps/VenueCountryField";
+import { geographyFromCandidate } from "../maps/venue-geography";
 import { reverseLocation, searchLocations } from "../maps/location-api";
 import { createPlacesApi } from "./api";
 import { reconcilePlaceLocations } from "./place-discovery";
@@ -329,23 +330,6 @@ export function PlaceLocationFields({
       ) : null}
     </section>
   );
-}
-
-function geographyFromCandidate(candidate: GeographicLocationCandidate | null) {
-  if (!candidate) return { city: "", countryCode: "", houma: "" };
-  if ("canonicalPlace" in candidate) {
-    return {
-      city: candidate.canonicalPlace.city ?? "",
-      countryCode: candidate.canonicalPlace.countryCode ?? "",
-      houma: candidate.canonicalPlace.houma ?? "",
-    };
-  }
-  const address = candidate.external?.address;
-  return {
-    city: address?.locality ?? "",
-    countryCode: address?.countryCode ?? "",
-    houma: address?.neighborhood ?? "",
-  };
 }
 
 function PlaceMapPicker({

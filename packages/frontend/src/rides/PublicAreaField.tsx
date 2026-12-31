@@ -5,7 +5,8 @@ import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { AddressField } from "./AddressField";
 import { placeLabel } from "./RideApprovedPlaceSelect";
 import { pickupFromPlace } from "./request-form/pickup";
-import { useTownName } from "./useTownName";
+import { rideAreaFromCandidate } from "./ride-area-label";
+import { useHoomaTranslation } from "@hooma/ui";
 
 /** One end or stop of a Ride: what the member typed or chose, the area others see, the exact spot. */
 export interface AreaSpot {
@@ -16,7 +17,7 @@ export interface AreaSpot {
 
 /**
  * A spot entered like an address: typed, chosen from HOOMA places or picked on the map. Typed text
- * is the public area as written. A chosen spot stays private and only its town shows.
+ * is the public area as written. A chosen spot stays private and only its city/country shows.
  */
 export function PublicAreaField({
   label,
@@ -36,12 +37,13 @@ export function PublicAreaField({
   readonly hint: string;
   readonly maxLength?: number;
 }) {
-  const town = useTownName();
+  const { language } = useHoomaTranslation("common");
+  const areaEdited = useRef(false);
   // A point whose town is unknown asks for the area name, and keeps asking while it is typed.
   const [named, setNamed] = useState(true);
-  // A map point's address and town are answered later, so they meet the field as it is then.
-  const now = useRef({ location: spot.location, onChange });
-  now.current = { location: spot.location, onChange };
+  // A map point is announced before its resolved address; retain any manually edited area.
+  const now = useRef({ location: spot.location, areaLabel: spot.areaLabel, onChange });
+  now.current = { location: spot.location, areaLabel: spot.areaLabel, onChange };
   const { location, areaLabel } = spot;
 
   return (
@@ -55,44 +57,58 @@ export function PublicAreaField({
         {...(maxLength ? { maxLength } : {})}
         keepTypedName={false}
         onTextChange={(value) => {
-          town.cancel();
+          areaEdited.current = false;
           onChange({ addressText: value, areaLabel: value, location: null });
         }}
         onSelectPlace={(place) => {
-          town.cancel();
+          areaEdited.current = false;
           setNamed(true);
           onChange({ addressText: placeLabel(place), ...pickupFromPlace(place) });
         }}
-        onLocationConfirm={(point, found) => {
+        onLocationConfirm={(point, found, candidate) => {
           const next = { addressText: found, location: { ...point, label: found } };
           const known = now.current.location;
-          if (known?.latitude === point.latitude && known.longitude === point.longitude)
-            return now.current.onChange(next);
-          setNamed(false);
-          onChange({ ...next, areaLabel: "" });
-          void town.name(point, (area) => {
-            now.current.onChange({ areaLabel: maxLength ? area.slice(0, maxLength) : area });
+          const samePoint =
+            known?.latitude === point.latitude && known.longitude === point.longitude;
+          const area = rideAreaFromCandidate(candidate, language);
+          const areaLabel = maxLength ? area.slice(0, maxLength) : area;
+          if (!samePoint) {
+            areaEdited.current = false;
+            setNamed(Boolean(areaLabel));
+            now.current.onChange({ ...next, areaLabel });
+            return;
+          }
+          if (!areaEdited.current && !now.current.areaLabel && areaLabel) {
             setNamed(true);
-          });
+            now.current.onChange({ ...next, areaLabel });
+          } else now.current.onChange(next);
         }}
       />
       {!location ? <small>{hint}</small> : null}
-      {location && !town.naming && named && areaLabel ? (
+      {location && named && areaLabel ? (
         <small className="ride-area-seen">
           <span>Others see only: {areaLabel}</span>
-          <button type="button" className="ride-link" onClick={() => setNamed(false)}>
+          <button
+            type="button"
+            className="ride-link"
+            onClick={() => {
+              areaEdited.current = true;
+              setNamed(false);
+            }}
+          >
             Change
           </button>
         </small>
       ) : null}
-      {location && !town.naming && !(named && areaLabel) ? (
+      {location && !(named && areaLabel) ? (
         <label className="play-field">
           <span>Public area name</span>
           <input
             className="play-input"
             value={areaLabel}
-            {...(maxLength ? { maxLength } : {})}
+            maxLength={maxLength ?? 160}
             onChange={(event) => {
+              areaEdited.current = true;
               setNamed(false);
               onChange({ areaLabel: event.target.value });
             }}

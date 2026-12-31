@@ -239,13 +239,19 @@ test("every Ride stop, the second too, opens a street map with search and saves 
     longitude: 10.2,
   };
   const previousFetch = globalThis.fetch;
+  let reverseReads = 0;
   globalThis.fetch = async (_input, init) => {
+    reverseReads++;
     const point = JSON.parse(init?.body ?? "{}");
     return Response.json({
       label: "12 Rue du Lac, Ariana",
       latitude: point.latitude,
       longitude: point.longitude,
-      external: { provider: "openstreetmap", names: {}, address: { locality: "Ariana" } },
+      external: {
+        provider: "openstreetmap",
+        names: {},
+        address: { locality: "Ariana", countryCode: "TN" },
+      },
     });
   };
   let saved = [];
@@ -281,10 +287,21 @@ test("every Ride stop, the second too, opens a street map with search and saves 
     assert.equal(view.getByLabelText("Stop 2 area").tagName, "INPUT");
     assert.ok(view.getByRole("button", { name: "Use my location" }));
     movePoint();
-    await view.findByText("Others see only: Ariana");
+    await view.findByText("Others see only: Ariana, Tunisia");
+    assert.equal(
+      reverseReads,
+      1,
+      "one reverse lookup supplies both the private address and its public area",
+    );
     assert.deepEqual(saved, [
       original,
-      { sequence: 1, placeId: null, areaLabel: "Ariana", latitude: 36.81, longitude: 10.21 },
+      {
+        sequence: 1,
+        placeId: null,
+        areaLabel: "Ariana, Tunisia",
+        latitude: 36.81,
+        longitude: 10.21,
+      },
     ]);
   } finally {
     view.unmount();
@@ -514,6 +531,60 @@ test("single address field: typing searches, and a result or tap applies with no
     assert.equal(view.getByLabelText("Address").value, "Tapped street");
   } finally {
     cleanup();
+  }
+});
+
+test("Create Match map selection updates city and country from the same address lookup", async () => {
+  const { PlayManualVenueFields } =
+    await import("../packages/frontend/src/events/PlayManualVenueFields.tsx");
+  const previousFetch = globalThis.fetch;
+  let reverseReads = 0;
+  globalThis.fetch = async (input) => {
+    assert.match(String(input), /\/geolocation\/reverse$/);
+    reverseReads++;
+    return Response.json({
+      label: "Avenue de Paris",
+      latitude: 48.85,
+      longitude: 2.35,
+      external: {
+        provider: "openstreetmap",
+        names: {},
+        address: { locality: "Paris", countryCode: "FR" },
+      },
+    });
+  };
+  let venue;
+  function Form() {
+    const [value, setValue] = React.useState({
+      name: "",
+      address: "",
+      pin: null,
+      city: null,
+      countryCode: null,
+    });
+    venue = value;
+    return React.createElement(PlayManualVenueFields, { value, onChange: setValue });
+  }
+  const before = maps.length;
+  const view = render(
+    React.createElement(
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(Form),
+    ),
+  );
+  try {
+    await waitFor(() => assert.equal(maps.length, before + 1));
+    await act(async () => maps.at(-1).handlers.click({ lngLat: { lat: 48.85, lng: 2.35 } }));
+    await waitFor(() => assert.equal(venue.countryCode, "FR"));
+    assert.equal(venue.city, "Paris");
+    assert.equal(venue.address, "Avenue de Paris");
+    assert.equal(view.getByLabelText("City").value, "Paris");
+    assert.equal(view.getByRole("combobox", { name: "Country" }).value, "FR");
+    assert.equal(reverseReads, 1);
+  } finally {
+    view.unmount();
+    globalThis.fetch = previousFetch;
   }
 });
 
@@ -753,8 +824,17 @@ test("the Ride destination takes a tapped point at once and drops it when the ad
   globalThis.fetch = async (input) =>
     new Response(
       JSON.stringify(
-        String(input).includes("locations/reverse")
-          ? { label: "Selected address", latitude: 36, longitude: 10 }
+        String(input).includes("/geolocation/reverse")
+          ? {
+              label: "Selected address",
+              latitude: 36,
+              longitude: 10,
+              external: {
+                provider: "openstreetmap",
+                names: {},
+                address: { locality: "Tunis", countryCode: "TN" },
+              },
+            }
           : [],
       ),
       {
@@ -788,10 +868,17 @@ test("the Ride destination takes a tapped point at once and drops it when the ad
     act(() => maps.at(-1).handlers.click({ lngLat: { lng: 10, lat: 36 } }));
     assert.deepEqual(destination.customDestinationLocation, { latitude: 36, longitude: 10 });
     assert.equal(destination.customDestinationLabel, "Venue", "a typed name stays");
+    await view.findByText("Tunis, Tunisia");
+    assert.equal(
+      destination.customDestinationLabel,
+      "Venue",
+      "the resolved area does not replace the chosen name",
+    );
     fireEvent.change(view.getByLabelText("Address or approved place"), {
       target: { value: "Another address" },
     });
     assert.equal(destination.customDestinationLocation, null);
+    assert.equal(view.queryByText("Tunis, Tunisia"), null);
     fireEvent.click(view.getByRole("button", { name: "Hide map" }));
     assert.equal(maps.at(-1).removed, true);
     assert.equal(destination.customDestinationLabel, "Another address");
