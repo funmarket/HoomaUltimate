@@ -101,10 +101,13 @@ export interface OfficialResultRecord {
  * Persistence port of the Tournament domain. Every mutation locks the Tournament row, so concurrent
  * registrations, decisions, results and cancellations serialize; state violations throw TournamentError.
  */
-export type PublicTournamentFixture = Omit<PublicTeamFixture, "home" | "away"> & {
-  homeTeamId: string;
-  awayTeamId: string;
-};
+export type PublicTournamentFixture = { venuePlaceId?: string } & Omit<
+  PublicTeamFixture,
+  "home" | "away"
+> & {
+    homeTeamId: string;
+    awayTeamId: string;
+  };
 
 export interface TournamentRepository {
   publicFixtures(

@@ -62,6 +62,8 @@ export type TeamGameScheduleProposal = {
   id: string;
   gameId: string;
   proposedByTeamId: string;
+  venueCity?: string | null;
+  venueCountryCode?: string | null;
   startsAt: string;
   endsAt: string;
   venueName: string | null;
@@ -75,6 +77,10 @@ export type TeamGameScheduleInput = {
   startsAt: string;
   endsAt: string;
   venueName?: string | null;
+  placeId?: string | null;
+  address?: string | null;
+  venueCity?: string | null;
+  venueCountryCode?: string | null;
 };
 
 export type MatchWhistleMessage = {

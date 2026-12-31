@@ -241,14 +241,15 @@ const createdResponse: SuggestionResponse = {
   archivedAt: null,
 };
 
-async function submitAndGetPost(zone: string, origin: "OWNER" | "FANHUB") {
+async function submitAndGetPost(zone: string, origin: "OWNER" | "FANHUB", countryCode = "XK") {
   return withDeviceZone(zone, async () => {
     const page = await renderPitchAddPage(createdResponse);
     try {
-      // Detection is a background function: the form never shows any time zone control.
       assert.equal(page.view.queryByLabelText(/time zone/i), null);
-      assert.equal(page.view.queryByLabelText(/country code/i), null);
-      assert.equal(page.view.queryByText(/time zone/i), null);
+      page.fireEvent.change(page.view.getByRole("combobox", { name: "Country" }), {
+        target: { value: countryCode },
+      });
+      page.fireEvent.change(page.view.getByLabelText("City"), { target: { value: "Prizren" } });
       if (origin === "FANHUB") page.fireEvent.click(page.view.getByRole("tab", { name: "FanHub" }));
       await fillAndSubmit(page);
       await page.waitFor(() =>
@@ -261,17 +262,28 @@ async function submitAndGetPost(zone: string, origin: "OWNER" | "FANHUB") {
   });
 }
 
-test("an owner registration silently carries the reliably detected venue zone", async () => {
-  const body = await submitAndGetPost("Africa/Tunis", "OWNER");
+test("owner and FanHub submissions use confirmed geography regardless of the device zone", async () => {
+  for (const [zone, origin] of [
+    ["Africa/Tunis", "OWNER"],
+    ["UTC", "FANHUB"],
+  ] as const) {
+    const body = await submitAndGetPost(zone, origin);
+    assert.equal("venueLocation" in body, false);
+    assert.deepEqual(
+      Object.fromEntries(
+        Object.entries((body as { place: object }).place).filter(
+          ([key]) => key === "city" || key === "countryCode",
+        ),
+      ),
+      { city: "Prizren", countryCode: "XK" },
+    );
+  }
+});
+
+test("owner registration automatically stores the matching device zone without a manual field", async () => {
+  const body = await submitAndGetPost("Africa/Tunis", "OWNER", "TN");
   assert.deepEqual((body as { venueLocation: unknown }).venueLocation, {
     countryCode: "TN",
     timezone: "Africa/Tunis",
   });
-});
-
-test("registration is never blocked or altered when detection is unavailable, ambiguous or not an owner submission", async () => {
-  for (const zone of ["UTC", "Mars/Olympus"]) {
-    assert.equal("venueLocation" in (await submitAndGetPost(zone, "OWNER")), false);
-  }
-  assert.equal("venueLocation" in (await submitAndGetPost("Africa/Tunis", "FANHUB")), false);
 });

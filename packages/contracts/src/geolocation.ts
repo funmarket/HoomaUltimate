@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { countryCodeSchema } from "./countries.js";
 import type { GeoJsonPosition } from "./geolocation/coordinates.js";
 
 export const locationSearchInputSchema = z
@@ -60,6 +61,7 @@ export const geocodedLocationSchema = locationReverseInputSchema.extend({
         region: locationText.optional(),
         postcode: locationText.optional(),
         country: locationText.optional(),
+        countryCode: countryCodeSchema.optional(),
       }),
     })
     .optional(),

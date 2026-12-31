@@ -103,6 +103,7 @@ const publicEventSelect = Prisma.validator<Prisma.EventSelect>()({
       name: true,
       address: true,
       city: true,
+      countryCode: true,
       houma: true,
       category: true,
       archivedAt: true,
@@ -978,7 +979,8 @@ export class PrismaEventRepository implements EventRepository {
             // Legacy readers still require this field; it does not assert a real surface.
             pitchType: input.play.pitchType ?? "OTHER",
             displayFrequency: input.play.displayFrequency ?? null,
-            venueCountryCode: input.play.venueCountryCode ?? null,
+            venueCountryCode: input.placeId ? null : (input.play.venueCountryCode ?? null),
+            venueCity: input.placeId ? null : (input.play.venueCity ?? null),
             venueLatitude: input.play.venuePin?.latitude ?? location?.latitude ?? null,
             venueLongitude: input.play.venuePin?.longitude ?? location?.longitude ?? null,
             venuePinApproximate: !input.play.venuePin && (location?.approximate ?? false),
@@ -1101,13 +1103,25 @@ export class PrismaEventRepository implements EventRepository {
           if (current.placeId || current.pitchBookingId) throw new Error("EVENT_VENUE_PIN_INVALID");
           if (!effectiveAddress) throw new Error("EVENT_VENUE_PIN_INVALID");
         }
-        if (pin !== undefined)
+        const city = current.placeId
+          ? undefined
+          : (input.play?.venueCity ??
+            (input.play?.venueCity === null || addressChanged ? null : undefined));
+        const country = current.placeId
+          ? undefined
+          : (input.play?.venueCountryCode ??
+            (input.play?.venueCountryCode === null || addressChanged ? null : undefined));
+        if (pin !== undefined || city !== undefined || country !== undefined)
           await tx.playEventDetails.update({
             where: { eventId },
             data: {
-              venueLatitude: pin ? pin.latitude : null,
-              venueLongitude: pin ? pin.longitude : null,
-              venuePinApproximate: false,
+              ...(pin !== undefined && {
+                venueLatitude: pin ? pin.latitude : null,
+                venueLongitude: pin ? pin.longitude : null,
+                venuePinApproximate: false,
+              }),
+              ...(city !== undefined && { venueCity: city }),
+              ...(country !== undefined && { venueCountryCode: country }),
             },
           });
       }
@@ -2155,7 +2169,10 @@ function serializePublicEvent(
           pitchType: event.playDetails.pitchType,
           displayFrequency: event.playDetails.displayFrequency,
           pitchSurface: event.playDetails.pitchSurface,
-          venueCountryCode: event.playDetails.venueCountryCode,
+          venueCountryCode: event.placeId
+            ? (event.place?.countryCode ?? null)
+            : event.playDetails.venueCountryCode,
+          venueCity: event.placeId ? (event.place?.city ?? null) : event.playDetails.venueCity,
           skillLevel: event.playDetails.skillLevel,
           format: event.playDetails.format,
           visibility: event.playDetails.visibility,

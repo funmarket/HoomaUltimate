@@ -210,6 +210,7 @@ export type TeamControlDetail = {
   lineups?: TeamLineupView[];
 };
 export type TeamGamePlace = {
+  countryCode?: string | null;
   id: string;
   name: string;
   address: string;
@@ -228,6 +229,8 @@ export type TeamChallengeSummary = {
   placeId: string | null;
   venueName: string | null;
   address: string | null;
+  venueCity?: string | null;
+  venueCountryCode?: string | null;
   place: TeamGamePlace | null;
   message: string | null;
   challengerTeam: { id: string; name: string; badgeUrl?: string | null };
@@ -254,6 +257,8 @@ export type TeamGameSummary = {
   placeId: string | null;
   venueName: string | null;
   address: string | null;
+  venueCity?: string | null;
+  venueCountryCode?: string | null;
   place: TeamGamePlace | null;
   homeTeam: TeamGameCardTeam;
   awayTeam: TeamGameCardTeam;

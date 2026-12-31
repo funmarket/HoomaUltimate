@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
+import { countryCodeSchema } from "@hooma/contracts/countries";
 import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";
@@ -27,6 +28,7 @@ export function PitchVenueMapLocation({ place, onSaved }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const [draft, setDraft] = useState<PlaceLocationDraft>(() => draftOf(place));
+  const [countryCode, setCountryCode] = useState(place.countryCode);
   const [city, setCity] = useState(place.city ?? "");
   const [houma, setHouma] = useState(place.houma ?? "");
   const [saving, setSaving] = useState(false);
@@ -58,6 +60,7 @@ export function PitchVenueMapLocation({ place, onSaved }: Props) {
       const updated = await placesApi.updatePitchListing(place.id, {
         address: draft.address.trim(),
         city: optionalText("city"),
+        countryCode: countryCodeSchema.safeParse(optionalText("countryCode")).data ?? null,
         houma: optionalText("houma"),
         latitude: coordinates.latitude,
         longitude: coordinates.longitude,
@@ -65,6 +68,7 @@ export function PitchVenueMapLocation({ place, onSaved }: Props) {
       // Read back what the server stored, not what was typed.
       setDraft(draftOf(updated));
       setCity(updated.city ?? "");
+      setCountryCode(updated.countryCode);
       setHouma(updated.houma ?? "");
       setReadback((version) => version + 1);
       setSaved(true);
@@ -85,6 +89,8 @@ export function PitchVenueMapLocation({ place, onSaved }: Props) {
         key={`${place.id}:${readback}`}
         value={draft}
         city={city}
+        countryCode={countryCode}
+        showCountry
         houma={houma}
         onChange={(next) => {
           setSaved(false);

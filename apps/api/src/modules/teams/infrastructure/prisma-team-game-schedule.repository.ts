@@ -19,6 +19,9 @@ const proposalSelect = {
   placeId: true,
   venueName: true,
   address: true,
+  venueCity: true,
+  venueCountryCode: true,
+  place: { select: { city: true, countryCode: true } },
   status: true,
   respondedAt: true,
   createdAt: true,
@@ -69,9 +72,40 @@ export class PrismaTeamGameScheduleRepository implements TeamGameScheduleReposit
         )?.frozenRoster
       )
         return { status: "GAME_CLOSED" } as const;
+      const venue = details.placeId
+        ? {
+            placeId: details.placeId,
+            venueName: null,
+            address: null,
+            venueCity: null,
+            venueCountryCode: null,
+          }
+        : details.address || details.venueName
+          ? {
+              placeId: null,
+              venueName: details.venueName,
+              address: details.address,
+              venueCity: details.address ? (details.venueCity ?? null) : null,
+              venueCountryCode: details.address ? (details.venueCountryCode ?? null) : null,
+            }
+          : await tx.teamGame.findUniqueOrThrow({
+              where: { id: gameId },
+              select: {
+                placeId: true,
+                venueName: true,
+                address: true,
+                venueCity: true,
+                venueCountryCode: true,
+              },
+            });
       if (details.placeId) {
         const place = await tx.place.findUnique({
-          where: { id: details.placeId },
+          where: {
+            id: details.placeId,
+            archivedAt: null,
+            moderationStatus: "APPROVED",
+            capabilities: { some: { kind: "PITCH", status: "APPROVED" } },
+          },
           select: { id: true },
         });
         if (!place) return { status: "PLACE_NOT_FOUND" } as const;
@@ -81,7 +115,14 @@ export class PrismaTeamGameScheduleRepository implements TeamGameScheduleReposit
         data: { status: "SUPERSEDED", respondedAt: new Date() },
       });
       const value = await tx.teamGameScheduleProposal.create({
-        data: { gameId, proposedByTeamId: teamId, proposedByUserId: userId, ...details },
+        data: {
+          gameId,
+          proposedByTeamId: teamId,
+          proposedByUserId: userId,
+          startsAt: details.startsAt,
+          endsAt: details.endsAt,
+          ...venue,
+        },
         select: proposalSelect,
       });
       await enqueueTeamGameNotice(tx, {
@@ -130,6 +171,8 @@ export class PrismaTeamGameScheduleRepository implements TeamGameScheduleReposit
             placeId: proposal.placeId,
             venueName: proposal.venueName,
             address: proposal.address,
+            venueCity: proposal.placeId ? null : proposal.venueCity,
+            venueCountryCode: proposal.placeId ? null : proposal.venueCountryCode,
             status: "CONFIRMED",
           },
         });

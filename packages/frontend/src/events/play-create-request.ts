@@ -1,10 +1,9 @@
 import { footballFormatSchema, refereeUsernameSchema } from "@hooma/contracts";
 import { playDisplayFrequencySchema, playPitchSurfaceSchema } from "@hooma/contracts/events";
 import { cashCurrencySchema, currencyMinorUnitExponent } from "@hooma/contracts/money";
-import type { PublicPitch } from "@hooma/contracts/pitch";
 import { detectDeviceTimezone } from "../time/device-timezone";
 import { resolvePlayScheduleTime, type playEventPrefillFromSearch } from "./play-event-prefill";
-import { countryFromVenueAddress } from "./play-venue-country";
+import { readVenueGeography } from "../maps/venue-geography";
 import type { useEventApi } from "./useEventApi";
 
 type CreateRequest = Parameters<ReturnType<typeof useEventApi>["create"]>[0];
@@ -22,16 +21,12 @@ export function readPlayRequest(
   {
     prefill,
     searchParams,
-    pitches,
-    language,
   }: {
     readonly prefill: Pick<
       ReturnType<typeof playEventPrefillFromSearch>,
       "startsAt" | "endsAt" | "pitchBookingId" | "timeZone"
     >;
     readonly searchParams: URLSearchParams;
-    readonly pitches: readonly PublicPitch[];
-    readonly language: string;
   },
 ): { readonly request: CreateRequest } | { readonly problem: PlayRequestProblem } {
   const text = (name: string) => String(data.get(name) ?? "").trim();
@@ -71,11 +66,7 @@ export function readPlayRequest(
     !placeId && pinLatitude && pinLongitude
       ? { latitude: Number(pinLatitude), longitude: Number(pinLongitude) }
       : null;
-  const venueCountryCode = placeId
-    ? pitches.find((pitch) => pitch.place.id === placeId)?.place.countryCode
-    : address
-      ? countryFromVenueAddress(address, language)
-      : null;
+  const geography = placeId ? {} : readVenueGeography(data);
 
   const visibility = data.get("visibility") === "PRIVATE" ? "PRIVATE" : "OPEN";
   const shareKind = data.get("shareKind");
@@ -128,7 +119,7 @@ export function readPlayRequest(
           audience: shareGroup ? { kind: shareGroup, targetId } : { kind: "EVERYONE" },
           ...(data.get("shareToHomeNow") === "on" && { shareToHomeNow: true }),
         }),
-        ...(venueCountryCode && { venueCountryCode }),
+        ...geography,
         ...(venuePin && { venuePin }),
         pitchContribution: paid
           ? { kind: "PAID", ...(amountMinor ? { amountMinor, currency } : {}) }

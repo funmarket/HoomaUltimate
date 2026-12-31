@@ -1,3 +1,4 @@
+import { readVenueGeography } from "../maps/venue-geography";
 import {
   tournamentVenueSelectionSchema,
   type TournamentVenue,
@@ -14,7 +15,12 @@ export function readTournamentVenue(data: FormData): TournamentVenueSelection | 
     ? { kind: "PITCH", placeId: read("placeId") }
     : read("communityId")
       ? { kind: "COMMUNITY", communityId: read("communityId") }
-      : { kind: "ADDRESS", address, ...(name && name !== address && { name }) };
+      : {
+          kind: "ADDRESS",
+          address,
+          ...(name && name !== address && { name }),
+          ...readVenueGeography(data),
+        };
   return tournamentVenueSelectionSchema.safeParse(venue).data ?? null;
 }
 

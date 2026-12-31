@@ -1,3 +1,4 @@
+import { countryCodeSchema } from "@hooma/contracts/countries";
 import {
   geocodedLocationSchema,
   locationLanguageTagSchema,
@@ -155,6 +156,7 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
         status: 200,
       });
     const address = record(result.address);
+    const countryCode = countryCodeSchema.safeParse(text(address.country_code)?.toUpperCase()).data;
     const names = record(result.namedetails);
     const id =
       typeof result.osm_id === "number" && Number.isSafeInteger(result.osm_id)
@@ -182,6 +184,7 @@ export class OpenStreetMapLocationProvider implements LocationProvider {
           region: text(address.state),
           postcode: text(address.postcode),
           country: text(address.country),
+          ...(countryCode && { countryCode }),
         },
       },
     });

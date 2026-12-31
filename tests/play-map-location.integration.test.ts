@@ -140,7 +140,73 @@ test("a game pins its address for the public map, falls back to the city, and ne
 
     assert.equal((await create({})).status, 400, "no pitch and no address");
 
-    const exact = await made({ address: "Rue 5, Ariana" });
+    const manual = await create({
+      address: "Rue 5, Ariana",
+      play: {
+        pitchType: "FIVE_A_SIDE",
+        skillLevel: "MIXED",
+        format: "FIVE_V_FIVE",
+        visibility: "OPEN",
+        venueCity: "Ariana",
+        venueCountryCode: "TN",
+      },
+    });
+    assert.equal(manual.status, 201);
+    const { id: exact, playDetails } = await manual.json();
+    assert.equal(playDetails.venueCity, "Ariana");
+    assert.equal(playDetails.venueCountryCode, "TN");
+    const place = await db.place.create({
+      data: {
+        slug: "registered-geography",
+        name: "Registered Pitch",
+        address: "Address in Kosovo",
+        city: "Prizren",
+        countryCode: "XK",
+        moderationStatus: "APPROVED",
+        suggestedByUserId: organizer.userId,
+        capabilities: { create: { kind: "PITCH", status: "APPROVED" } },
+      },
+    });
+    const registered = await create({
+      placeId: place.id,
+      play: {
+        pitchType: "FIVE_A_SIDE",
+        skillLevel: "MIXED",
+        format: "FIVE_V_FIVE",
+        visibility: "OPEN",
+        venueCity: "Competing city",
+        venueCountryCode: "FR",
+      },
+    });
+    assert.equal(registered.status, 201);
+    const registeredBody = await registered.json();
+    assert.equal(registeredBody.playDetails.venueCity, "Prizren");
+    assert.equal(registeredBody.playDetails.venueCountryCode, "XK");
+    assert.equal(
+      (await db.playEventDetails.findUniqueOrThrow({ where: { eventId: registeredBody.id } }))
+        .venueCountryCode,
+      null,
+    );
+    const movedManual = await fetch(`${base}/api/v1/events/${exact}`, {
+      method: "PATCH",
+      headers: headers(organizer.cookie),
+      body: JSON.stringify({ address: "new manual address" }),
+    });
+    assert.equal(movedManual.status, 200);
+    const movedDetails = (await movedManual.json()).playDetails;
+    assert.equal(movedDetails.venueCity, null);
+    assert.equal(movedDetails.venueCountryCode, null);
+    await fetch(`${base}/api/v1/events/${exact}`, {
+      method: "PATCH",
+      headers: headers(organizer.cookie),
+      body: JSON.stringify({
+        address: "Rue 5, Ariana",
+        play: { venueCity: "Ariana", venueCountryCode: "TN" },
+      }),
+    }).then(async (response) => {
+      assert.equal(response.status, 200);
+      assert.equal((await response.json()).playDetails.venueCity, "Ariana");
+    });
     const vague = await made({ address: "behind the bakery, Ariana" });
     const unknown = await made({ address: "nowhere at all" });
     const map = await listed();

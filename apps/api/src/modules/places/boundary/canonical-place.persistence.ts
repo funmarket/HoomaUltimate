@@ -318,9 +318,8 @@ export async function suggestCanonicalPlace(
       submissionOrigin,
       suggestedByUserId: userId,
       // Only a genuinely new Place takes these; a matched EXISTING Place returned above is untouched.
-      ...(venueLocation
-        ? { countryCode: venueLocation.countryCode, timezone: venueLocation.timezone }
-        : {}),
+      ...(venueLocation && { timezone: venueLocation.timezone }),
+      countryCode: input.countryCode ?? venueLocation?.countryCode ?? null,
       menuItems: { create: menuCreate(input.menuItems) },
       ...(submissionOrigin === "OWNER"
         ? {

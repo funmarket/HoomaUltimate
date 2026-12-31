@@ -656,8 +656,9 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     async (matchId) => (await readLiveMatchFacts(tournamentBoardStore, matchId))?.facts ?? [],
     (matchId, entries) => readViewerMatchStats(tournamentBoardStore, matchId, entries),
     {
-      pitchName: async (placeId) => (await approvedPitchReader.getApproved(placeId)).place.name,
-      communityName: async (communityId) => (await communityService.getPublic(communityId)).name,
+      pitchVenue: async (placeId) => (await approvedPitchReader.getApproved(placeId)).place,
+      communityVenue: (communityId) => communityService.getPublic(communityId),
+      pitchGeographies: (placeIds) => pitchRepository.approvedGeographies(placeIds),
     },
   );
   const teamSeasonStatistics = createTeamSeasonStatistics(

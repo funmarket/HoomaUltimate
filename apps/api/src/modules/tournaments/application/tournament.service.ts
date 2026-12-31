@@ -1,4 +1,4 @@
-import type { CountryCode } from "@hooma/contracts/countries";
+import { countryCodeSchema, type CountryCode } from "@hooma/contracts/countries";
 import type { FixtureFilters } from "@hooma/contracts/team-games";
 import { parseStreamLink, streamLinkAddress } from "@hooma/contracts/arena-live";
 import type { PublicTeamFixturePage } from "@hooma/contracts/team-games";
@@ -43,8 +43,13 @@ import type {
 } from "./tournament.repository.js";
 
 interface TournamentVenues {
-  pitchName(placeId: string): Promise<string>;
-  communityName(communityId: string): Promise<string>;
+  pitchVenue(
+    placeId: string,
+  ): Promise<{ name: string; city: string | null; countryCode: string | null }>;
+  communityVenue(communityId: string): Promise<{ name: string; city: string | null }>;
+  pitchGeographies?(
+    ids: readonly string[],
+  ): Promise<ReadonlyMap<string, { city: string | null; countryCode: string | null }>>;
 }
 
 /** What Tournaments needs to know about a Team; the Teams domain keeps its own authority. */
@@ -56,6 +61,21 @@ export interface TournamentTeams {
   publicIdentities(
     teamIds: readonly string[],
   ): Promise<ReadonlyArray<{ id: string; name: string; badgeUrl: string | null }>>;
+}
+
+function withPitchGeography(
+  venue: TournamentVenue | null | undefined,
+  places: ReadonlyMap<string, { city: string | null; countryCode: string | null }> | undefined,
+): TournamentVenue | undefined {
+  if (!venue) return undefined;
+  if (venue.kind !== "PITCH") return venue;
+  const place = places?.get(venue.placeId);
+  const country = countryCodeSchema.safeParse(place?.countryCode).data;
+  return {
+    ...venue,
+    ...(place?.city && { venueCity: place.city }),
+    ...(country && { venueCountryCode: country }),
+  };
 }
 
 function entryView(
@@ -127,16 +147,26 @@ export class TournamentService {
       ...(countryTeamIds ? { countryTeamIds } : {}),
     });
     const teamIds = [...new Set(page.items.flatMap((row) => [row.homeTeamId, row.awayTeamId]))];
-    const teams = new Map(
-      (await this.teams.publicIdentities(teamIds)).map((team) => [team.id, team]),
-    );
+    const placeIds = [
+      ...new Set(page.items.flatMap((row) => (row.venuePlaceId ? [row.venuePlaceId] : []))),
+    ];
+    const [identities, geographies] = await Promise.all([
+      this.teams.publicIdentities(teamIds),
+      placeIds.length ? this.venues?.pitchGeographies?.(placeIds) : undefined,
+    ]);
+    const teams = new Map(identities.map((team) => [team.id, team]));
     return {
       nextCursor: page.nextCursor,
-      items: page.items.map(({ homeTeamId, awayTeamId, ...row }) => ({
-        ...row,
-        home: teams.get(homeTeamId) ?? null,
-        away: teams.get(awayTeamId) ?? null,
-      })),
+      items: page.items.map(({ homeTeamId, awayTeamId, venuePlaceId, ...row }) => {
+        const place = venuePlaceId ? geographies?.get(venuePlaceId) : undefined;
+        return {
+          ...row,
+          ...(place?.city && { venueCity: place.city }),
+          ...(place?.countryCode && { venueCountryCode: place.countryCode }),
+          home: teams.get(homeTeamId) ?? null,
+          away: teams.get(awayTeamId) ?? null,
+        };
+      }),
     };
   }
 
@@ -221,11 +251,20 @@ export class TournamentService {
             record.matches,
           )
         : [];
+    const locations = await this.pitchLocations([
+      record.venue,
+      ...record.matches.map((match) => match.venue),
+    ]);
+    const venue = withPitchGeography(record.venue, locations);
     return {
       ...toSummary(record),
+      ...(venue && { venue }),
       isOrganizer,
       entries,
-      matches: [...record.matches],
+      matches: record.matches.map((match) => {
+        const venue = withPitchGeography(match.venue, locations);
+        return venue ? { ...match, venue } : match;
+      }),
       standings,
     };
   }
@@ -483,10 +522,22 @@ export class TournamentService {
   ): Promise<TournamentMatch> {
     await this.requireOrganizer(userId, tournamentId);
     const { venue, ...changes } = input;
-    return this.repository.schedule(tournamentId, matchId, {
+    const scheduled = await this.repository.schedule(tournamentId, matchId, {
       ...changes,
       ...(venue !== undefined && { venue: venue === null ? null : await this.resolveVenue(venue) }),
     });
+    const resolved = withPitchGeography(
+      scheduled.venue,
+      await this.pitchLocations([scheduled.venue]),
+    );
+    return resolved ? { ...scheduled, venue: resolved } : scheduled;
+  }
+
+  private async pitchLocations(venues: readonly (TournamentVenue | null | undefined)[]) {
+    const ids = [
+      ...new Set(venues.flatMap((venue) => (venue?.kind === "PITCH" ? [venue.placeId] : []))),
+    ];
+    return ids.length ? this.venues?.pitchGeographies?.(ids) : undefined;
   }
 
   private async resolveVenue(venue: TournamentVenueSelection): Promise<TournamentVenue> {
@@ -496,9 +547,12 @@ export class TournamentService {
         "TOURNAMENT_VENUE_UNAVAILABLE",
         "Venue selection is temporarily unavailable",
       );
-    return venue.kind === "PITCH"
-      ? { ...venue, name: await this.venues.pitchName(venue.placeId) }
-      : { ...venue, name: await this.venues.communityName(venue.communityId) };
+    if (venue.kind === "PITCH") {
+      const place = await this.venues.pitchVenue(venue.placeId);
+      return { ...venue, name: place.name };
+    }
+    const community = await this.venues.communityVenue(venue.communityId);
+    return { ...venue, name: community.name, ...(community.city && { venueCity: community.city }) };
   }
 
   async recordResult(

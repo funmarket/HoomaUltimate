@@ -65,8 +65,6 @@ export function CreatePlayGame({ replay }: { readonly replay?: PublicEvent }) {
     const read = readPlayRequest(new FormData(event.currentTarget), {
       prefill: playPrefill,
       searchParams,
-      pitches,
-      language,
     });
     const problem = "problem" in read ? read.problem : undefined;
     setError(problem?.key ? playText(problem.key) : "");

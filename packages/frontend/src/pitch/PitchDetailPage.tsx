@@ -1,4 +1,5 @@
 import { HoomaBackIcon } from "@hooma/ui/shell";
+import { venueGeographyLabel } from "../maps/venue-geography-label";
 import { usePitchText } from "./use-pitch-text";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { PublicPitch } from "@hooma/contracts/pitch";
@@ -16,7 +17,7 @@ import { PitchPlaceAvailability } from "./PitchPlaceAvailability";
 import { formatPitchHourlyRate } from "./pricing";
 
 export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
-  const { t } = usePitchText();
+  const { t, language } = usePitchText();
   const { transport, protectedError } = useHoomaFrontend();
   const pitchApi = useMemo(() => createPitchApi(transport), [transport]);
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
@@ -221,9 +222,9 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
           <p className="pitch-contact-card__address" dir="auto">
             {place.address}
           </p>
-          {place.city ? (
+          {place.city || place.countryCode ? (
             <p className="pitch-contact-card__city" dir="auto">
-              {place.city}
+              {venueGeographyLabel(place.city, place.countryCode, language)}
             </p>
           ) : null}
           <div className="pitch-contact-card__houma">

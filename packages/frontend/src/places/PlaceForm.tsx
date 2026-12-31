@@ -1,3 +1,4 @@
+import { countryCodeSchema } from "@hooma/contracts/countries";
 import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useState, type FormEvent, type ReactNode, type ReactElement } from "react";
 import type {
@@ -39,6 +40,7 @@ function imageDrafts(place: PublicPlaceSummary | null | undefined, maxImages: nu
 
 type PlaceFormProps = {
   readonly initialPlace?: PublicPlaceSummary | null;
+  readonly showCountry?: boolean;
   readonly submitLabel: string;
   readonly pending: boolean;
   readonly showMenu?: boolean;
@@ -134,6 +136,9 @@ export function PlaceForm(props: PlaceFormProps) {
       description: optionalText("description"),
       address: location.address.trim(),
       city: optionalText("city"),
+      ...(props.showCountry && {
+        countryCode: countryCodeSchema.safeParse(optionalText("countryCode")).data ?? null,
+      }),
       houma: optionalText("houma"),
       ...coordinates,
       phone: optionalText("phone"),
@@ -255,6 +260,8 @@ export function PlaceForm(props: PlaceFormProps) {
           setLocation(next);
         }}
         city={initialPlace?.city ?? null}
+        countryCode={initialPlace?.countryCode ?? null}
+        showCountry={props.showCountry ?? false}
         houma={initialPlace?.houma ?? null}
       />
       {locationError ? <p role="alert">{locationError}</p> : null}

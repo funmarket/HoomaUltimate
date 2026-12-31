@@ -29,6 +29,10 @@ test("schedule proposals are mutual: the other Team confirms the kickoff, one pr
       challengedTeamId: away.id,
       createdByUserId: homeCoach.id,
       format: "FIVE_V_FIVE",
+      venueName: "Original challenge pitch",
+      address: "Tunis address",
+      venueCity: "Tunis",
+      venueCountryCode: "TN",
     },
   });
   await new PrismaTeamChallengeAcceptanceRepository(db).accept(
@@ -37,6 +41,8 @@ test("schedule proposals are mutual: the other Team confirms the kickoff, one pr
   );
   const game = await db.teamGame.findFirstOrThrow({ where: { challengeId: challenge.id } });
   assert.equal(game.status, "SCHEDULING");
+  assert.equal(game.venueCity, "Tunis");
+  assert.equal(game.venueCountryCode, "TN");
 
   const coachOf = new Map([
     [home.id, homeCoach.id],
@@ -65,7 +71,9 @@ test("schedule proposals are mutual: the other Team confirms the kickoff, one pr
     endsAt: at(endHours),
     placeId: null,
     venueName: "Sukhbaatar pitch",
-    address: null,
+    address: "Prizren address",
+    venueCity: "Prizren",
+    venueCountryCode: "XK",
   });
 
   assert.equal(
@@ -110,6 +118,8 @@ test("schedule proposals are mutual: the other Team confirms the kickoff, one pr
     second.startsAt === undefined ? 0 : new Date(second.startsAt).getTime(),
   );
   assert.equal(confirmed.venueName, "Sukhbaatar pitch");
+  assert.equal(confirmed.venueCity, "Prizren");
+  assert.equal(confirmed.venueCountryCode, "XK");
   assert.ok(matchdayCheckInOpensAt(confirmed.scheduledAt!) < confirmed.scheduledAt!);
 
   // A proposal can be declined or withdrawn, and a stale accept is refused.

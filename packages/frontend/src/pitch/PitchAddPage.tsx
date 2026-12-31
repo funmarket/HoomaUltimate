@@ -85,15 +85,14 @@ export function PitchAddPage() {
 
   async function submit(input: PlaceFormInput) {
     const { imageFiles, ...place } = input;
-    // Background detection: only an owner registration carries the venue zone, and only when the
-    // device reliably implies one. Otherwise nothing is sent and the venue is left unset.
-    const venueZone = submissionOrigin === "OWNER" ? detectedVenueLocation() : null;
+    const venueLocation =
+      submissionOrigin === "OWNER" ? detectedVenueLocation(place.countryCode) : null;
     setPending(true);
     setError("");
     try {
       const result = await pitchApi.suggestPlace({
         place: { ...place, submissionOrigin },
-        ...(venueZone ? { venueLocation: venueZone } : {}),
+        ...(venueLocation && { venueLocation }),
       });
       if (submissionOrigin === "OWNER" && result.outcome === "CREATED" && imageFiles.length) {
         for (const file of imageFiles) await placesApi.uploadImage(result.place.id, file);
@@ -163,6 +162,7 @@ export function PitchAddPage() {
           submitLabel="Add Pitch"
           pending={pending}
           showMenu={false}
+          showCountry
           maxImages={submissionOrigin === "OWNER" ? 3 : 4}
           allowUploads={submissionOrigin === "OWNER"}
           onSubmit={submit}

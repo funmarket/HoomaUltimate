@@ -26,6 +26,8 @@ async function ensureGame(tx: Prisma.TransactionClient, challenge: ChallengeRow)
       placeId: challenge.placeId,
       venueName: challenge.venueName,
       address: challenge.address,
+      venueCity: challenge.placeId ? null : challenge.venueCity,
+      venueCountryCode: challenge.placeId ? null : challenge.venueCountryCode,
       status: challenge.proposedAt && challenge.proposedEndsAt ? "CONFIRMED" : "SCHEDULING",
     },
     update: {},

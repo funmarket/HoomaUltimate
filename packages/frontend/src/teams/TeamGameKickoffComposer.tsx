@@ -1,5 +1,11 @@
 import { useHoomaTranslation } from "@hooma/ui";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import type { PublicPitch } from "@hooma/contracts/pitch";
+import type { TeamGameSummary } from "../api";
+import { useHoomaFrontend } from "../context";
+import { PlayVenuePicker } from "../events/PlayVenuePicker";
+import { readVenueGeography } from "../maps/venue-geography";
+import { createPitchApi } from "../pitch/api";
 import { PlayFlowDialog } from "../events/PlayFlowDialog";
 import { PlayStep, PlayStepFlow } from "../events/PlayStepFlow";
 import { PlaySummary, summaryStart } from "../events/PlaySummary";
@@ -12,14 +18,30 @@ export function TeamGameKickoffComposer({
   title,
   onClose,
   onPropose,
+  savedVenue,
 }: {
   readonly title: string;
+  readonly savedVenue?: TeamGameSummary | undefined;
   readonly onClose: () => void;
   readonly onPropose: (when: Omit<TeamGameScheduleInput, "side">) => Promise<void>;
 }) {
   const t = useTeamsText();
   const { t: playText, language } = useHoomaTranslation("play");
   const failure = useTeamsFailure();
+  const { transport } = useHoomaFrontend();
+  const [pitches, setPitches] = useState<PublicPitch[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void createPitchApi(transport)
+      .list(controller.signal)
+      .then(
+        (rows) => {
+          if (!controller.signal.aborted) setPitches(rows);
+        },
+        () => undefined,
+      );
+    return () => controller.abort();
+  }, [transport]);
   const [step, setStep] = useState("when");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -32,13 +54,18 @@ export function TeamGameKickoffComposer({
     const endsAt = String(data.get("endsAt") ?? "");
     // Both Teams plan around the finish, so a proposal always carries one.
     if (!startsAt || !endsAt) return setError(t("gameFinishMissing"));
+    const placeId = String(data.get("placeId") ?? "").trim() || null;
+    const address = String(data.get("address") ?? "").trim() || null;
     setPending(true);
     setError("");
     try {
       await onPropose({
         startsAt: new Date(startsAt).toISOString(),
         endsAt: new Date(endsAt).toISOString(),
-        venueName: String(data.get("venueName") ?? "").trim() || null,
+        placeId,
+        address: placeId ? null : address,
+        venueName: placeId ? null : String(data.get("venueName") ?? "").trim() || null,
+        ...(!placeId && address ? readVenueGeography(data) : {}),
       });
     } catch (reason) {
       setError(failure(reason, "gameActionFailed"));
@@ -68,10 +95,22 @@ export function TeamGameKickoffComposer({
             <PlayWhenField defaultStart="" defaultEnd="" active={step === "when"} />
           </PlayStep>
           <PlayStep id="venue" title={playText("wherePlaying")}>
-            <label className="play-field">
-              <span>{t("gameVenueOptional")}</span>
-              <input className="play-input" name="venueName" type="text" maxLength={120} />
-            </label>
+            <PlayVenuePicker
+              pitches={pitches}
+              optional
+              initialPlaceId={savedVenue?.placeId ?? ""}
+              initialPlaceName={savedVenue?.place?.name}
+              initialManualVenue={
+                savedVenue && !savedVenue.placeId
+                  ? {
+                      name: savedVenue.venueName ?? "",
+                      address: savedVenue.address ?? "",
+                      city: savedVenue.venueCity ?? null,
+                      countryCode: savedVenue.venueCountryCode ?? null,
+                    }
+                  : undefined
+              }
+            />
           </PlayStep>
         </PlayStepFlow>
       </form>

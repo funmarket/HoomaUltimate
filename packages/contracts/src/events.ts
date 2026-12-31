@@ -202,6 +202,7 @@ export type PublicEventPlayDetails = {
   readonly eventId: string;
   readonly pitchType: string;
   readonly displayFrequency?: PlayDisplayFrequency | null;
+  readonly venueCity?: string | null;
   readonly venueCountryCode?: string | null;
   readonly pitchSurface?: PlayPitchSurface | null;
   readonly pitchContribution?: PlayPitchContribution | null;
