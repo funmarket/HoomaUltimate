@@ -3,7 +3,7 @@ import {
   type GeographicLocationCandidate,
 } from "@hooma/contracts/geolocation";
 import { placeSuggestionSchema } from "@hooma/contracts/places";
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Suspense, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { lazyWithReload } from "@hooma/ui/lazy";
 import { useHoomaFrontend } from "../context";
 import { useHoomaTranslation } from "@hooma/ui/i18n";
@@ -24,6 +24,8 @@ export type PlaceLocationDraft = {
   readonly address: string;
   readonly latitude: string;
   readonly longitude: string;
+  /** A map point awaiting an address typed by the user. */
+  readonly pinUnnamed?: boolean;
 };
 
 type Props = {
@@ -36,6 +38,8 @@ type Props = {
   readonly showCoordinates?: boolean;
   readonly autoFillGeography?: boolean;
   readonly preserveLabelOnMove?: boolean;
+  /** Reuse the Create Match map-and-address sheet in a guided step. */
+  readonly flow?: { readonly active: boolean; readonly children?: ReactNode };
   readonly onGeographyChange?: (value: {
     city: string;
     countryCode: string;
@@ -67,16 +71,159 @@ export function PlaceLocationFields({
   showCoordinates = true,
   autoFillGeography = false,
   preserveLabelOnMove = true,
+  flow,
   onGeographyChange,
   labels,
 }: Props) {
   const { t: profileText } = useHoomaTranslation("profile");
+  const { t: playText } = useHoomaTranslation("play");
   const [country, setCountry] = useState(countryCode ?? "");
   const [mode, setMode] = useState<"full" | "gps-first" | null>(null);
 
   function edit(draft: PlaceLocationDraft) {
     setMode(null);
     onChange(draft);
+  }
+
+  function editAddress(address: string) {
+    const changed = address.trim() !== value.address.trim();
+    edit(
+      changed && !value.pinUnnamed
+        ? { address, latitude: "", longitude: "" }
+        : { ...value, address },
+    );
+    if (changed && !value.pinUnnamed) onGeographyChange?.({ city: "", countryCode: "", houma: "" });
+  }
+
+  const fieldClass = flow ? "play-field" : "hooma-field";
+  const geographyFields = (
+    <>
+      <label className={fieldClass}>
+        <span>
+          {labels?.city ??
+            profileText("homeLocationCity", {
+              defaultValue: english.homeLocationCity,
+            })}
+        </span>
+        <input
+          name="city"
+          className={flow ? "play-input" : undefined}
+          {...(onGeographyChange
+            ? {
+                value: city ?? "",
+                onChange: (event) => {
+                  setMode(null);
+                  onGeographyChange({
+                    city: event.currentTarget.value,
+                    countryCode: countryCode ?? country,
+                    houma: houma ?? "",
+                  });
+                },
+              }
+            : { defaultValue: city ?? "" })}
+          maxLength={100}
+        />
+      </label>
+      {showCountry ? (
+        <VenueCountryField
+          value={onGeographyChange ? (countryCode ?? "") : country}
+          onChange={(next) => {
+            setMode(null);
+            if (onGeographyChange) {
+              onGeographyChange({
+                city: city ?? "",
+                countryCode: next,
+                houma: houma ?? "",
+              });
+            } else setCountry(next);
+          }}
+          name="countryCode"
+          {...(flow ? { className: "play-field" } : {})}
+        />
+      ) : null}
+      <label className={fieldClass}>
+        <span>{labels?.houma ?? "Houma"}</span>
+        <input
+          name="houma"
+          className={flow ? "play-input" : undefined}
+          {...(onGeographyChange
+            ? {
+                value: houma ?? "",
+                onChange: (event) => {
+                  setMode(null);
+                  onGeographyChange({
+                    city: city ?? "",
+                    countryCode: countryCode ?? country,
+                    houma: event.currentTarget.value,
+                  });
+                },
+              }
+            : { defaultValue: houma ?? "" })}
+        />
+      </label>
+    </>
+  );
+
+  if (flow) {
+    const label = labels?.address ?? "Address *";
+    const details = (
+      <>
+        {flow.children}
+        {geographyFields}
+      </>
+    );
+    const fallback = (
+      <>
+        <label className="play-field">
+          <span>{label}</span>
+          <input
+            className="play-input"
+            name="address"
+            required
+            minLength={3}
+            maxLength={300}
+            value={value.address}
+            onChange={(event) => editAddress(event.currentTarget.value)}
+          />
+        </label>
+        {details}
+      </>
+    );
+    if (!flow.active) return fallback;
+    return (
+      <Suspense fallback={fallback}>
+        <PlaceMapPicker
+          presentation="full"
+          value={value}
+          autoFillGeography={autoFillGeography}
+          preserveLabelOnMove={preserveLabelOnMove}
+          labels={labels}
+          flowAddressField={{
+            name: "address",
+            label,
+            placeholder: playText("addressHint"),
+            value: value.address,
+            required: true,
+            minLength: 3,
+            onType: editAddress,
+            text: {
+              searching: playText("playVenueSearching"),
+              locating: playText("playVenueLocating"),
+              lookingUp: playText("playVenueLookingUp"),
+              noResults: playText("playVenueNoResults"),
+              locationFailed: playText("playVenueLocationFailed"),
+              useCurrentLocation: playText("playVenueUseLocation"),
+            },
+            children: details,
+          }}
+          onConfirm={(draft, selected) => {
+            onGeographyChange?.(geographyFromCandidate(selected ?? null));
+            edit(draft);
+          }}
+          onCancel={() => edit({ ...value, latitude: "", longitude: "", pinUnnamed: false })}
+        />
+      </Suspense>
+    );
   }
 
   return (
@@ -100,10 +247,7 @@ export function PlaceLocationFields({
           minLength={3}
           maxLength={300}
           onChange={(event) => {
-            const address = event.target.value;
-            const changed = address.trim() !== value.address.trim();
-            edit(changed ? { address, latitude: "", longitude: "" } : { ...value, address });
-            if (changed) onGeographyChange?.({ city: "", countryCode: "", houma: "" });
+            editAddress(event.currentTarget.value);
           }}
         />
       </label>
@@ -150,68 +294,7 @@ export function PlaceLocationFields({
           />
         </Suspense>
       ) : null}
-      <div className="hooma-form__grid">
-        <label className="hooma-field">
-          <span>
-            {labels?.city ??
-              profileText("homeLocationCity", {
-                defaultValue: english.homeLocationCity,
-              })}
-          </span>
-          <input
-            name="city"
-            {...(onGeographyChange
-              ? {
-                  value: city ?? "",
-                  onChange: (event) => {
-                    setMode(null);
-                    onGeographyChange({
-                      city: event.currentTarget.value,
-                      countryCode: countryCode ?? country,
-                      houma: houma ?? "",
-                    });
-                  },
-                }
-              : { defaultValue: city ?? "" })}
-            maxLength={100}
-          />
-        </label>
-        {showCountry ? (
-          <VenueCountryField
-            value={onGeographyChange ? (countryCode ?? "") : country}
-            onChange={(next) => {
-              setMode(null);
-              if (onGeographyChange) {
-                onGeographyChange({
-                  city: city ?? "",
-                  countryCode: next,
-                  houma: houma ?? "",
-                });
-              } else setCountry(next);
-            }}
-            name="countryCode"
-          />
-        ) : null}
-        <label className="hooma-field">
-          <span>{labels?.houma ?? "Houma"}</span>
-          <input
-            name="houma"
-            {...(onGeographyChange
-              ? {
-                  value: houma ?? "",
-                  onChange: (event) => {
-                    setMode(null);
-                    onGeographyChange({
-                      city: city ?? "",
-                      countryCode: countryCode ?? country,
-                      houma: event.currentTarget.value,
-                    });
-                  },
-                }
-              : { defaultValue: houma ?? "" })}
-          />
-        </label>
-      </div>
+      <div className="hooma-form__grid">{geographyFields}</div>
       {showCoordinates ? (
         <div className="hooma-form__grid">
           <label className="hooma-field">
@@ -273,9 +356,11 @@ function PlaceMapPicker({
   onConfirm,
   labels,
   onCancel,
+  flowAddressField,
 }: {
   readonly value: PlaceLocationDraft;
   readonly presentation: "full" | "gps-first";
+  readonly flowAddressField?: ComponentProps<typeof OsmLocationPicker>["addressField"];
   readonly autoFillGeography: boolean;
   readonly preserveLabelOnMove: boolean;
   readonly labels?: Props["labels"];
@@ -288,7 +373,7 @@ function PlaceMapPicker({
   const { transport, protectedError } = useHoomaFrontend();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const catalog = useRef<ReturnType<typeof placesApi.list> | null>(null);
-  // The map owns a draft until Confirm; Cancel must not modify the parent venue.
+  // The standalone picker owns a draft until Confirm; the embedded address sheet commits selections directly.
   const candidate = useRef<GeographicLocationCandidate | null | undefined>(undefined);
 
   function loadCatalog() {
@@ -310,6 +395,7 @@ function PlaceMapPicker({
     <>
       <OsmLocationPicker
         presentation={presentation}
+        {...(flowAddressField ? { addressField: flowAddressField } : {})}
         initial={hasMapCoordinates(coordinates) ? coordinates : null}
         initialLabel={value.address}
         prefillSearch={locationSearchInputSchema.safeParse({ query: value.address }).success}
@@ -337,14 +423,25 @@ function PlaceMapPicker({
         }
         automaticAddressByDefault={autoFillGeography}
         lookupDeviceFix={autoFillGeography}
-        {...(autoFillGeography
+        {...(autoFillGeography && !flowAddressField
           ? {
               onGeographicCandidate: (next: GeographicLocationCandidate | null) => {
                 candidate.current = next;
               },
             }
           : {})}
-        onConfirm={(point, description) => {
+        onConfirm={(point, description, selected) => {
+          const pin = {
+            latitude: String(Number(point.latitude.toFixed(7))),
+            longitude: String(Number(point.longitude.toFixed(7))),
+          };
+          if (flowAddressField) {
+            // A tap/GPS selects the point at once; the resolver subsequently supplies its address.
+            // An unnamed point must be described before the wizard can advance.
+            const address = description.trim();
+            onConfirm({ ...pin, address, pinUnnamed: !address }, selected ?? null);
+            return;
+          }
           const address = placeSuggestionSchema.shape.address.safeParse(description);
           if (!address.success) {
             setAddressError(
@@ -355,8 +452,7 @@ function PlaceMapPicker({
           onConfirm(
             {
               address: address.data,
-              latitude: String(Number(point.latitude.toFixed(7))),
-              longitude: String(Number(point.longitude.toFixed(7))),
+              ...pin,
             },
             candidate.current,
           );

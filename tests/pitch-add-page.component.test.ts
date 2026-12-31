@@ -6,8 +6,16 @@ import { JSDOM } from "jsdom";
 // Use the same CSS import handling as the existing Place location component test.
 registerHooks({
   resolve(specifier, context, next) {
-    return specifier.endsWith(".css")
-      ? { url: "data:text/javascript,export%20default%20%7B%7D", shortCircuit: true }
+    const source =
+      specifier === "maplibre-gl"
+        ? "export class Map { constructor(){ throw new Error('No WebGL'); } } export class Marker {} export class NavigationControl {} export function setWorkerUrl(){}"
+        : specifier.includes("?worker&url")
+          ? "export default '/worker.js'"
+          : specifier.endsWith(".css")
+            ? "export default {}"
+            : null;
+    return source
+      ? { url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true }
       : next(specifier, context);
   },
 });
@@ -100,6 +108,21 @@ async function renderPitchAddPage(
       method: init?.method ?? "GET",
       body: typeof init?.body === "string" ? JSON.parse(init.body) : null,
     });
+    if (url.pathname === "/api/public/v1/places") return Response.json([]);
+    if (url.pathname === "/api/v1/geolocation/search") {
+      return Response.json([
+        {
+          label: "Paris sports venue",
+          latitude: 48.85,
+          longitude: 2.35,
+          external: {
+            provider: "openstreetmap",
+            names: {},
+            address: { locality: "Paris", countryCode: "FR", neighborhood: "Bercy" },
+          },
+        },
+      ]);
+    }
     if (url.pathname === "/api/v1/pitch/suggestions") {
       return new Response(JSON.stringify(response), {
         status: 201,
@@ -193,6 +216,7 @@ async function fillAndSubmit(
     readonly countryCode?: string;
     readonly city?: string;
     readonly addPhoto?: boolean;
+    readonly chooseGeocodedVenue?: boolean;
   } = {},
 ) {
   await page.waitFor(() =>
@@ -211,12 +235,24 @@ async function fillAndSubmit(
     page.fireEvent.click(page.view.getByRole("button", { name: /FanHub/ }));
   }
   await next();
+  await page.waitFor(() => assert.ok(page.view.container.querySelector(".osm-address__sheet")));
+  assert.equal(page.view.container.querySelector(".hooma-form__section"), null);
   page.fireEvent.change(page.view.getByLabelText("Pitch name"), {
     target: { value: "Football Ground" },
   });
-  page.fireEvent.change(page.view.getByLabelText("Street address"), {
-    target: { value: "1 Stadium Road" },
-  });
+  const address = page.view.getByLabelText("Street address") as HTMLInputElement;
+  if (options.chooseGeocodedVenue) {
+    page.fireEvent.change(address, { target: { value: "Paris sports" } });
+    page.fireEvent.keyDown(address, { key: "Enter" });
+    const match = await page.view.findByRole("button", { name: "Paris sports venue" });
+    page.fireEvent.click(match);
+    assert.equal(address.value, "Paris sports venue");
+    assert.equal((page.view.getByLabelText("City") as HTMLInputElement).value, "Paris");
+    assert.equal((page.view.getByLabelText("Country") as HTMLSelectElement).value, "FR");
+    assert.equal((page.view.getByLabelText("Houma") as HTMLInputElement).value, "Bercy");
+  } else {
+    page.fireEvent.change(address, { target: { value: "1 Stadium Road" } });
+  }
   if (options.countryCode) {
     page.fireEvent.change(page.view.getByRole("combobox", { name: "Country" }), {
       target: { value: options.countryCode },
@@ -231,6 +267,8 @@ async function fillAndSubmit(
   page.fireEvent.click(page.view.getByRole("button", { name: "Outdoor" }));
   page.fireEvent.click(page.view.getByRole("button", { name: "Artificial turf" }));
   page.fireEvent.click(page.view.getByRole("button", { name: "5 v 5" }));
+  page.fireEvent.click(page.view.getByRole("button", { name: "Sauna" }));
+  page.fireEvent.click(page.view.getByRole("button", { name: "Shopping mall" }));
   await next();
   if (options.addPhoto) {
     const input = page.view.getByLabelText("Photos") as HTMLInputElement;
@@ -254,20 +292,37 @@ test("Pitch Add reuses five guided steps and submits typed details through the P
     archivedAt: null,
   });
   try {
-    await fillAndSubmit(page);
+    await fillAndSubmit(page, { chooseGeocodedVenue: true });
     await page.waitFor(() => assert.ok(page.view.getByRole("link", { name: "Claim this Place" })));
     const post = page.calls.find((call) => call.path === "/api/v1/pitch/suggestions");
     assert.ok(post);
     const body = post.body as {
-      place: { submissionOrigin: string };
+      place: {
+        submissionOrigin: string;
+        city: string;
+        countryCode: string;
+        houma: string;
+        latitude: number;
+        longitude: number;
+      };
       listingDetails: unknown;
     };
     assert.equal(body.place.submissionOrigin, "OWNER");
+    assert.deepEqual(
+      [
+        body.place.city,
+        body.place.countryCode,
+        body.place.houma,
+        body.place.latitude,
+        body.place.longitude,
+      ],
+      ["Paris", "FR", "Bercy", 48.85, 2.35],
+    );
     assert.deepEqual(body.listingDetails, {
       environment: "OUTDOOR",
       surfaceType: "ARTIFICIAL_TURF",
       formats: ["FIVE_V_FIVE"],
-      facilities: [],
+      facilities: ["SAUNA", "SHOPPING_MALL"],
     });
     assert.equal("pitch" in (post.body as object), false, "no venue-wide rate is submitted");
     assert.equal(page.view.queryByLabelText("Hourly rental price *"), null);

@@ -143,8 +143,6 @@ const pitch: PitchCatalog = {
   pitchName: "Platzname",
   cityLabel: "Stadt",
   countryLabel: "Land",
-  searchOrMap: "Suchen oder auf der Karte wählen",
-  chooseGps: "GPS verwenden",
   streetAddress: "Adresse",
   shortAbout: "Über diesen Platz",
   photosHelpOwner: "Lade bis zu 3 Fotos hoch. Das erste Foto ist das Titelbild.",
@@ -178,12 +176,9 @@ const pitch: PitchCatalog = {
   STANDS: "Tribünen",
   RESTAURANT_CAFE: "Restaurant / Café",
   ROOF: "Überdacht",
+  SAUNA: "Sauna",
+  SHOPPING_MALL: "Einkaufszentrum",
   photos: "Fotos",
-  locationHint: "Wähle einen Punkt oder suche und bestätige die Adresse.",
-  closePicker: "Karte schließen",
-  closeGpsPicker: "GPS-Karte schließen",
-  loadingLocationPicker: "Karte wird geladen…",
-  invalidPitchAddress: "Gib eine Adresse mit 3 bis 300 Zeichen ein.",
   pitchLocationSearchError: "Die Standortsuche ist vorübergehend nicht verfügbar.",
   existingPlaceFound: "Vorhandener Ort gefunden",
   noDuplicateCreated: "Kein Duplikat erstellt",
@@ -197,7 +192,6 @@ const pitch: PitchCatalog = {
   claimPlace: "Diesen Place beanspruchen",
   formats: "Unterstützte Formate",
   facilities: "Ausstattung",
-  locationFieldLabel: "Standort",
 };
 
 export default pitch;

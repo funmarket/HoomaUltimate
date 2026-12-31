@@ -77,6 +77,7 @@ export function OsmLocationPicker({
     readonly placeholder: string;
     readonly value: string;
     readonly required: boolean;
+    readonly minLength?: number;
     readonly onType: (value: string) => void;
     readonly text: {
       readonly searching: string;
@@ -546,6 +547,7 @@ export function OsmLocationPicker({
               aria-label={addressField.label}
               name={addressField.name}
               required={addressField.required}
+              minLength={addressField.minLength}
               autoComplete="off"
               maxLength={labelMaxLength}
               placeholder={addressField.placeholder}
