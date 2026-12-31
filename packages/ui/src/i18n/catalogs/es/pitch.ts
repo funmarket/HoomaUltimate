@@ -1,9 +1,6 @@
 import type { PitchCatalog } from "../types.js";
 
 const pitch: PitchCatalog = {
-  venueTimezone: "Zona horaria de la cancha (IANA)",
-  venueTimezoneInvalid: "Introduce una zona horaria válida.",
-  saveVenueTimezone: "Guardar zona horaria",
   fanSubmissionConfirmation:
     "Una vez aprobado, tu campo aparecerá en el directorio con la insignia «Por un aficionado». Si su propietario lo reclama más adelante, se mantendrá el origen de la propuesta.",
   findTitle: "¿Dónde jugamos?",

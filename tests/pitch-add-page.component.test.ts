@@ -241,13 +241,13 @@ const createdResponse: SuggestionResponse = {
   archivedAt: null,
 };
 
-async function submitAndGetPost(zone: string, origin: "OWNER" | "FANHUB") {
+async function submitAndGetPost(zone: string, origin: "OWNER" | "FANHUB", countryCode = "XK") {
   return withDeviceZone(zone, async () => {
     const page = await renderPitchAddPage(createdResponse);
     try {
       assert.equal(page.view.queryByLabelText(/time zone/i), null);
       page.fireEvent.change(page.view.getByRole("combobox", { name: "Country" }), {
-        target: { value: "XK" },
+        target: { value: countryCode },
       });
       page.fireEvent.change(page.view.getByLabelText("City"), { target: { value: "Prizren" } });
       if (origin === "FANHUB") page.fireEvent.click(page.view.getByRole("tab", { name: "FanHub" }));
@@ -278,4 +278,12 @@ test("owner and FanHub submissions use confirmed geography regardless of the dev
       { city: "Prizren", countryCode: "XK" },
     );
   }
+});
+
+test("owner registration automatically stores the matching device zone without a manual field", async () => {
+  const body = await submitAndGetPost("Africa/Tunis", "OWNER", "TN");
+  assert.deepEqual((body as { venueLocation: unknown }).venueLocation, {
+    countryCode: "TN",
+    timezone: "Africa/Tunis",
+  });
 });

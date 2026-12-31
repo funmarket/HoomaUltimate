@@ -83,13 +83,12 @@ async function withEditor(
     });
     const testing = await import("@testing-library/react");
     const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
-    const { PitchVenueLocationEditor } =
+    const { PitchVenueLocationEditor, PitchVenueLocationInitializer } =
       await import("../packages/frontend/src/pitch/PitchVenueLocationEditor.tsx");
     let savedCount = 0;
     const tree = (current: Partial<typeof place>) => {
       const props = {
         place: { ...place, ...current } as never,
-        canConfigureTimezone: true,
         onSaved: () => {
           savedCount += 1;
         },
@@ -97,7 +96,16 @@ async function withEditor(
       return React.createElement(
         HoomaFrontendProvider,
         { transport: { baseUrl: "http://localhost" } },
-        React.createElement(PitchVenueLocationEditor, props),
+        React.createElement(
+          React.Fragment,
+          null,
+          React.createElement(
+            React.StrictMode,
+            null,
+            React.createElement(PitchVenueLocationInitializer, props),
+          ),
+          React.createElement(PitchVenueLocationEditor, props),
+        ),
       );
     };
     const view = testing.render(tree(options.place ?? {}));
@@ -130,15 +138,11 @@ test("opening the editor does not infer geography or overwrite a stored zone", a
   );
 });
 
-test("an owner sets an unset zone explicitly against the saved country", async () => {
+test("an owner automatically initializes a missing zone from a matching device", async () => {
   await withEditor(
     () => ({ countryCode: "TN", timezone: "Africa/Tunis" }),
     async ({ testing, view, calls, saved }) => {
-      assert.deepEqual(calls, []);
-      testing.fireEvent.change(view.getByLabelText(/Venue time zone/), {
-        target: { value: "Africa/Tunis" },
-      });
-      testing.fireEvent.click(view.getByRole("button", { name: "Save venue time zone" }));
+      assert.equal(view.queryByLabelText(/Venue time zone/), null);
       await testing.waitFor(() => assert.equal(saved(), 1));
       assert.deepEqual(calls[0], {
         path: "/api/v1/places/place-1/venue-location",
@@ -146,7 +150,7 @@ test("an owner sets an unset zone explicitly against the saved country", async (
         body: { countryCode: "TN", timezone: "Africa/Tunis", onlyIfTimezoneUnset: true },
       });
     },
-    { place: { countryCode: "TN" } },
+    { place: { countryCode: "TN" }, deviceZone: "Africa/Tunis" },
   );
 });
 
@@ -220,17 +224,13 @@ test("a late timezone readback does not refresh a different venue", async () => 
   });
   await withEditor(
     () => pending,
-    async ({ testing, view, calls, saved, show }) => {
-      testing.fireEvent.change(view.getByLabelText(/Venue time zone/), {
-        target: { value: "Africa/Tunis" },
-      });
-      testing.fireEvent.click(view.getByRole("button", { name: "Save venue time zone" }));
+    async ({ testing, calls, saved, show }) => {
       await testing.waitFor(() => assert.equal(calls.length, 1));
       show({ id: "place-2", countryCode: "FR", timezone: "Europe/Paris" });
       await testing.act(async () => release({ countryCode: "TN", timezone: "Africa/Tunis" }));
       assert.equal(saved(), 0);
       assert.equal(calls.length, 1);
     },
-    { place: { countryCode: "TN" } },
+    { place: { countryCode: "TN" }, deviceZone: "Africa/Tunis" },
   );
 });

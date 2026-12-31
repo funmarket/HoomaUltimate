@@ -1,78 +1,61 @@
-import { useEffect, useRef, useState } from "react";
-import { placeVenueLocationPairSchema, type PublicPlaceSummary } from "@hooma/contracts/places";
+import { useEffect, useMemo, useRef } from "react";
+import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";
 import { createPlacesApi } from "../places/api";
+import { detectedVenueLocation } from "../places/venue-timezone";
 import { PitchVenueMapLocation } from "./PitchVenueMapLocation";
-import { usePitchText } from "./use-pitch-text";
+
+/** Initialize an unset venue zone only from the device and a confirmed, compatible country. */
+function VenueLocationInitializer({
+  place,
+  onSaved,
+}: {
+  readonly place: PublicPlaceSummary;
+  readonly onSaved: () => void;
+}) {
+  const { transport } = useHoomaFrontend();
+  const detected = useMemo(() => detectedVenueLocation(place.countryCode), [place.countryCode]);
+  const attempted = useRef<string | null>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const current = useRef<string | null>(place.countryCode);
+  current.current = place.countryCode;
+  const onSavedRef = useRef(onSaved);
+  onSavedRef.current = onSaved;
+  useEffect(() => {
+    if (place.timezone || !detected || attempted.current === detected.countryCode) return;
+    attempted.current = detected.countryCode;
+    void createPlacesApi(transport)
+      .updateVenueLocation(place.id, { ...detected, onlyIfTimezoneUnset: true })
+      .then((location) => {
+        if (mounted.current && current.current === detected.countryCode && location.timezone) {
+          onSavedRef.current();
+        }
+      })
+      .catch(() => undefined);
+  }, [detected, place.id, place.timezone, transport]);
+  return null;
+}
+
+/** Key the initializer by venue, including management dashboard visits, to prevent stale readback. */
+export function PitchVenueLocationInitializer(props: {
+  readonly place: PublicPlaceSummary;
+  readonly onSaved: () => void;
+}) {
+  return <VenueLocationInitializer key={props.place.id} {...props} />;
+}
 
 export function PitchVenueLocationEditor({
   place,
   onSaved,
-  canConfigureTimezone = false,
 }: {
   readonly place: PublicPlaceSummary;
   readonly onSaved: () => void;
-  readonly canConfigureTimezone?: boolean;
 }) {
-  const { t } = usePitchText();
-  const { transport, protectedError } = useHoomaFrontend();
-  const currentPlace = useRef<string | null>(place.id);
-  currentPlace.current = place.id;
-  useEffect(
-    () => () => {
-      currentPlace.current = null;
-    },
-    [],
-  );
-  const [timezone, setTimezone] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function saveTimezone() {
-    const parsed = placeVenueLocationPairSchema.safeParse({
-      countryCode: place.countryCode,
-      timezone: timezone.trim(),
-    });
-    if (!parsed.success) return setError(t("venueTimezoneInvalid"));
-    setError("");
-    setBusy(true);
-    try {
-      await createPlacesApi(transport).updateVenueLocation(place.id, {
-        ...parsed.data,
-        onlyIfTimezoneUnset: true,
-      });
-      if (currentPlace.current === place.id) onSaved();
-    } catch (reason) {
-      setError(protectedError(reason, t("venueTimezoneInvalid")));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <>
-      <PitchVenueMapLocation key={place.id} place={place} onSaved={onSaved} />
-      {canConfigureTimezone && place.countryCode && !place.timezone ? (
-        <div className="hooma-form__section">
-          <label className="hooma-field">
-            <span>{t("venueTimezone")}</span>
-            <input
-              value={timezone}
-              maxLength={100}
-              onChange={(event) => setTimezone(event.target.value)}
-            />
-          </label>
-          <button
-            type="button"
-            className="hooma-outline-control hooma-action"
-            disabled={busy}
-            onClick={() => void saveTimezone()}
-          >
-            {t("saveVenueTimezone")}
-          </button>
-          {error ? <p role="alert">{error}</p> : null}
-        </div>
-      ) : null}
-    </>
-  );
+  return <PitchVenueMapLocation key={place.id} place={place} onSaved={onSaved} />;
 }

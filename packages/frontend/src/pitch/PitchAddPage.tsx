@@ -6,6 +6,7 @@ import { PlaceForm, type PlaceFormInput } from "../places/PlaceForm";
 import { createPlacesApi } from "../places/api";
 import { createPitchApi } from "./api";
 import { usePitchText } from "./use-pitch-text";
+import { detectedVenueLocation } from "../places/venue-timezone";
 
 function duplicatePitchResult(result: PitchPlaceSuggestionResult, origin: PlaceSubmissionOrigin) {
   const placeId = result.place.id;
@@ -84,11 +85,14 @@ export function PitchAddPage() {
 
   async function submit(input: PlaceFormInput) {
     const { imageFiles, ...place } = input;
+    const venueLocation =
+      submissionOrigin === "OWNER" ? detectedVenueLocation(place.countryCode) : null;
     setPending(true);
     setError("");
     try {
       const result = await pitchApi.suggestPlace({
         place: { ...place, submissionOrigin },
+        ...(venueLocation && { venueLocation }),
       });
       if (submissionOrigin === "OWNER" && result.outcome === "CREATED" && imageFiles.length) {
         for (const file of imageFiles) await placesApi.uploadImage(result.place.id, file);

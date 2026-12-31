@@ -1,9 +1,6 @@
 import type { PitchCatalog } from "../types.js";
 
 const pitch: PitchCatalog = {
-  venueTimezone: "Fuseau horaire du terrain (IANA)",
-  venueTimezoneInvalid: "Saisissez un fuseau horaire valide.",
-  saveVenueTimezone: "Enregistrer le fuseau horaire",
   fanSubmissionConfirmation:
     "Une fois approuvé, ton terrain apparaîtra dans l’annuaire avec le badge « Par un fan ». Si son propriétaire le revendique plus tard, la source de la proposition restera la même.",
   findTitle: "On joue où ?",

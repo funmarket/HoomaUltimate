@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { COUNTRY_CODES } from "@hooma/contracts/countries";
-import { useHoomaTranslation } from "@hooma/ui/i18n";
+import { prepareInterfaceOverlay, useHoomaTranslation } from "@hooma/ui/i18n";
 import english from "@hooma/ui/profile-english";
 
 export function VenueCountryField({
@@ -15,6 +15,9 @@ export function VenueCountryField({
   readonly className?: string;
 }) {
   const { t, language } = useHoomaTranslation("profile");
+  useEffect(() => {
+    void prepareInterfaceOverlay("profile", language).catch(() => undefined);
+  }, [language]);
   const [query, setQuery] = useState("");
   const countries = useMemo(() => {
     const names = new Intl.DisplayNames([language], { type: "region" });

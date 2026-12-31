@@ -1,9 +1,6 @@
 import type { PitchCatalog } from "../types.js";
 
 const pitch: PitchCatalog = {
-  venueTimezone: "المنطقة الزمنية للملعب (IANA)",
-  venueTimezoneInvalid: "أدخل منطقة زمنية صالحة للملعب.",
-  saveVenueTimezone: "احفظ المنطقة الزمنية",
   fanSubmissionConfirmation:
     "بعد الموافقة، يظهر الملعب في الدليل بشارة «أضافه مشجّع». إذا طالب مالكه بملكيته لاحقًا، يبقى مصدر الإضافة الأصلي كما هو.",
   findTitle: "وين نلعبوا؟",
