@@ -233,6 +233,7 @@ export class PrismaPitchRepository implements PitchRepository {
         input.place.submissionOrigin,
         null,
         input.venueLocation ?? null,
+        false, // Shared contact details do not establish physical Pitch identity.
       );
       if (result.outcome === "EXISTING") return result;
 

@@ -38,7 +38,15 @@ export function PitchAvailabilityResults({
         return (
           <article className="panel pitch-availability-card" key={key}>
             <div>
-              <p className="pitch-availability-card__eyebrow">{t("availableField")}</p>
+              <p className="pitch-availability-card__eyebrow">
+                {t("availableField")}
+                {slot.place.submissionOrigin ? (
+                  <>
+                    {" "}
+                    · {t(slot.place.submissionOrigin === "FANHUB" ? "byFanOption" : "ownerOption")}
+                  </>
+                ) : null}
+              </p>
               <h2>{slot.place.name}</h2>
               <p>
                 {slot.resourceName} · {locationLabel(slot)}

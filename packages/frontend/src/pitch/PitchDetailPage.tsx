@@ -203,7 +203,16 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
 
       <div className="hooma-lane--content">
         <header className="pitch-detail-hero">
-          <p className="pitch-detail-hero__eyebrow">{t("rental")}</p>
+          <p className="pitch-detail-hero__eyebrow">
+            {t("rental")}
+            {currentItem.place.submissionOrigin ? (
+              <>
+                {" "}
+                ·{" "}
+                {t(currentItem.place.submissionOrigin === "FANHUB" ? "byFanOption" : "ownerOption")}
+              </>
+            ) : null}
+          </p>
           <h1>{place.name}</h1>
           <p className="pitch-detail-hero__description">{description}</p>
           <div className="pitch-detail-rate" aria-label={t("hourlyPrice")}>

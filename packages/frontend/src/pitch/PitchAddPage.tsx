@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { canPopAppHistory } from "../navigation/back-history";
-import { placeImageUrlSchema, type PlaceSubmissionOrigin } from "@hooma/contracts/places";
+import {
+  PLACE_OWNER_IMAGE_LIMIT,
+  PLACE_FAN_PITCH_SUBMISSION_IMAGE_LIMIT,
+  placeImageUrlSchema,
+  type PlaceSubmissionOrigin,
+} from "@hooma/contracts/places";
 import { footballFormatLabel } from "@hooma/contracts";
 import { countryCodeSchema } from "@hooma/contracts/countries";
 import type { PitchListingDetailsDraft } from "./PitchListingDetailsFields";
@@ -10,7 +15,7 @@ import {
   emptyPitchListingDetails,
   PitchListingDetailsFields,
 } from "./PitchListingDetailsFields";
-import type { PitchPlaceSuggestionResult } from "@hooma/contracts/pitch";
+import { pitchContactPhoneSchema, type PitchPlaceSuggestionResult } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { PlaceLocationFields, type PlaceLocationDraft } from "../places/PlaceLocationFields";
 import { createPlacesApi } from "../places/api";
@@ -116,11 +121,9 @@ export function PitchAddPage() {
     void prepareInterfaceOverlay("play", language).catch(() => undefined);
   }, [language]);
 
-  const visiblePhotos = useMemo(
-    () => (origin === "OWNER" ? photos : photos.filter((photo) => photo.kind === "link")),
-    [origin, photos],
-  );
-  const photoLimit = origin === "OWNER" ? 3 : 4;
+  const visiblePhotos = photos;
+  const photoLimit =
+    origin === "OWNER" ? PLACE_OWNER_IMAGE_LIMIT : PLACE_FAN_PITCH_SUBMISSION_IMAGE_LIMIT;
   const previews = useMemo(() => {
     const urls = new Map<string, string>();
     for (const photo of photos) {
@@ -227,6 +230,14 @@ export function PitchAddPage() {
       setPending(false);
       return;
     }
+    const contactPhone = pitchContactPhoneSchema.safeParse(phone);
+    if (!contactPhone.success) {
+      setError(t("venuePhoneRequired"));
+      setErrorStep("review");
+      submissionInFlight.current = false;
+      setPending(false);
+      return;
+    }
     try {
       const selectedCountryCode = countryCode ? countryCodeSchema.parse(countryCode) : null;
       const venueLocation = origin === "OWNER" ? detectedVenueLocation(selectedCountryCode) : null;
@@ -242,7 +253,7 @@ export function PitchAddPage() {
           houma: optional(houma),
           latitude: location.latitude ? Number(location.latitude) : null,
           longitude: location.longitude ? Number(location.longitude) : null,
-          phone: optional(phone),
+          phone: contactPhone.data,
           email: optional(email),
           websiteUrl: optional(websiteUrl),
           description: optional(description),
@@ -254,7 +265,7 @@ export function PitchAddPage() {
         ...(venueLocation ? { venueLocation } : {}),
       });
       setSubmissionResult(result);
-      if (origin === "OWNER" && result.outcome === "CREATED") {
+      if (result.outcome === "CREATED") {
         const queue: Photo[] = [];
         let linkIndex = 0;
         uploadedIds.current.clear();
@@ -319,6 +330,9 @@ export function PitchAddPage() {
               </button>
             ) : null}
             <div className="place-detail-actions">
+              {!uploadBusy && !uploadQueue.length && !photoOrderPending ? (
+                <Link to="/places/mine">{t("viewMyPlaces")}</Link>
+              ) : null}
               <Link to="/pitch">{t("back")}</Link>
             </div>
           </div>
@@ -431,26 +445,24 @@ export function PitchAddPage() {
             <p className="play-hint">
               {t(origin === "OWNER" ? "photosHelpOwner" : "photosHelpFanHub")}
             </p>
-            {origin === "OWNER" ? (
-              <label className="play-field">
-                <span>{t("photos")}</span>
-                <input
-                  className="play-input"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  disabled={visiblePhotos.length >= photoLimit}
-                  onChange={(event) => {
-                    const selected = [...(event.currentTarget.files ?? [])]
-                      .slice(0, Math.max(0, photoLimit - visiblePhotos.length))
-                      .map((file) => ({ id: crypto.randomUUID(), kind: "file" as const, file }));
-                    setPhotos((current) => [...current, ...selected]);
-                    event.currentTarget.value = "";
-                  }}
-                />
-              </label>
-            ) : null}
-            <details open={origin === "FANHUB"}>
+            <label className="play-field">
+              <span>{t("photos")}</span>
+              <input
+                className="play-input"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                disabled={visiblePhotos.length >= photoLimit}
+                onChange={(event) => {
+                  const selected = [...(event.currentTarget.files ?? [])]
+                    .slice(0, Math.max(0, photoLimit - visiblePhotos.length))
+                    .map((file) => ({ id: crypto.randomUUID(), kind: "file" as const, file }));
+                  setPhotos((current) => [...current, ...selected]);
+                  event.currentTarget.value = "";
+                }}
+              />
+            </label>
+            <details>
               <summary>{t("addImageLink")}</summary>
               <div className="pitch-add-flow__link-add">
                 <label className="play-field">
@@ -552,10 +564,13 @@ export function PitchAddPage() {
             <fieldset className="play-group">
               <legend>{t("businessContact")}</legend>
               <label className="play-field">
-                <span>{t("phoneLabel")}</span>
+                <span>{t("phoneLabel")} *</span>
+                <small>{t("venuePhoneRequired")}</small>
                 <input
                   className="play-input"
                   type="tel"
+                  required
+                  aria-required="true"
                   maxLength={60}
                   value={phone}
                   onChange={(event) => setPhone(event.currentTarget.value)}

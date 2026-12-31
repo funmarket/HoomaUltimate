@@ -39,6 +39,7 @@ import {
   suggestCanonicalPlace,
 } from "../boundary/canonical-place.persistence.js";
 import { AppError } from "../../../http/errors/app-error.js";
+import { PlaceMediaError } from "../domain/place-media-error.js";
 import { lockActiveVerifiedPlaceOwner } from "../boundary/pitch-owner-authority.persistence.js";
 import type { PlaceReservationGuard } from "../boundary/place-reservation-guard.js";
 import {
@@ -304,6 +305,7 @@ export class PrismaPlaceRepository implements PlaceRepository {
         websiteUrl: true,
         latitude: true,
         longitude: true,
+        capabilities: { where: { kind: "PITCH" }, select: { id: true }, take: 1 },
       },
     });
     const identity: PlaceIdentityInput = {
@@ -325,7 +327,9 @@ export class PrismaPlaceRepository implements PlaceRepository {
       identity.longitude !== (current.longitude?.toNumber() ?? null);
     if (identityChanged) {
       await lockCanonicalPlaceIdentity(tx, identity);
-      if (await findCanonicalPlaceDuplicate(tx, identity, placeId)) {
+      if (
+        await findCanonicalPlaceDuplicate(tx, identity, placeId, current.capabilities.length === 0)
+      ) {
         throw new Error("PLACE_ALREADY_EXISTS");
       }
     }
@@ -456,6 +460,43 @@ export class PrismaPlaceRepository implements PlaceRepository {
     );
   }
 
+  private pendingPitchContributorWhere(placeId: string, userId: string): Prisma.PlaceWhereInput {
+    return {
+      id: placeId,
+      suggestedByUserId: userId,
+      submissionOrigin: "FANHUB",
+      moderationStatus: "PENDING",
+      archivedAt: null,
+      capabilities: { some: { kind: "PITCH", status: "PENDING" } },
+      ownerships: { none: { revokedAt: null } },
+    };
+  }
+
+  async canContributePendingPitchMedia(placeId: string, userId: string): Promise<boolean> {
+    return Boolean(
+      await this.db.place.findFirst({
+        where: this.pendingPitchContributorWhere(placeId, userId),
+        select: { id: true },
+      }),
+    );
+  }
+
+  private async requirePendingPitchContributor(
+    tx: Prisma.TransactionClient,
+    placeId: string,
+    userId: string,
+  ) {
+    const place = await tx.place.findFirst({
+      where: this.pendingPitchContributorWhere(placeId, userId),
+      select: { id: true },
+    });
+    if (!place)
+      throw new PlaceMediaError(
+        "PLACE_IMAGE_MANAGE_FORBIDDEN",
+        "Pending Pitch contributor access required",
+      );
+  }
+
   async getImage(placeId: string, imageId: string): Promise<PlaceImageRecord | null> {
     return this.db.placeImage.findFirst({
       where: { id: imageId, placeId },
@@ -489,6 +530,7 @@ export class PrismaPlaceRepository implements PlaceRepository {
     imageId: string,
     objectKey: string,
     maxImages: number,
+    pendingPitchContributorId?: string,
   ): Promise<PublicPlaceImage> {
     return this.createImage(
       placeId,
@@ -497,6 +539,7 @@ export class PrismaPlaceRepository implements PlaceRepository {
       objectKey,
       maxImages,
       true,
+      pendingPitchContributorId,
     );
   }
 
@@ -516,9 +559,12 @@ export class PrismaPlaceRepository implements PlaceRepository {
     objectKey: string | null,
     maxImages: number,
     prepared: boolean,
+    pendingPitchContributorId?: string,
   ): Promise<PublicPlaceImage> {
     return this.db.$transaction(async (tx) => {
       await this.lockGallery(tx, placeId);
+      if (pendingPitchContributorId)
+        await this.requirePendingPitchContributor(tx, placeId, pendingPitchContributorId);
       if (prepared) {
         const intent = await tx.outboxEvent.deleteMany({
           where: {
@@ -654,9 +700,12 @@ export class PrismaPlaceRepository implements PlaceRepository {
   async reorderImages(
     placeId: string,
     imageIds: readonly string[],
+    pendingPitchContributorId?: string,
   ): Promise<readonly PublicPlaceImage[]> {
     return this.db.$transaction(async (tx) => {
       await this.lockGallery(tx, placeId);
+      if (pendingPitchContributorId)
+        await this.requirePendingPitchContributor(tx, placeId, pendingPitchContributorId);
       const existing = await tx.placeImage.findMany({
         where: { placeId },
         orderBy: [{ sortOrder: "asc" }, { id: "asc" }],

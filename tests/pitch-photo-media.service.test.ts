@@ -5,10 +5,12 @@ import { PlaceMediaService } from "../apps/api/src/modules/places/application/pl
 function dependencies({
   admin = false,
   owner = true,
+  fan = false,
   count = 0,
 }: {
   admin?: boolean;
   owner?: boolean;
+  fan?: boolean;
   count?: number;
 } = {}) {
   const images: Array<{
@@ -27,6 +29,7 @@ function dependencies({
     getApproved: async () => ({ id: "place-1" }),
     hasVerifiedOwnership: async () => owner,
     canManageOwnerMedia: async () => owner,
+    canContributePendingPitchMedia: async () => fan,
     getImage: async (_placeId: string, imageId: string) =>
       images.find((image) => image.id === imageId) ?? null,
     addImage: async (_placeId: string, imageId: string, imageUrl: string, maxImages: number) => {
@@ -209,4 +212,40 @@ test("unauthorized replacement cannot upload", async () => {
     (error: unknown) => (error as { code?: string }).code === "PLACE_IMAGE_MANAGE_FORBIDDEN",
   );
   assert.equal(calls.puts.length, 0);
+});
+
+test("pending Fan Pitch contributor can add uploads and order but cannot replace or delete", async () => {
+  const { service, images } = dependencies({ owner: false, fan: true, count: 3 });
+  const photo = await service.addUpload("fan", "place-1", {
+    contentType: "image/jpeg",
+    body: new Uint8Array([1, 2, 3]),
+  });
+  assert.equal(images.length, 4);
+  await service.reorder("fan", "place-1", { imageIds: images.map((image) => image.id) });
+  await assert.rejects(
+    () =>
+      service.addUpload("fan", "place-1", {
+        contentType: "image/jpeg",
+        body: new Uint8Array([1, 2, 3]),
+      }),
+    /4-photo limit/,
+  );
+  await assert.rejects(() => service.delete("fan", "place-1", photo.id), /access required/);
+  await assert.rejects(
+    () =>
+      service.replaceUpload("fan", "place-1", photo.id, {
+        contentType: "image/jpeg",
+        body: new Uint8Array([1, 2, 3]),
+      }),
+    /access required/,
+  );
+  const outsider = dependencies({ owner: false });
+  await assert.rejects(
+    () =>
+      outsider.service.addUpload("outsider", "place-1", {
+        contentType: "image/jpeg",
+        body: new Uint8Array([1, 2, 3]),
+      }),
+    /access required/,
+  );
 });

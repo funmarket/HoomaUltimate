@@ -112,6 +112,7 @@ export async function findCanonicalPlaceDuplicate(
   tx: Prisma.TransactionClient,
   input: PlaceIdentityInput,
   excludePlaceId?: string,
+  matchSharedContact = true,
 ): Promise<{ id: string; matchedBy: PlaceDuplicateMatch } | null> {
   const normalizedName = normalizeIdentityText(input.name);
   const normalizedAddress = normalizeIdentityText(input.address);
@@ -133,7 +134,7 @@ export async function findCanonicalPlaceDuplicate(
   );
   if (nameAddress[0]) return { id: nameAddress[0].id, matchedBy: "NAME_ADDRESS" };
 
-  if (phone) {
+  if (matchSharedContact && phone) {
     const phoneMatch = await tx.$queryRaw<Array<{ id: string }>>(
       Prisma.sql`
         SELECT "id"
@@ -149,7 +150,7 @@ export async function findCanonicalPlaceDuplicate(
     if (phoneMatch[0]) return { id: phoneMatch[0].id, matchedBy: "PHONE" };
   }
 
-  if (website) {
+  if (matchSharedContact && website) {
     const websiteMatch = await tx.$queryRaw<Array<{ id: string }>>(
       Prisma.sql`
         SELECT "id"
@@ -272,9 +273,10 @@ export async function suggestCanonicalPlace(
   submissionOrigin: PlaceSubmissionOrigin,
   discoveryKind: PlaceDiscoveryKind | null,
   venueLocation: PlaceVenueLocationPairInput | null = null,
+  matchSharedContact = true,
 ): Promise<PlaceSuggestionResult> {
   await lockCanonicalPlaceIdentity(tx, input);
-  const duplicate = await findCanonicalPlaceDuplicate(tx, input);
+  const duplicate = await findCanonicalPlaceDuplicate(tx, input, undefined, matchSharedContact);
   if (duplicate) {
     if (discoveryKind) {
       await tx.placeDiscovery.upsert({

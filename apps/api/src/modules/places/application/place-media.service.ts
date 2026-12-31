@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   PLACE_APP_ADMIN_IMAGE_LIMIT,
+  PLACE_FAN_PITCH_SUBMISSION_IMAGE_LIMIT,
   PLACE_IMAGE_CONTENT_TYPES,
   PLACE_IMAGE_MAX_BYTES,
   PLACE_OWNER_IMAGE_LIMIT,
@@ -91,7 +92,14 @@ export class PlaceMediaService {
     input: PlaceImageUploadInput,
     previousImageId?: string,
   ) {
-    const maxImages = await this.requireMediaAccess(userId, placeId);
+    const access =
+      previousImageId === undefined
+        ? await this.submissionMediaAccess(userId, placeId)
+        : {
+            maxImages: await this.requireMediaAccess(userId, placeId),
+            pendingPitchContributorId: undefined,
+          };
+    const { maxImages, pendingPitchContributorId } = access;
     const contentType = normalizeContentType(input.contentType);
     if (!PLACE_IMAGE_TYPES.has(contentType)) {
       throw new PlaceMediaError(
@@ -151,7 +159,13 @@ export class PlaceMediaService {
       }
       try {
         return previousImageId === undefined
-          ? await this.places.addPreparedImage(placeId, imageId, master.objectKey, maxImages)
+          ? await this.places.addPreparedImage(
+              placeId,
+              imageId,
+              master.objectKey,
+              maxImages,
+              pendingPitchContributorId,
+            )
           : await this.replaceImage(
               placeId,
               previousImageId,
@@ -220,10 +234,10 @@ export class PlaceMediaService {
   }
 
   async reorder(userId: string, placeId: string, input: PlaceImageOrderInput) {
-    await this.requireMediaAccess(userId, placeId);
+    const { pendingPitchContributorId } = await this.submissionMediaAccess(userId, placeId);
     const parsed = placeImageOrderSchema.parse(input);
     try {
-      return await this.places.reorderImages(placeId, parsed.imageIds);
+      return await this.places.reorderImages(placeId, parsed.imageIds, pendingPitchContributorId);
     } catch (error) {
       if (error instanceof Error && error.message === "PLACE_IMAGE_ORDER_INVALID") {
         throw new PlaceMediaError(
@@ -259,6 +273,23 @@ export class PlaceMediaService {
     if (await this.platformAdmin.isPlatformAdmin(userId)) return PLACE_APP_ADMIN_IMAGE_LIMIT;
     if (await this.places.canManageOwnerMedia(placeId, userId)) return PLACE_OWNER_IMAGE_LIMIT;
     return null;
+  }
+
+  // Original Fan Pitch submitters may finish the pending submission's upload and ordering,
+  // not replace/delete media or manage the venue. Rechecked under the gallery write lock.
+  private async submissionMediaAccess(userId: string, placeId: string) {
+    const limit = await this.managementImageLimit(userId, placeId);
+    if (limit !== null) return { maxImages: limit, pendingPitchContributorId: undefined };
+    if (await this.places.canContributePendingPitchMedia(placeId, userId)) {
+      return {
+        maxImages: PLACE_FAN_PITCH_SUBMISSION_IMAGE_LIMIT,
+        pendingPitchContributorId: userId,
+      };
+    }
+    throw new PlaceMediaError(
+      "PLACE_IMAGE_MANAGE_FORBIDDEN",
+      "Verified owner, pending Pitch contributor, or App Admin access required",
+    );
   }
 
   private async requireMediaAccess(userId: string, placeId: string): Promise<number> {
