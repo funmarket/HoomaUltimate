@@ -8,6 +8,7 @@
  */
 import {
   AccountMenuSettingsIcon,
+  AccountMenuPlacesIcon,
   AccountMenuShieldIcon,
   AccountMenuWhistleIcon,
   translate,
@@ -21,6 +22,7 @@ export interface AccountMenuModelInput {
   readonly hasPlatformControlAccess: boolean;
   readonly onCoachControlRoom: () => void;
   readonly onSettings: () => void;
+  readonly onMyPlaces?: () => void;
   readonly onWhistleBoard?: () => void;
   readonly onPlatformControlRoom: () => void;
 }
@@ -58,6 +60,17 @@ export function buildAccountMenuSections(
               subtitle: label("account.items.whistleBoard"),
               icon: <AccountMenuWhistleIcon />,
               onSelect: input.onWhistleBoard,
+            },
+          ]
+        : []),
+      ...(input.onMyPlaces
+        ? [
+            {
+              id: "my-places",
+              title: label("account.items.myPlacesTitle"),
+              subtitle: label("account.items.myPlaces"),
+              icon: <AccountMenuPlacesIcon />,
+              onSelect: input.onMyPlaces,
             },
           ]
         : []),

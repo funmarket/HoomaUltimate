@@ -77,6 +77,28 @@ const places = {
   nextPhoto: "Nächstes Foto",
   choosePhoto: "Foto des Orts auswählen",
   showPhoto: "Foto {{number}} anzeigen",
+  mineTitle: "Places & Angebote",
+  mineIntro: "Verwalte hinzugefügte oder eigene Orte und deine persönlichen Angebote.",
+  minePlaces: "Meine Orte",
+  mineAdded: "Von mir hinzugefügte Orte",
+  mineListings: "Meine Angebote",
+  mineListingsComing:
+    "Angebote für Fitnessstudios, Sportplätze und Kurse erscheinen hier, sobald Venues & Classes verfügbar ist.",
+  mineOwned: "Meine eigenen Orte",
+  mineApproved: "Genehmigt",
+  minePending: "Prüfung ausstehend",
+  mineRejected: "Abgelehnt",
+  mineVerified: "Bestätigter Eigentümer",
+  mineSubmitted: "Auch von dir hinzugefügt",
+  minePitch: "Sportplatz",
+  minePlace: "Ort",
+  mineManagePitch: "Sportplatz verwalten",
+  mineEditListing: "Eintrag bearbeiten",
+  mineView: "Ansehen",
+  mineError: "Deine Orte konnten nicht geladen werden.",
+  mineRetry: "Erneut versuchen",
+  mineEmpty: "Du hast noch keine Orte hinzugefügt oder beansprucht.",
+  mineMore: "Mehr laden",
 } satisfies PlacesCatalog;
 
 export default places;

@@ -77,6 +77,28 @@ const places = {
   nextPhoto: "Foto successiva",
   choosePhoto: "Scegli una foto del luogo",
   showPhoto: "Mostra foto {{number}}",
+  mineTitle: "Places e annunci",
+  mineIntro: "Gestisci i luoghi che hai aggiunto o possiedi e i tuoi annunci personali.",
+  minePlaces: "I miei luoghi",
+  mineAdded: "Luoghi aggiunti da me",
+  mineListings: "I miei annunci",
+  mineListingsComing:
+    "Gli annunci di palestre, campi e lezioni appariranno qui quando Venues & Classes sarà disponibile.",
+  mineOwned: "I luoghi di mia proprietà",
+  mineApproved: "Approvato",
+  minePending: "In attesa di verifica",
+  mineRejected: "Rifiutato",
+  mineVerified: "Proprietario verificato",
+  mineSubmitted: "Aggiunto anche da te",
+  minePitch: "Campo",
+  minePlace: "Luogo",
+  mineManagePitch: "Gestisci campo",
+  mineEditListing: "Modifica annuncio",
+  mineView: "Visualizza",
+  mineError: "Impossibile caricare i tuoi luoghi.",
+  mineRetry: "Riprova",
+  mineEmpty: "Non hai ancora aggiunto o rivendicato luoghi.",
+  mineMore: "Carica altri",
 } satisfies PlacesCatalog;
 
 export default places;

@@ -77,6 +77,28 @@ const places = {
   nextPhoto: "Photo suivante",
   choosePhoto: "Choisir une photo du lieu",
   showPhoto: "Afficher la photo {{number}}",
+  mineTitle: "Places & annonces",
+  mineIntro: "Gérez vos lieux ajoutés ou possédés et vos annonces personnelles.",
+  minePlaces: "Mes lieux",
+  mineAdded: "Lieux que j’ai ajoutés",
+  mineListings: "Mes annonces",
+  mineListingsComing:
+    "Les annonces de salles, terrains et cours apparaîtront ici lorsque Venues & Classes sera disponible.",
+  mineOwned: "Mes lieux en propriété",
+  mineApproved: "Approuvé",
+  minePending: "En attente de validation",
+  mineRejected: "Refusé",
+  mineVerified: "Propriétaire vérifié",
+  mineSubmitted: "Également ajouté par vous",
+  minePitch: "Terrain",
+  minePlace: "Lieu",
+  mineManagePitch: "Gérer le terrain",
+  mineEditListing: "Modifier l’annonce",
+  mineView: "Voir",
+  mineError: "Impossible de charger vos lieux.",
+  mineRetry: "Réessayer",
+  mineEmpty: "Vous n’avez encore ajouté ou revendiqué aucun lieu.",
+  mineMore: "Afficher plus",
 } satisfies PlacesCatalog;
 
 export default places;

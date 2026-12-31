@@ -153,6 +153,8 @@ const common: CommonCatalog = {
       coachControlRoom: "إدارة فرقك",
       whistleBoardTitle: "لوحة صفارة",
       whistleBoard: "محادثاتك النشطة",
+      myPlacesTitle: "Places والإعلانات",
+      myPlaces: "تصرّف في الأماكن اللي ضفتها أو تملكها وإعلاناتك الشخصية.",
       settingsTitle: "الإعدادات والأمان",
       settings: "الحساب وتسجيل الدخول والمظهر",
       platformControlRoomTitle: "إدارة المنصّة",

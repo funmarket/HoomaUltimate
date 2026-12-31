@@ -155,6 +155,8 @@ const common: CommonCatalog = {
       coachControlRoom: "Gestiona tus Teams",
       whistleBoardTitle: "My Whistle Board",
       whistleBoard: "Tus conversaciones activas",
+      myPlacesTitle: "Places y anuncios",
+      myPlaces: "Gestiona los lugares que has añadido o posees y tus anuncios personales.",
       settingsTitle: "Ajustes y seguridad",
       settings: "Cuenta, acceso y apariencia",
       platformControlRoomTitle: "Platform Control Room",

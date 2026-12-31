@@ -127,6 +127,7 @@ function renderMenu(context, options = {}) {
   const calls = {
     coach: [],
     settings: [],
+    myPlaces: [],
     platform: [],
     passport: [],
     signOut: [],
@@ -136,6 +137,7 @@ function renderMenu(context, options = {}) {
     hasPlatformControlAccess: Boolean(options.platformAccess),
     onCoachControlRoom: () => calls.coach.push(true),
     onSettings: () => calls.settings.push(true),
+    onMyPlaces: () => calls.myPlaces.push(true),
     onPlatformControlRoom: () => calls.platform.push(true),
   });
   const props = {
@@ -154,15 +156,17 @@ function renderMenu(context, options = {}) {
 const menuElement = () => document.querySelector(".hooma-account-menu");
 
 // prettier-ignore
-test("ordinary authenticated user sees Passport, Account and sign out only", async () => {
+test("ordinary authenticated user sees My Profile, Places & Listings, Settings and sign out", async () => {
   const context = await setup();
   try {
-    const { view } = renderMenu(context, { managedTeams: false, platformAccess: false });
+    const { view, calls } = renderMenu(context, { managedTeams: false, platformAccess: false });
 
     assert.ok(view.getByRole("button", { name: /John Smith/ }));
     assert.ok(view.getByText("@johnsmith"));
     assert.ok(view.getByRole("button", { name: /My Profile/ }));
     assert.ok(view.getByText("Settings & Security"));
+    context.fireEvent.click(view.getByRole("button", { name: /Places & Listings/ }));
+    assert.deepEqual(calls.myPlaces, [true]);
     assert.ok(view.getByRole("button", { name: /Sign out/ }));
 
     assert.equal(view.queryByText("Coach Control Room"), null);

@@ -75,6 +75,28 @@ const places = {
   nextPhoto: "Next photo",
   choosePhoto: "Choose Place photo",
   showPhoto: "Show photo {{number}}",
+  mineTitle: "Places & Listings",
+  mineIntro: "Manage the places you add or own and your personal listings.",
+  minePlaces: "My Places",
+  mineAdded: "Places I added",
+  mineListings: "My Listings",
+  mineListingsComing:
+    "Gym, court and lesson listings will appear here when Venues & Classes is available.",
+  mineOwned: "My owned places",
+  mineApproved: "Approved",
+  minePending: "Pending review",
+  mineRejected: "Rejected",
+  mineVerified: "Verified owner",
+  mineSubmitted: "Also submitted by you",
+  minePitch: "Pitch",
+  minePlace: "Place",
+  mineManagePitch: "Manage Pitch",
+  mineEditListing: "Edit listing",
+  mineView: "View",
+  mineError: "Unable to load your places.",
+  mineRetry: "Try again",
+  mineEmpty: "You haven't added or claimed any places yet.",
+  mineMore: "Load more",
 } as const;
 
 export default places;

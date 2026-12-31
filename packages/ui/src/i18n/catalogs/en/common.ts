@@ -152,6 +152,8 @@ const common = {
       coachControlRoom: "Manage your Teams",
       whistleBoardTitle: "My Whistle Board",
       whistleBoard: "Your active conversations",
+      myPlacesTitle: "Places & Listings",
+      myPlaces: "Manage the places you add or own and your personal listings.",
       settingsTitle: "Settings & Security",
       settings: "Account, login & appearance",
       platformControlRoomTitle: "Platform Control Room",

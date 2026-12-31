@@ -1,0 +1,56 @@
+.my-places {
+  display: grid;
+  gap: 20px;
+  padding-block: 12px 32px;
+  min-inline-size: 0;
+}
+.my-places :is(h1, h2, h3, h4, p) {
+  margin: 0;
+}
+.my-places header,
+.my-places section {
+  display: grid;
+  gap: 10px;
+}
+.my-places h2 {
+  font-size: 17px;
+}
+.my-places header p,
+.my-places-row p,
+.my-places-row small {
+  color: var(--hooma-palette-muted);
+}
+.my-places ul {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.my-places-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 14px;
+  background: var(--hooma-palette-surface);
+  overflow-wrap: anywhere;
+}
+.my-places-row > div {
+  min-inline-size: 0;
+  flex: 1 1 180px;
+  display: grid;
+  gap: 5px;
+}
+.my-places-row__meta {
+  font-size: 13px;
+}
+.my-places-row h4 {
+  font-size: 16px;
+}
+.my-places-row .hooma-touch-action {
+  min-block-size: 48px;
+}

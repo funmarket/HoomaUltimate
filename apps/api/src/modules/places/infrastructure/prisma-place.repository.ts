@@ -9,6 +9,9 @@ import {
 } from "@hooma/contracts/places";
 import type {
   ManagedPlaceSummary,
+  MyPlacesPageResult,
+  PlaceModerationStatus,
+  PlaceSubmissionOrigin,
   PlaceOwnershipClaimInput,
   PlaceOwnershipReviewQueueItem,
   PlaceReviewQueueItem,
@@ -74,12 +77,92 @@ const publicPlacesWhere = {
   discoveries: { some: { kind: "WATCH_SPOT" } },
 } satisfies Prisma.PlaceWhereInput;
 
+const MY_PLACES_PAGE_SIZE = 30;
+
+function canManagePlaceFacts(
+  place: { suggestedByUserId: string; moderationStatus: PlaceModerationStatus },
+  userId: string,
+  verifiedOwner: boolean,
+) {
+  return (
+    verifiedOwner || (place.suggestedByUserId === userId && place.moderationStatus === "PENDING")
+  );
+}
+
+function canEditPitchListingFacts(
+  place: {
+    suggestedByUserId: string;
+    submissionOrigin: PlaceSubmissionOrigin | null;
+    ownerships: readonly { userId: string }[];
+  },
+  userId: string,
+) {
+  if (place.ownerships.some((ownership) => ownership.userId === userId)) return true;
+  if (place.ownerships.length) return false;
+  return (
+    place.suggestedByUserId === userId &&
+    (place.submissionOrigin === "OWNER" || place.submissionOrigin === "FANHUB")
+  );
+}
+
 export class PrismaPlaceRepository implements PlaceRepository {
   constructor(
     private readonly db: PrismaClient,
     private readonly auditWriter: AuditWriter,
     private readonly reservations: PlaceReservationGuard,
   ) {}
+
+  async listMine(userId: string, after?: string): Promise<MyPlacesPageResult> {
+    const rows = await this.db.place.findMany({
+      where: {
+        archivedAt: null,
+        OR: [{ suggestedByUserId: userId }, { ownerships: { some: { userId, revokedAt: null } } }],
+        ...(after ? { id: { gt: after } } : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        city: true,
+        houma: true,
+        countryCode: true,
+        suggestedByUserId: true,
+        submissionOrigin: true,
+        moderationStatus: true,
+        ownerships: { where: { revokedAt: null }, select: { userId: true } },
+        capabilities: { where: { kind: "PITCH" }, select: { status: true }, take: 1 },
+        applications: {
+          where: { kind: "PITCH", applicantUserId: userId },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          select: { status: true },
+          take: 1,
+        },
+      },
+      orderBy: { id: "asc" },
+      take: MY_PLACES_PAGE_SIZE + 1,
+    });
+    const items = rows.slice(0, MY_PLACES_PAGE_SIZE).map((place) => {
+      const verifiedOwner = place.ownerships.some((ownership) => ownership.userId === userId);
+      const pitchStatus = place.capabilities[0]?.status ?? place.applications[0]?.status ?? null;
+      return {
+        id: place.id,
+        name: place.name,
+        city: place.city,
+        houma: place.houma,
+        countryCode: place.countryCode,
+        moderationStatus: place.moderationStatus,
+        submissionOrigin: place.submissionOrigin,
+        pitchStatus,
+        submittedByMe: place.suggestedByUserId === userId,
+        verifiedOwner,
+        canManagePlace: canManagePlaceFacts(place, userId, verifiedOwner),
+        canEditPitchListing:
+          place.moderationStatus === "APPROVED" &&
+          place.capabilities[0]?.status === "APPROVED" &&
+          canEditPitchListingFacts(place, userId),
+      };
+    });
+    return { items, nextCursor: rows.length > MY_PLACES_PAGE_SIZE ? items.at(-1)!.id : null };
+  }
 
   async listPublic(nearby?: GeographicNearbyQuery): Promise<readonly PublicPlaceSummary[]> {
     const where: Prisma.PlaceWhereInput = {
@@ -171,9 +254,7 @@ export class PrismaPlaceRepository implements PlaceRepository {
       },
     });
     if (!place) return false;
-    if (place.ownerships.length) return true;
-    if (place.suggestedByUserId !== userId) return false;
-    return place.moderationStatus === "PENDING";
+    return canManagePlaceFacts(place, userId, place.ownerships.length > 0);
   }
 
   async canEditPitchListing(placeId: string, userId: string): Promise<boolean> {
@@ -191,12 +272,7 @@ export class PrismaPlaceRepository implements PlaceRepository {
       },
     });
     if (!place) return false;
-    if (place.ownerships.some((ownership) => ownership.userId === userId)) return true;
-    if (place.ownerships.length) return false;
-    return (
-      place.suggestedByUserId === userId &&
-      (place.submissionOrigin === "OWNER" || place.submissionOrigin === "FANHUB")
-    );
+    return canEditPitchListingFacts(place, userId);
   }
 
   async update(placeId: string, input: PlaceUpdateInput): Promise<ManagedPlaceSummary> {

@@ -152,6 +152,29 @@ export type PlaceOwnershipClaimInput = z.infer<typeof placeOwnershipClaimSchema>
 export type PlaceDuplicateMatch = "NAME_ADDRESS" | "PHONE" | "WEBSITE" | "NAME_COORDINATES";
 export type PlaceModerationStatus = "PENDING" | "APPROVED" | "REJECTED";
 
+/** Private, bounded list of Places the signed-in account submitted or currently owns. */
+export const myPlacesQuerySchema = z
+  .object({ after: z.string().trim().min(1).max(120).optional() })
+  .strict();
+export interface MyPlaceItem {
+  readonly id: string;
+  readonly name: string;
+  readonly city: string | null;
+  readonly houma: string | null;
+  readonly countryCode: string | null;
+  readonly submissionOrigin: PlaceSubmissionOrigin | null;
+  readonly moderationStatus: PlaceModerationStatus;
+  readonly pitchStatus: PlaceModerationStatus | null;
+  readonly submittedByMe: boolean;
+  readonly verifiedOwner: boolean;
+  readonly canManagePlace: boolean;
+  readonly canEditPitchListing: boolean;
+}
+export interface MyPlacesPageResult {
+  readonly items: readonly MyPlaceItem[];
+  readonly nextCursor: string | null;
+}
+
 export interface PublicPlaceMenuItem {
   readonly id: string;
   readonly name: string;
