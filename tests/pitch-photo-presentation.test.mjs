@@ -17,10 +17,7 @@ test("Both Pitch submission origins expose uploads plus URL intake with canonica
   );
   assert.match(add, /const visiblePhotos = photos;/);
   assert.doesNotMatch(add, /photos\.filter\(\(photo\) => photo\.kind === "link"\)/);
-  assert.match(
-    add,
-    /<label className="play-field">\s*<span>\{t\("photos"\)\}<\/span>\s*<input/,
-  );
+  assert.match(add, /<label className="play-field">\s*<span>\{t\("photos"\)\}<\/span>\s*<input/);
   assert.doesNotMatch(
     add,
     /origin === "OWNER" \? \(\s*<label className="play-field">\s*<span>\{t\("photos"\)\}/,
