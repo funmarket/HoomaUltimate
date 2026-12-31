@@ -9,8 +9,8 @@ import { createPitchPublicRouter } from "../apps/api/src/modules/pitch/http/pitc
 test("public Pitch keeps the approved list route and exposes bounded availability search", async () => {
   const calls: string[] = [];
   const reader = {
-    async listApproved() {
-      calls.push("list");
+    async listApproved(origin?: string) {
+      calls.push(origin ? `list:${origin}` : "list");
       return [{ id: "legacy-pitch" }];
     },
     async getApproved(placeId: string) {
@@ -63,6 +63,8 @@ test("public Pitch keeps the approved list route and exposes bounded availabilit
     assert.ok(address && typeof address !== "string");
     const base = `http://127.0.0.1:${address.port}`;
     assert.deepEqual(await (await fetch(base)).json(), [{ id: "legacy-pitch" }]);
+    assert.equal((await fetch(`${base}?submissionOrigin=FANHUB`)).status, 200);
+    assert.equal((await fetch(`${base}?submissionOrigin=INVALID`)).status, 400);
     assert.deepEqual(await (await fetch(`${base}/search?date=2030-03-04&limit=5`)).json(), {
       items: [],
       nextCursor: null,
@@ -97,6 +99,7 @@ test("public Pitch keeps the approved list route and exposes bounded availabilit
     ]);
     assert.deepEqual(calls, [
       "list",
+      "list:FANHUB",
       "search:2030-03-04:5:",
       "search:2030-03-04:25:",
       "search:2030-03-04:25:place-1",

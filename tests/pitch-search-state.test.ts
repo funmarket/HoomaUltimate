@@ -8,6 +8,7 @@ import {
 test("Pitch search URL state round-trips the selected filters for browser history", () => {
   const filters = {
     q: "Tunis",
+    submissionOrigin: "FANHUB" as const,
     placeId: "place-1",
     format: "FIVE_V_FIVE" as const,
     date: "2030-06-12",

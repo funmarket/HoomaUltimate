@@ -53,6 +53,7 @@ export function PitchSearchBar({
     const toTime = value("toTime");
     onSearch({
       ...(q ? { q } : {}),
+      ...(filters.submissionOrigin ? { submissionOrigin: filters.submissionOrigin } : {}),
       ...(value("format") ? { format: value("format") as PitchSearchFilters["format"] } : {}),
       ...(value("surfaceType")
         ? { surfaceType: value("surfaceType") as PitchSearchFilters["surfaceType"] }

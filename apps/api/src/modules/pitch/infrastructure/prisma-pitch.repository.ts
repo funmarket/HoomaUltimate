@@ -9,6 +9,7 @@ import type {
 import { pitchListingDetailsSchema } from "@hooma/contracts/pitch";
 import { isCashCurrency } from "@hooma/contracts/money";
 import type { CountryCode } from "@hooma/contracts/countries";
+import type { PlaceSubmissionOrigin } from "@hooma/contracts/places";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { AuditWriter } from "../../audit/application/audit-writer.js";
 import { lockActiveVerifiedPlaceOwner } from "../../places/boundary/pitch-owner-authority.persistence.js";
@@ -176,12 +177,16 @@ export class PrismaPitchRepository implements PitchRepository {
     return new Map(rows.map(({ placeId, place }) => [placeId, place]));
   }
 
-  async listApproved(): Promise<readonly PublicPitch[]> {
+  async listApproved(submissionOrigin?: PlaceSubmissionOrigin): Promise<readonly PublicPitch[]> {
     const rows = await this.db.placeCapability.findMany({
       where: {
         kind: "PITCH",
         status: "APPROVED",
-        place: { moderationStatus: "APPROVED", archivedAt: null },
+        place: {
+          moderationStatus: "APPROVED",
+          archivedAt: null,
+          ...(submissionOrigin ? { submissionOrigin } : {}),
+        },
       },
       select: pitchSelect,
       orderBy: { updatedAt: "desc" },

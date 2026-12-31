@@ -3,6 +3,7 @@ import { usePitchText } from "./use-pitch-text";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { PublicPitch } from "@hooma/contracts/pitch";
+import { placeSubmissionOriginSchema } from "@hooma/contracts/places";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useHoomaFrontend } from "../context";
 import { createDeviceLocation } from "../maps/device/create-device-location";
@@ -35,7 +36,8 @@ export function PitchPage() {
   const searchKey = searchParams.toString();
   const today = localDateString();
   const filters = useMemo(() => parsePitchSearchFilters(searchKey, today), [searchKey, today]);
-  const filterQuery = serializePitchSearchFilters(filters);
+  const { submissionOrigin, ...fieldFilters } = filters;
+  const filterQuery = serializePitchSearchFilters(fieldFilters);
   const searchActive = searchParams.has("date");
   const [nearbyLocation, setNearbyLocation] = useState<GeographicCoordinates | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -154,9 +156,10 @@ export function PitchPage() {
   useEffect(() => {
     const controller = new AbortController();
     setDirectoryLoading(true);
+    setItems([]);
     setError("");
     void api
-      .list(controller.signal)
+      .list(controller.signal, submissionOrigin)
       .then((next) => {
         if (!controller.signal.aborted) setItems(next);
       })
@@ -167,7 +170,17 @@ export function PitchPage() {
         if (!controller.signal.aborted) setDirectoryLoading(false);
       });
     return () => controller.abort();
-  }, [api]);
+  }, [api, submissionOrigin]);
+
+  function changeSubmissionOrigin(value: string) {
+    const nextOrigin = placeSubmissionOriginSchema.safeParse(value).data;
+    const params = new URLSearchParams(serializePitchSearchFilters(filters));
+    if (nextOrigin) params.set("submissionOrigin", nextOrigin);
+    else params.delete("submissionOrigin");
+    if (!searchActive) params.delete("date");
+    reservationFlow.close();
+    setSearchParams(params);
+  }
 
   return (
     <section className="pitch-page">
@@ -197,6 +210,17 @@ export function PitchPage() {
               setSearchParams(serializePitchSearchFilters(nextFilters));
             }}
           />
+          <label className="hooma-touch-field">
+            <span>{t("submissionSource")}</span>
+            <select
+              value={submissionOrigin ?? ""}
+              onChange={(event) => changeSubmissionOrigin(event.target.value)}
+            >
+              <option value="">{t("allSubmissionSources")}</option>
+              <option value="OWNER">{t("ownerOption")}</option>
+              <option value="FANHUB">{t("byFanOption")}</option>
+            </select>
+          </label>
           <div className="pitch-search-nearby">
             <div className="pitch-search-actions">
               <button
@@ -312,7 +336,7 @@ export function PitchPage() {
             ))}
             {!directoryLoading && !items.length && !error ? (
               <div className="pitch-empty panel">
-                <p>{t("approvedPitches")}</p>
+                <p>{submissionOrigin ? t("noPitchesForSource") : t("approvedPitches")}</p>
               </div>
             ) : null}
           </div>
