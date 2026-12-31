@@ -77,7 +77,7 @@ const places = {
   nextPhoto: "الصورة التالية",
   choosePhoto: "اختر صورة للمكان",
   showPhoto: "اعرض صورة {{number}}",
-  mineTitle: "الأماكن والإعلانات",
+  mineTitle: "Places والإعلانات",
   mineIntro: "تصرّف في الأماكن اللي ضفتها أو تملكها وإعلاناتك الشخصية.",
   minePlaces: "أماكني",
   mineAdded: "الأماكن اللي ضفتها",
