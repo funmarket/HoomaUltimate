@@ -17,9 +17,21 @@ export async function readLeaderboardMatches(
     ? JSON.parse(token)
     : null;
   const empty = { items: [], nextCursor: null };
+  const matchFilters: FixtureFilters = {
+    ...(filters.season !== undefined ? { season: filters.season } : {}),
+    ...(filters.venueCountry ? { venueCountry: filters.venueCountry } : {}),
+    ...(filters.format ? { format: filters.format } : {}),
+  };
   const [teams, tournaments] = await Promise.all([
     !cursor || cursor.teams
-      ? publicTeamFixtures(transport, "challenge", cursor?.teams ?? null, false, signal, filters)
+      ? publicTeamFixtures(
+          transport,
+          "challenge",
+          cursor?.teams ?? null,
+          false,
+          signal,
+          matchFilters,
+        )
       : empty,
     !cursor || cursor.tournaments
       ? publicTeamFixtures(
@@ -28,7 +40,7 @@ export async function readLeaderboardMatches(
           cursor?.tournaments ?? null,
           false,
           signal,
-          filters,
+          matchFilters,
         )
       : empty,
   ]);
