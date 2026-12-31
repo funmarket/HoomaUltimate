@@ -86,7 +86,17 @@ test("canonical venue matches preserve identity and nearby discovery uses valid 
   };
   const other = { ...external, longitude: 10.11 };
   assert.deepEqual(reconcilePlaceLocations([cafe], "cafe", [external, other]), [
-    { ...point, label: cafe.address, canonicalPlace: { id: cafe.id, name: cafe.name } },
+    {
+      ...point,
+      label: cafe.address,
+      canonicalPlace: {
+        id: cafe.id,
+        name: cafe.name,
+        city: "Tunis",
+        countryCode: null,
+        houma: null,
+      },
+    },
     other,
   ]);
   const aliasOnly = {

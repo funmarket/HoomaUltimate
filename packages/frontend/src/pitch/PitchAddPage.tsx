@@ -328,7 +328,7 @@ export function PitchAddPage() {
   return (
     <div className="hooma-lane--content">
       <form
-        className="play-form pitch-add-flow"
+        className="play-form pitch-add-flow hooma-canvas-fields"
         aria-label={t("addPitchHeading")}
         onSubmit={(event) => void submit(event)}
       >
@@ -520,6 +520,9 @@ export function PitchAddPage() {
             </ol>
           </PlayStep>
           <PlayStep id="review" title={t("reviewQuestion")}>
+            {origin === "OWNER" ? (
+              <p className="play-hint">{t("ownerReviewConfirmation")}</p>
+            ) : null}
             <div className="pitch-add-flow__review">
               <h2>{name || t("pitchName")}</h2>
               <p>{location.address || "—"}</p>

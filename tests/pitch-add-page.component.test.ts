@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import test from "node:test";
 import { JSDOM } from "jsdom";
+
+// Use the same CSS import handling as the existing Place location component test.
+registerHooks({
+  resolve(specifier, context, next) {
+    return specifier.endsWith(".css")
+      ? { url: "data:text/javascript,export%20default%20%7B%7D", shortCircuit: true }
+      : next(specifier, context);
+  },
+});
 
 type SuggestionResponse = {
   readonly outcome: "CREATED" | "EXISTING";
@@ -188,10 +198,19 @@ async function fillAndSubmit(
   await page.waitFor(() =>
     assert.ok(page.view.getByRole("heading", { name: "Who is adding this pitch?" })),
   );
+  const next = async () => {
+    await page.waitFor(() =>
+      assert.equal(
+        (page.view.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled,
+        false,
+      ),
+    );
+    page.fireEvent.click(page.view.getByRole("button", { name: "Next" }));
+  };
   if (options.origin === "FANHUB") {
     page.fireEvent.click(page.view.getByRole("button", { name: /FanHub/ }));
   }
-  page.fireEvent.click(page.view.getByRole("button", { name: "Next" }));
+  await next();
   page.fireEvent.change(page.view.getByLabelText("Pitch name"), {
     target: { value: "Football Ground" },
   });
@@ -208,18 +227,21 @@ async function fillAndSubmit(
       target: { value: options.city },
     });
   }
-  page.fireEvent.click(page.view.getByRole("button", { name: "Next" }));
+  await next();
   page.fireEvent.click(page.view.getByRole("button", { name: "Outdoor" }));
   page.fireEvent.click(page.view.getByRole("button", { name: "Artificial turf" }));
   page.fireEvent.click(page.view.getByRole("button", { name: "5 v 5" }));
-  page.fireEvent.click(page.view.getByRole("button", { name: "Next" }));
+  await next();
   if (options.addPhoto) {
     const input = page.view.getByLabelText("Photos") as HTMLInputElement;
     page.fireEvent.change(input, {
       target: { files: [page.file("pitch.jpg")] },
     });
   }
-  page.fireEvent.click(page.view.getByRole("button", { name: "Next" }));
+  await next();
+  if (options.origin !== "FANHUB") {
+    assert.ok(page.view.getByText(/review this Pitch and its ownership claim separately/));
+  }
   page.fireEvent.click(page.view.getByRole("button", { name: "Submit Pitch" }));
 }
 

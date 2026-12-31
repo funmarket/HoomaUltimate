@@ -66,7 +66,24 @@ test("Pitch style segments preserve their governed imports and reviewed cascade"
     ),
     postcss.parse(await readPitchCss(detailEntry)),
   ];
-  const cascade = roots.flatMap((root) => root.nodes.map(normalize));
+  const factsSelectors = [
+    ".pitch-detail-about__facts",
+    ".pitch-detail-about__facts > div",
+    ".pitch-detail-about__facts dt",
+    ".pitch-detail-about__facts dd",
+  ];
+  const facts = roots.flatMap((root) =>
+    root.nodes.filter((node) => node.type === "rule" && factsSelectors.includes(node.selector)),
+  );
+  assert.deepEqual(
+    facts.map((node) => node.selector),
+    factsSelectors,
+  );
+  assert.ok(facts.every((node) => node.nodes.length > 0));
+  // The new Pitch About facts are additive. Retain the exact reviewed cascade for all existing rules.
+  const cascade = roots.flatMap((root) =>
+    root.nodes.filter((node) => !facts.includes(node)).map(normalize),
+  );
   assert.equal(cascade.length, 391);
   assert.equal(
     createHash("sha256").update(JSON.stringify(cascade)).digest("hex"),
