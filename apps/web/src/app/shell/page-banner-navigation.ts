@@ -20,6 +20,7 @@ const placementByCanonicalPath: Readonly<Record<string, PageBannerPlacementId>> 
   "/watch": "WATCH_TOP",
   "/hooma": "HOOMA_TOP",
   "/athletes": "ATHLETES_TOP",
+  "/athletes/venues": "ATHLETES_TOP",
   "/teams": "TEAMS_TOP",
   "/pitch": "PITCH_TOP",
   "/places": "PLACES_TOP",

@@ -10,7 +10,6 @@ export function RequestTaxonomyFilters({
   taxonomy,
   value,
   onChange,
-  sportOnly = false,
   collapsible = false,
   translate,
 }: {
@@ -18,12 +17,11 @@ export function RequestTaxonomyFilters({
   readonly taxonomy: HelpTaxonomyResponse;
   readonly value: RequestsListQuery;
   readonly onChange: (next: RequestsListQuery) => void;
-  readonly sportOnly?: boolean;
   readonly collapsible?: boolean;
 }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterPanelId = useId();
-  const root = sportOnly ? "SPORT" : value.requestType;
+  const root = value.requestType;
   const selectedSport =
     root === "SPORT" ? taxonomy.sports.find((entry) => entry.sport === value.sport) : undefined;
   const subcategories =
@@ -35,7 +33,7 @@ export function RequestTaxonomyFilters({
   }
 
   function selectRoot(nextRoot?: "SPORT" | "COMMUNITY") {
-    if (sportOnly || root === nextRoot) return;
+    if (root === nextRoot) return;
     patch({
       requestType: nextRoot,
       sport: undefined,
@@ -73,26 +71,24 @@ export function RequestTaxonomyFilters({
       className="request-discovery"
       aria-label={translate?.("requestDiscovery") ?? "Request discovery"}
     >
-      {sportOnly ? null : (
-        <div
-          className="request-root-switch"
-          aria-label={translate?.("requestType") ?? "Request type"}
+      <div
+        className="request-root-switch"
+        aria-label={translate?.("requestType") ?? "Request type"}
+      >
+        <button type="button" aria-pressed={!root} onClick={() => selectRoot()}>
+          {translate?.("allRequests") ?? "All Requests"}
+        </button>
+        <button type="button" aria-pressed={root === "SPORT"} onClick={() => selectRoot("SPORT")}>
+          {translate?.("sport") ?? "Sport"}
+        </button>
+        <button
+          type="button"
+          aria-pressed={root === "COMMUNITY"}
+          onClick={() => selectRoot("COMMUNITY")}
         >
-          <button type="button" aria-pressed={!root} onClick={() => selectRoot()}>
-            {translate?.("allRequests") ?? "All Requests"}
-          </button>
-          <button type="button" aria-pressed={root === "SPORT"} onClick={() => selectRoot("SPORT")}>
-            {translate?.("sport") ?? "Sport"}
-          </button>
-          <button
-            type="button"
-            aria-pressed={root === "COMMUNITY"}
-            onClick={() => selectRoot("COMMUNITY")}
-          >
-            {translate?.("community") ?? "Community"}
-          </button>
-        </div>
-      )}
+          {translate?.("community") ?? "Community"}
+        </button>
+      </div>
 
       <div className="request-search-row">
         <label className="request-search">

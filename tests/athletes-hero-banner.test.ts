@@ -116,9 +116,13 @@ test("Athletes hero uses a public signed-delivery endpoint and no local Git-host
   assert.doesNotMatch(combined, /apps\/web\/public/);
 });
 
-test("Athletes section navigation remains Communities, Gear Up, Requests", () => {
+test("Athletes section navigation uses the four approved links", () => {
   assert.match(athletesTabs, /\{t\("communities"\)\}/);
   assert.equal(athletesEnglish.communities, "Communities");
-  assert.match(athletesTabs, />\s*Gear Up\s*</);
-  assert.match(athletesTabs, />\s*Requests\s*</);
+  assert.equal(athletesEnglish.venuesAndClasses, "Venues & Classes");
+  assert.equal(athletesEnglish.gearUp, "Gear Up");
+  assert.deepEqual(
+    [...athletesTabs.matchAll(/\bto="([^"]+)"/g)].map((match) => match[1]),
+    ["/athletes", "/athletes/venues", "/athletes?tab=communities", "/athletes/gear-up"],
+  );
 });

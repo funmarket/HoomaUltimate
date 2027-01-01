@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test, { afterEach } from "node:test";
 import { JSDOM } from "jsdom";
 import { createElement as h } from "react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { HoomaFrontendProvider } from "../packages/frontend/dist/context.js";
 import { AthletesPage } from "../packages/frontend/dist/athletes/AthletesPages.js";
 
@@ -50,7 +50,18 @@ function mount(bannerResponse, onCreate = () => {}) {
       h(
         HoomaFrontendProvider,
         { transport: { baseUrl: "https://api.example.test" } },
-        h(AthletesPage, { onCreateCommunity: onCreate }),
+        h(
+          Routes,
+          null,
+          h(Route, {
+            path: "/athletes",
+            element: h(AthletesPage, { onCreateCommunity: onCreate }),
+          }),
+          h(Route, {
+            path: "/athletes/venues",
+            element: h(AthletesPage, { onCreateCommunity: onCreate, showVenues: true }),
+          }),
+        ),
       ),
     ),
   );
@@ -67,8 +78,12 @@ test("Athletes hub renders Create community and tabs with no PageBanner when emp
   assert.equal(view.container.querySelector("[data-page-banner]"), null);
   fireEvent.click(view.getByRole("button", { name: /Create community/ }));
   assert.equal(created, 1);
-  fireEvent.click(view.getByRole("link", { name: "Requests" }));
-  assert.equal(view.getByRole("link", { name: "Requests" }).getAttribute("aria-current"), "page");
+  fireEvent.click(view.getByRole("link", { name: "Venues & Classes" }));
+  assert.equal(
+    view.getByRole("link", { name: "Venues & Classes" }).getAttribute("aria-current"),
+    "page",
+  );
+  assert.ok(view.getByText("Venues & Classes are not available yet."));
   assert.equal(legacyRequests(), 0);
 });
 

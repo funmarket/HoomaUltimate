@@ -15,7 +15,6 @@ import { AthletesWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import { AthletesCalendar } from "./AthletesCalendar";
 import { AthletesPhotoBoard } from "./AthletesPhotoBoard";
 import { ActiveAthletesList } from "./ActiveAthletesList";
-import { AthletesRequestsPane } from "./AthletesRequestsPane";
 import { AthletesHubTabs, type AthletesHubDestination } from "./AthletesHubTabs";
 import { AthletesHubTitle } from "./AthletesHubTitle";
 import { AthleteDirectory } from "./directory/AthleteDirectory";
@@ -34,10 +33,12 @@ export function AthletesPage({
   me = null,
   onCreateCommunity,
   createCommunityDisabled = false,
+  showVenues = false,
 }: {
   readonly me?: MeResponse | null;
   readonly onCreateCommunity: () => void;
   readonly createCommunityDisabled?: boolean;
+  readonly showVenues?: boolean;
 }) {
   const { t, language } = useAthletesText();
   const { api } = useHoomaFrontend();
@@ -45,8 +46,11 @@ export function AthletesPage({
   const [items, setItems] = useState<PublicAthletesSummary[]>([]);
   const [searchParams] = useSearchParams();
   const tab = searchParams.get("tab");
-  const activeView: AthletesHubDestination =
-    tab === "communities" || tab === "requests" ? tab : "athletes";
+  const activeView: AthletesHubDestination = showVenues
+    ? "venues"
+    : tab === "communities"
+      ? "communities"
+      : "athletes";
   const [sport, setSport] = useState<AthletesSport | "ALL">("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -253,9 +257,15 @@ export function AthletesPage({
         </div>
       ) : null}
 
-      {activeView === "requests" ? (
+      {activeView === "venues" ? (
         <div className="hooma-lane--content">
-          <AthletesRequestsPane />
+          <section
+            className="athletes-surface athletes-section"
+            aria-labelledby="athletes-venues-title"
+          >
+            <h2 id="athletes-venues-title">{t("venuesAndClasses")}</h2>
+            <p>{t("venuesAndClassesUnavailable")}</p>
+          </section>
         </div>
       ) : null}
     </div>

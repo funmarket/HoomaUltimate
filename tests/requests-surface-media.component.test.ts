@@ -49,8 +49,8 @@ function json(body: unknown) {
   });
 }
 
-async function renderSurface(surface: "REQUESTS" | "ATHLETES", memberViewer: boolean) {
-  const dom = installDom(`http://localhost/${surface.toLowerCase()}`);
+async function renderRequests(memberViewer: boolean) {
+  const dom = installDom("http://localhost/requests");
   const calls: string[] = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -64,7 +64,7 @@ async function renderSurface(surface: "REQUESTS" | "ATHLETES", memberViewer: boo
       return json({ items: [requestWithImage], nextCursor: null });
     }
     if (url.pathname.endsWith("/image/delivery")) {
-      return json({ contentUrl: `https://cdn.example.test/${surface.toLowerCase()}.webp` });
+      return json({ contentUrl: "https://cdn.example.test/requests.webp" });
     }
     return json({ error: { code: "NOT_FOUND", message: `Unexpected ${url.pathname}` } });
   }) as typeof fetch;
@@ -73,16 +73,12 @@ async function renderSurface(surface: "REQUESTS" | "ATHLETES", memberViewer: boo
   Object.defineProperty(globalThis, "React", { value: React, writable: true, configurable: true });
   const { cleanup, render, waitFor } = await import("@testing-library/react");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.js");
-  const Component =
-    surface === "REQUESTS"
-      ? (await import("../packages/frontend/src/requests/RequestsPage.js")).RequestsPage
-      : (await import("../packages/frontend/src/athletes/AthletesRequestsPane.js"))
-          .AthletesRequestsPane;
+  const { RequestsPage } = await import("../packages/frontend/src/requests/RequestsPage.js");
   const view = render(
     React.createElement(
       HoomaFrontendProvider,
       { transport: { baseUrl: "http://api.test" } },
-      React.createElement(Component),
+      React.createElement(RequestsPage),
     ),
   );
 
@@ -99,7 +95,7 @@ async function renderSurface(surface: "REQUESTS" | "ATHLETES", memberViewer: boo
 }
 
 test("standalone Requests resolves public card media through the canonical delivery route", async () => {
-  const page = await renderSurface("REQUESTS", false);
+  const page = await renderRequests(false);
   try {
     const image = await page.view.findByRole("img", { name: /Need training shoes/i });
     assert.equal(image.getAttribute("src"), "https://cdn.example.test/requests.webp");
@@ -114,31 +110,12 @@ test("standalone Requests resolves public card media through the canonical deliv
 });
 
 test("standalone Requests resolves member card media through the canonical delivery route", async () => {
-  const page = await renderSurface("REQUESTS", true);
+  const page = await renderRequests(true);
   try {
     const image = await page.view.findByRole("img", { name: /Need training shoes/i });
     assert.equal(image.getAttribute("src"), "https://cdn.example.test/requests.webp");
     assert.ok(page.calls.includes("GET /api/v1/requests"));
     assert.ok(page.calls.includes("GET /api/v1/requests/request-media-1/image/delivery"));
-    assert.equal(
-      page.calls.some((call) => call.includes("cdn.example.test")),
-      false,
-    );
-  } finally {
-    page.close();
-  }
-});
-
-test("Athletes resolves member card media while preserving its constrained projection", async () => {
-  const page = await renderSurface("ATHLETES", true);
-  try {
-    const image = await page.view.findByRole("img", { name: /Need training shoes/i });
-    assert.equal(image.getAttribute("src"), "https://cdn.example.test/athletes.webp");
-    assert.ok(page.calls.includes("GET /api/v1/requests?requestType=SPORT&surface=ATHLETES"));
-    assert.ok(page.calls.includes("GET /api/v1/requests/request-media-1/image/delivery"));
-    assert.ok(page.calls.includes("GET /api/public/v1/help/taxonomy?surface=ATHLETES"));
-    assert.equal(page.view.queryByRole("button", { name: "Community" }), null);
-    assert.equal(page.view.queryByRole("button", { name: "Football" }), null);
     assert.equal(
       page.calls.some((call) => call.includes("cdn.example.test")),
       false,
