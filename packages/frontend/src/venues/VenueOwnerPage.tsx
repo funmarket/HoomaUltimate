@@ -7,6 +7,7 @@ import { VenueOwnerListings } from "./VenueOwnerListings";
 import { VenueHostRequests } from "./VenueHostRequests";
 import { PlacesListingsSheet } from "../places/PlacesListingsSheet";
 import { VenueSheet } from "./VenueSheet";
+import { VenuesDirectoryPage } from "./VenuesDirectoryPage";
 
 export function VenueOwnerPage() {
   const { t } = useVenuesText();
@@ -21,22 +22,25 @@ export function VenueOwnerPage() {
   // The customer's own bookings are their own screen, not part of the owner workspace.
   if (booking || match || view === "bookings")
     return (
-      <VenueSheet
-        back={Boolean(booking || match)}
-        title={t(booking ? "bookingsTab" : "myBookings")}
-        onClose={() => void navigate(venuesPath)}
-      >
-        {booking ? (
-          <VenueDeepBooking key={booking} id={booking} />
-        ) : match ? (
-          <VenueDeepOpenMatch key={match} id={match} />
-        ) : (
-          <>
-            <VenueBookingList owner={false} />
-            <JoinedVenueOpenMatches />
-          </>
-        )}
-      </VenueSheet>
+      <>
+        <VenuesDirectoryPage />
+        <VenueSheet
+          back={Boolean(booking || match)}
+          title={t(booking ? "bookingsTab" : "myBookings")}
+          onClose={() => void navigate(venuesPath)}
+        >
+          {booking ? (
+            <VenueDeepBooking key={booking} id={booking} />
+          ) : match ? (
+            <VenueDeepOpenMatch key={match} id={match} />
+          ) : (
+            <>
+              <VenueBookingList owner={false} />
+              <JoinedVenueOpenMatches />
+            </>
+          )}
+        </VenueSheet>
+      </>
     );
   return (
     <PlacesListingsSheet
