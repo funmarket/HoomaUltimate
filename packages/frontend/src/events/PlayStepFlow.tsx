@@ -124,15 +124,23 @@ export function PlayStepFlow({
     const section = root.current?.querySelector<HTMLElement>(`[data-step="${current}"]`);
     if (!section) return;
     const check = () => setMissing(section.querySelector(INVALID_FIELDS) !== null);
+    let active = true;
+    // Native events fire before React's delegated handler. Read the controlled value after that
+    // handler has committed, not while React still holds the preceding value.
+    const afterInput = () =>
+      queueMicrotask(() => {
+        if (active) check();
+      });
     check();
-    const observer = new section.ownerDocument.defaultView!.MutationObserver(check);
+    const observer = new section.ownerDocument.defaultView!.MutationObserver(afterInput);
     observer.observe(section, { subtree: true, childList: true, attributes: true });
-    section.addEventListener("input", check);
-    section.addEventListener("change", check);
+    section.addEventListener("input", afterInput);
+    section.addEventListener("change", afterInput);
     return () => {
+      active = false;
       observer.disconnect();
-      section.removeEventListener("input", check);
-      section.removeEventListener("change", check);
+      section.removeEventListener("input", afterInput);
+      section.removeEventListener("change", afterInput);
     };
   }, [current]);
   useEffect(() => onStepChange?.(current), [current]);

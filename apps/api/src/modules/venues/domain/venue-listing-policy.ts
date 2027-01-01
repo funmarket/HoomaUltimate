@@ -1,5 +1,6 @@
 import {
   saleSettings,
+  allowedVenueSafetyFlags,
   VENUE_SALE_UNITS,
   VENUE_AMENITIES,
   type VenueSaleUnit,
@@ -18,6 +19,14 @@ function invalid(message: string): never {
 
 export function validateVenueListing(input: VenueListingInput) {
   validateVenueActivity(input);
+  if (input.safety) {
+    const allowed = allowedVenueSafetyFlags(input);
+    if (
+      new Set(input.safety.flags).size !== input.safety.flags.length ||
+      input.safety.flags.some((flag) => !allowed.includes(flag))
+    )
+      invalid("Select only safety options supported by this activity");
+  }
   if (input.amenities.some((name) => !VENUE_AMENITIES.some((item) => item === name)))
     invalid("Unknown amenity");
   if (input.placeId === null && !input.delivery) invalid("Choose how students attend");

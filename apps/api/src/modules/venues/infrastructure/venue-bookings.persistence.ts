@@ -1,4 +1,5 @@
 import { Prisma } from "@hooma/database";
+import { venueGuestAnswerSnapshot } from "@hooma/contracts/venues";
 import type {
   VenueBooking,
   VenueBookingInput,
@@ -27,6 +28,7 @@ export type BookingFacts = Pick<
   | "instructions"
   | "notes"
   | "contactPhone"
+  | "guestAnswers"
 > & {
   optionId: string;
   extraIds: string[];
@@ -79,6 +81,7 @@ export function bookingSummary(row: BookingWithRequests): VenueBooking {
     instructions: details.instructions,
     notes: details.notes,
     contactPhone: details.contactPhone,
+    guestAnswers: details.guestAnswers ?? [],
     requests: row.requests.map(projectRequest),
   };
 }
@@ -158,7 +161,15 @@ function matchesOriginalBooking(booking: BookingRow, listingId: string, input: V
     booking.quoteId === input.quoteId &&
     booking.paymentMethod === input.paymentMethod &&
     saved.notes === input.notes &&
-    saved.contactPhone === (input.contactPhone ?? null)
+    saved.contactPhone === (input.contactPhone ?? null) &&
+    JSON.stringify(
+      Object.entries(input.guestAnswers ?? {}).sort(([a], [b]) => a.localeCompare(b)),
+    ) ===
+      JSON.stringify(
+        (saved.guestAnswers ?? [])
+          .map(({ id, value }) => [id, value] as const)
+          .sort(([a], [b]) => a.localeCompare(b)),
+      )
   );
 }
 
@@ -209,7 +220,21 @@ export async function bookVenue(
     input.quoteId,
     getNow(),
   );
+  if (!input.contactPhone)
+    throw new VenueError(400, "VENUE_INVALID_GUEST_DETAILS", "Provide a contact phone number");
+  const guestAnswers = venueGuestAnswerSnapshot(
+    listing,
+    selection.extraIds,
+    input.guestAnswers ?? {},
+  );
+  if (!guestAnswers)
+    throw new VenueError(
+      400,
+      "VENUE_INVALID_GUEST_DETAILS",
+      "Complete the current activity and equipment questions",
+    );
   const details = {
+    guestAnswers: guestAnswers.map(({ id, label, kind, value }) => ({ id, label, kind, value })),
     listingTitle: listing.title,
     optionName: facts.option.name,
     timezone,

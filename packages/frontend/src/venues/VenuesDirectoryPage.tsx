@@ -94,7 +94,7 @@ function VenuesDirectory({
       {results.value && !listings.length ? <p>{t("empty")}</p> : null}
       {showMap ? (
         <Suspense fallback={<p role="status">{t("loading")}</p>}>
-          <VenueDiscoveryMap listings={listings} />
+          <VenueDiscoveryMap listings={listings} onOpen={onOpen} />
         </Suspense>
       ) : (
         <div className="venues-grid">

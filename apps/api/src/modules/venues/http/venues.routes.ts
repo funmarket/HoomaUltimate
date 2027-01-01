@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Router, type Request, type Response } from "express";
 import {
   venueAvailabilityQuerySchema,
+  venueAvailabilityDaysQuerySchema,
   venueBookingInputSchema,
   venueBookingQuerySchema,
   venueBookingRequestInputSchema,
@@ -48,6 +49,16 @@ export function createVenuesPublicRouter(service: VenuesService): Router {
       const query = venueAvailabilityQuerySchema.parse(request.query);
       const slots = await service.availability(String(request.params.listingId), query);
       response.json({ slots });
+    }),
+  );
+  router.get(
+    "/:listingId/availability-days",
+    venueHandler(async (request, response) => {
+      const dates = await service.availabilityDays(
+        String(request.params.listingId),
+        venueAvailabilityDaysQuerySchema.parse(request.query),
+      );
+      response.json({ dates });
     }),
   );
   router.post(

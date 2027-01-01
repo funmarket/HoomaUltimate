@@ -180,7 +180,7 @@ function BookingRow({
   readonly changed: (booking: VenueBooking) => void;
 }) {
   const api = useVenuesApi();
-  const { t, language } = useVenuesText();
+  const { t, catalogue, language } = useVenuesText();
   const row = useRef<HTMLElement>(null);
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
@@ -272,6 +272,22 @@ function BookingRow({
         </p>
       ) : null}
       {booking.notes ? <p dir="auto">{booking.notes}</p> : null}
+      {booking.guestAnswers?.length ? (
+        <dl className="venues-quote">
+          {booking.guestAnswers.map((answer) => (
+            <div key={answer.id}>
+              <dt>{catalogue(answer.label)}</dt>
+              <dd dir="auto">
+                {typeof answer.value === "number"
+                  ? new Intl.NumberFormat(language).format(answer.value)
+                  : answer.kind === "choice"
+                    ? catalogue(answer.value)
+                    : answer.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
       {booking.instructions ? <p dir="auto">{booking.instructions}</p> : null}
       <VenueFeedback error={error} />
       {active ? (

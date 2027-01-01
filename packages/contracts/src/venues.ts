@@ -6,6 +6,8 @@ import { supportedCashCurrencies } from "./money.js";
 import { isIanaTimeZone } from "./time/iana-time-zone.js";
 
 export * from "./venues-catalog.js";
+export * from "./venue-guest-questions.js";
+import type { VenueGuestAnswer } from "./venue-guest-questions.js";
 
 const id = z
   .string()
@@ -80,6 +82,7 @@ export const venueExtraSchema = z
     name: shortText,
     priceMinor: money,
     rateBasis: z.enum(["BOOKING", "PERSON", "UNIT"]),
+    requiresSizing: z.boolean().optional(),
   })
   .strict();
 
@@ -99,6 +102,14 @@ export const venueListingInputSchema = z
       )
       .default({}),
     amenities: z.array(shortText).max(40).default([]),
+    safety: z
+      .object({
+        flags: z.array(z.enum(["lessons", "gear", "camera", "women", "license"])).max(5),
+        minimumAge: z.number().int().min(0).max(99).optional(),
+        instructions: z.string().trim().max(2000).optional(),
+      })
+      .strict()
+      .optional(),
     resources: z.array(venueResourceSchema).min(1).max(24),
     options: z.array(venueOptionSchema).min(1).max(48),
     schedules: z.array(venueScheduleSchema).min(1).max(120),
@@ -162,6 +173,14 @@ export const venueAvailabilityQuerySchema = z
   })
   .strict();
 
+export const venueAvailabilityDaysQuerySchema = venueAvailabilityQuerySchema.extend({
+  days: z.coerce.number().int().min(1).max(14).default(7),
+});
+export type VenueAvailabilityDaysQuery = z.infer<typeof venueAvailabilityDaysQuerySchema>;
+export interface VenueAvailabilityDaysResult {
+  dates: string[];
+}
+
 export const venueQuoteInputSchema = z
   .object({
     optionId: id,
@@ -178,6 +197,10 @@ export const venueBookingInputSchema = z
     idempotencyKey: id,
     paymentMethod: venuePaymentMethodSchema,
     notes: z.string().trim().max(2000).default(""),
+    guestAnswers: z
+      .record(id, z.union([z.string().trim().min(1).max(160), z.number().finite()]))
+      .refine((value) => Object.keys(value).length <= 20)
+      .optional(),
     contactPhone: z
       .string()
       .trim()
@@ -270,6 +293,7 @@ export interface VenueBooking {
   instructions: string;
   notes: string;
   contactPhone: string | null;
+  guestAnswers?: VenueGuestAnswer[];
   requests: VenueBookingRequest[];
   status: VenueBookingStatus;
   revision: number;

@@ -1,4 +1,8 @@
-import { VENUE_ACTIVITY_CATALOG, venueActivityFields } from "@hooma/contracts/venues";
+import {
+  VENUE_ACTIVITY_CATALOG,
+  venueActivityFields,
+  VENUE_SAFETY_FLAGS,
+} from "@hooma/contracts/venues";
 import { MapPin, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -145,6 +149,25 @@ export function VenueDetailContent({ listingId }: { readonly listingId?: string 
                 ))}
                 {typeof customProgram === "string" ? <li dir="auto">{customProgram}</li> : null}
               </ul>
+            </section>
+          ) : null}
+          {listing.safety &&
+          (listing.safety.flags.length ||
+            listing.safety.minimumAge ||
+            listing.safety.instructions) ? (
+            <section className="venues-detail-section">
+              <h2>{t("sectionSafety")}</h2>
+              <ul>
+                {listing.safety.flags.map((flag) => (
+                  <li key={flag}>{catalogue(VENUE_SAFETY_FLAGS[flag])}</li>
+                ))}
+              </ul>
+              {listing.safety.minimumAge ? (
+                <p>
+                  {catalogue("Minimum age")}: {listing.safety.minimumAge}
+                </p>
+              ) : null}
+              {listing.safety.instructions ? <p dir="auto">{listing.safety.instructions}</p> : null}
             </section>
           ) : null}
           {listing.amenities.length ? (

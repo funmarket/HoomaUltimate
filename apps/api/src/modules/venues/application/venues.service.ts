@@ -1,5 +1,6 @@
 import type {
   VenueAvailabilityQuery,
+  VenueAvailabilityDaysQuery,
   VenueBookingInput,
   VenueBookingQuery,
   VenueBookingUpdate,
@@ -77,6 +78,31 @@ export class VenuesService {
       return candidates.map((slot) =>
         toVenueSlot(slot, venueSlotAvailable(slot, facts, query.quantity, conflicts)),
       );
+    }, readSnapshot);
+  }
+
+  availabilityDays(id: string, query: VenueAvailabilityDaysQuery) {
+    return this.db.$transaction(async (tx) => {
+      const listing = await getVenueListing(tx, this.places, id);
+      const facts = venueOptionFacts(listing, query.optionId);
+      const now = this.now();
+      const days = Array.from({ length: query.days }, (_, offset) => {
+        const date = new Date(Date.parse(query.date) + offset * 86_400_000)
+          .toISOString()
+          .slice(0, 10);
+        return { date, candidates: candidateVenueSlots(listing, facts, { ...query, date }, now) };
+      });
+      // Read overlapping reservations once for the entire bounded date rail.
+      const conflicts = await listVenueConflicts(
+        tx,
+        facts.resourceKey,
+        days.flatMap(({ candidates }) => candidates),
+      );
+      return days
+        .filter(({ candidates }) =>
+          candidates.some((slot) => venueSlotAvailable(slot, facts, query.quantity, conflicts)),
+        )
+        .map(({ date }) => date);
     }, readSnapshot);
   }
 

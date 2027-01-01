@@ -5,7 +5,13 @@ import { useNearbyDevicePosition } from "../maps/device/useNearbyDevicePosition"
 import { useVenuesText } from "./use-venues-text";
 import { VenueCard } from "./VenueCard";
 
-export function VenueDiscoveryMap({ listings }: { readonly listings: readonly VenueListing[] }) {
+export function VenueDiscoveryMap({
+  listings,
+  onOpen,
+}: {
+  readonly listings: readonly VenueListing[];
+  readonly onOpen: (id: string) => void;
+}) {
   const [selected, setSelected] = useState("");
   const [failed, setFailed] = useState(false);
   const { t } = useVenuesText();
@@ -50,7 +56,7 @@ export function VenueDiscoveryMap({ listings }: { readonly listings: readonly Ve
       )}
       {device.pending ? <p role="status">{t("locating")}</p> : null}
       {device.error ? <p role="alert">{t("locationFailed")}</p> : null}
-      {preview ? <VenueCard listing={preview} /> : null}
+      {preview ? <VenueCard listing={preview} onOpen={onOpen} /> : null}
       <div className="venues-row">
         {pins.map(({ key, label }) => (
           <button

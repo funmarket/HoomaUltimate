@@ -423,6 +423,16 @@ export function ListingExtras({
               ))}
             </select>
           </label>
+          <label className="venues-check">
+            <input
+              type="checkbox"
+              checked={extra.requiresSizing ?? false}
+              onChange={(event) =>
+                change(extra.id, { requiresSizing: event.currentTarget.checked })
+              }
+            />
+            {catalogue("Equipment sizing required")}
+          </label>
           <button
             type="button"
             className="hooma-touch-action"

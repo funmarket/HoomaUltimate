@@ -2,6 +2,7 @@ import { countryCodeSchema } from "@hooma/contracts/countries";
 import {
   VENUE_ACTIVITY_CATALOG,
   VENUE_ACTIVITY_CATEGORIES,
+  allowedVenueSafetyFlags,
   venueListingInputSchema,
   venueSaleUnits,
   venueSearchTerm,
@@ -25,6 +26,7 @@ import {
   newResource,
   newSchedule,
 } from "./ListingOfferEditor";
+import { ListingSafety } from "./ListingSafety";
 import { ListingResources } from "./ListingResources";
 import { ListingSchedules } from "./ListingScheduleEditor";
 import { ListingPlacePicker } from "./ListingPlacePicker";
@@ -158,6 +160,7 @@ function ListingFlow({
       customActivity: undefined,
       customCategory: undefined,
       delivery: undefined,
+      safety: undefined,
       attributes: {},
       placeId: null,
       standaloneLocation: undefined,
@@ -170,6 +173,7 @@ function ListingFlow({
       activityId: value,
       customCategory: value === "custom" ? group || undefined : undefined,
       customActivity: undefined,
+      safety: undefined,
       attributes: {},
       extras: [],
       amenities: [],
@@ -231,6 +235,7 @@ function ListingFlow({
         options: "offers",
         currency: "currency",
         extras: "extras",
+        safety: "safety-flags",
         instructions: "extras",
       };
       setValidationStep(errors[String(field)] ?? "review");
@@ -592,6 +597,21 @@ function ListingFlow({
               update={update}
               part="amenities"
             />
+          </PlayStep>
+          {allowedVenueSafetyFlags(draft).length ? (
+            <PlayStep id="safety-flags" title={t("sectionSafety")} section={t("sectionSafety")}>
+              <ListingSafety draft={draft} update={update} part="flags" />
+            </PlayStep>
+          ) : null}
+          <PlayStep id="minimum-age" title={catalogue("Minimum age")} section={t("sectionSafety")}>
+            <ListingSafety draft={draft} update={update} part="age" />
+          </PlayStep>
+          <PlayStep
+            id="safety-instructions"
+            title={catalogue("Safety & access instructions")}
+            section={t("sectionSafety")}
+          >
+            <ListingSafety draft={draft} update={update} part="instructions" />
           </PlayStep>
           {safetyFields.map((field) => (
             <PlayStep

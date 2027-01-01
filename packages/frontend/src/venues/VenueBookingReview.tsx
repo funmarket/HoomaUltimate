@@ -4,6 +4,8 @@ import type {
   VenuePaymentMethod,
   VenueQuote,
   VenueSlot,
+  VenueGuestQuestion,
+  VenueGuestValues,
 } from "@hooma/contracts/venues";
 import { CalendarDays, ChevronRight, Clock, MapPin } from "lucide-react";
 import { optionTitle } from "./venue-catalogue";
@@ -21,6 +23,9 @@ export function VenueBookingReview({
   payment,
   extraIds,
   notes,
+  phone,
+  guestQuestions,
+  guestValues,
   pending,
   onCalculate,
   onEdit,
@@ -35,11 +40,14 @@ export function VenueBookingReview({
   readonly payment: VenuePaymentMethod | "";
   readonly extraIds: readonly string[];
   readonly notes: string;
+  readonly phone: string;
+  readonly guestQuestions: readonly VenueGuestQuestion[];
+  readonly guestValues: VenueGuestValues;
   readonly pending: boolean;
   readonly onCalculate: () => void;
   readonly onEdit: (step: string) => void;
 }) {
-  const { t, language } = useVenuesText();
+  const { t, catalogue, language } = useVenuesText();
   const money = (amount: number) =>
     venueMoney(amount, quote?.currency ?? listing.currency, language);
   const city = listing.place?.city ?? listing.standaloneLocation?.city;
@@ -87,6 +95,14 @@ export function VenueBookingReview({
           },
         ]
       : []),
+    ...guestQuestions.map((question) => ({
+      step: question.id,
+      label: catalogue(question.label),
+      value: question.options
+        ? catalogue(String(guestValues[question.id] ?? ""))
+        : String(guestValues[question.id] ?? ""),
+    })),
+    { step: "phone", label: t("contactPhone"), value: phone },
     { step: "payment", label: t("howPay"), value: payment ? t(payment) : t("choose") },
     ...(notes ? [{ step: "request", label: t("specialRequests"), value: notes }] : []),
   ];

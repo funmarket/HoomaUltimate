@@ -1,4 +1,6 @@
 import type {
+  VenueAvailabilityDaysQuery,
+  VenueAvailabilityDaysResult,
   VenueAvailabilityQuery,
   VenueAvailabilityResult,
   VenueBookingDetailResult,
@@ -70,6 +72,11 @@ export function createVenuesApi(transport: HoomaTransport) {
     availability: (id: string, query: VenueAvailabilityQuery, signal?: AbortSignal) =>
       read<VenueAvailabilityResult>(
         `${publicRoute}/${idSegment(id)}/availability${queryString(query)}`,
+        signal,
+      ),
+    availabilityDays: (id: string, query: VenueAvailabilityDaysQuery, signal?: AbortSignal) =>
+      read<VenueAvailabilityDaysResult>(
+        `${publicRoute}/${idSegment(id)}/availability-days${queryString(query)}`,
         signal,
       ),
     quote: (id: string, input: VenueQuoteInput) =>

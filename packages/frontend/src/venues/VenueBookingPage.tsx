@@ -1,3 +1,4 @@
+import { venueGuestQuestions, venueGuestAnswerSnapshot } from "@hooma/contracts/venues";
 import type {
   VenueBooking,
   VenueListing,
@@ -18,6 +19,7 @@ import { venueDateTime, venueError, venueLocalDate, venueMoney } from "./venue-p
 import { useVenueRead } from "./use-venue-read";
 import { useVenuesText } from "./use-venues-text";
 import { VenueFeedback, VenueFrame, useVenueSharedText } from "./VenueFrame";
+import { VenueGuestQuestion } from "./VenueGuestQuestion";
 import { VenueAnswer } from "./VenueAnswer";
 import { VenueQuantityControl } from "./VenueQuantityControl";
 import { VenueBookingReview } from "./VenueBookingReview";
@@ -46,17 +48,34 @@ function BookingOverview({ listing }: { readonly listing: VenueListing }) {
 }
 
 function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone: string } }) {
-  const { t, language } = useVenuesText();
+  const { t, catalogue, language } = useVenuesText();
   const api = useVenuesApi();
   const navigate = useNavigate();
   const initialDate = venueLocalDate(listing.timezone);
   const [optionId, setOptionId] = useState(listing.options[0]?.id ?? "");
   const option = listing.options.find(({ id }) => id === optionId);
-  const [date, setDate] = useState(initialDate);
+  const [date, setDate] = useState("");
+  const [dateWindowStart, setDateWindowStart] = useState(initialDate);
   const [units, setUnits] = useState(1);
   const [quantity, setQuantity] = useState(option?.minQuantity ?? 1);
   const [selectedSlot, setSelectedSlot] = useState<VenueSlot>();
   const [extraIds, setExtraIds] = useState<string[]>([]);
+  const [guestValues, setGuestValues] = useState<Record<string, string | number>>({});
+  const guestQuestions = venueGuestQuestions(listing, extraIds);
+  const applicableGuestQuestions = [...guestQuestions.session, ...guestQuestions.equipment];
+  const applicableValues: Record<string, string | number> = {};
+  for (const { id } of applicableGuestQuestions) {
+    const value = guestValues[id];
+    if (value !== undefined) applicableValues[id] = value;
+  }
+  function setGuestValue(id: string, value: string | number | undefined) {
+    setGuestValues((previous) => {
+      const next = { ...previous };
+      if (value === undefined) delete next[id];
+      else next[id] = value;
+      return next;
+    });
+  }
   const [quote, setQuote] = useState<VenueQuote>();
   const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
@@ -75,6 +94,19 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
     (signal: AbortSignal) =>
       api.availability(listing.id, { optionId, date, units, quantity }, signal),
     [api, listing.id, optionId, date, units, quantity],
+  );
+  const minimumQuantity = option?.minQuantity ?? 1;
+  const readAvailableDays = useCallback(
+    (signal: AbortSignal) =>
+      api.availabilityDays(
+        listing.id,
+        { optionId, date: dateWindowStart, quantity: minimumQuantity, units: 1, days: 7 },
+        signal,
+      ),
+    [api, listing.id, optionId, dateWindowStart, minimumQuantity],
+  );
+  const availableDays = useVenueRead(
+    option && dateWindowStart && step === "date" ? readAvailableDays : null,
   );
   const canReadSlots = Boolean(
     option &&
@@ -97,6 +129,7 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
     setOptionId(next.id);
     setQuantity(next.minQuantity);
     setUnits(1);
+    setDate("");
     clearSelection();
   }
 
@@ -126,6 +159,11 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
   async function book(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step !== "review" || !quote || !payment || inFlight.current) return;
+    const contactPhone = String(new FormData(event.currentTarget).get("contactPhone") ?? "").trim();
+    if (!contactPhone || !venueGuestAnswerSnapshot(listing, extraIds, applicableValues)) {
+      setError(new Error(t("invalid")));
+      return;
+    }
     inFlight.current = true;
     setPending(true);
     setError(undefined);
@@ -138,7 +176,8 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
         idempotencyKey: key,
         paymentMethod: payment,
         notes,
-        ...(phone.trim() ? { contactPhone: phone.trim() } : {}),
+        contactPhone,
+        guestAnswers: applicableValues,
       });
       setReceipt(booking);
     } catch (reason) {
@@ -226,44 +265,57 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
             </PlayStep>
           ) : null}
           <PlayStep id="date" title={t("whichDay")} section={t("sectionSession")}>
+            <VenueFeedback
+              loading={availableDays.loading}
+              error={
+                availableDays.error ? venueError(availableDays.error, t, "readError") : undefined
+              }
+              retry={availableDays.retry}
+            />
+            {availableDays.value && !availableDays.value.dates.length ? (
+              <p>{t("noSlots")}</p>
+            ) : null}
             <div className="venues-answer-list">
-              {Array.from({ length: 7 }, (_, offset) => {
-                const day = new Date(initialDate + "T12:00:00Z");
-                day.setUTCDate(day.getUTCDate() + offset);
-                const value = day.toISOString().slice(0, 10);
-                return (
-                  <VenueAnswer
-                    key={value}
-                    selected={date === value}
-                    icon={<CalendarDays size={22} aria-hidden="true" />}
-                    onClick={() => {
-                      setDate(value);
-                      clearSelection();
-                    }}
-                  >
-                    {new Intl.DateTimeFormat(language, {
-                      weekday: "long",
-                      month: "short",
-                      day: "numeric",
-                      timeZone: "UTC",
-                    }).format(day)}
-                  </VenueAnswer>
-                );
-              })}
+              {availableDays.value?.dates.map((value) => (
+                <VenueAnswer
+                  key={value}
+                  selected={date === value}
+                  icon={<CalendarDays size={22} aria-hidden="true" />}
+                  onClick={() => {
+                    setDate(value);
+                    clearSelection();
+                  }}
+                >
+                  {new Intl.DateTimeFormat(language, {
+                    weekday: "long",
+                    month: "short",
+                    day: "numeric",
+                    timeZone: "UTC",
+                  }).format(new Date(value + "T12:00:00Z"))}
+                </VenueAnswer>
+              ))}
             </div>
             <label className="hooma-touch-field">
               {t("date")}
               <input
                 type="date"
-                required
                 min={initialDate}
-                value={date}
+                value={dateWindowStart}
                 onChange={(event) => {
-                  setDate(event.currentTarget.value);
+                  setDateWindowStart(event.currentTarget.value);
+                  setDate("");
                   clearSelection();
                 }}
               />
             </label>
+            <input
+              className="venues-validity"
+              tabIndex={-1}
+              required
+              aria-label={t("whichDay")}
+              value={date}
+              onChange={() => undefined}
+            />
             <p className="venues-muted">{t("scheduleZone", { timezone: listing.timezone })}</p>
             <BookingOverview listing={listing} />
           </PlayStep>
@@ -291,6 +343,20 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
               </div>
             </PlayStep>
           ) : null}
+          {guestQuestions.session.map((question) => (
+            <PlayStep
+              key={question.id}
+              id={question.id}
+              title={catalogue(question.label)}
+              section={t("sectionSession")}
+            >
+              <VenueGuestQuestion
+                question={question}
+                value={guestValues[question.id]}
+                onChange={(value) => setGuestValue(question.id, value)}
+              />
+            </PlayStep>
+          ))}
           {option && option.maxQuantity > option.minQuantity ? (
             <PlayStep id="size" title={t("participants")} section={t("sectionSession")}>
               <VenueQuantityControl
@@ -377,6 +443,35 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
               ))}
             </PlayStep>
           ) : null}
+          {guestQuestions.equipment.map((question) => (
+            <PlayStep
+              key={question.id}
+              id={question.id}
+              title={catalogue(question.label)}
+              section={t("sectionEquipment")}
+            >
+              {question.id === "entry-requirements" && listing.safety ? (
+                <div className="venues-fields">
+                  {listing.safety.minimumAge ? (
+                    <p>
+                      {catalogue("Minimum age")}: {listing.safety.minimumAge}
+                    </p>
+                  ) : null}
+                  {listing.safety.flags.includes("license") ? (
+                    <p>{catalogue("License required")}</p>
+                  ) : null}
+                  {listing.safety.instructions ? (
+                    <p dir="auto">{listing.safety.instructions}</p>
+                  ) : null}
+                </div>
+              ) : null}
+              <VenueGuestQuestion
+                question={question}
+                value={guestValues[question.id]}
+                onChange={(value) => setGuestValue(question.id, value)}
+              />
+            </PlayStep>
+          ))}
           <PlayStep id="request" title={t("specialRequests")} section={t("sectionContact")}>
             <label className="hooma-touch-field">
               <textarea
@@ -393,11 +488,13 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
             <label className="hooma-touch-field">
               <input
                 aria-label={t("contactPhone")}
+                name="contactPhone"
                 type="tel"
+                required
                 autoComplete="tel"
-                maxLength={30}
-                value={phone}
-                onChange={(event) => setPhone(event.currentTarget.value)}
+                maxLength={40}
+                defaultValue={phone}
+                onInput={(event) => setPhone(event.currentTarget.value)}
               />
             </label>
           </PlayStep>
@@ -436,6 +533,9 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
               payment={payment}
               extraIds={extraIds}
               notes={notes}
+              phone={phone}
+              guestQuestions={applicableGuestQuestions}
+              guestValues={applicableValues}
               pending={pending}
               onCalculate={() => void calculate()}
               onEdit={setRequestedStep}
