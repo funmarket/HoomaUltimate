@@ -962,39 +962,3 @@
 .athletes-member-row .athletes-request-actions > button {
   flex: 1 1 10rem;
 }
-
-.athletes-requests {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 0.9rem;
-}
-
-.athletes-requests__heading {
-  display: flex;
-  min-width: 0;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.8rem;
-}
-
-.athletes-requests__heading h2 {
-  margin: 0.2rem 0 0;
-  color: var(--hooma-palette-text);
-  font-size: 20px;
-}
-
-.athletes-requests__heading .athletes-action {
-  width: auto;
-  flex: 0 0 auto;
-}
-
-@media (max-width: 430px) {
-  .athletes-requests__heading {
-    flex-direction: column;
-  }
-
-  .athletes-requests__heading .athletes-action {
-    width: 100%;
-  }
-}

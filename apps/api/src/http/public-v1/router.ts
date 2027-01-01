@@ -1,3 +1,4 @@
+import { createVenuesPublicRouter } from "../../modules/venues/http/venues.routes.js";
 import { createRidePublicRouter } from "../../modules/rides/ride-routers.js";
 import { createPitchOwnerProfilePublicRouter } from "../../modules/pitch/http/pitch-owner-profile.routes.js";
 import { Router } from "express";
@@ -76,6 +77,7 @@ export function createPublicV1Router(container: AppContainer, config: ApiConfig)
     "/profiles",
     createIdentityProfilePublicRouter(container.identityService, container.avatarService),
   );
+  router.use("/venues", createVenuesPublicRouter(container.venuesService));
   router.use(
     "/places",
     createPlacesPublicRouter(container.placeService, container.placeMediaService),

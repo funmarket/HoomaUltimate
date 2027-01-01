@@ -67,8 +67,10 @@ test("Athletes hub renders Create community and tabs with no PageBanner when emp
   assert.equal(view.container.querySelector("[data-page-banner]"), null);
   fireEvent.click(view.getByRole("button", { name: /Create community/ }));
   assert.equal(created, 1);
-  fireEvent.click(view.getByRole("link", { name: "Requests" }));
-  assert.equal(view.getByRole("link", { name: "Requests" }).getAttribute("aria-current"), "page");
+  assert.equal(
+    view.getByRole("link", { name: "Venues & Classes" }).getAttribute("href"),
+    "/athletes/venues",
+  );
   assert.equal(legacyRequests(), 0);
 });
 

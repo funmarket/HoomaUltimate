@@ -52,6 +52,10 @@ function notificationTitle(item: UserNotificationItem, t: InboxText): string {
     return t("titleTeamOfferAccepted", "Team invitation accepted");
   if (item.type === "TEAM_OFFER_DECLINED")
     return t("titleTeamOfferDeclined", "Team invitation declined");
+  if (item.type === "VENUE_BOOKING_REQUESTED")
+    return t("titleVenueBookingRequested", "New venue booking request");
+  if (item.type === "VENUE_BOOKING_UPDATED")
+    return t("titleVenueBookingUpdated", "Venue booking updated");
   if (item.type === "PITCH_BOOKING_CREATED")
     return t("titlePitchBookingCreated", "New Pitch booking");
   if (item.type === "PITCH_BOOKING_CANCELLED")

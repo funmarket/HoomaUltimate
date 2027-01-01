@@ -958,21 +958,6 @@
   outline-offset: 2px;
 }
 
-.request-create-context {
-  display: grid;
-  gap: 5px;
-  border: 1px solid var(--hooma-ui-outline);
-  border-radius: var(--hooma-ui-radius-control);
-  padding: 14px 16px;
-  background: var(--hooma-ui-surface-raised);
-}
-
-.request-create-context strong {
-  color: var(--hooma-paper-text-strong, #ffae42);
-  font-size: 16px;
-}
-
-.request-create-context span,
 .request-field__hint,
 .request-create-progress-note {
   color: var(--hooma-ui-text-secondary);
@@ -1138,13 +1123,6 @@
   color: var(--app-text-strong);
 }
 
-:root[data-theme="light"] .request-create-context {
-  border-color: var(--app-outline);
-  background: var(--hooma-palette-surface);
-  color: var(--app-text);
-  box-shadow: var(--app-elevate);
-}
-
 :root[data-theme="light"]
   :is(
     .request-field__control,
@@ -1171,10 +1149,6 @@
 :root[data-theme="light"] .request-response p,
 :root[data-theme="light"] .request-detail__facts dd {
   color: var(--app-text);
-}
-
-:root[data-theme="light"] .request-create-context span {
-  color: var(--app-text-secondary);
 }
 
 /* Requests discovery keeps its selection lightweight without changing shared Help tabs. */

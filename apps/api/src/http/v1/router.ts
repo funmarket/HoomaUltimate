@@ -1,3 +1,4 @@
+import { createVenuesMemberRouter } from "../../modules/venues/http/venues.routes.js";
 import { createRideMemberRouter } from "../../modules/rides/ride-routers.js";
 import { createDiscoveryMemberRouter } from "../../modules/discovery/http/discovery.routes.js";
 import { createPhoneMemberRouter } from "../../modules/identity/http/phone.routes.js";
@@ -98,6 +99,7 @@ export function createMemberV1Router(container: AppContainer, config: ApiConfig)
     ),
   );
   router.use("/pitch", createPitchOwnerProfileMemberRouter(container.pitchOwnerProfileService));
+  router.use("/venues", createVenuesMemberRouter(container.venuesService));
   router.use(
     "/places",
     createPlacesMemberRouter(container.placeService, container.placeMediaService),

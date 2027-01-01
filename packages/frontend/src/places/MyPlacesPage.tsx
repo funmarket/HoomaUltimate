@@ -75,7 +75,6 @@ export function MyPlacesPage() {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPlacesApi(transport), [transport]);
   const { t } = usePlacesText();
-  const [view, setView] = useState<"places" | "listings">("places");
   const [items, setItems] = useState<readonly MyPlaceItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -128,80 +127,70 @@ export function MyPlacesPage() {
           <p>{t("mineIntro")}</p>
         </header>
         <div className="my-places__views" aria-label={t("mineTitle")} role="group">
-          <button
-            type="button"
+          <Link
             className="hooma-touch-action hooma-touch-action--selection"
-            aria-pressed={view === "places"}
-            onClick={() => setView("places")}
+            to="/places/mine"
+            aria-current="page"
           >
             {t("minePlaces")}
-          </button>
-          <button
-            type="button"
+          </Link>
+          <Link
             className="hooma-touch-action hooma-touch-action--selection"
-            aria-pressed={view === "listings"}
-            onClick={() => setView("listings")}
+            to="/athletes/venues/mine"
           >
             {t("mineListings")}
-          </button>
+          </Link>
         </div>
-        {view === "places" ? (
-          <section className="my-places__groups" aria-label={t("minePlaces")}>
-            {error ? (
-              <div role="alert" className="my-places__state">
-                <p>{t("mineError")}</p>
-                <button
-                  type="button"
-                  className="hooma-outline-control hooma-action"
-                  onClick={() => void load(items.length ? (cursor ?? undefined) : undefined)}
-                >
-                  {t("mineRetry")}
-                </button>
-              </div>
-            ) : null}
-            {!loading && !error && !items.length ? (
-              <p className="my-places__state">{t("mineEmpty")}</p>
-            ) : null}
-            {owned.length ? (
-              <section className="my-places__group" aria-labelledby="my-places-owned">
-                <h2 id="my-places-owned">{t("mineOwned")}</h2>
-                <ul>
-                  {owned.map((item) => (
-                    <PlaceRow key={item.id} item={item} />
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-            {added.length ? (
-              <section className="my-places__group" aria-labelledby="my-places-added">
-                <h2 id="my-places-added">{t("mineAdded")}</h2>
-                <ul>
-                  {added.map((item) => (
-                    <PlaceRow key={item.id} item={item} />
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-            {loading ? (
-              <p className="my-places__state" role="status">
-                {t("loading")}
-              </p>
-            ) : cursor && !error ? (
+        <section className="my-places__groups" aria-label={t("minePlaces")}>
+          {error ? (
+            <div role="alert" className="my-places__state">
+              <p>{t("mineError")}</p>
               <button
                 type="button"
                 className="hooma-outline-control hooma-action"
-                onClick={() => void load(cursor)}
+                onClick={() => void load(items.length ? (cursor ?? undefined) : undefined)}
               >
-                {t("mineMore")}
+                {t("mineRetry")}
               </button>
-            ) : null}
-          </section>
-        ) : (
-          <section className="my-places__state" aria-label={t("mineListings")}>
-            <h2>{t("mineListings")}</h2>
-            <p>{t("mineListingsComing")}</p>
-          </section>
-        )}
+            </div>
+          ) : null}
+          {!loading && !error && !items.length ? (
+            <p className="my-places__state">{t("mineEmpty")}</p>
+          ) : null}
+          {owned.length ? (
+            <section className="my-places__group" aria-labelledby="my-places-owned">
+              <h2 id="my-places-owned">{t("mineOwned")}</h2>
+              <ul>
+                {owned.map((item) => (
+                  <PlaceRow key={item.id} item={item} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {added.length ? (
+            <section className="my-places__group" aria-labelledby="my-places-added">
+              <h2 id="my-places-added">{t("mineAdded")}</h2>
+              <ul>
+                {added.map((item) => (
+                  <PlaceRow key={item.id} item={item} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {loading ? (
+            <p className="my-places__state" role="status">
+              {t("loading")}
+            </p>
+          ) : cursor && !error ? (
+            <button
+              type="button"
+              className="hooma-outline-control hooma-action"
+              onClick={() => void load(cursor)}
+            >
+              {t("mineMore")}
+            </button>
+          ) : null}
+        </section>
       </section>
     </div>
   );

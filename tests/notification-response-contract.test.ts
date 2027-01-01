@@ -82,7 +82,7 @@ test("every Team notification type is visible in the inbox through one Team-cont
 });
 
 test("Ride lifecycle notices use the new inbox view and authorized Ride destinations", () => {
-  assert.equal(notificationInboxClientView, "19");
+  assert.equal(notificationInboxClientView, "20");
   assert.deepEqual(
     notificationTypesForView("13").filter((type) => type.startsWith("RIDE_")),
     ["RIDE_WHISTLE"],
@@ -172,5 +172,18 @@ test("a challenge looking for an opponent stays hidden in older inbox clients", 
   for (const type of ["ARENA_OPEN_TAKEN", "ARENA_OPEN_CHOSEN"] as const) {
     assert.ok(!notificationTypesForView("18").includes(type));
     assert.ok(notificationTypesForView("19").includes(type));
+  }
+});
+
+test("Venue booking notices preserve older inbox views and use the authorized booking workspace", () => {
+  for (const type of ["VENUE_BOOKING_REQUESTED", "VENUE_BOOKING_UPDATED"] as const) {
+    assert.equal(notificationTypesForView("19").includes(type), false);
+    assert.equal(notificationTypesForView(notificationInboxClientView).includes(type), true);
+    assert.equal(
+      notificationActionHref(type, "VENUE_BOOKING", "booking-1"),
+      "/athletes/venues/mine?booking=booking-1",
+    );
+    assert.equal(notificationActionHref(type, "PITCH_BOOKING", "booking-1"), null);
+    assert.equal(notificationActionHref(type, "VENUE_BOOKING", "booking?other=1"), null);
   }
 });

@@ -270,6 +270,32 @@ const PlaceEditPage = lazyWithReload(() =>
     default: m.PlaceEditPage,
   })),
 );
+const VenuesDirectoryPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/venues").then((m) => ({
+    default: m.VenuesDirectoryPage,
+  })),
+);
+const VenueDetailPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/venues").then((m) => ({
+    default: m.VenueDetailPage,
+  })),
+);
+const VenueListingPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/venues").then((m) => ({
+    default: m.VenueListingPage,
+  })),
+);
+const VenueBookingPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/venues").then((m) => ({
+    default: m.VenueBookingPage,
+  })),
+);
+const VenueOwnerPage = lazyWithReload(() =>
+  import("@hooma/frontend/entries/venues").then((m) => ({
+    default: m.VenueOwnerPage,
+  })),
+);
+
 const AthletesPage = lazyWithReload(() =>
   import("@hooma/frontend/entries/athletes").then((m) => ({
     default: m.AthletesPage,
@@ -435,6 +461,7 @@ function MyPlacesRoute() {
 }
 
 function AthletesHubRoute() {
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { authenticationHref } = useHoomaFrontend();
   const { me, loading, error } = useAccount();
@@ -448,6 +475,10 @@ function AthletesHubRoute() {
     if (error) return;
     const href = authenticationHref("/athletes/new");
     if (href) navigate(href);
+  }
+
+  if (searchParams.get("tab") === "requests") {
+    return <Navigate to="/requests" replace />;
   }
 
   return (
@@ -834,6 +865,13 @@ function HoomaRoutes() {
                 <Route path="/places/mine" element={<MyPlacesRoute />} />
                 <Route path="/hooma/new" element={<CreateHoomaPage />} />
                 <Route path="/athletes/new" element={<CreateAthletesPage />} />
+                <Route path="/athletes/venues/new" element={<VenueListingPage />} />
+                <Route
+                  path="/athletes/venues/manage/:listingId/edit"
+                  element={<VenueListingPage />}
+                />
+                <Route path="/athletes/venues/:listingId/book" element={<VenueBookingPage />} />
+                <Route path="/athletes/venues/mine" element={<VenueOwnerPage />} />
               </Route>
               <Route path="/pitch/manage" element={<PitchManagePage />} />
               <Route path="/pitch/edit" element={<PitchListingEditRoute />} />
@@ -885,6 +923,8 @@ function HoomaRoutes() {
               <Route path="/hooma/:communityId/edit" element={<HoomaEditRoute />} />
               <Route path="/hooma/:communityId" element={<HoomaDetailRoute />} />
               <Route path="/athletes" element={<AthletesHubRoute />} />
+              <Route path="/athletes/venues" element={<VenuesDirectoryPage />} />
+              <Route path="/athletes/venues/:listingId" element={<VenueDetailPage />} />
               <Route path="/athletes/gear-up" element={<GearUpPage />} />
               <Route path="/athletes/gear-up/add-store" element={<AddGearUpShopPage />} />
               <Route

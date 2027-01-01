@@ -469,7 +469,7 @@ try {
       }
     }
     const eagerProductPath =
-      /(?:^|\/)packages\/frontend\/src\/(?:communities|teams|officiating|tournaments|rides|pitch|places|gear-up|requests|donations|fundraising|events|arena|athletes|watch|whistle|platform-admin)\//;
+      /(?:^|\/)packages\/frontend\/src\/(?:communities|teams|officiating|tournaments|rides|pitch|places|venues|gear-up|requests|donations|fundraising|events|arena|athletes|watch|whistle|platform-admin)\//;
     const eagerProducts = [
       ...new Set(sourceNames.filter((source) => eagerProductPath.test(source))),
     ];
@@ -512,6 +512,7 @@ try {
       ".play-page{",
       ".arena-page{",
       ".athletes-page{",
+      ".venues-page{",
       ".watch-page{",
       ".panel.hooma-whistle-board{",
     ];
@@ -534,6 +535,7 @@ try {
       "requests",
       "places",
       "athletes",
+      "venues",
       "whistle",
       "gear-up",
       "events",
@@ -552,7 +554,8 @@ try {
     const requiredRouteCss = {
       communities: [".hooma-community-row", ".hooma-discovery-card", ".whistle-room-shell"],
       teams: [".team-discovery-grid", ".team-discovery-card-pro", ".whistle-room-shell"],
-      athletes: [".whistle-room-shell", ...requestFeedCss],
+      athletes: [".whistle-room-shell"],
+      venues: [".venues-page", ".athletes-view-tabs"],
       events: [".whistle-room-shell", ...requestFeedCss],
       requests: requestFeedCss,
       arena: [".whistle-room-shell"],

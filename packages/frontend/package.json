@@ -100,6 +100,10 @@
       "types": "./src/entries/places.ts",
       "default": "./dist/entries/places.js"
     },
+    "./entries/venues": {
+      "types": "./src/entries/venues.ts",
+      "default": "./dist/entries/venues.js"
+    },
     "./entries/athletes": {
       "types": "./src/entries/athletes.ts",
       "default": "./dist/entries/athletes.js"
