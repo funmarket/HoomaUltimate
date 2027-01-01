@@ -1,4 +1,11 @@
 export default {
+  delivery: "How do students attend?",
+  deliveryOnline: "Online",
+  deliveryClient: "At the client’s location",
+  deliveryArranged: "Location agreed with students",
+  no: "No",
+  backToVenueListing: "Back to my listing",
+
   title: "Venues & Classes",
   rentals: "Venues",
   gym: "Gym",

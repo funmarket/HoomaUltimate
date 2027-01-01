@@ -22,7 +22,11 @@ export function VenueFrame({
   backTo,
   hub,
   children,
-}: PropsWithChildren<{ readonly title: string; readonly backTo?: string; readonly hub?: boolean }>) {
+}: PropsWithChildren<{
+  readonly title: string;
+  readonly backTo?: string;
+  readonly hub?: boolean;
+}>) {
   const { t } = useVenuesText();
   return (
     <div className="page venues-page">
@@ -60,7 +64,11 @@ export function VenueFeedback({
   return (
     <div className="venues-feedback">
       <p role="alert">{error}</p>
-      {retry ? <button type="button" className="hooma-outline-control hooma-action" onClick={retry}>{t("retry")}</button> : null}
+      {retry ? (
+        <button type="button" className="hooma-outline-control hooma-action" onClick={retry}>
+          {t("retry")}
+        </button>
+      ) : null}
     </div>
   );
 }

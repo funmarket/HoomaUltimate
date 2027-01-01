@@ -77,7 +77,15 @@
 }
 
 .venues-segments .hooma-outline-control {
+  min-block-size: 44px;
   padding-inline: 4px;
+}
+
+.venues-segments .hooma-outline-control[aria-pressed="true"],
+.venues-flow .play-option:has(input[name="venue-kind"]:checked) {
+  background: #d8172b;
+  border-color: transparent;
+  color: #fff;
 }
 
 .venues-field {
@@ -148,6 +156,23 @@
   display: grid;
   gap: 10px;
   padding: 12px;
+}
+
+.venues-feature-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.venues-feature-badges li {
+  border-radius: var(--hooma-ui-radius-control);
+  padding: 3px 8px;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+  font-size: 0.78rem;
 }
 
 .venues-card__body h3 a {

@@ -12,32 +12,52 @@ function invalid(message: string): never {
 
 export function validateVenueListing(input: VenueListingInput) {
   validateVenueActivity(input);
-  if (input.placeId === null ? (input.kind !== "CLASS" || !input.standaloneLocation) : input.standaloneLocation) {
+  if (input.delivery && (input.placeId !== null || input.kind !== "CLASS")) {
+    invalid("Choose instructor delivery only for an independent class");
+  }
+  if (
+    input.placeId === null
+      ? input.kind !== "CLASS" || !input.standaloneLocation
+      : input.standaloneLocation
+  ) {
     invalid("Select an eligible Place or provide a time zone for a standalone class");
   }
 
   const resources = new Map(input.resources.map((resource) => [resource.id, resource]));
-  const resourceNames = new Set(input.resources.map(({ name }) => normalizeVenueResourceName(name)));
-  if (resources.size !== input.resources.length || resourceNames.size !== resources.size ||
-      new Set(input.options.map(({ id }) => id)).size !== input.options.length ||
-      new Set(input.extras.map(({ id }) => id)).size !== input.extras.length ||
-      new Set(input.paymentMethods).size !== input.paymentMethods.length) {
+  const resourceNames = new Set(
+    input.resources.map(({ name }) => normalizeVenueResourceName(name)),
+  );
+  if (
+    resources.size !== input.resources.length ||
+    resourceNames.size !== resources.size ||
+    new Set(input.options.map(({ id }) => id)).size !== input.options.length ||
+    new Set(input.extras.map(({ id }) => id)).size !== input.extras.length ||
+    new Set(input.paymentMethods).size !== input.paymentMethods.length
+  ) {
     invalid("Listing resources, options, extras and payment methods must be distinct");
   }
 
   for (const option of input.options) {
     const resource = resources.get(option.resourceId);
-    if (!resource || option.minQuantity > option.maxQuantity || option.maxQuantity > resource.capacity) {
+    if (
+      !resource ||
+      option.minQuantity > option.maxQuantity ||
+      option.maxQuantity > resource.capacity
+    ) {
       invalid("Each option must fit its resource capacity");
     }
 
-    const longTerm = option.unit === "MEMBERSHIP" || option.unit === "VISIT_PACK" || option.unit === "DAY_PASS";
+    const longTerm =
+      option.unit === "MEMBERSHIP" || option.unit === "VISIT_PACK" || option.unit === "DAY_PASS";
     const overnight = option.unit === "NIGHT" || option.unit === "CAMP";
     if (option.unit === "SESSION" && option.durationMinutes * option.maxUnits > 1440) {
       invalid("Consecutive timed sessions must fit one day");
     }
-    if ((longTerm && option.maxUnits !== 1) ||
-        (overnight && (option.durationMinutes % 1440 !== 0 || option.durationMinutes * option.maxUnits > 20160))) {
+    if (
+      (longTerm && option.maxUnits !== 1) ||
+      (overnight &&
+        (option.durationMinutes % 1440 !== 0 || option.durationMinutes * option.maxUnits > 20160))
+    ) {
       invalid("Check the option term and consecutive unit limit");
     }
     if (!input.schedules.some((schedule) => schedule.resourceId === resource.id)) {

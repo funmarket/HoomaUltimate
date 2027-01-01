@@ -1,6 +1,13 @@
 import venueLabels from "./venue-labels.js";
 
 export default {
+  delivery: "كيف يشارك الطلاب؟",
+  deliveryOnline: "عبر الإنترنت",
+  deliveryClient: "في موقع العميل",
+  deliveryArranged: "الموقع بالتنسيق مع الطلاب",
+  no: "لا",
+  backToVenueListing: "العودة إلى إعلاني",
+
   title: "الملاعب والحصص",
   rentals: "الملاعب",
   gym: "الصالة الرياضية",

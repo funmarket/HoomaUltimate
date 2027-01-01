@@ -1,3 +1,5 @@
+import { prepareInterfaceOverlay, useHoomaTranslation } from "@hooma/ui/i18n";
+import { Link, useLocation } from "react-router-dom";
 import { BadgeDisclosureScope, BadgeHeading, venueBadge } from "@hooma/ui/badges";
 import { useEffect, useMemo, useState } from "react";
 import type {
@@ -230,9 +232,27 @@ export function PlacesPage() {
 
 export function AddPlacePage() {
   const { t } = usePlacesText();
+  const venueText = useHoomaTranslation("venues");
+  const { state } = useLocation();
+  const venueReturn = state as { venueReturn?: string; venueDraft?: unknown } | null;
+  const returnPath = venueReturn?.venueReturn;
+  const fromVenue =
+    typeof returnPath === "string" &&
+    /^\/athletes\/venues\/(?:new|manage\/[A-Za-z0-9_-]+\/edit)$/.test(returnPath);
+  useEffect(() => {
+    if (fromVenue)
+      void prepareInterfaceOverlay("venues", venueText.language).catch(() => undefined);
+  }, [fromVenue, venueText.language]);
+  const backToVenue = fromVenue ? (
+    <Link to={returnPath} state={{ venueDraft: venueReturn?.venueDraft }}>
+      {venueText.t("backToVenueListing")}
+    </Link>
+  ) : null;
   const { transport, protectedError } = useHoomaFrontend();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
-  const [submissionOrigin, setSubmissionOrigin] = useState<PlaceSubmissionOrigin>("FANHUB");
+  const [submissionOrigin, setSubmissionOrigin] = useState<PlaceSubmissionOrigin>(
+    fromVenue ? "OWNER" : "FANHUB",
+  );
   const [error, setError] = useState("");
   const [submissionResult, setSubmissionResult] = useState<PlaceSuggestionResult | null>(null);
   const [pending, setPending] = useState(false);
@@ -283,7 +303,7 @@ export function AddPlacePage() {
                 {activeApproved && submissionOrigin === "OWNER" ? (
                   <a href={`/places/${placeId}?claim=1`}>Claim this Place</a>
                 ) : null}
-                <a href="/places">Back to Spots</a>
+                {backToVenue ?? <a href="/places">Back to Spots</a>}
               </div>
             </div>
           </section>
@@ -306,7 +326,7 @@ export function AddPlacePage() {
               <a className="place-primary-link" href={`/places/${placeId}/edit`}>
                 Manage submitted Place
               </a>
-              <a href="/watch">Back to Watch</a>
+              {backToVenue ?? <a href="/watch">Back to Watch</a>}
             </div>
           </div>
         </section>
@@ -320,8 +340,12 @@ export function AddPlacePage() {
         <header className="place-page__header place-form-page__header">
           <div>
             <p className="eyebrow">ADD A PLACE</p>
-            <h1>Add a Watch Spot</h1>
-            <p>Add a café, lounge, restaurant or other place where people can watch together.</p>
+            <h1>{fromVenue ? t("addPlace") : "Add a Watch Spot"}</h1>
+            {fromVenue ? (
+              backToVenue
+            ) : (
+              <p>Add a café, lounge, restaurant or other place where people can watch together.</p>
+            )}
           </div>
         </header>
 
@@ -358,7 +382,12 @@ export function AddPlacePage() {
           </p>
         </section>
 
-        <PlaceForm submitLabel="Submit Place" pending={pending} onSubmit={submit} />
+        <PlaceForm
+          submitLabel="Submit Place"
+          pending={pending}
+          showMenu={!fromVenue}
+          onSubmit={submit}
+        />
         {error ? <p className="error">{error}</p> : null}
       </section>
     </div>

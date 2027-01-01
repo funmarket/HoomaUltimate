@@ -10,7 +10,7 @@ export function VenueCard({ listing }: { readonly listing: VenueListing }) {
   const { t, catalogue, language } = useVenuesText();
   const activity = listingActivity(listing, catalogue);
   const option = listing.options.reduce<VenueListing["options"][number] | undefined>(
-    (lowest, next) => !lowest || next.priceMinor < lowest.priceMinor ? next : lowest,
+    (lowest, next) => (!lowest || next.priceMinor < lowest.priceMinor ? next : lowest),
     undefined,
   );
   const link = venueDetailPath(listing.id);
@@ -28,20 +28,38 @@ export function VenueCard({ listing }: { readonly listing: VenueListing }) {
       ) : null}
       <div className="venues-card__body">
         {!image && activity ? <small className="venues-activity">{activity}</small> : null}
-        <h3 dir="auto"><Link to={link}>{listing.title}</Link></h3>
-        <address className="venues-address" dir="auto"><Link to={link}>{location}{address ? ` · ${address}` : ""}</Link></address>
+        <h3 dir="auto">
+          <Link to={link}>{listing.title}</Link>
+        </h3>
+        <address className="venues-address" dir="auto">
+          <Link to={link}>
+            {location}
+            {address ? ` · ${address}` : ""}
+          </Link>
+        </address>
         {listing.description ? <p dir="auto">{listing.description}</p> : null}
+        {listing.amenities.length ? (
+          <ul className="venues-feature-badges">
+            {listing.amenities.slice(0, 3).map((amenity) => (
+              <li key={amenity}>{catalogue(amenity)}</li>
+            ))}
+          </ul>
+        ) : null}
         <div className="venues-card__bottom">
           {option ? (
             <div>
               <strong>{venueMoney(option.priceMinor, listing.currency, language)}</strong>
-              <small className="venues-rate">{t(option.unit)} · {t(option.rateBasis)}</small>
+              <small className="venues-rate">
+                {t(option.unit)} · {t(option.rateBasis)}
+              </small>
             </div>
           ) : null}
           <Link
             className="hooma-solid-action"
             to={venueBookingPath(listing.id)}
-            aria-label={t(listing.kind === "GYM" ? "joinNamed" : "bookNamed", { title: listing.title })}
+            aria-label={t(listing.kind === "GYM" ? "joinNamed" : "bookNamed", {
+              title: listing.title,
+            })}
           >
             {t(listing.kind === "GYM" ? "join" : "book")}
             <ChevronRight size={18} aria-hidden="true" />

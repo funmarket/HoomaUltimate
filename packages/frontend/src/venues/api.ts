@@ -28,7 +28,7 @@ const publicRoute = "/api/public/v1/venues";
 const memberRoute = "/api/v1/venues";
 const idSegment = (id: string) => encodeURIComponent(id);
 
-function queryString(query: Record<string, string | number | undefined>) {
+function queryString(query: Record<string, string | number | readonly string[] | undefined>) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined) params.set(key, String(value));
@@ -37,7 +37,7 @@ function queryString(query: Record<string, string | number | undefined>) {
 }
 
 function normalizePlace(transport: HoomaTransport, place: VenuePlace): VenuePlace {
-  const normalize = (url: string) => url.startsWith("/api/") ? transport.baseUrl + url : url;
+  const normalize = (url: string) => (url.startsWith("/api/") ? transport.baseUrl + url : url);
   return {
     ...place,
     imageUrl: place.imageUrl ? normalize(place.imageUrl) : null,
@@ -85,8 +85,7 @@ export function createVenuesApi(transport: HoomaTransport) {
       const { listing } = await read<VenueListingResult>(`${memberRoute}/${idSegment(id)}`, signal);
       return normalizeListing(transport, listing);
     },
-    create: (input: VenueListingInput) =>
-      write<VenueListingResult>(memberRoute, "POST", input),
+    create: (input: VenueListingInput) => write<VenueListingResult>(memberRoute, "POST", input),
     update: (id: string, input: VenueListingUpdate) =>
       write<VenueListingResult>(`${memberRoute}/${idSegment(id)}`, "PATCH", input),
     book: (id: string, input: VenueBookingInput) =>
@@ -98,7 +97,11 @@ export function createVenuesApi(transport: HoomaTransport) {
     requestBookingChange: (id: string, input: VenueBookingRequestInput) =>
       write<VenueBookingResult>(`${memberRoute}/bookings/${idSegment(id)}/requests`, "POST", input),
     decideBookingChange: (id: string, changeId: string, input: VenueBookingRequestUpdate) =>
-      write<VenueBookingResult>(`${memberRoute}/bookings/${idSegment(id)}/requests/${idSegment(changeId)}`, "PATCH", input),
+      write<VenueBookingResult>(
+        `${memberRoute}/bookings/${idSegment(id)}/requests/${idSegment(changeId)}`,
+        "PATCH",
+        input,
+      ),
     updateBooking: (id: string, input: VenueBookingUpdate) =>
       write<VenueBookingResult>(`${memberRoute}/bookings/${idSegment(id)}`, "PATCH", input),
   };

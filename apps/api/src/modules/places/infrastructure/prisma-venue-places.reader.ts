@@ -28,7 +28,14 @@ export class PrismaVenuePlacesReader implements VenuePlacesReader {
       countryCode: { not: null },
       timezone: { not: null },
       ...(verifiedOwner
-        ? { ownerships: { some: { revokedAt: null, ...(verifiedOwner === true ? {} : { userId: verifiedOwner }) } } }
+        ? {
+            ownerships: {
+              some: {
+                revokedAt: null,
+                ...(verifiedOwner === true ? {} : { userId: verifiedOwner }),
+              },
+            },
+          }
         : {}),
     };
   }

@@ -16,10 +16,17 @@ export function venueEstimate(
   }
 
   const mainQuantity = units * (option.rateBasis === "PERSON" ? quantity : 1);
-  const lines = [{ label: option.name, quantity: mainQuantity, amountMinor: mainQuantity * option.priceMinor }];
+  const lines = [
+    { label: option.name, quantity: mainQuantity, amountMinor: mainQuantity * option.priceMinor },
+  ];
   for (const extra of extras) {
-    const multiplier = extra.rateBasis === "PERSON" ? quantity : extra.rateBasis === "UNIT" ? units : 1;
-    lines.push({ label: extra.name, quantity: multiplier, amountMinor: multiplier * extra.priceMinor });
+    const multiplier =
+      extra.rateBasis === "PERSON" ? quantity : extra.rateBasis === "UNIT" ? units : 1;
+    lines.push({
+      label: extra.name,
+      quantity: multiplier,
+      amountMinor: multiplier * extra.priceMinor,
+    });
   }
 
   return {

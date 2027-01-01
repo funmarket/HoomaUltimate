@@ -1,15 +1,26 @@
-import { venueQuoteInputSchema, type VenueListing, type VenueQuoteInput } from "@hooma/contracts/venues";
+import {
+  venueQuoteInputSchema,
+  type VenueListing,
+  type VenueQuoteInput,
+} from "@hooma/contracts/venues";
 import { Prisma } from "@hooma/database";
 import { pitchVenueDateTimeFromInstant } from "@hooma/domain/pitch";
 import { VenueError } from "../domain/venue-error.js";
 import type { VenueSlotCandidate } from "../domain/venue-availability.js";
-import { candidateVenueSlots, venueOptionFacts, venueSlotAvailable } from "../domain/venue-availability.js";
+import {
+  candidateVenueSlots,
+  venueOptionFacts,
+  venueSlotAvailable,
+} from "../domain/venue-availability.js";
 import { venueEstimate } from "../domain/venue-pricing.js";
 
 const quoteValidityMs = 5 * 60_000;
 
 export async function listVenueConflicts(
-  tx: Prisma.TransactionClient, resourceKey: string, candidates: VenueSlotCandidate[], excludeBookingId?: string,
+  tx: Prisma.TransactionClient,
+  resourceKey: string,
+  candidates: VenueSlotCandidate[],
+  excludeBookingId?: string,
 ) {
   if (!candidates.length) return [];
   const min = new Date(Math.min(...candidates.map(({ startsAt }) => startsAt.getTime())));
@@ -27,24 +38,37 @@ export async function listVenueConflicts(
 }
 
 export async function evaluateVenueQuote(
-  tx: Prisma.TransactionClient, listing: VenueListing, selection: VenueQuoteInput,
-  now: Date, excludeBookingId?: string,
+  tx: Prisma.TransactionClient,
+  listing: VenueListing,
+  selection: VenueQuoteInput,
+  now: Date,
+  excludeBookingId?: string,
 ) {
   const instant = new Date(selection.startsAt);
   const local = listing.timezone && pitchVenueDateTimeFromInstant(instant, listing.timezone);
   const facts = venueOptionFacts(listing, selection.optionId);
-  const candidates = local ? candidateVenueSlots(listing, facts, { ...selection, date: local.date }, now) : [];
+  const candidates = local
+    ? candidateVenueSlots(listing, facts, { ...selection, date: local.date }, now)
+    : [];
   const slot = candidates.find(({ startsAt }) => startsAt.getTime() === instant.getTime());
-  if (!slot) throw new VenueError(409, "VENUE_SLOT_UNAVAILABLE", "Choose an available date and start time");
+  if (!slot)
+    throw new VenueError(409, "VENUE_SLOT_UNAVAILABLE", "Choose an available date and start time");
   const conflicts = await listVenueConflicts(tx, facts.resourceKey, [slot], excludeBookingId);
   if (!venueSlotAvailable(slot, facts, selection.quantity, conflicts)) {
-    throw new VenueError(409, "VENUE_SLOT_UNAVAILABLE", "This time or capacity is no longer available");
+    throw new VenueError(
+      409,
+      "VENUE_SLOT_UNAVAILABLE",
+      "This time or capacity is no longer available",
+    );
   }
   return { slot, facts, estimate: venueEstimate(listing, facts, slot, selection) };
 }
 
 export async function saveVenueQuote(
-  tx: Prisma.TransactionClient, listing: VenueListing, selection: VenueQuoteInput, now: Date,
+  tx: Prisma.TransactionClient,
+  listing: VenueListing,
+  selection: VenueQuoteInput,
+  now: Date,
 ) {
   const { estimate } = await evaluateVenueQuote(tx, listing, selection, now);
   // Prune a bounded batch of expired, anonymous quotes without waiting on another request.
@@ -67,18 +91,33 @@ export async function saveVenueQuote(
 }
 
 export async function getCurrentVenueQuote(
-  tx: Prisma.TransactionClient, listing: VenueListing, quoteId: string, now: Date,
+  tx: Prisma.TransactionClient,
+  listing: VenueListing,
+  quoteId: string,
+  now: Date,
 ) {
   const quote = await tx.venueQuote.findUnique({ where: { id: quoteId } });
-  if (!quote || quote.listingId !== listing.id || quote.expiresAt <= now || quote.listingRevision !== listing.revision) {
+  if (
+    !quote ||
+    quote.listingId !== listing.id ||
+    quote.expiresAt <= now ||
+    quote.listingRevision !== listing.revision
+  ) {
     throw new VenueError(409, "VENUE_QUOTE_STALE", "Review a new quote before booking");
   }
   const selection = venueQuoteInputSchema.parse(quote.selection);
   const evaluated = await evaluateVenueQuote(tx, listing, selection, now);
   const estimate = quote.estimate as Record<string, unknown>;
-  if (estimate.totalMinor !== evaluated.estimate.totalMinor || estimate.currency !== evaluated.estimate.currency ||
-      estimate.endsAt !== evaluated.estimate.endsAt) {
-    throw new VenueError(409, "VENUE_QUOTE_STALE", "Price or availability changed. Review a new quote");
+  if (
+    estimate.totalMinor !== evaluated.estimate.totalMinor ||
+    estimate.currency !== evaluated.estimate.currency ||
+    estimate.endsAt !== evaluated.estimate.endsAt
+  ) {
+    throw new VenueError(
+      409,
+      "VENUE_QUOTE_STALE",
+      "Price or availability changed. Review a new quote",
+    );
   }
   return { ...evaluated, selection };
 }

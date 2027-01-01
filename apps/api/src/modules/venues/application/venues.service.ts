@@ -1,15 +1,46 @@
 import type {
-  VenueAvailabilityQuery, VenueBookingInput, VenueBookingQuery, VenueBookingUpdate, VenueBookingRequestInput, VenueBookingRequestUpdate, VenueBrowseQuery,
-  VenueListingInput, VenueListingUpdate, VenueQuoteInput,
+  VenueAvailabilityQuery,
+  VenueBookingInput,
+  VenueBookingQuery,
+  VenueBookingUpdate,
+  VenueBookingRequestInput,
+  VenueBookingRequestUpdate,
+  VenueBrowseQuery,
+  VenueListingInput,
+  VenueListingUpdate,
+  VenueQuoteInput,
 } from "@hooma/contracts/venues";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { VenuePlacesReader } from "../../places/boundary/venue-places.reader.js";
-import { candidateVenueSlots, toVenueSlot, venueOptionFacts, venueSlotAvailable } from "../domain/venue-availability.js";
-import { listVenueConflicts, saveVenueQuote } from "../infrastructure/venue-availability.persistence.js";
-import { requestVenueBookingChange, decideVenueBookingChange } from "../infrastructure/venue-booking-requests.persistence.js";
-import { bookVenue, changeVenueBooking, getVenueBooking, listVenueBookings } from "../infrastructure/venue-bookings.persistence.js";
-import { browseVenueListings, getVenueListing, venuePageSize } from "../infrastructure/venue-listings.persistence.js";
-import { createVenueListing, editVenueListing } from "../infrastructure/venue-management.persistence.js";
+import {
+  candidateVenueSlots,
+  toVenueSlot,
+  venueOptionFacts,
+  venueSlotAvailable,
+} from "../domain/venue-availability.js";
+import {
+  listVenueConflicts,
+  saveVenueQuote,
+} from "../infrastructure/venue-availability.persistence.js";
+import {
+  requestVenueBookingChange,
+  decideVenueBookingChange,
+} from "../infrastructure/venue-booking-requests.persistence.js";
+import {
+  bookVenue,
+  changeVenueBooking,
+  getVenueBooking,
+  listVenueBookings,
+} from "../infrastructure/venue-bookings.persistence.js";
+import {
+  browseVenueListings,
+  getVenueListing,
+  venuePageSize,
+} from "../infrastructure/venue-listings.persistence.js";
+import {
+  createVenueListing,
+  editVenueListing,
+} from "../infrastructure/venue-management.persistence.js";
 
 const readSnapshot = { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead };
 const readCommitted = { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted };
@@ -26,7 +57,10 @@ export class VenuesService {
   }
 
   detail(id: string, ownerId?: string) {
-    return this.db.$transaction((tx) => getVenueListing(tx, this.places, id, ownerId), readSnapshot);
+    return this.db.$transaction(
+      (tx) => getVenueListing(tx, this.places, id, ownerId),
+      readSnapshot,
+    );
   }
 
   availability(id: string, query: VenueAvailabilityQuery) {
@@ -35,7 +69,9 @@ export class VenuesService {
       const facts = venueOptionFacts(listing, query.optionId);
       const candidates = candidateVenueSlots(listing, facts, query, this.now());
       const conflicts = await listVenueConflicts(tx, facts.resourceKey, candidates);
-      return candidates.map((slot) => toVenueSlot(slot, venueSlotAvailable(slot, facts, query.quantity, conflicts)));
+      return candidates.map((slot) =>
+        toVenueSlot(slot, venueSlotAvailable(slot, facts, query.quantity, conflicts)),
+      );
     }, readSnapshot);
   }
 
@@ -53,11 +89,17 @@ export class VenuesService {
   }
 
   mine(userId: string, after?: string) {
-    return this.db.$transaction((tx) => browseVenueListings(tx, this.places, { after }, userId), readSnapshot);
+    return this.db.$transaction(
+      (tx) => browseVenueListings(tx, this.places, { after }, userId),
+      readSnapshot,
+    );
   }
 
   create(userId: string, input: VenueListingInput) {
-    return this.db.$transaction((tx) => createVenueListing(tx, this.places, userId, input), readCommitted);
+    return this.db.$transaction(
+      (tx) => createVenueListing(tx, this.places, userId, input),
+      readCommitted,
+    );
   }
 
   update(userId: string, id: string, input: VenueListingUpdate) {
@@ -72,11 +114,17 @@ export class VenuesService {
   }
 
   bookings(userId: string, query: VenueBookingQuery) {
-    return this.db.$transaction((tx) => listVenueBookings(tx, this.places, userId, query), readSnapshot);
+    return this.db.$transaction(
+      (tx) => listVenueBookings(tx, this.places, userId, query),
+      readSnapshot,
+    );
   }
 
   book(userId: string, id: string, input: VenueBookingInput) {
-    return this.db.$transaction((tx) => bookVenue(tx, this.places, userId, id, input, this.now), readCommitted);
+    return this.db.$transaction(
+      (tx) => bookVenue(tx, this.places, userId, id, input, this.now),
+      readCommitted,
+    );
   }
 
   requestBookingChange(userId: string, id: string, input: VenueBookingRequestInput) {
@@ -86,7 +134,12 @@ export class VenuesService {
     );
   }
 
-  decideBookingChange(userId: string, id: string, requestId: string, input: VenueBookingRequestUpdate) {
+  decideBookingChange(
+    userId: string,
+    id: string,
+    requestId: string,
+    input: VenueBookingRequestUpdate,
+  ) {
     return this.db.$transaction(
       (tx) => decideVenueBookingChange(tx, this.places, id, requestId, userId, input, this.now),
       readCommitted,

@@ -18,7 +18,9 @@ export function venueMoney(amountMinor: number, currency: string, language: stri
 }
 
 export function venueDateTime(value: string, language: string) {
-  return new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  return new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }).format(
+    new Date(value),
+  );
 }
 
 export function venueLocalDate(timezone: string) {

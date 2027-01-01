@@ -1,8 +1,8 @@
-import type {
-  VenueBooking,
-  VenueBookingUpdate,
-  VenueListing,
-  VenueListingInput,
+import {
+  venueListingInputSchema,
+  type VenueBooking,
+  type VenueBookingUpdate,
+  type VenueListing,
 } from "@hooma/contracts/venues";
 import { CalendarDays, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -15,7 +15,10 @@ import { useVenueRead } from "./use-venue-read";
 import { useVenuesText } from "./use-venues-text";
 import { VenueFeedback, VenueFrame } from "./VenueFrame";
 
-function OwnerListingCard({ listing, changed }: {
+function OwnerListingCard({
+  listing,
+  changed,
+}: {
   readonly listing: VenueListing;
   readonly changed: (listing: VenueListing) => void;
 }) {
@@ -26,11 +29,13 @@ function OwnerListingCard({ listing, changed }: {
 
   async function toggle() {
     if (pending) return;
-    const { id, revision, place, timezone, ...input } = listing;
-    const next: VenueListingInput = { ...input, published: !listing.published };
+    const { id, revision } = listing;
     setPending(true);
     setError("");
     try {
+      const next = venueListingInputSchema
+        .strip()
+        .parse({ ...listing, published: !listing.published });
       const result = await api.update(id, { revision, listing: next });
       changed(result.listing);
     } catch (reason) {
@@ -46,13 +51,26 @@ function OwnerListingCard({ listing, changed }: {
         <h2 dir="auto">{listing.title}</h2>
         <span className="venues-muted">{t(listing.published ? "published" : "unlisted")}</span>
       </div>
-      <p dir="auto">{listingActivity(listing, catalogue)} · {listing.place?.name ?? t("independent")}</p>
+      <p dir="auto">
+        {listingActivity(listing, catalogue)} · {listing.place?.name ?? t("independent")}
+      </p>
       <div className="venues-row">
-        <Link to={venueEditPath(listing.id)} className="hooma-outline-control hooma-action">{t("edit")}</Link>
-        <button className="hooma-outline-control hooma-action" type="button" disabled={pending} onClick={() => void toggle()}>
+        <Link to={venueEditPath(listing.id)} className="hooma-outline-control hooma-action">
+          {t("edit")}
+        </Link>
+        <button
+          className="hooma-outline-control hooma-action"
+          type="button"
+          disabled={pending}
+          onClick={() => void toggle()}
+        >
           {t(listing.published ? "unlist" : "publish")}
         </button>
-        {listing.published ? <Link to={venueDetailPath(listing.id)} className="hooma-outline-control hooma-action">{t("viewListing")}</Link> : null}
+        {listing.published ? (
+          <Link to={venueDetailPath(listing.id)} className="hooma-outline-control hooma-action">
+            {t("viewListing")}
+          </Link>
+        ) : null}
       </div>
       <VenueFeedback error={error} />
     </article>
@@ -77,7 +95,10 @@ function OwnerListings() {
     setMoreError("");
     try {
       const result = await api.mine(nextCursor);
-      setExtra((previous) => ({ ...result, listings: [...(previous?.listings ?? []), ...result.listings] }));
+      setExtra((previous) => ({
+        ...result,
+        listings: [...(previous?.listings ?? []), ...result.listings],
+      }));
     } catch (reason) {
       setMoreError(venueError(reason, t, "readError"));
     } finally {
@@ -87,20 +108,39 @@ function OwnerListings() {
 
   return (
     <>
-      <VenueFeedback loading={loading} error={error ? venueError(error, t, "readError") : undefined} retry={retry} />
+      <VenueFeedback
+        loading={loading}
+        error={error ? venueError(error, t, "readError") : undefined}
+        retry={retry}
+      />
       {value && !listings.length ? <p>{t("noListings")}</p> : null}
       {listings.map((listing) => (
-        <OwnerListingCard key={listing.id} listing={patches[listing.id] ?? listing} changed={(result) =>
-          setPatches((current) => ({ ...current, [result.id]: result }))} />
+        <OwnerListingCard
+          key={listing.id}
+          listing={patches[listing.id] ?? listing}
+          changed={(result) => setPatches((current) => ({ ...current, [result.id]: result }))}
+        />
       ))}
       <VenueFeedback error={moreError} />
-      {nextCursor ? <button type="button" className="hooma-outline-control" disabled={pending} onClick={() => void more()}>{t(pending ? "loading" : "more")}</button> : null}
+      {nextCursor ? (
+        <button
+          type="button"
+          className="hooma-outline-control"
+          disabled={pending}
+          onClick={() => void more()}
+        >
+          {t(pending ? "loading" : "more")}
+        </button>
+      ) : null}
     </>
   );
 }
 
 function BookingRow({
-  booking, owner, highlighted, changed,
+  booking,
+  owner,
+  highlighted,
+  changed,
 }: {
   readonly booking: VenueBooking;
   readonly owner: boolean;
@@ -150,14 +190,24 @@ function BookingRow({
     event.preventDefault();
     if (!request) return;
     const { revision } = booking;
-    await execute(() => api.requestBookingChange(booking.id, request === "EXTENSION"
-      ? { revision, kind: request, additionalUnits: units }
-      : { revision, kind: request, message }));
+    await execute(() =>
+      api.requestBookingChange(
+        booking.id,
+        request === "EXTENSION"
+          ? { revision, kind: request, additionalUnits: units }
+          : { revision, kind: request, message },
+      ),
+    );
   }
 
   function status(next: VenueBookingUpdate["status"], label: Parameters<typeof t>[0]) {
     return (
-      <button type="button" className="hooma-outline-control hooma-action" disabled={pending} onClick={() => setConfirm(next)}>
+      <button
+        type="button"
+        className="hooma-outline-control hooma-action"
+        disabled={pending}
+        onClick={() => setConfirm(next)}
+      >
         {t(label)}
       </button>
     );
@@ -170,10 +220,20 @@ function BookingRow({
         <h3 dir="auto">{booking.listingTitle}</h3>
         <strong>{t(booking.status)}</strong>
       </div>
-      <p dir="auto">{booking.optionName} · {venueMoney(booking.totalMinor, booking.currency, language)}</p>
-      <p>{venueDateTime(booking.startsAt, language)} – {venueDateTime(booking.endsAt, language)}</p>
+      <p dir="auto">
+        {booking.optionName} · {venueMoney(booking.totalMinor, booking.currency, language)}
+      </p>
+      <p>
+        {venueDateTime(booking.startsAt, language)} – {venueDateTime(booking.endsAt, language)}
+      </p>
       <p>{t(booking.paymentMethod)}</p>
-      {booking.contactPhone ? <p><a dir="ltr" href={`tel:${booking.contactPhone}`}>{booking.contactPhone}</a></p> : null}
+      {booking.contactPhone ? (
+        <p>
+          <a dir="ltr" href={`tel:${booking.contactPhone}`}>
+            {booking.contactPhone}
+          </a>
+        </p>
+      ) : null}
       {booking.notes ? <p dir="auto">{booking.notes}</p> : null}
       {booking.instructions ? <p dir="auto">{booking.instructions}</p> : null}
       <VenueFeedback error={error} />
@@ -183,54 +243,134 @@ function BookingRow({
           {owner && booking.status === "PENDING" ? status("DECLINED", "declineBooking") : null}
           {!owner || booking.status === "CONFIRMED" ? status("CANCELLED", "cancelBooking") : null}
           {!owner && booking.status === "CONFIRMED" ? (
-            <button type="button" className="hooma-outline-control" disabled={pending}
-              onClick={() => { setConfirm(null); setRequest("EXTENSION"); }}>{t("extendBooking")}</button>
+            <button
+              type="button"
+              className="hooma-outline-control"
+              disabled={pending}
+              onClick={() => {
+                setConfirm(null);
+                setRequest("EXTENSION");
+              }}
+            >
+              {t("extendBooking")}
+            </button>
           ) : null}
           {!owner ? (
-            <button type="button" className="hooma-outline-control" disabled={pending}
-              onClick={() => { setConfirm(null); setRequest("CUSTOM"); }}>{t("customRequest")}</button>
+            <button
+              type="button"
+              className="hooma-outline-control"
+              disabled={pending}
+              onClick={() => {
+                setConfirm(null);
+                setRequest("CUSTOM");
+              }}
+            >
+              {t("customRequest")}
+            </button>
           ) : null}
         </div>
       ) : null}
       {confirm ? (
         <div className="venues-row">
           <strong>{t("confirmChange", { status: t(confirm) })}</strong>
-          <button type="button" className="hooma-outline-control hooma-action" disabled={pending}
-            onClick={() => void execute(() => api.updateBooking(booking.id, { revision: booking.revision, status: confirm }))}>{t("yes")}</button>
-          <button type="button" className="hooma-outline-control hooma-action" disabled={pending} onClick={() => setConfirm(null)}>{t("back")}</button>
+          <button
+            type="button"
+            className="hooma-outline-control hooma-action"
+            disabled={pending}
+            onClick={() =>
+              void execute(() =>
+                api.updateBooking(booking.id, { revision: booking.revision, status: confirm }),
+              )
+            }
+          >
+            {t("yes")}
+          </button>
+          <button
+            type="button"
+            className="hooma-outline-control hooma-action"
+            disabled={pending}
+            onClick={() => setConfirm(null)}
+          >
+            {t("back")}
+          </button>
         </div>
       ) : null}
       {request ? (
         <form className="venues-fields" onSubmit={(event) => void submitRequest(event)}>
           {request === "EXTENSION" ? (
-            <label className="venues-field">{t("extraUnits")}
-              <input type="number" required min={1} max={13} value={units || ""} onChange={(event) => setUnits(Number(event.currentTarget.value))} />
+            <label className="venues-field">
+              {t("extraUnits")}
+              <input
+                type="number"
+                required
+                min={1}
+                max={13}
+                value={units || ""}
+                onChange={(event) => setUnits(Number(event.currentTarget.value))}
+              />
             </label>
           ) : (
-            <label className="venues-field">{t("customRequest")}
-              <textarea value={message} required maxLength={2000} onChange={(event) => setMessage(event.currentTarget.value)} />
+            <label className="venues-field">
+              {t("customRequest")}
+              <textarea
+                value={message}
+                required
+                maxLength={2000}
+                onChange={(event) => setMessage(event.currentTarget.value)}
+              />
             </label>
           )}
           <div className="venues-row">
-            <button type="submit" className="hooma-solid-action" disabled={pending}>{t("sendRequest")}</button>
-            <button type="button" className="hooma-outline-control" disabled={pending} onClick={() => setRequest(null)}>{t("back")}</button>
+            <button type="submit" className="hooma-solid-action" disabled={pending}>
+              {t("sendRequest")}
+            </button>
+            <button
+              type="button"
+              className="hooma-outline-control"
+              disabled={pending}
+              onClick={() => setRequest(null)}
+            >
+              {t("back")}
+            </button>
           </div>
         </form>
       ) : null}
       {booking.requests?.map((change) => (
         <div className="venues-change" key={change.id}>
-          <strong>{t(change.kind)} · {t(change.status)}</strong>
+          <strong>
+            {t(change.kind)} · {t(change.status)}
+          </strong>
           {change.message ? <p dir="auto">{change.message}</p> : null}
-          {change.additionalUnits ? <p>{t("unitsCount", { count: change.additionalUnits })}</p> : null}
+          {change.additionalUnits ? (
+            <p>{t("unitsCount", { count: change.additionalUnits })}</p>
+          ) : null}
           {change.endsAt ? <p>{venueDateTime(change.endsAt, language)}</p> : null}
-          {change.addedMinor !== null ? <p>{t("extraFee", { amount: venueMoney(change.addedMinor, booking.currency, language) })}</p> : null}
+          {change.addedMinor !== null ? (
+            <p>
+              {t("extraFee", { amount: venueMoney(change.addedMinor, booking.currency, language) })}
+            </p>
+          ) : null}
           {owner && change.status === "PENDING" ? (
             <div className="venues-row">
-              {(["APPROVED", "REFUSED", ...(change.kind === "CUSTOM" ? ["FOLLOW_UP"] : [])] as const).map((next) => (
-                <button key={next} type="button" className="hooma-outline-control" disabled={pending}
-                  onClick={() => void execute(() => api.decideBookingChange(booking.id, change.id, {
-                    revision: booking.revision, status: next as "APPROVED" | "REFUSED" | "FOLLOW_UP",
-                  }))}>{t(next as "APPROVED" | "REFUSED" | "FOLLOW_UP")}</button>
+              {(
+                ["APPROVED", "REFUSED", ...(change.kind === "CUSTOM" ? ["FOLLOW_UP"] : [])] as const
+              ).map((next) => (
+                <button
+                  key={next}
+                  type="button"
+                  className="hooma-outline-control"
+                  disabled={pending}
+                  onClick={() =>
+                    void execute(() =>
+                      api.decideBookingChange(booking.id, change.id, {
+                        revision: booking.revision,
+                        status: next as "APPROVED" | "REFUSED" | "FOLLOW_UP",
+                      }),
+                    )
+                  }
+                >
+                  {t(next as "APPROVED" | "REFUSED" | "FOLLOW_UP")}
+                </button>
               ))}
             </div>
           ) : null}
@@ -241,7 +381,9 @@ function BookingRow({
 }
 
 function BookingList({
-  owner, children, omit,
+  owner,
+  children,
+  omit,
 }: {
   readonly owner: boolean;
   readonly children?: ReactNode;
@@ -257,7 +399,9 @@ function BookingList({
   const [pending, setPending] = useState(false);
   const [moreError, setMoreError] = useState("");
   const after = extra ? extra.nextCursor : value?.nextCursor;
-  const bookings = [...(value?.bookings ?? []), ...(extra?.bookings ?? [])].filter(({ id }) => id !== omit);
+  const bookings = [...(value?.bookings ?? []), ...(extra?.bookings ?? [])].filter(
+    ({ id }) => id !== omit,
+  );
 
   async function more() {
     if (!after || pending) return;
@@ -265,7 +409,10 @@ function BookingList({
     setMoreError("");
     try {
       const result = await api.bookings({ scope, after });
-      setExtra((previous) => ({ ...result, bookings: [...(previous?.bookings ?? []), ...result.bookings] }));
+      setExtra((previous) => ({
+        ...result,
+        bookings: [...(previous?.bookings ?? []), ...result.bookings],
+      }));
     } catch (reason) {
       setMoreError(venueError(reason, t, "readError"));
     } finally {
@@ -276,14 +423,32 @@ function BookingList({
   return (
     <>
       {children}
-      <VenueFeedback loading={loading} error={error ? venueError(error, t, "readError") : undefined} retry={retry} />
+      <VenueFeedback
+        loading={loading}
+        error={error ? venueError(error, t, "readError") : undefined}
+        retry={retry}
+      />
       {value && !bookings.length && !omit ? <p>{t("noBookings")}</p> : null}
       {bookings.map((booking) => (
-        <BookingRow key={booking.id} booking={patches[booking.id] ?? booking} owner={owner} highlighted={false}
-          changed={(result) => setPatches((current) => ({ ...current, [result.id]: result }))} />
+        <BookingRow
+          key={booking.id}
+          booking={patches[booking.id] ?? booking}
+          owner={owner}
+          highlighted={false}
+          changed={(result) => setPatches((current) => ({ ...current, [result.id]: result }))}
+        />
       ))}
       <VenueFeedback error={moreError} />
-      {after ? <button type="button" className="hooma-outline-control" disabled={pending} onClick={() => void more()}>{t(pending ? "loading" : "more")}</button> : null}
+      {after ? (
+        <button
+          type="button"
+          className="hooma-outline-control"
+          disabled={pending}
+          onClick={() => void more()}
+        >
+          {t(pending ? "loading" : "more")}
+        </button>
+      ) : null}
     </>
   );
 }
@@ -296,9 +461,20 @@ function DeepBooking({ id }: { readonly id: string }) {
   const [changed, setChanged] = useState<VenueBooking>();
   return value ? (
     <BookingList owner={value.viewerRole === "OWNER"} omit={id}>
-      <BookingRow booking={changed ?? value.booking} owner={value.viewerRole === "OWNER"} highlighted changed={setChanged} />
+      <BookingRow
+        booking={changed ?? value.booking}
+        owner={value.viewerRole === "OWNER"}
+        highlighted
+        changed={setChanged}
+      />
     </BookingList>
-  ) : <VenueFeedback loading={loading} error={error ? venueError(error, t, "readError") : undefined} retry={retry} />;
+  ) : (
+    <VenueFeedback
+      loading={loading}
+      error={error ? venueError(error, t, "readError") : undefined}
+      retry={retry}
+    />
+  );
 }
 
 export function VenueOwnerPage() {
@@ -310,16 +486,38 @@ export function VenueOwnerPage() {
   return (
     <VenueFrame title={t("workspace")} backTo={venuesPath}>
       <div className="venues-actions">
-        <Link to="/places/mine" className="hooma-outline-control hooma-action">{t("myPlaces")}</Link>
-        <Link to={venueNewPath} className="hooma-solid-action"><Plus size={20} aria-hidden="true" />{t("add")}</Link>
+        <Link to="/places/mine" className="hooma-outline-control hooma-action">
+          {t("myPlaces")}
+        </Link>
+        <Link to={venueNewPath} className="hooma-solid-action">
+          <Plus size={20} aria-hidden="true" />
+          {t("add")}
+        </Link>
       </div>
       <div className="venues-segments">
-        {([["listings", "myListings"], ["bookings", "myBookings"], ["incoming", "incoming"]] as const).map(([key, label]) => (
-          <button key={key} type="button" className="hooma-outline-control hooma-action" aria-pressed={current === key}
-            onClick={() => setParams({ view: key })}>{t(label)}</button>
+        {(
+          [
+            ["listings", "myListings"],
+            ["bookings", "myBookings"],
+            ["incoming", "incoming"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className="hooma-outline-control hooma-action"
+            aria-pressed={current === key}
+            onClick={() => setParams({ view: key })}
+          >
+            {t(label)}
+          </button>
         ))}
       </div>
-      {booking ? <DeepBooking key={booking} id={booking} /> : current === "listings" ? <OwnerListings /> : (
+      {booking ? (
+        <DeepBooking key={booking} id={booking} />
+      ) : current === "listings" ? (
+        <OwnerListings />
+      ) : (
         <BookingList key={current} owner={current === "incoming"} />
       )}
     </VenueFrame>
