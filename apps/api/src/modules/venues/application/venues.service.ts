@@ -11,6 +11,10 @@ import type {
   VenueKind,
   VenueListingUpdate,
   VenueQuoteInput,
+  VenueOpenMatchUpdate,
+  VenueOpenMatchJoin,
+  VenueOpenMatchShare,
+  VenueOpenMatchGroupQuery,
 } from "@hooma/contracts/venues";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { VenueBookingNotificationWriter } from "../../notifications/boundary/venue-booking-notifications.js";
@@ -47,6 +51,23 @@ import {
   listPlaceResources,
 } from "../infrastructure/venue-management.persistence.js";
 
+import {
+  listVenueOpenMatches,
+  listJoinedVenueMatches,
+  updateVenueOpenMatch,
+  joinVenueOpenMatch,
+  leaveVenueOpenMatch,
+  shareVenueOpenMatch,
+  listVenueOpenMatchShares,
+  listCommunityOpenMatches,
+  venueOpenMatchParticipantAnswers,
+} from "../infrastructure/venue-open-matches.persistence.js";
+
+import {
+  requireVenueGroupMember,
+  type VenueGroupMembershipReader,
+} from "./venue-group-membership.reader.js";
+
 const readSnapshot = { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead };
 const readCommitted = { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted };
 
@@ -56,6 +77,7 @@ export class VenuesService {
     private readonly places: VenuePlacesReader,
     private readonly notify: VenueBookingNotificationWriter,
     private readonly now: () => Date = () => new Date(),
+    private readonly groupMembership?: VenueGroupMembershipReader,
   ) {}
 
   browse(query: VenueBrowseQuery) {
@@ -180,6 +202,57 @@ export class VenuesService {
     return this.db.$transaction(
       (tx) => bookVenue(tx, this.notify, this.places, userId, id, input, this.now),
       readCommitted,
+    );
+  }
+
+  openMatches(listingId: string) {
+    return this.db.$transaction(
+      (tx) => listVenueOpenMatches(tx, this.places, listingId, this.now()),
+      readSnapshot,
+    );
+  }
+  joinedOpenMatches(userId: string) {
+    return this.db.$transaction((tx) => listJoinedVenueMatches(tx, userId), readSnapshot);
+  }
+  updateOpenMatch(userId: string, id: string, input: VenueOpenMatchUpdate) {
+    return this.db.$transaction(
+      (tx) => updateVenueOpenMatch(tx, this.places, userId, id, input, this.now()),
+      readCommitted,
+    );
+  }
+  joinOpenMatch(userId: string, id: string, input: VenueOpenMatchJoin) {
+    return this.db.$transaction(
+      (tx) => joinVenueOpenMatch(tx, this.places, this.notify, userId, id, input, this.now()),
+      readCommitted,
+    );
+  }
+  leaveOpenMatch(userId: string, id: string) {
+    return this.db.$transaction(
+      (tx) => leaveVenueOpenMatch(tx, this.places, this.notify, userId, id, this.now()),
+      readCommitted,
+    );
+  }
+  async shareOpenMatch(userId: string, id: string, input: VenueOpenMatchShare) {
+    if (input.shared) await requireVenueGroupMember(this.groupMembership, userId, input);
+    return this.db.$transaction(
+      (tx) => shareVenueOpenMatch(tx, this.places, userId, id, input, this.now()),
+      readCommitted,
+    );
+  }
+  openMatchShares(userId: string, id: string) {
+    return this.db.$transaction((tx) => listVenueOpenMatchShares(tx, userId, id), readSnapshot);
+  }
+  openMatchParticipantAnswers(userId: string, id: string) {
+    return this.db.$transaction(
+      (tx) => venueOpenMatchParticipantAnswers(tx, this.places, userId, id),
+      readSnapshot,
+    );
+  }
+  async communityOpenMatches(userId: string, target: VenueOpenMatchGroupQuery) {
+    await requireVenueGroupMember(this.groupMembership, userId, target);
+    return this.db.$transaction(
+      (tx) => listCommunityOpenMatches(tx, this.places, target, this.now()),
+      readSnapshot,
     );
   }
 

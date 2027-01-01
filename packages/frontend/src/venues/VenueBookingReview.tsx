@@ -1,3 +1,4 @@
+import { canOpenVenueMatch } from "@hooma/contracts/venues";
 import type {
   VenueListing,
   VenueOption,
@@ -17,8 +18,11 @@ export function VenueBookingReview({
   option,
   date,
   quantity,
+  openSpots,
+  reservedQuantity,
   units,
   selectedSlot,
+  dateOnlyPass,
   quote,
   payment,
   extraIds,
@@ -34,14 +38,20 @@ export function VenueBookingReview({
   readonly option: VenueOption | undefined;
   readonly date: string;
   readonly quantity: number;
+  readonly openSpots: number;
+  readonly reservedQuantity: number;
   readonly units: number;
   readonly selectedSlot: VenueSlot | undefined;
+  readonly dateOnlyPass: boolean;
   readonly quote: VenueQuote | undefined;
   readonly payment: VenuePaymentMethod | "";
   readonly extraIds: readonly string[];
   readonly notes: string;
   readonly phone: string;
-  readonly guestQuestions: readonly VenueGuestQuestion[];
+  readonly guestQuestions: {
+    readonly session: readonly VenueGuestQuestion[];
+    readonly equipment: readonly VenueGuestQuestion[];
+  };
   readonly guestValues: VenueGuestValues;
   readonly pending: boolean;
   readonly onCalculate: () => void;
@@ -60,51 +70,85 @@ export function VenueBookingReview({
     unit: dayUnit ? "day" : "minute",
     unitDisplay: "short",
   }).format(dayUnit ? minutes / 1440 : minutes);
-  const rows = [
-    ...(listing.options.length > 1
-      ? [
-          {
-            step: "option",
-            label: t("whichOffer"),
-            value: option ? optionTitle(option, t) : t("choose"),
-          },
-        ]
-      : []),
-    { step: "date", label: t("date"), value: date },
-    ...(option && option.maxUnits > 1
-      ? [{ step: "units", label: t("consecutive"), value: String(units) }]
-      : []),
-    ...(option && option.maxQuantity > option.minQuantity
-      ? [{ step: "size", label: t("participants"), value: String(quantity) }]
-      : []),
-    {
-      step: "time",
-      label: t("pickTime"),
-      value: start ? venueDateTime(start, language) : t("choose"),
-    },
-    ...(listing.extras.length
-      ? [
-          {
-            step: "extras",
-            label: t("whichExtras"),
-            value:
-              listing.extras
-                .filter(({ id }) => extraIds.includes(id))
-                .map(({ name }) => name)
-                .join(", ") || "—",
-          },
-        ]
-      : []),
-    ...guestQuestions.map((question) => ({
+  const guestRows = (questions: readonly VenueGuestQuestion[]) =>
+    questions.map((question) => ({
       step: question.id,
       label: catalogue(question.label),
       value: question.options
         ? catalogue(String(guestValues[question.id] ?? ""))
         : String(guestValues[question.id] ?? ""),
-    })),
-    { step: "phone", label: t("contactPhone"), value: phone },
-    { step: "payment", label: t("howPay"), value: payment ? t(payment) : t("choose") },
-    ...(notes ? [{ step: "request", label: t("specialRequests"), value: notes }] : []),
+    }));
+  const groups = [
+    {
+      label: t("sectionSession"),
+      rows: [
+        ...(listing.options.length > 1
+          ? [
+              {
+                step: "option",
+                label: t("whichOffer"),
+                value: option ? optionTitle(option, t) : t("choose"),
+              },
+            ]
+          : []),
+        { step: "date", label: t("date"), value: date },
+        ...(option && option.maxUnits > 1
+          ? [{ step: "units", label: t("consecutive"), value: String(units) }]
+          : []),
+        ...guestRows(guestQuestions.session),
+        ...(listing.kind !== "GYM" && option && option.maxQuantity > option.minQuantity
+          ? [{ step: "size", label: t("participants"), value: String(quantity) }]
+          : []),
+        ...(!dateOnlyPass
+          ? [
+              {
+                step: "time",
+                label: t("pickTime"),
+                value: start ? venueDateTime(start, language) : t("choose"),
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      label: t("sectionEquipment"),
+      rows: [
+        ...(listing.extras.length
+          ? [
+              {
+                step: "extras",
+                label: t("whichExtras"),
+                value:
+                  listing.extras
+                    .filter(({ id }) => extraIds.includes(id))
+                    .map(({ name }) => name)
+                    .join(", ") || "—",
+              },
+            ]
+          : []),
+        ...guestRows(guestQuestions.equipment),
+        ...(option && canOpenVenueMatch(listing, option) && quantity < option.maxQuantity
+          ? [
+              {
+                step: "open-match",
+                label: t("openMatchWho"),
+                value: t(openSpots ? "openMatch" : "keepPrivate"),
+              },
+            ]
+          : []),
+        ...(openSpots
+          ? [{ step: "open-spots", label: t("openSpots"), value: String(openSpots) }]
+          : []),
+      ],
+    },
+    {
+      label: t("sectionContact"),
+      rows: [
+        { step: "request", label: t("specialRequests"), value: notes || "—" },
+        { step: "phone", label: t("contactPhone"), value: phone },
+        { step: "payment", label: t("howPay"), value: payment ? t(payment) : t("choose") },
+      ],
+    },
   ];
   return (
     <div className="venues-review">
@@ -143,34 +187,45 @@ export function VenueBookingReview({
               <dt>{t("total")}</dt>
               <dd>{money(quote.totalMinor)}</dd>
             </div>
+            {openSpots > 0 ? (
+              <div>
+                <dt>{t("estimatedShare")}</dt>
+                <dd>{money(Math.round(quote.totalMinor / reservedQuantity))}</dd>
+              </div>
+            ) : null}
           </dl>
         ) : (
           <button
             type="button"
             className="hooma-touch-action hooma-touch-action--primary"
-            disabled={pending || !selectedSlot}
+            disabled={pending || (!selectedSlot && !(dateOnlyPass && date))}
             onClick={onCalculate}
           >
             {t(pending ? "loading" : "getQuote")}
           </button>
         )}
       </section>
-      <section className="venues-review__rows">
-        {rows.map(({ step, label, value }) => (
-          <button
-            type="button"
-            key={label}
-            className="venues-review__row"
-            onClick={() => onEdit(step)}
-          >
-            <span>
-              <small>{label}</small>
-              <strong dir="auto">{value}</strong>
-            </span>
-            <ChevronRight size={18} aria-hidden="true" />
-          </button>
+      {groups
+        .filter(({ rows }) => rows.length)
+        .map(({ label: section, rows }) => (
+          <section key={section} className="venues-review__rows">
+            <h3 className="venues-review__section">{section}</h3>
+            {rows.map(({ step, label, value }) => (
+              <button
+                type="button"
+                key={label}
+                className="venues-review__row"
+                onClick={() => onEdit(step)}
+              >
+                <span>
+                  <small>{label}</small>
+                  <strong dir="auto">{value}</strong>
+                </span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+            ))}
+          </section>
         ))}
-      </section>
     </div>
   );
 }

@@ -1,5 +1,10 @@
 import { Prisma } from "@hooma/database";
-import { venueGuestAnswerSnapshot } from "@hooma/contracts/venues";
+import {
+  venueGuestAnswerSnapshot,
+  venueGuestQuestions,
+  openMatchRemaining,
+  canOpenVenueMatch,
+} from "@hooma/contracts/venues";
 import type {
   VenueBooking,
   VenueBookingInput,
@@ -34,9 +39,13 @@ export type BookingFacts = Pick<
   extraIds: string[];
   exclusive: boolean;
   resourceCapacity: number;
+  participantQuestions?: ReturnType<typeof venueGuestQuestions>["equipment"];
+  safety?: import("@hooma/contracts/venues").VenueGuestPolicy | null;
+  openMatchEligible?: boolean;
 };
 
 export const bookingRequestsInclude = {
+  openMatch: { include: { _count: { select: { participants: { where: { leftAt: null } } } } } },
   requests: {
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 12,
@@ -82,6 +91,19 @@ export function bookingSummary(row: BookingWithRequests): VenueBooking {
     notes: details.notes,
     contactPhone: details.contactPhone,
     guestAnswers: details.guestAnswers ?? [],
+    canOpenMatch: Boolean(details.openMatchEligible && row.quantity > 1),
+    openMatch: row.openMatch
+      ? {
+          spotLimit: row.openMatch.spotLimit,
+          joined: row.openMatch._count.participants,
+          open: row.openMatch.open,
+          remaining: openMatchRemaining(
+            row.openMatch.spotLimit,
+            row.openMatch._count.participants,
+            row.openMatch.open,
+          ),
+        }
+      : null,
     requests: row.requests.map(projectRequest),
   };
 }
@@ -233,7 +255,29 @@ export async function bookVenue(
       "VENUE_INVALID_GUEST_DETAILS",
       "Complete the current activity and equipment questions",
     );
+  const participantQuestions = venueGuestQuestions(listing, selection.extraIds).equipment.map(
+    ({ id, label, options, min, max }) => ({
+      id,
+      label,
+      ...(options ? { options: [...options] } : {}),
+      ...(min === undefined ? {} : { min }),
+      ...(max === undefined ? {} : { max }),
+    }),
+  );
   const details = {
+    participantQuestions,
+    openMatchEligible: canOpenVenueMatch(listing, facts.option),
+    safety: listing.safety
+      ? {
+          flags: [...listing.safety.flags],
+          ...(listing.safety.minimumAge === undefined
+            ? {}
+            : { minimumAge: listing.safety.minimumAge }),
+          ...(listing.safety.instructions === undefined
+            ? {}
+            : { instructions: listing.safety.instructions }),
+        }
+      : null,
     guestAnswers: guestAnswers.map(({ id, label, kind, value }) => ({ id, label, kind, value })),
     listingTitle: listing.title,
     optionName: facts.option.name,
@@ -262,6 +306,9 @@ export async function bookVenue(
       quantity: selection.quantity,
       paymentMethod: input.paymentMethod,
       details,
+      ...(selection.openSpots
+        ? { openMatch: { create: { spotLimit: selection.openSpots, participantQuestions } } }
+        : {}),
     },
     include: bookingRequestsInclude,
   });

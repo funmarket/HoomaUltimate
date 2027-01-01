@@ -7,7 +7,12 @@ import { isIanaTimeZone } from "./time/iana-time-zone.js";
 
 export * from "./venues-catalog.js";
 export * from "./venue-guest-questions.js";
-import type { VenueGuestAnswer } from "./venue-guest-questions.js";
+export * from "./venue-open-match-policy.js";
+import type {
+  VenueGuestAnswer,
+  VenueGuestQuestion,
+  VenueGuestPolicy,
+} from "./venue-guest-questions.js";
 
 const id = z
   .string()
@@ -188,6 +193,7 @@ export const venueQuoteInputSchema = z
     quantity,
     units,
     extraIds: z.array(id).max(30).default([]),
+    openSpots: z.number().int().min(1).max(499).optional(),
   })
   .strict();
 
@@ -294,6 +300,8 @@ export interface VenueBooking {
   notes: string;
   contactPhone: string | null;
   guestAnswers?: VenueGuestAnswer[];
+  openMatch?: { spotLimit: number; joined: number; open: boolean; remaining: number } | null;
+  canOpenMatch?: boolean;
   requests: VenueBookingRequest[];
   status: VenueBookingStatus;
   revision: number;
@@ -385,3 +393,54 @@ export function saleSettings(
     durationMinutes: long ? long.days * 1440 : (VENUE_SALE_UNITS[key].minutes ?? 60),
   };
 }
+
+/** Only the public facts of a confirmed open match, never the organizer's contact or answers. */
+export interface VenueOpenMatchCard {
+  bookingId: string;
+  listingId: string;
+  title: string;
+  optionName: string;
+  startsAt: string;
+  endsAt: string;
+  currency: string;
+  totalMinor: number;
+  reservedQuantity: number;
+  coverUrl?: string | null;
+  placeName?: string | null;
+  timezone: string;
+  remaining: number;
+  status: VenueBookingStatus;
+  open: boolean;
+  participantQuestions: VenueGuestQuestion[];
+  safety?: VenueGuestPolicy | null;
+}
+export const venueOpenMatchUpdateSchema = z
+  .object({
+    revision: z.number().int().positive(),
+    spots: z.number().int().min(1).max(499),
+    open: z.boolean(),
+  })
+  .strict();
+export type VenueOpenMatchUpdate = z.infer<typeof venueOpenMatchUpdateSchema>;
+export const venueOpenMatchJoinSchema = z
+  .object({
+    answers: z
+      .record(id, z.union([z.string().trim().min(1).max(160), z.number().finite()]))
+      .refine((value) => Object.keys(value).length <= 20)
+      .optional(),
+  })
+  .strict();
+export type VenueOpenMatchJoin = z.infer<typeof venueOpenMatchJoinSchema>;
+export const venueOpenMatchShareSchema = z
+  .object({
+    targetType: z.enum(["COMMUNITY", "ATHLETES"]),
+    targetId: id,
+    shared: z.boolean(),
+  })
+  .strict();
+export type VenueOpenMatchShare = z.infer<typeof venueOpenMatchShareSchema>;
+export const venueOpenMatchGroupQuerySchema = venueOpenMatchShareSchema.pick({
+  targetType: true,
+  targetId: true,
+});
+export type VenueOpenMatchGroupQuery = z.infer<typeof venueOpenMatchGroupQuerySchema>;

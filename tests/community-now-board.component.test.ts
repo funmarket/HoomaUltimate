@@ -48,6 +48,7 @@ const sourceFor = (path: string) => {
     return "play";
   if (path.startsWith("/api/v1/pitch/share-targets/")) return "pitch";
   if (path.startsWith("/api/v1/rides/communities/")) return "ride";
+  if (path.startsWith("/api/v1/venues/open-matches/group")) return "venues";
   return null;
 };
 
@@ -57,7 +58,11 @@ type Respond = (
   init?: RequestInit,
 ) => Response | Promise<Response>;
 
-async function mount(respond: Respond, hookProbe = false) {
+async function mount(
+  respond: Respond,
+  hookProbe = false,
+  venueMatches: readonly import("@hooma/contracts/venues").VenueOpenMatchCard[] = [],
+) {
   const dom = installPitchDom("http://localhost/");
   const React = await dom.installReact();
   const testing = await import("@testing-library/react");
@@ -67,7 +72,8 @@ async function mount(respond: Respond, hookProbe = false) {
     await import("../packages/frontend/src/discovery/CommunityNowBoard.tsx");
   const { useCommunityNowSources } =
     await import("../packages/frontend/src/discovery/useCommunityNowSources.ts");
-  const calls: { source: "play" | "pitch" | "ride"; path: string; method: string }[] = [];
+  const calls: { source: "play" | "pitch" | "ride" | "venues"; path: string; method: string }[] =
+    [];
   const transport = { baseUrl: "http://localhost" };
   globalThis.fetch = async (input, init) => {
     const url = new URL(String(input));
@@ -75,6 +81,7 @@ async function mount(respond: Respond, hookProbe = false) {
     const source = sourceFor(path);
     if (!source) return jsonResponse({});
     calls.push({ source, path, method: init?.method ?? "GET" });
+    if (source === "venues") return jsonResponse({ matches: venueMatches });
     return respond(source, path, init);
   };
   let calendarRefreshes = 0;
@@ -140,8 +147,22 @@ test("requires a signed-in confirmed member and retries only the failed enabled 
     await f.waitFor(() =>
       assert.equal(f.view.queryByRole("button", { name: "Retry Play matches" }), null),
     );
-    assert.deepEqual(f.calls.map(({ source }) => source).sort(), ["pitch", "play", "play", "ride"]);
-    assert.ok(f.calls.every(({ path }) => path.includes("?view=board")));
+    assert.deepEqual(f.calls.map(({ source }) => source).sort(), [
+      "pitch",
+      "play",
+      "play",
+      "ride",
+      "venues",
+    ]);
+    assert.ok(
+      f.calls
+        .filter(({ source }) => source !== "venues")
+        .every(({ path }) => path.includes("?view=board")),
+    );
+    assert.equal(
+      f.calls.find(({ source }) => source === "venues")?.path,
+      "/api/v1/venues/open-matches/group?targetType=ATHLETES&targetId=athletes-one",
+    );
   } finally {
     f.close();
   }
@@ -210,6 +231,8 @@ test("keeps empty and populated boards distinct and pairs only an exact returned
       "play",
       "ride",
       "ride",
+      "venues",
+      "venues",
     ]);
   } finally {
     f.close();
@@ -425,11 +448,17 @@ test("foreground return revalidates the community sources", async () => {
   try {
     f.show("member", community);
     await f.waitFor(() =>
-      assert.deepEqual(f.calls.map(({ source }) => source).sort(), ["pitch", "play", "ride"]),
+      assert.deepEqual(f.calls.map(({ source }) => source).sort(), [
+        "pitch",
+        "play",
+        "ride",
+        "venues",
+      ]),
     );
     const playReads = f.calls.filter(({ source }) => source === "play").length;
     const pitchReads = f.calls.filter(({ source }) => source === "pitch").length;
     const rideReads = f.calls.filter(({ source }) => source === "ride").length;
+    const venueReads = f.calls.filter(({ source }) => source === "venues").length;
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
     await f.act(async () => {
       document.dispatchEvent(new Event("visibilitychange"));
@@ -439,6 +468,7 @@ test("foreground return revalidates the community sources", async () => {
     );
     assert.equal(f.calls.filter(({ source }) => source === "play").length, playReads + 1);
     assert.equal(f.calls.filter(({ source }) => source === "pitch").length, pitchReads + 1);
+    assert.equal(f.calls.filter(({ source }) => source === "venues").length, venueReads + 1);
   } finally {
     f.close();
   }
@@ -705,6 +735,37 @@ test("one community rail renders distinct Ride offer and request actions", async
         `.community-now__card[data-kind="RIDE_NEEDED"] a[href="/rides/requests/${ride.id}?community=${community.targetId}"]`,
       ),
     );
+  } finally {
+    f.close();
+  }
+});
+
+test("community Open Match shares use the real Venues projection, not a Play or Pitch fixture", async () => {
+  const matchData: import("@hooma/contracts/venues").VenueOpenMatchCard = {
+    bookingId: "open-match-1",
+    listingId: "padel",
+    title: "Padel open match",
+    optionName: "90 minutes",
+    startsAt: kickoff,
+    endsAt: booking.endsAt!,
+    currency: "TND",
+    totalMinor: 60000,
+    reservedQuantity: 4,
+    placeName: "Padel club",
+    timezone: "Africa/Tunis",
+    remaining: 2,
+    status: "CONFIRMED",
+    open: true,
+    participantQuestions: [],
+  };
+  const f = await mount(() => jsonResponse({ items: [] }), true, [matchData]);
+  try {
+    f.show("member", community);
+    await f.waitFor(() => assert.equal(f.state().slides.length, 1));
+    const card = f.state().slides[0]?.card;
+    assert.ok(card?.kind === "VENUE_OPEN_MATCH");
+    assert.equal(card.viewVenueHref, "/athletes/venues/padel?match=open-match-1");
+    assert.equal(card.remaining, 2);
   } finally {
     f.close();
   }

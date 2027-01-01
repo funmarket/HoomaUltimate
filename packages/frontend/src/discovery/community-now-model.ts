@@ -47,6 +47,16 @@ type RideOffered = {
   readonly availableSeats: number;
 };
 
+type VenueMatch = {
+  readonly kind: "VENUE_OPEN_MATCH";
+  readonly listingId: string;
+  readonly title: string;
+  readonly placeName: string | null;
+  readonly coverUrl: string | null;
+  readonly endsAt: string;
+  readonly timeZone: string;
+  readonly remaining: number;
+};
 type Schedule = {
   readonly id: string;
   readonly scheduledAt?: string | null;
@@ -60,6 +70,7 @@ export type CommunityNowSourceItem = Schedule &
         Partial<PitchRental>)
     | RideNeeded
     | RideOffered
+    | VenueMatch
   );
 
 type NormalizedSchedule = {
@@ -73,6 +84,7 @@ export type CommunityNowCard = NormalizedSchedule &
     | (PlayMatch & { readonly viewGameHref: string })
     | (PitchRental & { readonly viewPitchHref: string })
     | ((RideNeeded | RideOffered) & { readonly openRideHref: string })
+    | (VenueMatch & { readonly viewVenueHref: string })
   );
 
 type PitchCard = Extract<CommunityNowCard, { kind: "PITCH_RENTAL" }>;
@@ -89,6 +101,7 @@ const TYPE_ORDER: Readonly<Record<CommunityNowCard["kind"], number>> = {
   PITCH_RENTAL: 1,
   RIDE_NEEDED: 2,
   RIDE_OFFERED: 3,
+  VENUE_OPEN_MATCH: 4,
 };
 
 const ISO_INSTANT =
@@ -150,6 +163,20 @@ function normalizeCard(item: CommunityNowSourceItem): CommunityNowCard | null {
         viewPitchHref: `/pitch/${encodeURIComponent(item.placeId)}`,
       };
     }
+    case "VENUE_OPEN_MATCH":
+      if (item.remaining <= 0 || !(parseInstant(item.endsAt) > scheduledInstant)) return null;
+      return {
+        ...schedule,
+        kind: item.kind,
+        listingId: item.listingId,
+        title: item.title,
+        placeName: item.placeName,
+        coverUrl: item.coverUrl,
+        endsAt: item.endsAt,
+        timeZone: item.timeZone,
+        remaining: item.remaining,
+        viewVenueHref: `/athletes/venues/${encodeURIComponent(item.listingId)}?match=${encodeURIComponent(item.id)}`,
+      };
     case "RIDE_OFFERED":
       return {
         ...schedule,

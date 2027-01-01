@@ -132,6 +132,7 @@ import { PrismaPitchBookingPlayRepository } from "../modules/pitch/infrastructur
 import { PitchShareTargetService } from "../modules/pitch/application/pitch-share-target.service.js";
 import { PrismaPitchShareTargetRepository } from "../modules/pitch/infrastructure/prisma-pitch-share-target.repository.js";
 import { createPitchAthletesCalendar } from "./pitch-athletes-calendar.js";
+import { createGroupShareMembership } from "./group-share-membership.js";
 import { createPitchShareTargetMembership } from "./pitch-share-target-membership.js";
 import { EventShareService } from "../modules/events/application/event-share.service.js";
 import { PrismaEventShareRepository } from "../modules/events/infrastructure/prisma-event-share.repository.js";
@@ -361,11 +362,6 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     },
   });
   const placeImageResolver = new HttpExternalPlaceImageResolver();
-  const venuesService = new VenuesService(
-    database,
-    new PrismaVenuePlacesReader(),
-    writeVenueBookingNotification,
-  );
   const placeService = new PlaceService(placeRepository, platformAdminService, placeImageResolver);
   const placeMediaService = new PlaceMediaService(
     placeRepository,
@@ -538,6 +534,17 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
       requireCoach: (userId, teamId) => teamService.requireDirectCoach(userId, teamId),
     },
+  );
+  const venuesService = new VenuesService(
+    database,
+    new PrismaVenuePlacesReader(),
+    writeVenueBookingNotification,
+    undefined,
+    createGroupShareMembership({
+      communities: communityService,
+      athletes: athletesService,
+      teams: teamService,
+    }),
   );
   const pitchShareTargetService = new PitchShareTargetService(
     pitchShareTargetRepository,

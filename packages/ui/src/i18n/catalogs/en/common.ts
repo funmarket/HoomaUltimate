@@ -265,6 +265,9 @@ const common = {
     publicHelp: "Visible in normal Ride request discovery.",
   },
   nowBoard: {
+    kindVenue: "Venue Open Match",
+    sourceVenues: "Venues & Classes",
+    openVenue: "Open match",
     shareLink: "Share link",
     linkCopied: "Link copied",
     copyError: "Could not copy the link.",

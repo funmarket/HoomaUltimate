@@ -35,6 +35,8 @@ function CommunityNowBoardContent({ group, isMember, onCalendarPromoted }: Board
     kindPitch: t("nowBoard.kindPitch"),
     kindRide: t("nowBoard.kindRide"),
     kindRideOffered: t("nowBoard.kindRideOffered"),
+    kindVenue: t("nowBoard.kindVenue"),
+    openVenue: t("nowBoard.openVenue"),
     kickoff: t("nowBoard.kickoff"),
     pitchSlot: t("nowBoard.pitchSlot"),
     join: t("nowBoard.join"),
@@ -62,6 +64,7 @@ function CommunityNowBoardContent({ group, isMember, onCalendarPromoted }: Board
     sourcePlay: t("nowBoard.sourcePlay"),
     sourcePitch: t("nowBoard.sourcePitch"),
     sourceRide: t("nowBoard.sourceRide"),
+    sourceVenues: t("nowBoard.sourceVenues"),
     boardDenied: t("nowBoard.boardDenied"),
     boardLoading: t("nowBoard.boardLoading"),
     boardEmpty: t("nowBoard.boardEmpty"),
@@ -77,6 +80,7 @@ function CommunityNowBoardContent({ group, isMember, onCalendarPromoted }: Board
     play: copy.sourcePlay,
     pitch: copy.sourcePitch,
     ride: copy.sourceRide,
+    venues: copy.sourceVenues,
   };
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);

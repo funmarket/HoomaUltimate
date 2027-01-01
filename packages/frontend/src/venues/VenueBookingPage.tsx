@@ -1,4 +1,8 @@
-import { venueGuestQuestions, venueGuestAnswerSnapshot } from "@hooma/contracts/venues";
+import {
+  venueGuestQuestions,
+  venueGuestAnswerSnapshot,
+  canOpenVenueMatch,
+} from "@hooma/contracts/venues";
 import type {
   VenueBooking,
   VenueListing,
@@ -54,10 +58,23 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
   const initialDate = venueLocalDate(listing.timezone);
   const [optionId, setOptionId] = useState(listing.options[0]?.id ?? "");
   const option = listing.options.find(({ id }) => id === optionId);
+  const dateOnlyPass = Boolean(
+    option && ["DAY_PASS", "MEMBERSHIP", "VISIT_PACK"].includes(option.unit),
+  );
   const [date, setDate] = useState("");
   const [dateWindowStart, setDateWindowStart] = useState(initialDate);
   const [units, setUnits] = useState(1);
   const [quantity, setQuantity] = useState(option?.minQuantity ?? 1);
+  const [open, setOpen] = useState(false);
+  const [openSpots, setOpenSpots] = useState(1);
+  const openEligible =
+    !!option && canOpenVenueMatch(listing, option) && quantity < option.maxQuantity;
+  const reservedQuantity = quantity + (open && openEligible ? openSpots : 0);
+  function clearQuoteForOpenMatch() {
+    quoteRevision.current += 1;
+    setQuote(undefined);
+    setError(undefined);
+  }
   const [selectedSlot, setSelectedSlot] = useState<VenueSlot>();
   const [extraIds, setExtraIds] = useState<string[]>([]);
   const [guestValues, setGuestValues] = useState<Record<string, string | number>>({});
@@ -92,8 +109,8 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
 
   const availability = useCallback(
     (signal: AbortSignal) =>
-      api.availability(listing.id, { optionId, date, units, quantity }, signal),
-    [api, listing.id, optionId, date, units, quantity],
+      api.availability(listing.id, { optionId, date, units, quantity: reservedQuantity }, signal),
+    [api, listing.id, optionId, date, units, reservedQuantity],
   );
   const minimumQuantity = option?.minQuantity ?? 1;
   const readAvailableDays = useCallback(
@@ -113,8 +130,8 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
     date &&
     units >= 1 &&
     units <= option.maxUnits &&
-    quantity >= option.minQuantity &&
-    quantity <= option.maxQuantity,
+    reservedQuantity >= option.minQuantity &&
+    reservedQuantity <= option.maxQuantity,
   );
   const slots = useVenueRead(canReadSlots && step === "time" ? availability : null);
 
@@ -128,24 +145,42 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
   function chooseOption(next: VenueOption) {
     setOptionId(next.id);
     setQuantity(next.minQuantity);
+    setOpen(false);
+    setOpenSpots(1);
     setUnits(1);
     setDate("");
     clearSelection();
   }
 
   async function calculate() {
-    if (!selectedSlot || inFlight.current) return;
+    if ((!selectedSlot && !(dateOnlyPass && date)) || inFlight.current) return;
     inFlight.current = true;
     setPending(true);
     setError(undefined);
     const revision = quoteRevision.current;
     try {
+      // A day pass or membership starts at the actual first available opening time.
+      // It has no artificial guest-selected kickoff time.
+      let slot = selectedSlot;
+      if (!slot && dateOnlyPass) {
+        const read = await api.availability(listing.id, {
+          optionId,
+          date,
+          quantity: reservedQuantity,
+          units,
+        });
+        slot = read.slots.find(({ available }) => available);
+      }
+      if (!slot) throw new Error(t("noSlots"));
+      if (revision !== quoteRevision.current) return;
+      setSelectedSlot(slot);
       const result = await api.quote(listing.id, {
         optionId,
-        startsAt: selectedSlot.startsAt,
-        quantity,
+        startsAt: slot.startsAt,
+        quantity: reservedQuantity,
         units,
         extraIds,
+        ...(open && openEligible ? { openSpots } : {}),
       });
       if (revision === quoteRevision.current) setQuote(result.quote);
     } catch (reason) {
@@ -241,7 +276,8 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
           onStepChange={(id) => {
             setStep(id);
             setRequestedStep(undefined);
-            if (id === "review" && !quote && selectedSlot) void calculate();
+            if (id === "review" && !quote && (selectedSlot || (dateOnlyPass && date)))
+              void calculate();
           }}
           onExit={() => navigate(venueDetailPath(listing.id))}
           alert={error ? venueError(error, t, "bookError") : undefined}
@@ -357,7 +393,7 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
               />
             </PlayStep>
           ))}
-          {option && option.maxQuantity > option.minQuantity ? (
+          {listing.kind !== "GYM" && option && option.maxQuantity > option.minQuantity ? (
             <PlayStep id="size" title={t("participants")} section={t("sectionSession")}>
               <VenueQuantityControl
                 label={t("participants")}
@@ -366,61 +402,65 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
                 max={option.maxQuantity}
                 onChange={(value) => {
                   setQuantity(value);
+                  setOpen(false);
+                  setOpenSpots(1);
                   clearSelection();
                 }}
               />
             </PlayStep>
           ) : null}
-          <PlayStep id="time" title={t("pickTime")} section={t("sectionSession")}>
-            <VenueFeedback
-              loading={slots.loading}
-              error={slots.error ? venueError(slots.error, t, "readError") : undefined}
-              retry={slots.retry}
-            />
-            {slots.value?.slots.length ? (
-              <div className="venues-slot-grid">
-                {slots.value.slots.map((slot) => (
-                  <button
-                    type="button"
-                    className="venues-answer"
-                    aria-pressed={selectedSlot?.startsAt === slot.startsAt}
-                    disabled={!slot.available}
-                    key={slot.startsAt}
-                    onClick={() => {
-                      quoteRevision.current += 1;
-                      setSelectedSlot(slot);
-                      setQuote(undefined);
-                      setError(undefined);
-                    }}
-                  >
-                    {new Intl.DateTimeFormat(language, {
-                      hour: "numeric",
-                      minute: "2-digit",
-                      timeZone: listing.timezone,
-                    }).format(new Date(slot.startsAt))}
-                    {!slot.available ? ` · ${t("unavailable")}` : ""}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            {step === "time" &&
-            !selectedSlot &&
-            !slots.loading &&
-            !slots.error &&
-            !slots.value?.slots.some((slot) => slot.available) ? (
-              <p>{t("noSlots")}</p>
-            ) : null}
-            <input
-              className="venues-validity"
-              type="text"
-              tabIndex={-1}
-              readOnly={false}
-              required
-              aria-label={t("pickTime")}
-              value={selectedSlot?.startsAt ?? ""}
-              onChange={() => undefined}
-            />
-          </PlayStep>
+          {!dateOnlyPass ? (
+            <PlayStep id="time" title={t("pickTime")} section={t("sectionSession")}>
+              <VenueFeedback
+                loading={slots.loading}
+                error={slots.error ? venueError(slots.error, t, "readError") : undefined}
+                retry={slots.retry}
+              />
+              {slots.value?.slots.length ? (
+                <div className="venues-slot-grid">
+                  {slots.value.slots.map((slot) => (
+                    <button
+                      type="button"
+                      className="venues-answer"
+                      aria-pressed={selectedSlot?.startsAt === slot.startsAt}
+                      disabled={!slot.available}
+                      key={slot.startsAt}
+                      onClick={() => {
+                        quoteRevision.current += 1;
+                        setSelectedSlot(slot);
+                        setQuote(undefined);
+                        setError(undefined);
+                      }}
+                    >
+                      {new Intl.DateTimeFormat(language, {
+                        hour: "numeric",
+                        minute: "2-digit",
+                        timeZone: listing.timezone,
+                      }).format(new Date(slot.startsAt))}
+                      {!slot.available ? ` · ${t("unavailable")}` : ""}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {step === "time" &&
+              !selectedSlot &&
+              !slots.loading &&
+              !slots.error &&
+              !slots.value?.slots.some((slot) => slot.available) ? (
+                <p>{t("noSlots")}</p>
+              ) : null}
+              <input
+                className="venues-validity"
+                type="text"
+                tabIndex={-1}
+                readOnly={false}
+                required
+                aria-label={t("pickTime")}
+                value={selectedSlot?.startsAt ?? ""}
+                onChange={() => undefined}
+              />
+            </PlayStep>
+          ) : null}
           {listing.extras.length ? (
             <PlayStep id="extras" title={t("whichExtras")} section={t("sectionEquipment")}>
               {listing.extras.map((extra) => (
@@ -472,6 +512,46 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
               />
             </PlayStep>
           ))}
+          {openEligible ? (
+            <PlayStep id="open-match" title={t("openMatchWho")} section={t("sectionEquipment")}>
+              <div className="venues-answer-list">
+                <VenueAnswer
+                  selected={!open}
+                  onClick={() => {
+                    setOpen(false);
+                    clearQuoteForOpenMatch();
+                  }}
+                >
+                  {t("keepPrivate")}
+                </VenueAnswer>
+                <VenueAnswer
+                  selected={open}
+                  description={t("openMatchOrganizerPays")}
+                  onClick={() => {
+                    setOpen(true);
+                    clearQuoteForOpenMatch();
+                  }}
+                >
+                  {t("openMatch")}
+                </VenueAnswer>
+              </div>
+            </PlayStep>
+          ) : null}
+          {open && openEligible && option ? (
+            <PlayStep id="open-spots" title={t("openSpots")} section={t("sectionEquipment")}>
+              <VenueQuantityControl
+                label={t("openSpots")}
+                min={1}
+                max={option.maxQuantity - quantity}
+                value={openSpots}
+                onChange={(value) => {
+                  setOpenSpots(value);
+                  clearQuoteForOpenMatch();
+                }}
+              />
+              <p>{t("openMatchOrganizerPays")}</p>
+            </PlayStep>
+          ) : null}
           <PlayStep id="request" title={t("specialRequests")} section={t("sectionContact")}>
             <label className="hooma-touch-field">
               <textarea
@@ -527,14 +607,17 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
               option={option}
               date={date}
               quantity={quantity}
+              openSpots={open && openEligible ? openSpots : 0}
+              reservedQuantity={reservedQuantity}
               units={units}
               selectedSlot={selectedSlot}
+              dateOnlyPass={dateOnlyPass}
               quote={quote}
               payment={payment}
               extraIds={extraIds}
               notes={notes}
               phone={phone}
-              guestQuestions={applicableGuestQuestions}
+              guestQuestions={guestQuestions}
               guestValues={applicableValues}
               pending={pending}
               onCalculate={() => void calculate()}

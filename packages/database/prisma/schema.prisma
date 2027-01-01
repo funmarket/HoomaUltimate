@@ -475,6 +475,7 @@ enum UserSanctionType {
 model User {
   venueListings                 VenueListing[]                @relation("VenuePublisher")
   venueBookings                 VenueBooking[]                @relation("VenueCustomer")
+  venueOpenMatchParticipants     VenueOpenMatchParticipant[]
   id                            String                         @id @default(cuid())
   organizedTournaments          Tournament[]                   @relation("TournamentOrganizer")
   tournamentResultRevisions     TournamentMatchResultRevision[] @relation("TournamentResultRecorder")
@@ -2218,6 +2219,7 @@ model VenueBooking {
   customer        User               @relation("VenueCustomer", fields: [userId], references: [id], onDelete: Restrict)
   changes         VenueBookingChange[]
   requests        VenueChangeRequest[]
+  openMatch       VenueOpenMatch?
 
   @@unique([userId, idempotencyKey])
   @@index([resourceKey, status, startsAt, endsAt])
@@ -2268,4 +2270,44 @@ model VenueChangeRequest {
   booking          VenueBooking             @relation(fields: [bookingId], references: [id], onDelete: Restrict)
 
   @@index([bookingId, createdAt])
+}
+
+
+enum VenueOpenMatchShareTarget {
+  COMMUNITY
+  ATHLETES
+}
+
+model VenueOpenMatch {
+  bookingId            String @id
+  spotLimit            Int
+  open                 Boolean @default(true)
+  participantQuestions Json
+  booking              VenueBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  participants         VenueOpenMatchParticipant[]
+  shares               VenueOpenMatchShare[]
+  @@index([open])
+}
+
+model VenueOpenMatchParticipant {
+  bookingId String
+  userId    String
+  joinedAt  DateTime @default(now())
+  leftAt    DateTime?
+  answers   Json
+  match     VenueOpenMatch @relation(fields: [bookingId], references: [bookingId], onDelete: Restrict)
+  user      User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  @@id([bookingId, userId])
+  @@index([userId, leftAt])
+  @@index([bookingId, leftAt])
+}
+
+model VenueOpenMatchShare {
+  bookingId  String
+  targetType VenueOpenMatchShareTarget
+  targetId   String
+  createdAt  DateTime @default(now())
+  match      VenueOpenMatch @relation(fields: [bookingId], references: [bookingId], onDelete: Restrict)
+  @@id([bookingId, targetType, targetId])
+  @@index([targetType, targetId])
 }

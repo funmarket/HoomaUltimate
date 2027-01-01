@@ -812,3 +812,9 @@
   position: sticky;
   inset-block-end: 0;
 }
+
+.venues-review__section {
+  color: var(--hooma-palette-accent);
+  margin: 10px 0 2px;
+  font-size: 16px;
+}

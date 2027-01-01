@@ -14,6 +14,7 @@ import { venueBookingPath, venuesPath } from "./venue-paths";
 import { venueError, venueMoney } from "./venue-presentation";
 import { useVenueRead } from "./use-venue-read";
 import { useVenuesText } from "./use-venues-text";
+import { VenueOpenMatches } from "./VenueOpenMatches";
 import { VenueFeedback, VenueFrame, useVenueSharedText } from "./VenueFrame";
 
 export function VenueDetailContent({ listingId }: { readonly listingId?: string | undefined }) {
@@ -194,6 +195,7 @@ export function VenueDetailContent({ listingId }: { readonly listingId?: string 
               ))}
             </dl>
           </section>
+          <VenueOpenMatches listing={listing} />
           <Link to={venueBookingPath(listing.id)} className="venues-primary">
             {t(listing.kind === "GYM" ? "join" : "book")}
           </Link>

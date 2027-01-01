@@ -19,6 +19,8 @@ import {
 import { venueDateTime, venueError, venueMoney } from "./venue-presentation";
 import { useVenueRead } from "./use-venue-read";
 import { useVenuesText } from "./use-venues-text";
+import { JoinedVenueOpenMatches } from "./VenueOpenMatches";
+import { VenueOpenMatchManager, VenueParticipantAnswers } from "./VenueOpenMatchManager";
 import { VenueFeedback, VenueFrame } from "./VenueFrame";
 
 function OwnerListingCard({
@@ -289,6 +291,11 @@ function BookingRow({
         </dl>
       ) : null}
       {booking.instructions ? <p dir="auto">{booking.instructions}</p> : null}
+      {!owner ? (
+        <VenueOpenMatchManager booking={booking} onChanged={changed} />
+      ) : booking.openMatch?.joined ? (
+        <VenueParticipantAnswers bookingId={booking.id} />
+      ) : null}
       <VenueFeedback error={error} />
       {active ? (
         <div className="venues-row">
@@ -595,7 +602,10 @@ export function VenueOwnerPage() {
       ) : current === "listings" ? (
         <OwnerListings />
       ) : (
-        <BookingList key={current} owner={current === "incoming"} />
+        <>
+          <BookingList key={current} owner={current === "incoming"} />
+          {current === "bookings" ? <JoinedVenueOpenMatches /> : null}
+        </>
       )}
     </VenueFrame>
   );

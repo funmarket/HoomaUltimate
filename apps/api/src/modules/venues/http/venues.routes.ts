@@ -15,6 +15,10 @@ import {
   venuePlaceResourcesQuerySchema,
   venueKindSchema,
   venueQuoteInputSchema,
+  venueOpenMatchUpdateSchema,
+  venueOpenMatchJoinSchema,
+  venueOpenMatchShareSchema,
+  venueOpenMatchGroupQuerySchema,
 } from "@hooma/contracts/venues";
 import { AppError } from "../../../http/errors/app-error.js";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
@@ -60,6 +64,12 @@ export function createVenuesPublicRouter(service: VenuesService): Router {
       );
       response.json({ dates });
     }),
+  );
+  router.get(
+    "/:listingId/open-matches",
+    venueHandler(async (request, response) =>
+      response.json(await service.openMatches(String(request.params.listingId))),
+    ),
   );
   router.post(
     "/:listingId/quote",
@@ -114,6 +124,86 @@ export function createVenuesMemberRouter(service: VenuesService): Router {
       const { after } = venueManagementQuerySchema.parse(request.query);
       response.json(await service.mine(getAuth(request).userId, after));
     }),
+  );
+  router.get(
+    "/open-matches/mine",
+    venueHandler(async (request, response) =>
+      response.json(await service.joinedOpenMatches(getAuth(request).userId)),
+    ),
+  );
+  router.get(
+    "/open-matches/group",
+    venueHandler(async (request, response) =>
+      response.json(
+        await service.communityOpenMatches(
+          getAuth(request).userId,
+          venueOpenMatchGroupQuerySchema.parse(request.query),
+        ),
+      ),
+    ),
+  );
+  router.post(
+    "/open-matches/:bookingId/join",
+    venueHandler(async (request, response) =>
+      response.json(
+        await service.joinOpenMatch(
+          getAuth(request).userId,
+          String(request.params.bookingId),
+          venueOpenMatchJoinSchema.parse(request.body),
+        ),
+      ),
+    ),
+  );
+  router.post(
+    "/open-matches/:bookingId/leave",
+    venueHandler(async (request, response) =>
+      response.json(
+        await service.leaveOpenMatch(getAuth(request).userId, String(request.params.bookingId)),
+      ),
+    ),
+  );
+  router.patch(
+    "/bookings/:bookingId/open-match",
+    venueHandler(async (request, response) =>
+      response.json(
+        await service.updateOpenMatch(
+          getAuth(request).userId,
+          String(request.params.bookingId),
+          venueOpenMatchUpdateSchema.parse(request.body),
+        ),
+      ),
+    ),
+  );
+  router.get(
+    "/bookings/:bookingId/open-match/participants",
+    venueHandler(async (request, response) =>
+      response.json(
+        await service.openMatchParticipantAnswers(
+          getAuth(request).userId,
+          String(request.params.bookingId),
+        ),
+      ),
+    ),
+  );
+  router.get(
+    "/bookings/:bookingId/open-match/shares",
+    venueHandler(async (request, response) =>
+      response.json(
+        await service.openMatchShares(getAuth(request).userId, String(request.params.bookingId)),
+      ),
+    ),
+  );
+  router.post(
+    "/bookings/:bookingId/open-match/shares",
+    venueHandler(async (request, response) =>
+      response.json(
+        await service.shareOpenMatch(
+          getAuth(request).userId,
+          String(request.params.bookingId),
+          venueOpenMatchShareSchema.parse(request.body),
+        ),
+      ),
+    ),
   );
   router.get(
     "/bookings",

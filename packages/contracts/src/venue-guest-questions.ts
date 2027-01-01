@@ -122,7 +122,13 @@ export function venueGuestAnswerSnapshot(
   values: VenueGuestValues,
 ): VenueGuestAnswer[] | null {
   const { session, equipment } = venueGuestQuestions(listing, extraIds);
-  const questions = [...session, ...equipment];
+  return venueAnswerSnapshot([...session, ...equipment], values);
+}
+
+export function venueAnswerSnapshot(
+  questions: readonly VenueGuestQuestion[],
+  values: VenueGuestValues,
+): VenueGuestAnswer[] | null {
   if (Object.keys(values).length !== questions.length) return null;
   const answers: VenueGuestAnswer[] = [];
   for (const question of questions) {

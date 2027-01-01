@@ -1,5 +1,7 @@
 import {
   venueQuoteInputSchema,
+  canOpenVenueMatch,
+  validOpenMatchSpots,
   type VenueListing,
   type VenueQuoteInput,
 } from "@hooma/contracts/venues";
@@ -47,6 +49,17 @@ export async function evaluateVenueQuote(
   const instant = new Date(selection.startsAt);
   const local = listing.timezone && pitchVenueDateTimeFromInstant(instant, listing.timezone);
   const facts = venueOptionFacts(listing, selection.optionId);
+  if (
+    selection.openSpots !== undefined &&
+    (!canOpenVenueMatch(listing, facts.option) ||
+      !validOpenMatchSpots(selection.quantity, selection.openSpots) ||
+      selection.quantity - selection.openSpots < facts.option.minQuantity)
+  )
+    throw new VenueError(
+      400,
+      "VENUE_INVALID_OPEN_MATCH",
+      "Reserve a valid group and open spot count",
+    );
   const candidates = local
     ? candidateVenueSlots(listing, facts, { ...selection, date: local.date }, now)
     : [];

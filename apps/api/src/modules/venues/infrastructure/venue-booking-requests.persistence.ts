@@ -190,8 +190,40 @@ export async function decideVenueBookingChange(
       throw new VenueError(409, "VENUE_QUOTE_STALE", "The proposed extension has changed");
     }
     bookingUpdate.endsAt = extension.endsAt;
+    // Preserve the canonical private guest snapshot without treating interface types as database JSON.
+    const { guestAnswers, participantQuestions, safety, ...facts } = extension.details;
     bookingUpdate.details = {
-      ...extension.details,
+      ...facts,
+      ...(safety
+        ? {
+            safety: {
+              flags: [...safety.flags],
+              ...(safety.minimumAge === undefined ? {} : { minimumAge: safety.minimumAge }),
+              ...(safety.instructions === undefined ? {} : { instructions: safety.instructions }),
+            },
+          }
+        : {}),
+      ...(guestAnswers
+        ? {
+            guestAnswers: guestAnswers.map(({ id, label, kind, value }) => ({
+              id,
+              label,
+              kind,
+              value,
+            })),
+          }
+        : {}),
+      ...(participantQuestions
+        ? {
+            participantQuestions: participantQuestions.map(({ id, label, options, min, max }) => ({
+              id,
+              label,
+              ...(options ? { options: [...options] } : {}),
+              ...(min === undefined ? {} : { min }),
+              ...(max === undefined ? {} : { max }),
+            })),
+          }
+        : {}),
       units: extension.units,
       totalMinor: extension.estimate.totalMinor,
       lines: extension.estimate.lines,

@@ -23,6 +23,12 @@ import type {
   VenuePlacesResult,
   VenueQuoteInput,
   VenueQuoteResult,
+  VenueOpenMatchCard,
+  VenueGuestAnswer,
+  VenueOpenMatchJoin,
+  VenueOpenMatchUpdate,
+  VenueOpenMatchShare,
+  VenueOpenMatchGroupQuery,
 } from "@hooma/contracts/venues";
 import { useMemo } from "react";
 import { useHoomaFrontend } from "../context";
@@ -73,6 +79,57 @@ export function createVenuesApi(transport: HoomaTransport) {
       read<VenueAvailabilityResult>(
         `${publicRoute}/${idSegment(id)}/availability${queryString(query)}`,
         signal,
+      ),
+    openMatches: (id: string, signal?: AbortSignal) =>
+      read<{ matches: VenueOpenMatchCard[] }>(
+        `${publicRoute}/${idSegment(id)}/open-matches`,
+        signal,
+      ),
+    joinedMatches: (signal?: AbortSignal) =>
+      read<{ matches: VenueOpenMatchCard[] }>(`${memberRoute}/open-matches/mine`, signal),
+    groupOpenMatches: async (group: VenueOpenMatchGroupQuery, signal?: AbortSignal) => {
+      const { matches } = await read<{ matches: VenueOpenMatchCard[] }>(
+        `${memberRoute}/open-matches/group${queryString(group)}`,
+        signal,
+      );
+      return {
+        matches: matches.map((match) => ({
+          ...match,
+          coverUrl: match.coverUrl?.startsWith("/api/")
+            ? transport.baseUrl + match.coverUrl
+            : (match.coverUrl ?? null),
+        })),
+      };
+    },
+    joinOpenMatch: (id: string, input: VenueOpenMatchJoin) =>
+      write<{ match: VenueOpenMatchCard }>(
+        `${memberRoute}/open-matches/${idSegment(id)}/join`,
+        "POST",
+        input,
+      ),
+    leaveOpenMatch: (id: string) =>
+      write<{ left: boolean }>(`${memberRoute}/open-matches/${idSegment(id)}/leave`, "POST", {}),
+    updateOpenMatch: (id: string, input: VenueOpenMatchUpdate) =>
+      write<VenueBookingResult>(
+        `${memberRoute}/bookings/${idSegment(id)}/open-match`,
+        "PATCH",
+        input,
+      ),
+    openMatchParticipants: (id: string, signal?: AbortSignal) =>
+      read<{ participants: { answers: VenueGuestAnswer[] }[] }>(
+        `${memberRoute}/bookings/${idSegment(id)}/open-match/participants`,
+        signal,
+      ),
+    openMatchShares: (id: string, signal?: AbortSignal) =>
+      read<{ targets: VenueOpenMatchGroupQuery[] }>(
+        `${memberRoute}/bookings/${idSegment(id)}/open-match/shares`,
+        signal,
+      ),
+    shareOpenMatch: (id: string, input: VenueOpenMatchShare) =>
+      write<{ shared: boolean }>(
+        `${memberRoute}/bookings/${idSegment(id)}/open-match/shares`,
+        "POST",
+        input,
       ),
     availabilityDays: (id: string, query: VenueAvailabilityDaysQuery, signal?: AbortSignal) =>
       read<VenueAvailabilityDaysResult>(
