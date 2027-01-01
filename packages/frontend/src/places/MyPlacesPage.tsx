@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { MyPlaceItem, PlaceModerationStatus } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";
+import { CheckCircleIcon, ChevronRightIcon, FootballIcon, PinIcon } from "../ui/HoomaIcons";
 import { createPlacesApi } from "./api";
 import { usePlacesText } from "./use-places-text";
 
@@ -29,22 +30,43 @@ function PlaceRow({ item }: { readonly item: MyPlaceItem }) {
           : status === "APPROVED"
             ? { to: isPitch ? `/pitch/${id}` : `/places/${id}`, label: t("mineView") }
             : null;
+  const content = (
+    <>
+      <span className="my-places-row__icon" aria-hidden="true">
+        {isPitch ? <FootballIcon size={24} /> : <PinIcon size={24} />}
+      </span>
+      <div className="my-places-row__body">
+        <h3 dir="auto">{item.name}</h3>
+        <p className="my-places-row__location" dir="auto">
+          {[item.city, item.houma, item.countryCode].filter(Boolean).join(" · ")}
+        </p>
+        <div className="my-places-row__status">
+          <span>{isPitch ? t("minePitch") : t("minePlace")}</span>
+          <span className="my-places-status" data-status={status}>
+            {statusLabel}
+          </span>
+          {item.verifiedOwner ? (
+            <span className="my-places-row__verified">
+              <CheckCircleIcon size={15} />
+              {t("mineVerified")}
+            </span>
+          ) : null}
+        </div>
+        {item.verifiedOwner && item.submittedByMe ? <small>{t("mineSubmitted")}</small> : null}
+        {destination ? <span className="my-places-row__action">{destination.label}</span> : null}
+      </div>
+      {destination ? <ChevronRightIcon className="my-places-row__chevron" size={22} /> : null}
+    </>
+  );
   return (
     <li className="my-places-row">
-      <div>
-        <p className="my-places-row__meta">
-          {isPitch ? t("minePitch") : t("minePlace")} · {statusLabel}
-          {item.verifiedOwner ? ` · ${t("mineVerified")}` : ""}
-        </p>
-        <h4 dir="auto">{item.name}</h4>
-        <p dir="auto">{[item.city, item.houma, item.countryCode].filter(Boolean).join(" · ")}</p>
-        {item.verifiedOwner && item.submittedByMe ? <small>{t("mineSubmitted")}</small> : null}
-      </div>
       {destination ? (
-        <Link className="hooma-touch-action" to={destination.to}>
-          {destination.label}
+        <Link className="my-places-row__target" to={destination.to}>
+          {content}
         </Link>
-      ) : null}
+      ) : (
+        <div className="my-places-row__target">{content}</div>
+      )}
     </li>
   );
 }
@@ -53,6 +75,7 @@ export function MyPlacesPage() {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPlacesApi(transport), [transport]);
   const { t } = usePlacesText();
+  const [view, setView] = useState<"places" | "listings">("places");
   const [items, setItems] = useState<readonly MyPlaceItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -100,59 +123,85 @@ export function MyPlacesPage() {
   return (
     <div className="hooma-lane--content">
       <section className="my-places" aria-labelledby="my-places-title">
-        <header>
+        <header className="my-places__header">
           <h1 id="my-places-title">{t("mineTitle")}</h1>
           <p>{t("mineIntro")}</p>
         </header>
-        <section aria-labelledby="my-places-group">
-          <h2 id="my-places-group">{t("minePlaces")}</h2>
-          {error ? (
-            <div role="alert" className="error-box">
-              {t("mineError")}{" "}
+        <div className="my-places__views" aria-label={t("mineTitle")} role="group">
+          <button
+            type="button"
+            className="hooma-touch-action hooma-touch-action--selection"
+            aria-pressed={view === "places"}
+            onClick={() => setView("places")}
+          >
+            {t("minePlaces")}
+          </button>
+          <button
+            type="button"
+            className="hooma-touch-action hooma-touch-action--selection"
+            aria-pressed={view === "listings"}
+            onClick={() => setView("listings")}
+          >
+            {t("mineListings")}
+          </button>
+        </div>
+        {view === "places" ? (
+          <section className="my-places__groups" aria-label={t("minePlaces")}>
+            {error ? (
+              <div role="alert" className="my-places__state">
+                <p>{t("mineError")}</p>
+                <button
+                  type="button"
+                  className="hooma-outline-control hooma-action"
+                  onClick={() => void load(items.length ? (cursor ?? undefined) : undefined)}
+                >
+                  {t("mineRetry")}
+                </button>
+              </div>
+            ) : null}
+            {!loading && !error && !items.length ? (
+              <p className="my-places__state">{t("mineEmpty")}</p>
+            ) : null}
+            {owned.length ? (
+              <section className="my-places__group" aria-labelledby="my-places-owned">
+                <h2 id="my-places-owned">{t("mineOwned")}</h2>
+                <ul>
+                  {owned.map((item) => (
+                    <PlaceRow key={item.id} item={item} />
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            {added.length ? (
+              <section className="my-places__group" aria-labelledby="my-places-added">
+                <h2 id="my-places-added">{t("mineAdded")}</h2>
+                <ul>
+                  {added.map((item) => (
+                    <PlaceRow key={item.id} item={item} />
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            {loading ? (
+              <p className="my-places__state" role="status">
+                {t("loading")}
+              </p>
+            ) : cursor && !error ? (
               <button
                 type="button"
-                className="hooma-touch-action"
-                onClick={() => void load(items.length ? (cursor ?? undefined) : undefined)}
+                className="hooma-outline-control hooma-action"
+                onClick={() => void load(cursor)}
               >
-                {t("mineRetry")}
+                {t("mineMore")}
               </button>
-            </div>
-          ) : null}
-          {!loading && !error && !items.length ? (
-            <p className="state-card">{t("mineEmpty")}</p>
-          ) : null}
-          {added.length ? (
-            <section aria-label={t("mineAdded")}>
-              <h3>{t("mineAdded")}</h3>
-              <ul>
-                {added.map((item) => (
-                  <PlaceRow key={item.id} item={item} />
-                ))}
-              </ul>
-            </section>
-          ) : null}
-          {owned.length ? (
-            <section aria-label={t("mineOwned")}>
-              <h3>{t("mineOwned")}</h3>
-              <ul>
-                {owned.map((item) => (
-                  <PlaceRow key={item.id} item={item} />
-                ))}
-              </ul>
-            </section>
-          ) : null}
-          {loading ? (
-            <p role="status">{t("loading")}</p>
-          ) : cursor && !error ? (
-            <button type="button" className="hooma-touch-action" onClick={() => void load(cursor)}>
-              {t("mineMore")}
-            </button>
-          ) : null}
-        </section>
-        <section aria-labelledby="my-listings-group">
-          <h2 id="my-listings-group">{t("mineListings")}</h2>
-          <p className="muted">{t("mineListingsComing")}</p>
-        </section>
+            ) : null}
+          </section>
+        ) : (
+          <section className="my-places__state" aria-label={t("mineListings")}>
+            <h2>{t("mineListings")}</h2>
+            <p>{t("mineListingsComing")}</p>
+          </section>
+        )}
       </section>
     </div>
   );

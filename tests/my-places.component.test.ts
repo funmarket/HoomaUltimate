@@ -101,6 +101,9 @@ test("My Places opens existing controls without granting a contributor the owner
       assert.ok(view.getByRole("heading", { name: "Places & Listings" }));
       assert.ok(within(view.getByRole("region", { name: "My Places" })).getByText("Owner pitch"));
       assert.ok(within(view.getByRole("region", { name: "My Places" })).getByText("Fan pitch"));
+      assert.equal(view.queryByRole("region", { name: "My Listings" }), null);
+      fireEvent.click(view.getByRole("button", { name: "My Listings" }));
+      assert.equal(view.queryByRole("region", { name: "My Places" }), null);
       assert.ok(
         within(view.getByRole("region", { name: "My Listings" })).getByText(
           /when Venues & Classes is available/,
@@ -110,6 +113,8 @@ test("My Places opens existing controls without granting a contributor the owner
         within(view.getByRole("region", { name: "My Listings" })).queryByRole("link"),
         null,
       );
+      fireEvent.click(view.getByRole("button", { name: "My Places" }));
+      assert.ok(view.getByText("Owner pitch"));
       const row = (name: string) => within(view.getByText(name).closest("li")!);
       assert.equal(row("Fan pitch").getByRole("link").getAttribute("href"), "/pitch/fan");
       assert.equal(
