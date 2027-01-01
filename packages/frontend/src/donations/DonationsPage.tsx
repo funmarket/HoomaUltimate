@@ -1,3 +1,4 @@
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { DonationOffer, DonationOfferCreateInput } from "@hooma/contracts/donations";
 import type { HelpTaxonomyResponse } from "@hooma/contracts/help-taxonomy";
@@ -10,6 +11,7 @@ import { createDonationsApi } from "./api";
 
 export function DonationsPage() {
   const { api, transport, protectedError } = useHoomaFrontend();
+  const { t } = useHoomaTranslation();
   const donations = useMemo(() => createDonationsApi(transport), [transport]);
   const [items, setItems] = useState<DonationOffer[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -271,21 +273,21 @@ export function DonationsPage() {
                   .filter((row) => row.role === "FOUNDER" || row.role === "COACH")
                   .map((row) => (
                     <option key={`community:${row.id}`} value={`community:${row.id}`}>
-                      Community · {row.name}
+                      {t("groupSharing.hooma")} · {row.name}
                     </option>
                   ))}
                 {member?.teams
                   .filter((row) => row.responsibilities.includes("COACH"))
                   .map((row) => (
                     <option key={`team:${row.id}`} value={`team:${row.id}`}>
-                      Team · {row.name}
+                      {t("groupSharing.team")} · {row.name}
                     </option>
                   ))}
                 {member?.athletesCommunities
                   .filter((row) => row.role === "FOUNDER" || row.role === "MODERATOR")
                   .map((row) => (
                     <option key={`athletes:${row.id}`} value={`athletes:${row.id}`}>
-                      Athletes · {row.name}
+                      {t("groupSharing.squad")} · {row.name}
                     </option>
                   ))}
               </select>
@@ -299,7 +301,7 @@ export function DonationsPage() {
                 <option value="PUBLIC">Everyone</option>
                 {member?.communities.map((row) => (
                   <option key={`audience-community:${row.id}`} value={`HOOMA_COMMUNITY:${row.id}`}>
-                    HOOMA · {row.name}
+                    {t("groupSharing.hooma")} · {row.name}
                   </option>
                 ))}
                 {member?.athletesCommunities.map((row) => (
@@ -307,7 +309,7 @@ export function DonationsPage() {
                     key={`audience-athletes:${row.id}`}
                     value={`ATHLETES_COMMUNITY:${row.id}`}
                   >
-                    Athletes · {row.name}
+                    {t("groupSharing.squad")} · {row.name}
                   </option>
                 ))}
               </select>

@@ -62,3 +62,22 @@ test("writable Whistle surfaces render message history before the composer", () 
     assert.ok(roomIndex >= 0 && composerIndex > roomIndex, name);
   }
 });
+
+test("Whistle board labels the Athletes group context as Squads without changing its category", async () => {
+  const source = readFileSync("apps/web/src/whistle/MyWhistleBoardPage.tsx", "utf8");
+  assert.match(source, /athletes: "Squads"/);
+  assert.match(source, /t\(kind, categories\[kind\]\)/);
+  assert.match(source, /t\(row.category, categories\[row.category\]\)/);
+  for (const [language, label] of Object.entries({
+    en: "Squads",
+    ar: "مجموعات التدريب",
+    fr: "Groupes d’entraînement",
+    de: "Trainingsgruppen",
+    it: "Gruppi di allenamento",
+    es: "Grupos de entrenamiento",
+    "pt-BR": "Grupos de treino",
+  })) {
+    const catalog = await import(`../packages/ui/src/i18n/catalogs/${language}/inbox.ts`);
+    assert.equal(catalog.default.athletes, label);
+  }
+});

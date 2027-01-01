@@ -63,7 +63,7 @@ const inbox = {
   drive: "Drive",
   play: "Play",
   watch: "Watch",
-  athletes: "Athletes",
+  athletes: "Trainingsgruppen",
   direct: "Direkt",
   rideRequest: "Ride-Anfrage",
   directConversation: "Direktnachricht",

@@ -16,7 +16,7 @@ const categories = {
   play: "Play",
   watch: "Watch",
   community: "Communities",
-  athletes: "Athletes",
+  athletes: "Squads",
   direct: "Direct",
 } satisfies Record<WhistleBoardCategory, string>;
 

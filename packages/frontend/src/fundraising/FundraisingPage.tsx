@@ -1,3 +1,4 @@
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import type {
@@ -34,6 +35,7 @@ function dateTime(value: string) {
 
 export function FundraisingPage() {
   const { api, transport, protectedError } = useHoomaFrontend();
+  const { t } = useHoomaTranslation();
   const fundraising = useMemo(() => createFundraisingApi(transport), [transport]);
   const navigate = useNavigate();
   const [member, setMember] = useState<MeResponse | null>(null);
@@ -310,17 +312,17 @@ export function FundraisingPage() {
                   <option value="personal">Myself</option>
                   {eligibleCommunities.map((item) => (
                     <option key={item.id} value={`community:${item.id}`}>
-                      Community · {item.name}
+                      {t("groupSharing.hooma")} · {item.name}
                     </option>
                   ))}
                   {eligibleTeams.map((item) => (
                     <option key={item.id} value={`team:${item.id}`}>
-                      Team · {item.name}
+                      {t("groupSharing.team")} · {item.name}
                     </option>
                   ))}
                   {eligibleAthletes.map((item) => (
                     <option key={item.id} value={`athletes:${item.id}`}>
-                      Athletes · {item.name}
+                      {t("groupSharing.squad")} · {item.name}
                     </option>
                   ))}
                 </select>
@@ -334,12 +336,12 @@ export function FundraisingPage() {
                   <option value="PUBLIC">Everyone</option>
                   {member.communities.map((item) => (
                     <option key={item.id} value={`HOOMA_COMMUNITY:${item.id}`}>
-                      Community · {item.name}
+                      {t("groupSharing.hooma")} · {item.name}
                     </option>
                   ))}
                   {member.athletesCommunities.map((item) => (
                     <option key={item.id} value={`ATHLETES_COMMUNITY:${item.id}`}>
-                      Athletes · {item.name}
+                      {t("groupSharing.squad")} · {item.name}
                     </option>
                   ))}
                 </select>

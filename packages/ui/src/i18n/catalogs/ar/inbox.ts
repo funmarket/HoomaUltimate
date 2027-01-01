@@ -61,7 +61,7 @@ const inbox = {
   drive: "Drive",
   play: "Play",
   watch: "Watch",
-  athletes: "Athletes",
+  athletes: "مجموعات التدريب",
   direct: "خاصة",
   rideRequest: "طلب Ride",
   directConversation: "محادثة خاصة",
