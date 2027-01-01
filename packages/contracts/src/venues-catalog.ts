@@ -49,6 +49,8 @@ export interface VenueActivityDefinition {
   readonly kind: VenueActivityKind;
   readonly category: VenueActivityCategory;
   readonly label: string;
+  /** A fact about the programme that whoever lists it should know. */
+  readonly note?: string;
   readonly aliases?: readonly string[];
   readonly fields: readonly VenueActivityField[];
   readonly saleUnits: readonly string[];
@@ -185,7 +187,7 @@ const field = {
     id: "room-environment",
     label: "Room / environment",
     type: "select",
-    options: ["Indoor", "Heated", "Outdoor", "Pool", "Women-only"],
+    options: ["Indoor", "Heated", "Outdoor", "Women-only"],
   },
   EquipmentPolicy: {
     id: "equipment-policy",
@@ -196,7 +198,7 @@ const field = {
   InstructorName: { id: "instructor-name", label: "Instructor name", type: "text" },
   InstructorLanguagesBcp47: {
     id: "instructor-languages-bcp-47",
-    label: "Instructor languages (BCP-47)",
+    label: "Instructor languages",
     type: "text",
   },
   Certification: { id: "certification", label: "Certification", type: "text" },
@@ -1133,6 +1135,19 @@ const lessonSetup = [
   field.RoomEnvironment,
   field.EquipmentPolicy,
 ] as const;
+// Used where the sport already asks indoor or outdoor (or which pool), so it is asked once.
+const courtLessonSetup = [
+  field.ClassFormat,
+  field.ScheduleType,
+  field.Intensity,
+  field.EquipmentPolicy,
+] as const;
+const courtDropInSetup = [
+  field.ClassFormat2,
+  field.ScheduleType,
+  field.Intensity,
+  field.EquipmentPolicy,
+] as const;
 const dropInSetup = [
   field.ClassFormat2,
   field.ScheduleType,
@@ -1208,6 +1223,30 @@ export const VENUE_CUSTOM_ACTIVITY_FIELDS: Readonly<
     ...workshopFields,
   ],
 };
+
+const poolLength = [
+  {
+    id: "pool-length-m",
+    label: "Pool length (m)",
+    type: "select",
+    options: ["25", "50", "Other length"],
+  },
+  {
+    id: "other-pool-length-m",
+    label: "Other length (m)",
+    type: "number",
+    min: 5,
+    max: 200,
+    step: 0.01,
+    appliesWhen: { field: "pool-length-m", equals: "Other length" },
+  },
+] as const;
+// Bocce is played with balls and a pallino, not pétanque boules and a cochonnet.
+const bocceEquipment = [
+  { id: "boules-included", label: "Balls included", type: "boolean" },
+  { id: "jack-cochonnet-included", label: "Pallino included", type: "boolean" },
+] as const;
+const lesMillsNote = "Les Mills programmes run in licensed gyms with certified instructors.";
 
 export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
   {
@@ -1346,7 +1385,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       { id: "ball-and-net-supplied", label: "Ball and net supplied", type: "text" },
     ],
     saleUnits: ["SLOT_45M", "SLOT_60M", "SLOT_90M", "CUSTOM_SLOT"],
-    suggestedExtras: ["Bat hire", "Paddle", "Ball tube"],
+    suggestedExtras: ["Bat hire", "Ball tube"],
   },
   {
     id: "rental-touchtennis",
@@ -1369,7 +1408,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       field.SinglesOrDoubles,
     ],
     saleUnits: ["SLOT_45M", "SLOT_60M", "SLOT_90M", "CUSTOM_SLOT"],
-    suggestedExtras: ["Paddle hire", "Racket rental", "Ball machine", "Ball tube"],
+    suggestedExtras: ["Racket rental", "Ball machine", "Ball tube"],
   },
   {
     id: "rental-racquetball",
@@ -1418,7 +1457,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     label: "Tennis Lesson",
     aliases: ["racket paddle court"],
     fields: [
-      ...lessonSetup,
+      ...courtLessonSetup,
       field.Environment,
       field.Surface,
       field.SplitCourt,
@@ -1426,7 +1465,6 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       ...instructorFields,
       field.BundleSize,
       field.ExperienceLevel,
-      field.HeatedRoomC,
       field.BundleDiscount,
       ...workshopFields,
     ],
@@ -1441,7 +1479,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     label: "Padel Lesson",
     aliases: ["racket paddle court"],
     fields: [
-      ...lessonSetup,
+      ...courtLessonSetup,
       field.Environment,
       {
         id: "surface",
@@ -1460,7 +1498,6 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       ...instructorFields,
       field.BundleSize,
       field.ExperienceLevel,
-      field.HeatedRoomC,
       field.BundleDiscount,
       ...workshopFields,
     ],
@@ -1475,7 +1512,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     label: "Pickleball Lesson",
     aliases: ["racket paddle court"],
     fields: [
-      ...lessonSetup,
+      ...courtLessonSetup,
       field.Environment,
       field.Surface2,
       field.SplitCourt,
@@ -1484,7 +1521,6 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       ...instructorFields,
       field.BundleSize,
       field.ExperienceLevel,
-      field.HeatedRoomC,
       field.BundleDiscount,
       ...workshopFields,
     ],
@@ -1499,7 +1535,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     label: "Beach Tennis Lesson",
     aliases: ["racket paddle court"],
     fields: [
-      ...lessonSetup,
+      ...courtLessonSetup,
       field.Environment,
       {
         id: "surface",
@@ -1514,7 +1550,6 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       field.CoachingAvailable,
       ...instructorFields,
       field.BundleSize,
-      field.HeatedRoomC,
       field.BundleDiscount,
       ...workshopFields,
     ],
@@ -1779,7 +1814,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     category: "COURT_TEAM",
     label: "Basketball Lesson",
     fields: [
-      ...lessonSetup,
+      ...courtLessonSetup,
       field.Environment,
       field.CourtScope,
       field.Surface3,
@@ -1788,7 +1823,6 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       ...instructorFields,
       field.BundleSize,
       field.ExperienceLevel,
-      field.HeatedRoomC,
       field.BundleDiscount,
       ...workshopFields,
     ],
@@ -1802,7 +1836,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     category: "COURT_TEAM",
     label: "Volleyball Lesson",
     fields: [
-      ...lessonSetup,
+      ...courtLessonSetup,
       field.Environment,
       field.CourtScope,
       field.Surface3,
@@ -1811,7 +1845,6 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       ...instructorFields,
       field.BundleSize,
       field.ExperienceLevel,
-      field.HeatedRoomC,
       field.BundleDiscount,
       ...workshopFields,
     ],
@@ -1825,7 +1858,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     category: "COURT_TEAM",
     label: "Cricket Nets Lesson",
     fields: [
-      ...lessonSetup,
+      ...courtLessonSetup,
       field.Environment,
       { id: "net-lanes", label: "Net lanes", type: "number", min: 1, max: 100000, step: 1 },
       {
@@ -1848,7 +1881,6 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       field.CoachingAvailable,
       ...instructorFields,
       field.BundleSize,
-      field.HeatedRoomC,
       field.BundleDiscount,
       ...workshopFields,
     ],
@@ -1862,7 +1894,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     category: "COURT_TEAM",
     label: "Baseball / Softball Training Lesson",
     fields: [
-      ...lessonSetup,
+      ...courtLessonSetup,
       field.Environment,
       {
         id: "resource-type",
@@ -1884,7 +1916,6 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       field.CoachingAvailable,
       ...instructorFields,
       field.BundleSize,
-      field.HeatedRoomC,
       field.BundleDiscount,
       ...workshopFields,
     ],
@@ -1898,7 +1929,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     category: "COURT_TEAM",
     label: "Field Hockey Lesson",
     fields: [
-      ...lessonSetup,
+      ...courtLessonSetup,
       field.Environment,
       {
         id: "field-scope",
@@ -1917,7 +1948,6 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       field.CoachingAvailable,
       ...instructorFields,
       field.BundleSize,
-      field.HeatedRoomC,
       field.BundleDiscount,
       ...workshopFields,
     ],
@@ -1931,7 +1961,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     category: "COURT_TEAM",
     label: "Rugby Training Lesson",
     fields: [
-      ...lessonSetup,
+      ...courtLessonSetup,
       field.Environment,
       {
         id: "field-scope",
@@ -1946,7 +1976,6 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       field.CoachingAvailable,
       ...instructorFields,
       field.BundleSize,
-      field.HeatedRoomC,
       field.BundleDiscount,
       ...workshopFields,
     ],
@@ -1960,7 +1989,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     category: "COURT_TEAM",
     label: "Athletics / Track & Field Lesson",
     fields: [
-      ...lessonSetup,
+      ...courtLessonSetup,
       field.Environment,
       { id: "track-lanes", label: "Track lanes", type: "number", min: 1, max: 100000, step: 1 },
       field.TrackLengthM,
@@ -1980,7 +2009,6 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       field.CoachingAvailable,
       ...instructorFields,
       field.BundleSize,
-      field.HeatedRoomC,
       field.BundleDiscount,
       ...workshopFields,
     ],
@@ -3115,6 +3143,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     kind: "CLASS",
     category: "FITNESS_HYBRID",
     label: "BodyPump",
+    note: lesMillsNote,
     aliases: ["fitness gym strength cardio conditioning"],
     fields: [
       ...dropInSetup,
@@ -3140,6 +3169,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     kind: "CLASS",
     category: "FITNESS_HYBRID",
     label: "BodyCombat",
+    note: lesMillsNote,
     aliases: ["fitness gym strength cardio conditioning"],
     fields: [
       ...dropInSetup,
@@ -3167,6 +3197,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     kind: "CLASS",
     category: "FITNESS_HYBRID",
     label: "BodyBalance",
+    note: lesMillsNote,
     aliases: ["fitness gym strength cardio conditioning"],
     fields: [
       ...dropInSetup,
@@ -3190,6 +3221,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     kind: "CLASS",
     category: "FITNESS_HYBRID",
     label: "RPM",
+    note: lesMillsNote,
     aliases: ["fitness gym strength cardio conditioning"],
     fields: [
       ...dropInSetup,
@@ -3575,6 +3607,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     kind: "GYM",
     category: "FITNESS_HYBRID",
     label: "BodyPump",
+    note: lesMillsNote,
     aliases: ["fitness gym strength cardio conditioning"],
     fields: [
       field.PlanTier,
@@ -3601,6 +3634,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     kind: "GYM",
     category: "FITNESS_HYBRID",
     label: "BodyCombat",
+    note: lesMillsNote,
     aliases: ["fitness gym strength cardio conditioning"],
     fields: [
       field.PlanTier,
@@ -3629,6 +3663,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     kind: "GYM",
     category: "FITNESS_HYBRID",
     label: "BodyBalance",
+    note: lesMillsNote,
     aliases: ["fitness gym strength cardio conditioning"],
     fields: [
       field.PlanTier,
@@ -3653,6 +3688,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     kind: "GYM",
     category: "FITNESS_HYBRID",
     label: "RPM",
+    note: lesMillsNote,
     aliases: ["fitness gym strength cardio conditioning"],
     fields: [
       field.PlanTier,
@@ -4640,7 +4676,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     label: "Sport Fencing Lesson",
     aliases: ["fencing foil epee sabre piste", "martial arts boxing martial"],
     fields: [
-      ...lessonSetup,
+      ...courtLessonSetup,
       field.Environment,
       field.FencingPistes,
       field.PisteLengthM,
@@ -4650,7 +4686,6 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       field.InstructorAvailable,
       ...instructorFields,
       field.BundleSize,
-      field.HeatedRoomC,
       field.BundleDiscount,
       ...workshopFields,
     ],
@@ -5611,7 +5646,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     id: "class-strong-zumba",
     kind: "CLASS",
     category: "DANCE_STUDIO",
-    label: "Strong Zumba",
+    label: "STRONG Nation",
     aliases: ["dance dancing studio"],
     fields: [
       ...dropInSetup,
@@ -6970,14 +7005,13 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       field.NumberOfPistes,
       field.PlayFormats,
       field.Lighting,
-      field.BoulesIncluded,
-      field.JackCochonnetIncluded,
+      ...bocceEquipment,
       field.Seating,
       field.WheelchairAccess,
       field.CoachingAvailable,
     ],
     saleUnits: ["SLOT_30M", "SLOT_60M", "SLOT_90M", "SLOT_120M", "CUSTOM_SLOT"],
-    suggestedExtras: ["Boules rental", "Jack rental"],
+    suggestedExtras: ["Ball rental", "Pallino rental"],
   },
   {
     id: "class-pottery-ceramics-workshop",
@@ -7068,7 +7102,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     label: "Pétanque Lesson",
     aliases: ["petanque boules cochonnet jack", "social games bowling maker ceramics pottery"],
     fields: [
-      ...lessonSetup,
+      ...courtLessonSetup,
       field.Environment,
       field.PisteUse,
       field.Terrain,
@@ -7084,7 +7118,6 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       field.CoachingAvailable,
       ...instructorFields,
       field.BundleSize,
-      field.HeatedRoomC,
       field.BundleDiscount,
       ...workshopFields,
     ],
@@ -7102,7 +7135,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       "social games bowling maker ceramics pottery",
     ],
     fields: [
-      ...lessonSetup,
+      ...courtLessonSetup,
       field.Environment,
       field.PisteUse,
       field.Terrain,
@@ -7118,7 +7151,6 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       field.CoachingAvailable,
       ...instructorFields,
       field.BundleSize,
-      field.HeatedRoomC,
       field.BundleDiscount,
       ...workshopFields,
     ],
@@ -7133,7 +7165,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     label: "Bocce Lesson",
     aliases: ["bocce Italian bowls boules", "social games bowling maker ceramics pottery"],
     fields: [
-      ...lessonSetup,
+      ...courtLessonSetup,
       field.Environment,
       field.PisteUse,
       {
@@ -7147,20 +7179,18 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       field.NumberOfPistes,
       field.PlayFormats,
       field.Lighting,
-      field.BoulesIncluded,
-      field.JackCochonnetIncluded,
+      ...bocceEquipment,
       field.Seating,
       field.WheelchairAccess,
       field.CoachingAvailable,
       ...instructorFields,
       field.BundleSize,
-      field.HeatedRoomC,
       field.BundleDiscount,
       ...workshopFields,
     ],
     saleUnits: ["SLOT_60M", "SLOT_90M", "SLOT_120M", "CUSTOM_SLOT"],
     workshopSaleUnits: ["HALF_DAY", "FULL_DAY", "MULTI_DAY"],
-    suggestedExtras: ["Boules rental", "Jack rental"],
+    suggestedExtras: ["Ball rental", "Pallino rental"],
   },
   {
     id: "rental-paintball",
@@ -7861,24 +7891,15 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     aliases: ["water sports swimming surf outdoors"],
     fields: [
       field.Environment,
-      { id: "pool-length-m", label: "Pool length (m)", type: "select", options: ["25", "50"] },
+      ...poolLength,
       field.Lanes,
-      field.Lifeguard2,
       { id: "heated-pool", label: "Heated pool", type: "boolean" },
-      {
-        id: "lanes-available",
-        label: "Lanes available",
-        type: "number",
-        min: 0,
-        max: 100000,
-        step: 1,
-      },
       {
         id: "water-temperature-c",
         label: "Water temperature (°C)",
         type: "number",
-        min: -200,
-        max: 150,
+        min: 0,
+        max: 45,
         step: 0.01,
       },
       { id: "lifeguard-on-duty", label: "Lifeguard on duty", type: "boolean" },
@@ -7901,8 +7922,8 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
         id: "water-temperature-c",
         label: "Water temperature (°C)",
         type: "number",
-        min: -200,
-        max: 150,
+        min: 0,
+        max: 45,
         step: 0.01,
       },
       { id: "supervision", label: "Supervision", type: "text" },
@@ -8347,25 +8368,15 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     label: "Swim Lesson",
     aliases: ["water sports swimming surf outdoors"],
     fields: [
-      ...lessonSetup,
+      ...courtLessonSetup,
       field.Environment,
-      { id: "pool-length-m", label: "Pool length (m)", type: "select", options: ["25", "50"] },
+      ...poolLength,
       field.Lanes,
-      field.Lifeguard2,
       { id: "heated-pool", label: "Heated pool", type: "boolean" },
       ...instructorFields,
       field.BundleSize,
-      {
-        id: "lanes-available",
-        label: "Lanes available",
-        type: "number",
-        min: 0,
-        max: 100000,
-        step: 1,
-      },
       field.ExperienceLevel,
       { id: "lifeguard-on-duty", label: "Lifeguard on duty", type: "boolean" },
-      field.HeatedRoomC,
       field.BundleDiscount,
       ...workshopFields,
     ],
@@ -8429,7 +8440,7 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
     label: "Archery Lesson",
     aliases: ["water sports swimming surf outdoors"],
     fields: [
-      ...lessonSetup,
+      ...courtLessonSetup,
       field.Environment,
       {
         id: "range-length-m",
@@ -8444,7 +8455,6 @@ export const VENUE_ACTIVITY_CATALOG: readonly VenueActivityDefinition[] = [
       field.BundleSize,
       field.RangeSetting,
       field.ExperienceLevel,
-      field.HeatedRoomC,
       field.BundleDiscount,
       ...workshopFields,
     ],

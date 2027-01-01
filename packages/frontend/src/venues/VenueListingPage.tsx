@@ -10,7 +10,19 @@ import {
   type VenueListingInput,
   type VenuePlace,
 } from "@hooma/contracts/venues";
-import { useCallback, useRef, useState, type FormEvent } from "react";
+import {
+  BookOpen,
+  CircleCheck,
+  Coins,
+  Grid2X2,
+  House,
+  ShieldCheck,
+  Tag,
+  Wallet,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useIdentityScope } from "../identity-scope";
+import { clearListingDraft, readListingDraft, writeListingDraft } from "./listing-draft-storage";
 import { useNavigate, useParams } from "react-router-dom";
 import { VenueStep, VenueGuide } from "./VenueGuide";
 import { detectDeviceTimezone } from "../time/device-timezone";
@@ -59,22 +71,34 @@ function initialDraft(kind: VenueKind): VenueListingInput {
   };
 }
 
-function ListingFlow({ listing }: { readonly listing?: VenueListing | undefined }) {
+function ListingFlow({
+  listing,
+  account,
+}: {
+  readonly listing?: VenueListing | undefined;
+  readonly account?: string | undefined;
+}) {
   const { t, catalogue, language } = useVenuesText();
   const api = useVenuesApi();
   const navigate = useNavigate();
+  const [restored] = useState(() => (account ? readListingDraft(account) : undefined));
+  // One key per new listing, so sending it twice creates it once.
+  const [creationKey] = useState(() => restored?.creationKey ?? crypto.randomUUID());
   const [draft, setDraft] = useState<VenueListingInput>(() =>
-    listing ? venueListingInputSchema.strip().parse(listing) : initialDraft("RENTAL"),
+    listing
+      ? venueListingInputSchema.strip().parse(listing)
+      : (restored?.draft ?? initialDraft("RENTAL")),
   );
-  const start = listing ? "activity" : "kind";
+  const start = listing ? "activity" : (restored?.step ?? "kind");
   const [step, setStep] = useState<string>(start);
   const [requestedStep, setRequestedStep] = useState<string>();
   const [placeMode, setPlaceMode] = useState<"existing" | "independent" | "new" | undefined>(
-    draft.placeId ? "existing" : draft.delivery ? "independent" : undefined,
+    restored?.placeMode ??
+      (draft.placeId ? "existing" : draft.delivery ? "independent" : undefined),
   );
   const [validationStep, setValidationStep] = useState<string>();
   const [chosenPlace, setChosenPlace] = useState<VenuePlace | undefined>(
-    listing?.place ?? undefined,
+    listing?.place ?? restored?.chosenPlace,
   );
   const [pending, setPending] = useState(false);
   const [customGym, setCustomGym] = useState(Boolean(draft.attributes["custom-gym-program"]));
@@ -82,7 +106,19 @@ function ListingFlow({ listing }: { readonly listing?: VenueListing | undefined 
   const [error, setError] = useState("");
   const inFlight = useRef(false);
   const activity = VENUE_ACTIVITY_CATALOG.find(({ id }) => id === draft.activityId);
-  const newPlace = useVenuePlaceQuestions(step, PLACE_VENUE_OWNER_IMAGE_LIMIT);
+  const newPlace = useVenuePlaceQuestions(
+    step,
+    PLACE_VENUE_OWNER_IMAGE_LIMIT,
+    undefined,
+    undefined,
+    restored?.place,
+  );
+  const published = useRef(false);
+  useEffect(() => {
+    if (!account || published.current || step === "kind") return;
+    const place = newPlace.answers;
+    writeListingDraft(account, { draft, placeMode, chosenPlace, step, creationKey, place });
+  });
   const placeWriter = useVenuePlaceWriter();
   const addingNewPlace = placeMode === "new" && !listing;
   const detectedTimezone = detectDeviceTimezone();
@@ -256,9 +292,12 @@ function ListingFlow({ listing }: { readonly listing?: VenueListing | undefined 
             : undefined;
         await api.create({
           ...checked.data,
+          creationKey,
           ...(physical ? { placeId: physical.place.id } : {}),
         });
       }
+      published.current = true;
+      if (account) clearListingDraft(account);
       navigate(venueOwnerPath, { state: addingNewPlace ? { newPlaceDraft: true } : undefined });
     } catch (reason) {
       setError(venueError(reason, t, "saveError"));
@@ -325,7 +364,11 @@ function ListingFlow({ listing }: { readonly listing?: VenueListing | undefined 
             setStep(id);
             setRequestedStep(undefined);
           }}
-          onExit={() => navigate(listing ? venueOwnerPath : venuesPath)}
+          onExit={() => {
+            published.current = true;
+            if (account) clearListingDraft(account);
+            navigate(listing ? venueOwnerPath : venuesPath);
+          }}
           errorStep={validationStep}
           alert={error}
         >
@@ -333,6 +376,7 @@ function ListingFlow({ listing }: { readonly listing?: VenueListing | undefined 
           {activityQuestions}
           <VenueStep
             id="currency"
+            contextIcon={<Coins size={19} />}
             answer={draft.currency}
             title={t("currencyQuestion")}
             section={t("sectionOperating")}
@@ -342,6 +386,7 @@ function ListingFlow({ listing }: { readonly listing?: VenueListing | undefined 
           {!addingNewPlace && !isIndependent ? (
             <VenueStep
               id="resources"
+              contextIcon={<Grid2X2 size={19} />}
               answer={draft.resources.map((resource) => resource.name).join(" · ")}
               title={t("resourcesTitle")}
               section={t("sectionOperating")}
@@ -357,6 +402,7 @@ function ListingFlow({ listing }: { readonly listing?: VenueListing | undefined 
           {scheduleQuestions}
           <VenueStep
             id="payment"
+            contextIcon={<Wallet size={19} />}
             answer={draft.paymentMethods.map((method) => t(method)).join(" · ")}
             title={t("paymentQuestion")}
             section={t("sectionOperating")}
@@ -365,6 +411,7 @@ function ListingFlow({ listing }: { readonly listing?: VenueListing | undefined 
           </VenueStep>
           <VenueStep
             id="capabilities"
+            contextIcon={<House size={19} />}
             answer={draft.amenities.map(catalogue).join(" · ")}
             title={t("amenitiesQuestion")}
             section={t("sectionOperating")}
@@ -379,6 +426,7 @@ function ListingFlow({ listing }: { readonly listing?: VenueListing | undefined 
           {allowedVenueSafetyFlags(draft).length ? (
             <VenueStep
               id="safety-flags"
+              contextIcon={<ShieldCheck size={19} />}
               answer={
                 draft.safety?.flags
                   .map((flag) => catalogue(VENUE_SAFETY_FLAGS[flag]))
@@ -392,6 +440,7 @@ function ListingFlow({ listing }: { readonly listing?: VenueListing | undefined 
           ) : null}
           <VenueStep
             id="minimum-age"
+            contextIcon={<ShieldCheck size={19} />}
             actionLabel={draft.safety?.minimumAge === undefined ? t("skip") : t("next")}
             answer={draft.safety?.minimumAge?.toString() ?? ""}
             title={t("minimumAgeQuestion")}
@@ -401,6 +450,7 @@ function ListingFlow({ listing }: { readonly listing?: VenueListing | undefined 
           </VenueStep>
           <VenueStep
             id="safety-instructions"
+            contextIcon={<ShieldCheck size={19} />}
             actionLabel={draft.safety?.instructions ? t("next") : t("skip")}
             answer={draft.safety?.instructions ?? ""}
             title={t("safetyQuestion")}
@@ -415,6 +465,7 @@ function ListingFlow({ listing }: { readonly listing?: VenueListing | undefined 
           {extraQuestions}
           <VenueStep
             id="title"
+            contextIcon={<Tag size={19} />}
             answer={draft.title}
             title={t("listingTitleQuestion")}
             section={t("sectionOffer")}
@@ -431,6 +482,7 @@ function ListingFlow({ listing }: { readonly listing?: VenueListing | undefined 
           </VenueStep>
           <VenueStep
             id="description"
+            contextIcon={<BookOpen size={19} />}
             answer={draft.description}
             title={t("listingDescriptionQuestion")}
             section={t("sectionOffer")}
@@ -446,7 +498,12 @@ function ListingFlow({ listing }: { readonly listing?: VenueListing | undefined 
               />
             </label>
           </VenueStep>
-          <VenueStep id="review" title={t("readyPublishQuestion")} section={t("sectionOffer")}>
+          <VenueStep
+            id="review"
+            contextIcon={<CircleCheck size={19} />}
+            title={t("readyPublishQuestion")}
+            section={t("sectionOffer")}
+          >
             <div className="venues-fields">
               <strong dir="auto">{draft.title}</strong>
               <p dir="auto">
@@ -454,7 +511,7 @@ function ListingFlow({ listing }: { readonly listing?: VenueListing | undefined 
                 {addingNewPlace
                   ? newPlace.name
                   : draft.placeId
-                    ? t("existingPlace")
+                    ? (chosenPlace?.name ?? t("existingPlace"))
                     : t("independent")}
               </p>
               {draft.currency ? (
@@ -497,12 +554,15 @@ export function VenueListingPage() {
   const { listingId } = useParams();
   const { t } = useVenuesText();
   const api = useVenuesApi();
+  const account = useIdentityScope();
   const read = useCallback(
     (signal: AbortSignal) => api.manage(listingId ?? "", signal),
     [api, listingId],
   );
   const { value, loading, error, retry } = useVenueRead(listingId ? read : null);
-  if (!listingId || value) return <ListingFlow key={listingId ?? "new"} listing={value} />;
+  if (!listingId)
+    return <ListingFlow key={`new:${account ?? ""}`} account={account ?? undefined} />;
+  if (value) return <ListingFlow key={listingId} listing={value} />;
   return (
     <VenueFrame title={t("edit")} backTo={venueOwnerPath}>
       <VenueFeedback

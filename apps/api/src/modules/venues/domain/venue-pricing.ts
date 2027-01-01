@@ -1,7 +1,52 @@
 import { venueClassPack } from "@hooma/contracts/venues";
-import type { VenueListing, VenueQuote, VenueQuoteInput } from "@hooma/contracts/venues";
+import type {
+  VenueListing,
+  VenueQuote,
+  VenueQuoteInput,
+  VenueQuoteLine,
+} from "@hooma/contracts/venues";
 import { VenueError } from "./venue-error.js";
 import type { VenueOptionFacts, VenueSlotCandidate } from "./venue-availability.js";
+
+/**
+ * An extension buys only the extra time at today's price. What the customer already agreed to pay
+ * for the original booking does not change with the listing.
+ */
+export function venueExtensionTerms(
+  listing: VenueListing,
+  facts: VenueOptionFacts,
+  slot: VenueSlotCandidate,
+  extended: VenueQuoteInput,
+  agreed: { units: number; totalMinor: number; lines: VenueQuoteLine[] },
+) {
+  const before = venueEstimate(listing, facts, slot, { ...extended, units: agreed.units });
+  const after = venueEstimate(listing, facts, slot, extended);
+  const added = after.lines
+    .map((line, index) => ({
+      label: line.label,
+      quantity: line.quantity - before.lines[index]!.quantity,
+      amountMinor: line.amountMinor - before.lines[index]!.amountMinor,
+    }))
+    .filter(({ quantity }) => quantity > 0);
+  const addedMinor = added.reduce((sum, line) => sum + line.amountMinor, 0);
+  return {
+    addedMinor,
+    totalMinor: agreed.totalMinor + addedMinor,
+    lines: added.reduce<VenueQuoteLine[]>((lines, extra) => {
+      const index = lines.findIndex(({ label }) => label === extra.label);
+      if (index < 0) return [...lines, extra];
+      return lines.map((line, position) =>
+        position === index
+          ? {
+              ...line,
+              quantity: line.quantity + extra.quantity,
+              amountMinor: line.amountMinor + extra.amountMinor,
+            }
+          : line,
+      );
+    }, agreed.lines),
+  };
+}
 
 export function venueEstimate(
   listing: VenueListing,

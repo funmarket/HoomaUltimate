@@ -15,6 +15,7 @@ const listing: VenueListing = {
   revision: 1,
   place: null,
   timezone: "Europe/Paris",
+  hostApproval: null,
   kind: "CLASS",
   placeId: null,
   title: "Tennis clinic",
@@ -74,6 +75,7 @@ test("overlapping seats and an exclusive reservation block capacity", () => {
     endsAt: new Date("2030-01-07T11:00:00Z"),
   };
   const conflict = {
+    listingId: "listing",
     startsAt: new Date("2030-01-07T09:30:00Z"),
     endsAt: new Date("2030-01-07T11:00:00Z"),
     quantity: 3,
@@ -89,6 +91,8 @@ test("booking decisions require an authorized actor and the current revision", (
     status: "PENDING" as const,
     revision: 2,
     startsAt: new Date("2030-01-07T08:00:00Z"),
+    endsAt: new Date("2030-01-07T09:00:00Z"),
+    expiresAt: new Date("2030-01-07T08:00:00Z"),
   };
   const confirm = { status: "CONFIRMED" as const, revision: 2 };
   throws(() => venueBookingTarget(current, confirm, false, false, now), /not found/i);

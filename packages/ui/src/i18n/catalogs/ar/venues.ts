@@ -1,6 +1,19 @@
 import venueLabels from "./venue-labels.js";
 
 export default {
+  saveAnswer: "حفظ الإجابة",
+  EXPIRED: "انتهت المهلة",
+  awaitingPlace: "بانتظار اعتماد المكان",
+  placeRefused: "لم يعتمده المكان",
+  placeRequests: "طلبات لاستخدام مكانك",
+  approvePlaceRequest: "موافقة",
+  refusePlaceRequest: "رفض",
+  withdrawApproval: "سحب الموافقة",
+  errorActiveBookings: "هذا التغيير يلغي حجزًا قائمًا. أجب عن الحجز أو أنهه أولًا.",
+  errorResourceInUse: "إعلان أو حجز آخر يستخدم هذه المساحة، لذا لا يمكن تغييرها بهذا الشكل.",
+  errorRequestLimit: "انتظر الرد على طلباتك السابقة أو ألغِ أحدها قبل إرسال طلب آخر.",
+  errorHostApproval: "لم يعتمد مالك المكان هذه الحصة بعد.",
+  errorMatchClosed: "هذه المباراة المفتوحة مغلقة.",
   openMatchWho: "من يمكنه الانضمام؟",
   keepPrivate: "اجعله خاصًا",
   openMatchOrganizerPays: "يدفع المنظم كامل الحجز بما فيه الأماكن المفتوحة. حصة الفرد تقديرية فقط.",
@@ -133,7 +146,7 @@ export default {
   timeZone: "المنطقة الزمنية",
   deviceZone: "استخدم المنطقة الزمنية للجهاز",
   invalidTimeZone: "أدخل منطقة زمنية صالحة.",
-  scheduleZone: "المنطقة الزمنية للجدول: {{timezone}}",
+  scheduleZone: "المنطقة الزمنية للمكان: {{timezone}}. تظهر الأوقات بتوقيتك.",
   whichActivity: "ما النشاط؟",
   activity: "النشاط",
   findActivity: "ابحث عن نشاط",

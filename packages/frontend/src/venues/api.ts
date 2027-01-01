@@ -17,8 +17,13 @@ import type {
   VenueBrowseResult,
   VenueListing,
   VenueKind,
-  VenueResource,
+  VenueListingCreate,
   VenueListingInput,
+  VenuePlaceResourcesResult,
+  VenueHostDecision,
+  VenueHostRequestResult,
+  VenueHostRequestsResult,
+  VenueOpenMatchResult,
   VenueListingResult,
   VenueListingUpdate,
   VenuePlace,
@@ -155,7 +160,7 @@ export function createVenuesApi(transport: HoomaTransport) {
       signal: AbortSignal,
       editingListingId?: string,
     ) =>
-      request<{ resources: VenueResource[] }>(
+      request<VenuePlaceResourcesResult>(
         transport,
         `${memberRoute}/places/${encodeURIComponent(placeId)}/resources${queryString({ kind, editingListingId })}`,
         { signal },
@@ -166,9 +171,33 @@ export function createVenuesApi(transport: HoomaTransport) {
       const { listing } = await read<VenueListingResult>(`${memberRoute}/${idSegment(id)}`, signal);
       return normalizeListing(transport, listing);
     },
-    create: (input: VenueListingInput) => write<VenueListingResult>(memberRoute, "POST", input),
+    create: (input: VenueListingCreate) => write<VenueListingResult>(memberRoute, "POST", input),
     update: (id: string, input: VenueListingUpdate) =>
       write<VenueListingResult>(`${memberRoute}/${idSegment(id)}`, "PATCH", input),
+    hostRequests: async (after?: string, signal?: AbortSignal) => {
+      const result = await read<VenueHostRequestsResult>(
+        `${memberRoute}/hosting${queryString({ after })}`,
+        signal,
+      );
+      return {
+        ...result,
+        requests: result.requests.map((item) => ({
+          ...item,
+          listing: normalizeListing(transport, item.listing),
+        })),
+      };
+    },
+    hostRequest: async (id: string, signal?: AbortSignal) => {
+      const { request: item } = await read<VenueHostRequestResult>(
+        `${memberRoute}/hosting/${idSegment(id)}`,
+        signal,
+      );
+      return { ...item, listing: normalizeListing(transport, item.listing) };
+    },
+    decideHostRequest: (id: string, input: VenueHostDecision) =>
+      write<VenueHostRequestResult>(`${memberRoute}/hosting/${idSegment(id)}`, "PATCH", input),
+    openMatch: (id: string, signal?: AbortSignal) =>
+      read<VenueOpenMatchResult>(`${memberRoute}/open-matches/${idSegment(id)}`, signal),
     book: (id: string, input: VenueBookingInput) =>
       write<VenueBookingResult>(`${memberRoute}/${idSegment(id)}/bookings`, "POST", input),
     bookings: (query: VenueBookingQuery, signal?: AbortSignal) =>

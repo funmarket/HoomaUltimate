@@ -14,29 +14,47 @@ export type VenuePlaceSubmission = PlaceFormInput & {
   readonly gallery: readonly VenuePlacePhoto[];
 };
 
+/** What the person has typed, without chosen files, which cannot be stored. */
+export type VenuePlaceAnswers = {
+  readonly name: string;
+  readonly location: PlaceLocationDraft;
+  readonly geography: VenuePlaceGeography;
+  readonly phone: string;
+  readonly email: string;
+  readonly website: string;
+  readonly links: readonly { readonly id: string; readonly url: string }[];
+};
+
 /** The same location/contact/gallery questions support a standalone Place or one continuous listing. */
 export function useVenuePlaceQuestions(
   step: string,
   maxImages: number,
   initialPlace?: PlaceManagementState,
   galleryEditor?: ReactNode,
+  restored?: VenuePlaceAnswers,
 ) {
   const { t, language } = useVenuesText();
-  const [name, setName] = useState(initialPlace?.name ?? "");
-  const [location, setLocation] = useState<PlaceLocationDraft>({
-    address: initialPlace?.address ?? "",
-    latitude: initialPlace?.latitude?.toString() ?? "",
-    longitude: initialPlace?.longitude?.toString() ?? "",
-  });
-  const [geography, setGeography] = useState<VenuePlaceGeography>({
-    city: initialPlace?.city ?? "",
-    countryCode: initialPlace?.countryCode ?? "",
-    houma: initialPlace?.houma ?? "",
-  });
-  const [phone, setPhone] = useState(initialPlace?.phone ?? "");
-  const [email, setEmail] = useState(initialPlace?.email ?? "");
-  const [website, setWebsite] = useState(initialPlace?.websiteUrl ?? "");
-  const [photos, setPhotos] = useState<VenuePlacePhoto[]>([]);
+  const [name, setName] = useState(restored?.name ?? initialPlace?.name ?? "");
+  const [location, setLocation] = useState<PlaceLocationDraft>(
+    restored?.location ?? {
+      address: initialPlace?.address ?? "",
+      latitude: initialPlace?.latitude?.toString() ?? "",
+      longitude: initialPlace?.longitude?.toString() ?? "",
+    },
+  );
+  const [geography, setGeography] = useState<VenuePlaceGeography>(
+    restored?.geography ?? {
+      city: initialPlace?.city ?? "",
+      countryCode: initialPlace?.countryCode ?? "",
+      houma: initialPlace?.houma ?? "",
+    },
+  );
+  const [phone, setPhone] = useState(restored?.phone ?? initialPlace?.phone ?? "");
+  const [email, setEmail] = useState(restored?.email ?? initialPlace?.email ?? "");
+  const [website, setWebsite] = useState(restored?.website ?? initialPlace?.websiteUrl ?? "");
+  const [photos, setPhotos] = useState<VenuePlacePhoto[]>(
+    () => restored?.links.map((link) => ({ ...link, kind: "link" as const })) ?? [],
+  );
   const section = t("sectionPlace");
   function submission() {
     const valid = contactPhoneSchema.safeParse(phone);
@@ -178,5 +196,16 @@ export function useVenuePlaceQuestions(
       </VenueStep>
     </>
   ).props.children as ReactNode;
-  return { questions, submission, rows, name };
+  const answers: VenuePlaceAnswers = {
+    name,
+    location,
+    geography,
+    phone,
+    email,
+    website,
+    links: photos.flatMap((photo) =>
+      photo.kind === "link" ? [{ id: photo.id, url: photo.url }] : [],
+    ),
+  };
+  return { questions, submission, rows, name, answers };
 }

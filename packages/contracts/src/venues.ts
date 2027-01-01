@@ -11,6 +11,7 @@ export * from "./venues-catalog.js";
 export * from "./venue-guest-questions.js";
 export * from "./venue-open-match-policy.js";
 export * from "./venue-credit-policy.js";
+export * from "./venue-booking-lifecycle.js";
 import type { VenueCreditSummary } from "./venue-credit-policy.js";
 import type {
   VenueGuestAnswer,
@@ -41,7 +42,15 @@ const money = z.number().int().min(0).max(10_000_000);
 const time = z.string().datetime();
 export const venueKindSchema = z.enum(["RENTAL", "GYM", "CLASS"]);
 export const venuePaymentMethodSchema = z.enum(["CASH", "PAY_BY_PHONE", "PAY_ON_SITE"]);
-export const venueBookingStatusSchema = z.enum(["PENDING", "CONFIRMED", "DECLINED", "CANCELLED"]);
+/** EXPIRED is a request nobody decided in time; it is derived from its deadline, never written. */
+export const venueBookingStatusSchema = z.enum([
+  "PENDING",
+  "CONFIRMED",
+  "DECLINED",
+  "CANCELLED",
+  "EXPIRED",
+]);
+export const venueHostApprovalSchema = z.enum(["PENDING", "APPROVED", "REFUSED"]);
 const quantity = z.coerce.number().int().min(1).max(500);
 const units = z.coerce.number().int().min(1).max(30);
 
@@ -140,6 +149,17 @@ export const venueListingInputSchema = z
   })
   .strict();
 
+/** The key lets a repeated submit of one new listing return the listing it already created. */
+export const venueListingCreateSchema = venueListingInputSchema.extend({
+  creationKey: id.optional(),
+});
+export const venueHostDecisionSchema = z
+  .object({
+    revision: z.number().int().positive(),
+    status: venueHostApprovalSchema.exclude(["PENDING"]),
+  })
+  .strict();
+
 export const venueListingUpdateSchema = z
   .object({
     revision: z.number().int().positive(),
@@ -220,7 +240,7 @@ export const venueBookingInputSchema = z
 export const venueBookingUpdateSchema = z
   .object({
     revision: z.number().int().positive(),
-    status: venueBookingStatusSchema.exclude(["PENDING"]),
+    status: venueBookingStatusSchema.exclude(["PENDING", "EXPIRED"]),
   })
   .strict();
 
@@ -230,6 +250,9 @@ export type VenueOption = z.infer<typeof venueOptionSchema>;
 export type VenueSchedule = z.infer<typeof venueScheduleSchema>;
 export type VenueExtra = z.infer<typeof venueExtraSchema>;
 export type VenueListingInput = z.infer<typeof venueListingInputSchema>;
+export type VenueListingCreate = z.infer<typeof venueListingCreateSchema>;
+export type VenueHostApproval = z.infer<typeof venueHostApprovalSchema>;
+export type VenueHostDecision = z.infer<typeof venueHostDecisionSchema>;
 export type VenueListingUpdate = z.infer<typeof venueListingUpdateSchema>;
 export type VenueBrowseQuery = z.infer<typeof venueBrowseQuerySchema>;
 export type VenueAvailabilityQuery = z.infer<typeof venueAvailabilityQuerySchema>;
@@ -258,6 +281,27 @@ export interface VenueListing extends VenueListingInput {
   revision: number;
   place: VenuePlace | null;
   timezone: string | null;
+  /** The Place owner's answer for a class held at their Place; null when none is needed. */
+  hostApproval: VenueHostApproval | null;
+}
+
+export interface VenuePlaceResourcesResult {
+  resources: VenueResource[];
+  /** The Place owner may rename or resize a shared space; an instructor uses it as it is. */
+  canEdit: boolean;
+}
+
+/** A class another member wants to hold at a Place the viewer owns. */
+export interface VenueHostRequest {
+  listing: VenueListing;
+  publisher: { displayName: string; username: string; photoUrl: string | null } | null;
+}
+export interface VenueHostRequestsResult {
+  requests: VenueHostRequest[];
+  nextCursor: string | null;
+}
+export interface VenueHostRequestResult {
+  request: VenueHostRequest;
 }
 
 export interface VenueSlot {
@@ -450,6 +494,10 @@ export const venueOpenMatchJoinSchema = z
   })
   .strict();
 export type VenueOpenMatchJoin = z.infer<typeof venueOpenMatchJoinSchema>;
+export interface VenueOpenMatchResult {
+  match: VenueOpenMatchCard;
+  joined: boolean;
+}
 export const venueOpenMatchShareSchema = z
   .object({
     targetType: z.enum(["COMMUNITY", "ATHLETES"]),

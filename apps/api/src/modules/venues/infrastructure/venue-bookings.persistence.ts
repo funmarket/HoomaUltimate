@@ -1,4 +1,4 @@
-import { Prisma } from "@hooma/database";
+import type { Prisma } from "@hooma/database";
 import {
   venueGuestAnswerSnapshot,
   venueGuestQuestions,
@@ -8,6 +8,8 @@ import {
   venueGymAccess,
   venueCreditSummary,
   venueQuoteInputSchema,
+  venueBookingStatusAt,
+  venueRequestExpiry,
 } from "@hooma/contracts/venues";
 import type {
   VenueBooking,
@@ -21,7 +23,12 @@ import type {
 import { VenueError } from "../domain/venue-error.js";
 import type { VenueBookingNotificationWriter } from "../../notifications/boundary/venue-booking-notifications.js";
 import type { VenuePlacesReader } from "../../places/boundary/venue-places.reader.js";
-import { venueBookingTarget } from "../domain/venue-booking-policy.js";
+import {
+  requireVenueRequestAllowance,
+  venueBookingTarget,
+} from "../domain/venue-booking-policy.js";
+import { requireVenueHostApproval } from "../domain/venue-host-policy.js";
+import { holdingVenueBooking, lockVenueMember } from "./venue-booking-holds.persistence.js";
 import { getCurrentVenueQuote } from "./venue-availability.persistence.js";
 import { getVenueListing, managedVenueWhere, venuePageSize } from "./venue-listings.persistence.js";
 import { classCreditSource } from "./venue-credit-eligibility.persistence.js";
@@ -53,22 +60,24 @@ export type BookingFacts = Pick<
   packSessionMinutes?: number;
 };
 
-export const bookingRequestsInclude = {
-  _count: {
-    select: {
-      gymVisits: true,
-      creditBookings: { where: { status: { in: ["PENDING", "CONFIRMED"] } } },
+export function bookingRequestsInclude(now: Date) {
+  return {
+    _count: {
+      select: {
+        gymVisits: true as const,
+        creditBookings: { where: holdingVenueBooking(now) },
+      },
     },
-  },
-  openMatch: { include: { _count: { select: { participants: { where: { leftAt: null } } } } } },
-  requests: {
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: 12,
-  },
-} satisfies Prisma.VenueBookingInclude;
+    openMatch: { include: { _count: { select: { participants: { where: { leftAt: null } } } } } },
+    requests: {
+      orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }],
+      take: 12,
+    },
+  } satisfies Prisma.VenueBookingInclude;
+}
 
 export type BookingWithRequests = Prisma.VenueBookingGetPayload<{
-  include: typeof bookingRequestsInclude;
+  include: ReturnType<typeof bookingRequestsInclude>;
 }>;
 
 function projectRequest(request: BookingWithRequests["requests"][number]): VenueBookingRequest {
@@ -84,7 +93,7 @@ function projectRequest(request: BookingWithRequests["requests"][number]): Venue
   };
 }
 
-export function bookingSummary(row: BookingWithRequests): VenueBooking {
+export function bookingSummary(row: BookingWithRequests, now: Date): VenueBooking {
   const details = row.details as unknown as BookingFacts;
   return {
     id: row.id,
@@ -93,7 +102,7 @@ export function bookingSummary(row: BookingWithRequests): VenueBooking {
     endsAt: row.endsAt.toISOString(),
     quantity: row.quantity,
     paymentMethod: row.paymentMethod,
-    status: row.status,
+    status: venueBookingStatusAt(row, now),
     revision: row.revision,
     listingTitle: details.listingTitle,
     optionName: details.optionName,
@@ -109,7 +118,7 @@ export function bookingSummary(row: BookingWithRequests): VenueBooking {
     canOpenMatch: Boolean(details.openMatchEligible && row.quantity > 1),
     creditSourceId: row.creditSourceId,
     credit:
-      details.credit && row.status !== "CANCELLED" && row.status !== "DECLINED"
+      details.credit && ["PENDING", "CONFIRMED"].includes(venueBookingStatusAt(row, now))
         ? venueCreditSummary(
             details.credit,
             details.credit.kind === "CLASS_PACK"
@@ -146,14 +155,15 @@ export async function getVenueBooking(
   places: VenuePlacesReader,
   userId: string,
   id: string,
+  now: Date,
 ) {
   const row = await tx.venueBooking.findFirst({
     where: { id, OR: [{ userId }, { listing: managedVenueWhere(places, userId) }] },
-    include: bookingRequestsInclude,
+    include: bookingRequestsInclude(now),
   });
   if (!row) throw new VenueError(404, "VENUE_BOOKING_NOT_FOUND", "Booking not found");
   return {
-    booking: bookingSummary(row),
+    booking: bookingSummary(row, now),
     viewerRole: row.userId === userId ? ("CUSTOMER" as const) : ("OWNER" as const),
   };
 }
@@ -163,17 +173,17 @@ export async function listVenueBookings(
   places: VenuePlacesReader,
   userId: string,
   query: VenueBookingQuery,
+  now: Date,
 ) {
   const rows = await tx.venueBooking.findMany({
-    where: {
-      ...scopeForBooking(places, userId, query.scope),
-      ...(query.after ? { id: { gt: query.after } } : {}),
-    },
-    orderBy: { id: "asc" },
+    where: scopeForBooking(places, userId, query.scope),
+    // Newest first, so a venue sees the latest requests without paging.
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    ...(query.after ? { cursor: { id: query.after }, skip: 1 } : {}),
     take: venuePageSize + 1,
-    include: bookingRequestsInclude,
+    include: bookingRequestsInclude(now),
   });
-  const bookings = rows.slice(0, venuePageSize).map(bookingSummary);
+  const bookings = rows.slice(0, venuePageSize).map((row) => bookingSummary(row, now));
   return { bookings, nextCursor: rows.length > venuePageSize ? bookings.at(-1)!.id : null };
 }
 
@@ -199,6 +209,46 @@ export async function notifyManagers(
       type,
     });
   }
+}
+
+/** Tells everyone who joined the customer's open match that the session they planned changed. */
+export async function notifyParticipants(
+  tx: Prisma.TransactionClient,
+  notify: VenueBookingNotificationWriter,
+  actorUserId: string,
+  booking: Pick<BookingRow, "id" | "revision">,
+) {
+  const participants = await tx.venueOpenMatchParticipant.findMany({
+    where: { bookingId: booking.id, leftAt: null },
+    select: { userId: true },
+  });
+  for (const { userId } of participants) {
+    await notify(tx, {
+      recipientUserId: userId,
+      actorUserId,
+      bookingId: booking.id,
+      revision: booking.revision,
+      type: "VENUE_OPEN_MATCH_UPDATED",
+    });
+  }
+}
+
+async function requireAllowance(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  listingId: string,
+  now: Date,
+) {
+  // Sessions already paid for through a pack are not speculative requests.
+  const undecided = {
+    userId,
+    status: "PENDING" as const,
+    expiresAt: { gt: now },
+    creditSourceId: null,
+  };
+  const total = await tx.venueBooking.count({ where: undecided });
+  const listing = await tx.venueBooking.count({ where: { ...undecided, listingId } });
+  requireVenueRequestAllowance({ listing, total });
 }
 
 function matchesOriginalBooking(booking: BookingRow, listingId: string, input: VenueBookingInput) {
@@ -229,14 +279,11 @@ export async function bookVenue(
   input: VenueBookingInput,
   getNow: () => Date,
 ) {
-  // Serializes the same key even if a retry targets another listing or canonical Place.
-  const key = JSON.stringify(["venue-booking", userId, input.idempotencyKey]);
-  await tx.$queryRaw(
-    Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text AS "locked"`,
-  );
+  const now = getNow();
+  await lockVenueMember(tx, userId);
   const existing = await tx.venueBooking.findUnique({
     where: { userId_idempotencyKey: { userId, idempotencyKey: input.idempotencyKey } },
-    include: bookingRequestsInclude,
+    include: bookingRequestsInclude(now),
   });
   if (existing) {
     if (!matchesOriginalBooking(existing, listingId, input)) {
@@ -246,20 +293,21 @@ export async function bookVenue(
         "This request key was already used for a different booking",
       );
     }
-    return { booking: bookingSummary(existing), created: false };
+    return { booking: bookingSummary(existing, now), created: false };
   }
 
   const locked = await lockVenueWriting(tx, places, listingId);
   const storedQuote = await tx.venueQuote.findUnique({ where: { id: input.quoteId } });
   const quoteSelection = storedQuote ? venueQuoteInputSchema.parse(storedQuote.selection) : null;
   const creditSource = quoteSelection?.creditSourceId
-    ? await classCreditSource(tx, places, userId, quoteSelection.creditSourceId)
+    ? await classCreditSource(tx, places, userId, quoteSelection.creditSourceId, now)
     : null;
   const listing = creditSource
     ? creditSource.listing
     : await getVenueListing(tx, places, listingId);
   if (listing.id !== listingId)
     throw new VenueError(409, "VENUE_QUOTE_STALE", "Review a new quote");
+  if (!creditSource) await requireAllowance(tx, userId, listingId, now);
   const timezone = listing.timezone;
   if (!timezone) throw new VenueError(404, "VENUE_NOT_FOUND", "Venue listing not found");
   if (!creditSource && !listing.paymentMethods.includes(input.paymentMethod)) {
@@ -274,7 +322,7 @@ export async function bookVenue(
     tx,
     listing,
     input.quoteId,
-    getNow(),
+    now,
     creditSource,
   );
   if (
@@ -372,13 +420,15 @@ export async function bookVenue(
       endsAt: slot.endsAt,
       quantity: selection.quantity,
       paymentMethod: input.paymentMethod,
+      createdAt: now,
+      expiresAt: venueRequestExpiry(now, slot.startsAt),
       details,
       ...(creditSource ? { creditSourceId: creditSource.row.id } : {}),
       ...(selection.openSpots
         ? { openMatch: { create: { spotLimit: selection.openSpots, participantQuestions } } }
         : {}),
     },
-    include: bookingRequestsInclude,
+    include: bookingRequestsInclude(now),
   });
   if (creditSource)
     await tx.venueBooking.update({
@@ -387,7 +437,7 @@ export async function bookVenue(
     });
   await tx.venueQuote.deleteMany({ where: { id: input.quoteId } });
   await notifyManagers(tx, notify, places, userId, row, locked, "VENUE_BOOKING_REQUESTED");
-  return { booking: bookingSummary(row), created: true };
+  return { booking: bookingSummary(row, now), created: true };
 }
 
 export async function changeVenueBooking(
@@ -412,12 +462,14 @@ export async function changeVenueBooking(
       where: { id: current.listingId, AND: [managedVenueWhere(places, userId)] },
     }),
   );
-  const status = venueBookingTarget(current, input, isCustomer, isManager, getNow());
+  const now = getNow();
+  const status = venueBookingTarget(current, input, isCustomer, isManager, now);
+  if (status === "CONFIRMED") requireVenueHostApproval(locked);
   if (
     status === "CANCELLED" &&
     !current.creditSourceId &&
     (await tx.venueBooking.count({
-      where: { creditSourceId: id, status: { in: ["PENDING", "CONFIRMED"] } },
+      where: { creditSourceId: id, endsAt: { gt: now }, AND: [holdingVenueBooking(now)] },
     }))
   )
     throw new VenueError(
@@ -428,13 +480,13 @@ export async function changeVenueBooking(
   if (status === "CANCELLED" || status === "DECLINED") {
     await tx.venueChangeRequest.updateMany({
       where: { bookingId: id, status: "PENDING" },
-      data: { status: "CANCELLED", resolvedByUserId: userId, resolvedAt: getNow() },
+      data: { status: "CANCELLED", resolvedByUserId: userId, resolvedAt: now },
     });
   }
   const booking = await tx.venueBooking.update({
     where: { id },
     data: { status, revision: { increment: 1 } },
-    include: bookingRequestsInclude,
+    include: bookingRequestsInclude(now),
   });
   if (current.creditSourceId)
     await tx.venueBooking.update({
@@ -450,6 +502,7 @@ export async function changeVenueBooking(
       toStatus: status,
     },
   });
+  if (status !== "CONFIRMED") await notifyParticipants(tx, notify, userId, booking);
   if (isCustomer) {
     await notifyManagers(tx, notify, places, userId, booking, locked, "VENUE_BOOKING_UPDATED");
   } else {
@@ -461,5 +514,5 @@ export async function changeVenueBooking(
       type: "VENUE_BOOKING_UPDATED",
     });
   }
-  return bookingSummary(booking);
+  return bookingSummary(booking, now);
 }

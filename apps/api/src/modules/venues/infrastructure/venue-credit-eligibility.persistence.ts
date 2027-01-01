@@ -4,6 +4,7 @@ import type { VenuePlacesReader } from "../../places/boundary/venue-places.reade
 import { VenueError } from "../domain/venue-error.js";
 import { venueOptionFacts } from "../domain/venue-availability.js";
 import type { BookingFacts } from "./venue-bookings.persistence.js";
+import { holdingVenueBooking } from "./venue-booking-holds.persistence.js";
 import { projectVenueListings, publicVenueWhere } from "./venue-listings.persistence.js";
 
 export async function classCreditSource(
@@ -11,6 +12,7 @@ export async function classCreditSource(
   places: VenuePlacesReader,
   userId: string,
   id: string,
+  now: Date,
 ) {
   const row = await tx.venueBooking.findFirst({
     where: { id, userId, creditSourceId: null },
@@ -18,7 +20,7 @@ export async function classCreditSource(
       listing: true,
       _count: {
         select: {
-          creditBookings: { where: { status: { in: ["PENDING", "CONFIRMED"] } } },
+          creditBookings: { where: holdingVenueBooking(now) },
         },
       },
     },

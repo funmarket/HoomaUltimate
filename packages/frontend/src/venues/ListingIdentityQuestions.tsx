@@ -7,8 +7,21 @@ import {
   VENUE_ACTIVITY_CATALOG,
   VENUE_ACTIVITY_CATEGORIES,
 } from "@hooma/contracts/venues";
-import { CalendarDays, Dumbbell, Grid2X2, MapPin, Plus, Users } from "lucide-react";
-import { type ReactNode } from "react";
+import {
+  Activity,
+  BookOpen,
+  CalendarDays,
+  Dumbbell,
+  Grid2X2,
+  MapPin,
+  Menu,
+  Plus,
+  Tag,
+  Users,
+} from "lucide-react";
+import { useCallback, type ReactNode } from "react";
+import { useVenuesApi } from "./api";
+import { useVenueRead } from "./use-venue-read";
 import { VenueStep } from "./VenueGuide";
 import { VenueAnswer } from "./VenueAnswer";
 import { ListingPlacePicker } from "./ListingPlacePicker";
@@ -48,6 +61,15 @@ export function useListingPlaceQuestions({
   setChosenPlace: (value: VenuePlace | undefined) => void;
 }): ReactNode {
   const { t } = useVenuesText();
+  const api = useVenuesApi();
+  const ownPlaces = useVenueRead(
+    useCallback(
+      (signal: AbortSignal) => api.places(draft.kind, undefined, signal),
+      [api, draft.kind],
+    ),
+  );
+  // Offered only when there is a Place to pick; a failed check does not hide the choice.
+  const hasPlaces = Boolean(draft.placeId || ownPlaces.error || ownPlaces.value?.places.length);
   return (
     <>
       <VenueStep id="kind" title={t("whatListing")} immediate>
@@ -95,16 +117,18 @@ export function useListingPlaceQuestions({
           }
         >
           <div className="venues-answer-list">
-            <VenueAnswer
-              icon={<MapPin size={22} />}
-              selected={placeMode === "existing"}
-              onClick={() => {
-                setPlaceMode("existing");
-                update({ delivery: undefined, standaloneLocation: undefined });
-              }}
-            >
-              {t("existingPlace")}
-            </VenueAnswer>
+            {hasPlaces ? (
+              <VenueAnswer
+                icon={<MapPin size={22} />}
+                selected={placeMode === "existing"}
+                onClick={() => {
+                  setPlaceMode("existing");
+                  update({ delivery: undefined, standaloneLocation: undefined });
+                }}
+              >
+                {t("existingPlace")}
+              </VenueAnswer>
+            ) : null}
             <VenueAnswer
               icon={<Plus size={22} />}
               selected={placeMode === "new"}
@@ -274,6 +298,7 @@ export function useListingActivityQuestions({
       <VenueStep
         id="activity"
         answer={listingActivity(draft, catalogue)}
+        contextIcon={<Menu size={19} />}
         title={t("activityQuestion")}
         section={t("sectionOperating")}
       >
@@ -290,6 +315,7 @@ export function useListingActivityQuestions({
             <VenueStep
               key="custom-name"
               id="custom-name"
+              contextIcon={<Tag size={19} />}
               title={t("customActivityNameQuestion")}
               section={t("sectionOperating")}
               answer={draft.customActivity ?? ""}
@@ -307,6 +333,7 @@ export function useListingActivityQuestions({
             <VenueStep
               key="custom-description"
               id="custom-description"
+              contextIcon={<BookOpen size={19} />}
               title={t("customActivityDescriptionQuestion")}
               section={t("sectionOperating")}
               answer={String(draft.attributes["custom-description"] ?? "")}
@@ -331,6 +358,7 @@ export function useListingActivityQuestions({
             <VenueStep
               key="custom-category"
               id="custom-category"
+              contextIcon={<Menu size={19} />}
               title={t("customCategoryQuestion")}
               section={t("sectionOperating")}
               answer={
@@ -375,6 +403,7 @@ export function useListingActivityQuestions({
       {draft.kind === "GYM" ? (
         <VenueStep
           id="programs"
+          contextIcon={<Activity size={19} />}
           answer={
             Array.isArray(draft.attributes["gym-programs"])
               ? draft.attributes["gym-programs"]
@@ -410,6 +439,7 @@ export function useListingActivityQuestions({
             <VenueStep
               key="gym-custom-name"
               id="gym-custom-name"
+              contextIcon={<Tag size={19} />}
               title={t("gymCustomNameQuestion")}
               section={t("sectionOperating")}
               answer={String(draft.attributes["custom-gym-program"] ?? "")}
@@ -434,6 +464,7 @@ export function useListingActivityQuestions({
             <VenueStep
               key="gym-custom-desc"
               id="gym-custom-desc"
+              contextIcon={<BookOpen size={19} />}
               title={t("gymCustomDescQuestion")}
               section={t("sectionOperating")}
               answer={String(draft.attributes["custom-gym-program-description"] ?? "")}

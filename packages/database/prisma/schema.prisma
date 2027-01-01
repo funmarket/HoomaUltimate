@@ -253,6 +253,7 @@ enum WhistleContextType {
 
 enum UserNotificationContextType {
   VENUE_BOOKING
+  VENUE_LISTING
   COMMUNITY
   EVENT
   ATHLETES
@@ -361,6 +362,9 @@ enum RideCompensationBasis {
 enum UserNotificationType {
   VENUE_BOOKING_REQUESTED
   VENUE_BOOKING_UPDATED
+  VENUE_OPEN_MATCH_UPDATED
+  VENUE_HOST_REQUESTED
+  VENUE_HOST_DECIDED
   DIRECT_USER_WHISTLE
   RIDE_WHISTLE
   RIDE_RESPONSE_RECEIVED
@@ -474,6 +478,7 @@ enum UserSanctionType {
 
 model User {
   venueListings                 VenueListing[]                @relation("VenuePublisher")
+  venueHostDecisions            VenueListing[]                @relation("VenueHostDecider")
   venueBookings                 VenueBooking[]                @relation("VenueCustomer")
   venueOpenMatchParticipants     VenueOpenMatchParticipant[]
   id                            String                         @id @default(cuid())
@@ -2165,6 +2170,13 @@ enum VenuePaymentMethod {
   PAY_ON_SITE
 }
 
+/// The verified Place owner's answer to a class held at their Place.
+enum VenueHostApproval {
+  PENDING
+  APPROVED
+  REFUSED
+}
+
 model VenueListing {
   id              String           @id @default(cuid())
   publisherUserId String
@@ -2179,9 +2191,15 @@ model VenueListing {
   updatedAt       DateTime         @updatedAt
   place           Place?           @relation(fields: [placeId], references: [id], onDelete: Restrict)
   publisher       User             @relation("VenuePublisher", fields: [publisherUserId], references: [id], onDelete: Restrict)
+  hostApproval        VenueHostApproval?
+  hostDecidedByUserId String?
+  hostDecidedAt       DateTime?
+  hostDecidedBy       User?              @relation("VenueHostDecider", fields: [hostDecidedByUserId], references: [id], onDelete: Restrict)
+  creationKey         String?
   quotes          VenueQuote[]
   bookings        VenueBooking[]
 
+  @@unique([publisherUserId, creationKey])
   @@index([published, kind, id])
   @@index([activityId, id])
   @@index([placeId, id])
@@ -2212,6 +2230,8 @@ model VenueBooking {
   quantity        Int
   status          VenueBookingState  @default(PENDING)
   paymentMethod   VenuePaymentMethod
+  /// A PENDING request stops holding capacity, and can no longer be decided, at this time.
+  expiresAt       DateTime
   revision        Int                @default(1)
   details         Json
   createdAt       DateTime           @default(now())
@@ -2231,6 +2251,8 @@ model VenueBooking {
   @@index([listingId, status, endsAt])
   @@index([listingId, id])
   @@index([userId, id])
+  @@index([listingId, createdAt, id])
+  @@index([userId, createdAt, id])
   @@index([creditSourceId, status])
 }
 

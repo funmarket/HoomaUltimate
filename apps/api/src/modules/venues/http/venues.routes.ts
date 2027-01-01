@@ -10,7 +10,8 @@ import {
   venueBookingRequestUpdateSchema,
   venueBookingUpdateSchema,
   venueBrowseQuerySchema,
-  venueListingInputSchema,
+  venueListingCreateSchema,
+  venueHostDecisionSchema,
   venueListingUpdateSchema,
   venueManagementQuerySchema,
   venuePlaceResourcesQuerySchema,
@@ -130,6 +131,36 @@ export function createVenuesMemberRouter(service: VenuesService): Router {
     }),
   );
   router.get(
+    "/hosting",
+    venueHandler(async (request, response) => {
+      const { after } = venueManagementQuerySchema.parse(request.query);
+      response.json(await service.hostRequests(getAuth(request).userId, after));
+    }),
+  );
+  router.get(
+    "/hosting/:listingId",
+    venueHandler(async (request, response) =>
+      response.json({
+        request: await service.hostRequest(
+          getAuth(request).userId,
+          String(request.params.listingId),
+        ),
+      }),
+    ),
+  );
+  router.patch(
+    "/hosting/:listingId",
+    venueHandler(async (request, response) =>
+      response.json({
+        request: await service.decideHostRequest(
+          getAuth(request).userId,
+          String(request.params.listingId),
+          venueHostDecisionSchema.parse(request.body),
+        ),
+      }),
+    ),
+  );
+  router.get(
     "/open-matches/mine",
     venueHandler(async (request, response) =>
       response.json(await service.joinedOpenMatches(getAuth(request).userId)),
@@ -143,6 +174,14 @@ export function createVenuesMemberRouter(service: VenuesService): Router {
           getAuth(request).userId,
           venueOpenMatchGroupQuerySchema.parse(request.query),
         ),
+      ),
+    ),
+  );
+  router.get(
+    "/open-matches/:bookingId",
+    venueHandler(async (request, response) =>
+      response.json(
+        await service.openMatch(getAuth(request).userId, String(request.params.bookingId)),
       ),
     ),
   );
@@ -314,7 +353,7 @@ export function createVenuesMemberRouter(service: VenuesService): Router {
     venueHandler(async (request, response) => {
       const listing = await service.create(
         getAuth(request).userId,
-        venueListingInputSchema.parse(request.body),
+        venueListingCreateSchema.parse(request.body),
       );
       response.status(201).json({ listing });
     }),

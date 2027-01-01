@@ -311,6 +311,9 @@ export type TournamentInvitationNotification = z.infer<
 export const venueBookingNotificationTypes = [
   "VENUE_BOOKING_REQUESTED",
   "VENUE_BOOKING_UPDATED",
+  "VENUE_OPEN_MATCH_UPDATED",
+  "VENUE_HOST_REQUESTED",
+  "VENUE_HOST_DECIDED",
 ] as const;
 
 const notificationTypesByView = [
@@ -398,6 +401,7 @@ export const userNotificationContextSchema = z.enum([
   "USER_DIRECT",
   "PITCH_BOOKING",
   "VENUE_BOOKING",
+  "VENUE_LISTING",
   "PITCH_AVAILABILITY",
   "PITCH_APPLICATION",
   "ARENA",
@@ -433,6 +437,13 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "VENUE_BOOKING_REQUESTED":
     case "VENUE_BOOKING_UPDATED":
       return [{ context: "VENUE_BOOKING", prefix: "/athletes/venues/mine?booking=" }];
+    case "VENUE_OPEN_MATCH_UPDATED":
+      // A joined player is not a party to the private booking; they open their own match card.
+      return [{ context: "VENUE_BOOKING", prefix: "/athletes/venues/mine?match=" }];
+    case "VENUE_HOST_REQUESTED":
+      return [{ context: "VENUE_LISTING", prefix: "/athletes/venues/mine?hosting=" }];
+    case "VENUE_HOST_DECIDED":
+      return [{ context: "VENUE_LISTING", prefix: "/athletes/venues/mine?listing=" }];
     case "PITCH_SLOT_AVAILABLE":
       return [{ context: "PITCH_AVAILABILITY", prefix: "/pitch/" }];
     case "PITCH_APPLICATION_APPROVED":

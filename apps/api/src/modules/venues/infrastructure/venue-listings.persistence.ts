@@ -19,7 +19,7 @@ export function publicVenueWhere(places: VenuePlacesReader): Prisma.VenueListing
     published: true,
     OR: [
       { kind: "CLASS", placeId: null },
-      { kind: "CLASS", place: { is: places.eligibleWhere() } },
+      { kind: "CLASS", hostApproval: "APPROVED", place: { is: places.eligibleWhere(true) } },
       { kind: { in: ["RENTAL", "GYM"] }, place: { is: places.eligibleWhere(true) } },
     ],
   };
@@ -72,6 +72,7 @@ export async function projectVenueListings(
       revision,
       place,
       timezone: timezone ?? null,
+      hostApproval: row.hostApproval,
       instructions: publicly ? "" : listing.instructions,
     };
   });

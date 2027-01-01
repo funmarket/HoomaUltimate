@@ -180,6 +180,7 @@ export function ListingCapabilities({
               key={item.id}
               icon={<CircleDot size={21} />}
               selected={chosen.includes(item.id)}
+              description={item.note ? catalogue(item.note) : undefined}
               onClick={() =>
                 setAttribute(
                   "gym-programs",

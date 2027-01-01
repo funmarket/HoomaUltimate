@@ -187,3 +187,14 @@ test("Venue booking notices preserve older inbox views and use the authorized bo
     assert.equal(notificationActionHref(type, "VENUE_BOOKING", "booking?other=1"), null);
   }
 });
+
+test("a joined player, an invited player, a Place owner and an instructor each get their own venue link", () => {
+  for (const [type, context, href] of [
+    ["VENUE_OPEN_MATCH_UPDATED", "VENUE_BOOKING", "/athletes/venues/mine?match=row-1"],
+    ["VENUE_HOST_REQUESTED", "VENUE_LISTING", "/athletes/venues/mine?hosting=row-1"],
+    ["VENUE_HOST_DECIDED", "VENUE_LISTING", "/athletes/venues/mine?listing=row-1"],
+  ] as const) {
+    assert.equal(notificationTypesForView("19").includes(type), false);
+    assert.equal(notificationActionHref(type, context, "row-1"), href);
+  }
+});

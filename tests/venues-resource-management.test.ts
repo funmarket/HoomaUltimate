@@ -56,6 +56,7 @@ function fixture(user: string) {
       suggestedByUserId: submitterId,
       venueRegistration: true,
     }),
+    activeOwnerIds: async () => ["owner"],
     list: async () => [{ id: "place-one" } as VenuePlace],
   } as unknown as VenuePlacesReader;
   const tx = {
@@ -82,7 +83,8 @@ function fixture(user: string) {
         where: { placeId: string; id?: { not: string }; OR: unknown[] };
       }) => {
         assert.deepEqual(where.OR, [
-          { published: true },
+          { published: true, kind: { not: "CLASS" } },
+          { published: true, hostApproval: "APPROVED" },
           { publisherUserId: user },
           { bookings: { some: {} } },
         ]);

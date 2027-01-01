@@ -7,12 +7,16 @@ import type {
 } from "@hooma/contracts/venues";
 import type { VenuePlacesReader } from "../../places/boundary/venue-places.reader.js";
 import type { VenueBookingNotificationWriter } from "../../notifications/boundary/venue-booking-notifications.js";
+import { venueBookingStatusAt } from "@hooma/contracts/venues";
 import { VenueError } from "../domain/venue-error.js";
+import { requireVenueHostApproval } from "../domain/venue-host-policy.js";
+import { venueExtensionTerms } from "../domain/venue-pricing.js";
 import { evaluateVenueQuote } from "./venue-availability.persistence.js";
 import {
   bookingRequestsInclude,
   bookingSummary,
   notifyManagers,
+  notifyParticipants,
   type BookingFacts,
   type BookingRow,
 } from "./venue-bookings.persistence.js";
@@ -52,7 +56,8 @@ async function lockBookingRequest(
   if (booking.revision !== revision) {
     throw new VenueError(409, "VENUE_BOOKING_CHANGED", "Booking changed. Reload before continuing");
   }
-  if ((booking.status !== "PENDING" && booking.status !== "CONFIRMED") || booking.endsAt <= now()) {
+  const status = venueBookingStatusAt(booking, now());
+  if ((status !== "PENDING" && status !== "CONFIRMED") || booking.endsAt <= now()) {
     throw new VenueError(409, "VENUE_BOOKING_TRANSITION", "The booking is closed to requests");
   }
   return { booking, listing };
@@ -64,7 +69,9 @@ async function extensionEstimate(
   row: VenueListingRow,
   booking: BookingRow,
   additionalUnits: number,
+  now: Date,
 ) {
+  requireVenueHostApproval(row);
   if (booking.status !== "CONFIRMED") {
     throw new VenueError(
       409,
@@ -81,7 +88,7 @@ async function extensionEstimate(
       "Use the purchased pack or book a separate plan",
     );
   const units = details.units + additionalUnits;
-  const { slot, estimate } = await evaluateVenueQuote(
+  const { slot, facts, selection } = await evaluateVenueQuote(
     tx,
     listing!,
     {
@@ -92,17 +99,16 @@ async function extensionEstimate(
       extraIds: details.extraIds,
     },
     new Date(booking.startsAt.getTime() - 1),
+    now,
     booking.id,
   );
-  const addedMinor = estimate.totalMinor - details.totalMinor;
-  if (slot.endsAt <= booking.endsAt || estimate.currency !== details.currency || addedMinor < 0) {
+  const terms = venueExtensionTerms(listing!, facts, slot, selection, details);
+  if (slot.endsAt <= booking.endsAt || listing!.currency !== details.currency) {
     throw new VenueError(409, "VENUE_QUOTE_STALE", "The proposed extension has changed");
   }
   return {
     endsAt: slot.endsAt,
-    addedMinor,
-    estimate,
-    details,
+    ...terms,
     units,
     maxAdditionalUnits:
       (listing!.options.find((option) => option.id === details.optionId)?.maxUnits ?? 0) -
@@ -133,13 +139,20 @@ export async function previewVenueBookingExtension(
     })
   )
     throw new VenueError(409, "VENUE_REQUEST_PENDING", "A request of this type is already pending");
-  const extension = await extensionEstimate(tx, places, listing, booking, input.additionalUnits);
+  const extension = await extensionEstimate(
+    tx,
+    places,
+    listing,
+    booking,
+    input.additionalUnits,
+    now(),
+  );
   return {
     additionalUnits: input.additionalUnits,
     maxAdditionalUnits: extension.maxAdditionalUnits,
     endsAt: extension.endsAt.toISOString(),
     addedMinor: extension.addedMinor,
-    totalMinor: extension.estimate.totalMinor,
+    totalMinor: extension.totalMinor,
   };
 }
 
@@ -167,10 +180,17 @@ export async function requestVenueBookingChange(
   if (pending)
     throw new VenueError(409, "VENUE_REQUEST_PENDING", "A request of this type is already pending");
   if (input.kind === "EXTENSION") {
-    const extension = await extensionEstimate(tx, places, listing, booking, input.additionalUnits);
+    const extension = await extensionEstimate(
+      tx,
+      places,
+      listing,
+      booking,
+      input.additionalUnits,
+      now(),
+    );
     if (
       (input.expectedTotalMinor !== undefined &&
-        input.expectedTotalMinor !== extension.estimate.totalMinor) ||
+        input.expectedTotalMinor !== extension.totalMinor) ||
       (input.expectedEndsAt !== undefined &&
         input.expectedEndsAt !== extension.endsAt.toISOString())
     )
@@ -182,7 +202,7 @@ export async function requestVenueBookingChange(
         additionalUnits: input.additionalUnits,
         proposedEndsAt: extension.endsAt,
         addedMinor: extension.addedMinor,
-        totalMinor: extension.estimate.totalMinor,
+        totalMinor: extension.totalMinor,
       },
     });
   } else {
@@ -194,10 +214,10 @@ export async function requestVenueBookingChange(
   const updated = await tx.venueBooking.update({
     where: { id: bookingId },
     data: { revision: { increment: 1 } },
-    include: bookingRequestsInclude,
+    include: bookingRequestsInclude(now()),
   });
   await notifyManagers(tx, notify, places, userId, updated, listing, "VENUE_BOOKING_UPDATED");
-  return bookingSummary(updated);
+  return bookingSummary(updated, now());
 }
 
 export async function decideVenueBookingChange(
@@ -241,62 +261,21 @@ export async function decideVenueBookingChange(
       listing,
       booking,
       request.additionalUnits!,
+      now(),
     );
     if (
       request.proposedEndsAt?.getTime() !== extension.endsAt.getTime() ||
       request.addedMinor !== BigInt(extension.addedMinor) ||
-      request.totalMinor !== BigInt(extension.estimate.totalMinor)
+      request.totalMinor !== BigInt(extension.totalMinor)
     ) {
       throw new VenueError(409, "VENUE_QUOTE_STALE", "The proposed extension has changed");
     }
     bookingUpdate.endsAt = extension.endsAt;
-    // Preserve the canonical private guest snapshot without treating interface types as database JSON.
-    const { guestAnswers, participantQuestions, safety, credit, ...facts } = extension.details;
     bookingUpdate.details = {
-      ...facts,
-      ...(credit
-        ? {
-            credit: {
-              kind: credit.kind,
-              limit: credit.limit,
-              ...(credit.accessFrom ? { accessFrom: credit.accessFrom } : {}),
-              ...(credit.accessUntil ? { accessUntil: credit.accessUntil } : {}),
-            },
-          }
-        : {}),
-      ...(safety
-        ? {
-            safety: {
-              flags: [...safety.flags],
-              ...(safety.minimumAge === undefined ? {} : { minimumAge: safety.minimumAge }),
-              ...(safety.instructions === undefined ? {} : { instructions: safety.instructions }),
-            },
-          }
-        : {}),
-      ...(guestAnswers
-        ? {
-            guestAnswers: guestAnswers.map(({ id, label, kind, value }) => ({
-              id,
-              label,
-              kind,
-              value,
-            })),
-          }
-        : {}),
-      ...(participantQuestions
-        ? {
-            participantQuestions: participantQuestions.map(({ id, label, options, min, max }) => ({
-              id,
-              label,
-              ...(options ? { options: [...options] } : {}),
-              ...(min === undefined ? {} : { min }),
-              ...(max === undefined ? {} : { max }),
-            })),
-          }
-        : {}),
+      ...(booking.details as Prisma.JsonObject),
       units: extension.units,
-      totalMinor: extension.estimate.totalMinor,
-      lines: extension.estimate.lines,
+      totalMinor: extension.totalMinor,
+      lines: extension.lines,
     };
   }
   await tx.venueChangeRequest.update({
@@ -306,7 +285,7 @@ export async function decideVenueBookingChange(
   const updated = await tx.venueBooking.update({
     where: { id: bookingId },
     data: bookingUpdate,
-    include: bookingRequestsInclude,
+    include: bookingRequestsInclude(now()),
   });
   await notify(tx, {
     recipientUserId: booking.userId,
@@ -315,5 +294,6 @@ export async function decideVenueBookingChange(
     revision: updated.revision,
     type: "VENUE_BOOKING_UPDATED",
   });
-  return bookingSummary(updated);
+  if (input.status === "APPROVED") await notifyParticipants(tx, notify, userId, updated);
+  return bookingSummary(updated, now());
 }

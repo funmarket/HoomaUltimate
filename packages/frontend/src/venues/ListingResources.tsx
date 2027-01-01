@@ -26,14 +26,19 @@ export function ListingResources({
   const read = useCallback(
     async (signal: AbortSignal) =>
       draft.placeId
-        ? (await api.placeResources(draft.placeId, draft.kind, signal, editingListingId)).resources
-        : [],
+        ? api.placeResources(draft.placeId, draft.kind, signal, editingListingId)
+        : { resources: [], canEdit: false },
     [api, draft.placeId, draft.kind, editingListingId],
   );
   const pool = useVenueRead(draft.placeId ? read : null);
   const resources = draft.resources;
+  const shared = pool.value?.resources ?? [];
+  // The Place owner may rename or resize a shared space; anyone else uses it as it is.
+  const locked = pool.value?.canEdit ? [] : shared;
   useEffect(() => {
-    onSharedResources((pool.value ?? []).map((resource) => resource.id));
+    onSharedResources(
+      pool.value?.canEdit ? [] : (pool.value?.resources ?? []).map((resource) => resource.id),
+    );
   }, [pool.value, onSharedResources]);
   function add(resource: VenueResource) {
     if (resources.length >= 24) return;
@@ -90,7 +95,7 @@ export function ListingResources({
         retry={pool.retry}
       />
       <div className="venues-answer-list">
-        {(pool.value ?? []).map((resource) => (
+        {shared.map((resource) => (
           <VenueAnswer
             key={resource.id}
             icon={<MapPin size={22} />}
@@ -104,10 +109,10 @@ export function ListingResources({
       </div>
       <div className="venue-prototype-fields">
         {resources.map((resource, index) => {
-          const shared = pool.value?.some((item) => item.id === resource.id);
+          const fixed = locked.some((item) => item.id === resource.id);
           return (
             <div className="venue-resource-answer" key={resource.id}>
-              {shared ? (
+              {fixed ? (
                 <p>
                   <Lock size={17} /> {resource.name} · {t("capacity")}: {resource.capacity}
                 </p>

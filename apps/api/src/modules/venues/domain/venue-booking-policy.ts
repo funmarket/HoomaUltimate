@@ -1,8 +1,22 @@
-import type { VenueBookingStatus, VenueBookingUpdate } from "@hooma/contracts/venues";
+import {
+  canCancelVenueBooking,
+  venueBookingStatusAt,
+  type VenueBookingStatus,
+  type VenueBookingUpdate,
+} from "@hooma/contracts/venues";
 import { VenueError } from "./venue-error.js";
 
+const MAX_UNDECIDED_PER_LISTING = 3;
+const MAX_UNDECIDED_PER_CUSTOMER = 10;
+
 export function venueBookingTarget(
-  current: { status: VenueBookingStatus; revision: number; startsAt: Date },
+  current: {
+    status: VenueBookingStatus;
+    revision: number;
+    startsAt: Date;
+    endsAt: Date;
+    expiresAt: Date;
+  },
   change: VenueBookingUpdate,
   isCustomer: boolean,
   isManager: boolean,
@@ -14,13 +28,12 @@ export function venueBookingTarget(
     throw new VenueError(409, "VENUE_BOOKING_CHANGED", "Booking changed. Reload before continuing");
   }
 
-  const active = current.status === "PENDING" || current.status === "CONFIRMED";
-  const cancelling = change.status === "CANCELLED" && active;
-  const deciding =
-    isManager &&
-    current.status === "PENDING" &&
-    (change.status === "CONFIRMED" || change.status === "DECLINED");
-  if (current.startsAt <= now || (!cancelling && !deciding)) {
+  const status = venueBookingStatusAt(current, now);
+  const allowed =
+    change.status === "CANCELLED"
+      ? canCancelVenueBooking({ ...current, status }, isManager ? "OWNER" : "CUSTOMER", now)
+      : isManager && status === "PENDING";
+  if (!allowed) {
     throw new VenueError(
       409,
       "VENUE_BOOKING_TRANSITION",
@@ -28,4 +41,17 @@ export function venueBookingTarget(
     );
   }
   return change.status;
+}
+
+/** Undecided requests hold real places, so one customer cannot hold an unlimited number. */
+export function requireVenueRequestAllowance(undecided: { listing: number; total: number }) {
+  if (
+    undecided.listing >= MAX_UNDECIDED_PER_LISTING ||
+    undecided.total >= MAX_UNDECIDED_PER_CUSTOMER
+  )
+    throw new VenueError(
+      409,
+      "VENUE_REQUEST_LIMIT",
+      "Wait for an answer to your earlier requests, or cancel one, before requesting another",
+    );
 }

@@ -191,6 +191,24 @@ export function VenueOpenMatches({ listing }: { readonly listing: VenueListing }
   );
 }
 
+/** The one match a notification points to: an invitation, or news about a match already joined. */
+export function VenueDeepOpenMatch({ id }: { readonly id: string }) {
+  const { t } = useVenuesText();
+  const api = useVenuesApi();
+  const read = useCallback((signal: AbortSignal) => api.openMatch(id, signal), [api, id]);
+  const { value, loading, error, retry } = useVenueRead(read);
+  return (
+    <section className="venues-fields">
+      <VenueFeedback
+        loading={loading}
+        error={error ? venueError(error, t, "readError") : undefined}
+        retry={retry}
+      />
+      {value ? <OpenMatchRow match={value.match} joined={value.joined} onChanged={retry} /> : null}
+    </section>
+  );
+}
+
 export function JoinedVenueOpenMatches() {
   const { t } = useVenuesText();
   const api = useVenuesApi();

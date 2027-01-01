@@ -1,5 +1,6 @@
 import {
   arenaContextNotificationTypes,
+  venueBookingNotificationTypes,
   notificationTypesForView,
   teamContextNotificationTypes,
   tournamentInvitationNotificationTypes,
@@ -27,6 +28,7 @@ function parseNotificationContextType(value: string): UserNotificationContextTyp
     "USER_DIRECT",
     "PITCH_BOOKING",
     "VENUE_BOOKING",
+    "VENUE_LISTING",
     "PITCH_AVAILABILITY",
     "PITCH_APPLICATION",
     "ARENA",
@@ -59,6 +61,7 @@ function recipientNotificationWhere(
                 "RIDE_REQUEST_RESPONSE",
                 "PITCH_BOOKING",
                 "VENUE_BOOKING",
+                "VENUE_LISTING",
                 "PITCH_AVAILABILITY",
                 "PITCH_APPLICATION",
                 "ARENA",
@@ -110,8 +113,7 @@ export const categoryTypes = {
     "RIDE_TRIP_REQUESTED",
   ],
   bookings: [
-    "VENUE_BOOKING_REQUESTED",
-    "VENUE_BOOKING_UPDATED",
+    ...venueBookingNotificationTypes,
     "PITCH_BOOKING_CREATED",
     "PITCH_BOOKING_CANCELLED",
     "PITCH_BOOKING_PAYMENT_CONFIRMED",

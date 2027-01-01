@@ -69,6 +69,8 @@ export function VenueGuide({
   const active = steps[index]!;
   const last = index === steps.length - 1;
   const [missing, setMissing] = useState(false);
+  // Set while an answer is being corrected from Review; saving it returns there.
+  const [revising, setRevising] = useState(false);
   const sheet = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const sectionIndex = presentation.sections.indexOf(active.section ?? "");
@@ -82,12 +84,36 @@ export function VenueGuide({
     setCurrent(id);
     if (body.current) body.current.scrollTop = 0;
   }
+  function revise(id: string) {
+    setRevising(true);
+    go(id);
+  }
+  function jump(id: string) {
+    if (last) revise(id);
+    else go(id);
+  }
+  /** Back to Review, or to the first question the correction left unanswered. */
+  function finishRevision() {
+    const unanswered = body.current
+      ?.querySelector(INVALID_FIELDS)
+      ?.closest<HTMLElement>("[data-question]")?.dataset.question;
+    const review = steps.at(-1)!.id;
+    if (!unanswered || unanswered === review) {
+      setRevising(false);
+      go(review);
+    } else go(unanswered);
+  }
+  function advance() {
+    if (revising) finishRevision();
+    else go(steps[index + 1]!.id);
+  }
   function back() {
-    if (index) go(steps[index - 1]!.id);
+    if (revising && !last) finishRevision();
+    else if (index) go(steps[index - 1]!.id);
     else onExit();
   }
   function next() {
-    if (!missing && !last && active.onNext?.() !== false) go(steps[index + 1]!.id);
+    if (!missing && !last && active.onNext?.() !== false) advance();
   }
   useDismissibleLayer(back);
   useLayoutEffect(() => {
@@ -124,10 +150,10 @@ export function VenueGuide({
     onStepChange?.(active.id);
   }, [active.id]);
   useEffect(() => {
-    if (requestedStep && steps.some((step) => step.id === requestedStep)) go(requestedStep);
+    if (requestedStep && steps.some((step) => step.id === requestedStep)) jump(requestedStep);
   }, [requestedStep]);
   useEffect(() => {
-    if (errorStep && steps.some((step) => step.id === errorStep)) go(errorStep);
+    if (errorStep && steps.some((step) => step.id === errorStep)) jump(errorStep);
   }, [errorStep]);
   return (
     <dialog
@@ -243,7 +269,7 @@ export function VenueGuide({
                             key={item.id}
                             type="button"
                             className="venue-guide__review-line"
-                            onClick={() => go(item.id)}
+                            onClick={() => revise(item.id)}
                           >
                             <span>
                               <small>{item.title}</small>
@@ -286,7 +312,7 @@ export function VenueGuide({
                 disabled={missing}
                 onClick={next}
               >
-                {active.actionLabel ?? t("next")}
+                {revising ? t("saveAnswer") : (active.actionLabel ?? t("next"))}
               </button>
             )}
             {active.optional ? (
@@ -295,7 +321,7 @@ export function VenueGuide({
                 type="button"
                 onClick={() => {
                   active.onSkip?.();
-                  go(steps[index + 1]!.id);
+                  advance();
                 }}
               >
                 {t("skip")}

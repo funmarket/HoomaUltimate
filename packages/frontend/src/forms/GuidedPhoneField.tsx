@@ -1,5 +1,6 @@
 import { contactPhoneSchema } from "@hooma/contracts/places";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { internationalPhone } from "./international-phone";
 import { PHONE_CALLING_CODES } from "./phone-calling-codes";
 
 export function GuidedPhoneField({
@@ -60,12 +61,7 @@ export function GuidedPhoneField({
       }))
       .sort((a, b) => a.label.localeCompare(b.label, language));
   }, [language]);
-  const clean = raw.replace(/[ .()-]/g, "");
-  const prefixed = clean.startsWith("+")
-    ? clean
-    : selected && clean
-      ? `+${PHONE_CALLING_CODES[selected]}${clean}`
-      : "";
+  const prefixed = internationalPhone(selected, raw);
   const parsed = contactPhoneSchema.safeParse(prefixed);
   const valid = Boolean(
     selected &&

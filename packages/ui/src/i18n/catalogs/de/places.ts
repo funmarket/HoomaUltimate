@@ -78,7 +78,7 @@ const places = {
   choosePhoto: "Foto des Orts auswählen",
   showPhoto: "Foto {{number}} anzeigen",
   mineClose: "Schließen",
-  mineVenueListings: "Meine Sportstättenangebote",
+  mineVenueListings: "Meine Angebote",
   mineTitle: "Places & Angebote",
   mineIntro: "Verwalte hinzugefügte oder eigene Orte und deine persönlichen Angebote.",
   minePlaces: "Meine Orte",

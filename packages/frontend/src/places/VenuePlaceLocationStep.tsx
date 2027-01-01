@@ -37,15 +37,12 @@ export function VenuePlaceLocationStep({
   const countryText =
     typedCountry ?? countries.find(({ code }) => code === geography.countryCode)?.label ?? "";
   function editAddress(address: string) {
+    // A retyped street drops the old map point; the city and country stay until they are changed.
     onLocation(
       address.trim() !== location.address.trim() && !location.pinUnnamed
         ? { address, latitude: "", longitude: "" }
         : { ...location, address },
     );
-    if (address.trim() !== location.address.trim() && !location.pinUnnamed) {
-      onGeography({ city: "", countryCode: "", houma: "" });
-      setTypedCountry(null);
-    }
   }
   const geographyFields = (
     <div className="venue-prototype-fields">

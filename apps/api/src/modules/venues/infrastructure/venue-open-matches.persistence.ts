@@ -4,6 +4,7 @@ import {
   openMatchRemaining,
   validOpenMatchSpots,
   venueAnswerSnapshot,
+  venueBookingStatusAt,
   type VenueGuestAnswer,
   type VenueGuestQuestion,
   type VenueOpenMatchCard,
@@ -31,7 +32,7 @@ const matchInclude = {
   openMatch: { include: { _count: { select: { participants: { where: { leftAt: null } } } } } },
 } satisfies Prisma.VenueBookingInclude;
 type MatchBooking = Prisma.VenueBookingGetPayload<{ include: typeof matchInclude }>;
-function card(booking: MatchBooking): VenueOpenMatchCard {
+function card(booking: MatchBooking, now: Date): VenueOpenMatchCard {
   const details = booking.details as unknown as BookingFacts;
   const match = booking.openMatch!;
   const open = booking.status === "CONFIRMED" && match.open;
@@ -47,7 +48,7 @@ function card(booking: MatchBooking): VenueOpenMatchCard {
     totalMinor: details.totalMinor,
     reservedQuantity: booking.quantity,
     remaining: openMatchRemaining(match.spotLimit, match._count.participants, open),
-    status: booking.status,
+    status: venueBookingStatusAt(booking, now),
     open,
     participantQuestions: match.participantQuestions as unknown as VenueGuestQuestion[],
     safety: details.safety ?? null,
@@ -61,8 +62,8 @@ function activeWhere(places: VenuePlacesReader, now: Date): Prisma.VenueBookingW
     openMatch: { is: { open: true } },
   };
 }
-function openCards(rows: MatchBooking[]) {
-  return rows.map(card).filter(({ remaining }) => remaining > 0);
+function openCards(rows: MatchBooking[], now: Date) {
+  return rows.map((row) => card(row, now)).filter(({ remaining }) => remaining > 0);
 }
 export async function listVenueOpenMatches(
   tx: Prisma.TransactionClient,
@@ -77,16 +78,38 @@ export async function listVenueOpenMatches(
     orderBy: [{ startsAt: "asc" }, { id: "asc" }],
     take: 40,
   });
-  return { matches: openCards(rows) };
+  return { matches: openCards(rows, now) };
 }
-export async function listJoinedVenueMatches(tx: Prisma.TransactionClient, userId: string) {
+export async function listJoinedVenueMatches(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  now: Date,
+) {
   const rows = await tx.venueBooking.findMany({
     where: { openMatch: { is: { participants: { some: { userId, leftAt: null } } } } },
     include: matchInclude,
     orderBy: [{ startsAt: "desc" }, { id: "desc" }],
     take: 40,
   });
-  return { matches: rows.map(card) };
+  return { matches: rows.map((row) => card(row, now)) };
+}
+/** An invited player's view: an open match anyone may join, or one they already joined. */
+export async function getVenueOpenMatch(
+  tx: Prisma.TransactionClient,
+  places: VenuePlacesReader,
+  userId: string,
+  id: string,
+  now: Date,
+) {
+  const joined = await tx.venueOpenMatchParticipant.count({
+    where: { bookingId: id, userId, leftAt: null },
+  });
+  const row = await tx.venueBooking.findFirst({
+    where: { id, ...(joined ? {} : activeWhere(places, now)) },
+    include: matchInclude,
+  });
+  if (!row) throw new VenueError(404, "VENUE_OPEN_MATCH_CLOSED", "This match is not open");
+  return { match: card(row, now), joined: joined > 0 };
 }
 async function lockedBooking(tx: Prisma.TransactionClient, places: VenuePlacesReader, id: string) {
   const reference = await tx.venueBooking.findUnique({
@@ -164,9 +187,9 @@ export async function updateVenueOpenMatch(
   const updated = await tx.venueBooking.update({
     where: { id },
     data: { revision: { increment: 1 } },
-    include: bookingRequestsInclude,
+    include: bookingRequestsInclude(now),
   });
-  return { booking: bookingSummary(updated) };
+  return { booking: bookingSummary(updated, now) };
 }
 export async function joinVenueOpenMatch(
   tx: Prisma.TransactionClient,
@@ -189,7 +212,7 @@ export async function joinVenueOpenMatch(
   const previous = await tx.venueOpenMatchParticipant.findUnique({
     where: { bookingId_userId: { bookingId: id, userId } },
   });
-  if (previous && !previous.leftAt) return { match: card(row) };
+  if (previous && !previous.leftAt) return { match: card(row, now) };
   const match = row.openMatch;
   if (!match || !match.open || match._count.participants >= match.spotLimit)
     throw new VenueError(409, "VENUE_OPEN_MATCH_FULL", "No open spots remain");
@@ -221,7 +244,7 @@ export async function joinVenueOpenMatch(
     revision: updated.revision,
     type: "VENUE_BOOKING_UPDATED",
   });
-  return { match: card(updated) };
+  return { match: card(updated, now) };
 }
 export async function leaveVenueOpenMatch(
   tx: Prisma.TransactionClient,
@@ -314,7 +337,11 @@ export async function listCommunityOpenMatches(
     matches: rows
       .map((row) => {
         const place = row.listing.placeId ? locations.get(row.listing.placeId) : undefined;
-        return { ...card(row), coverUrl: place?.imageUrl ?? null, placeName: place?.name ?? null };
+        return {
+          ...card(row, now),
+          coverUrl: place?.imageUrl ?? null,
+          placeName: place?.name ?? null,
+        };
       })
       .filter(({ remaining }) => remaining > 0),
   };

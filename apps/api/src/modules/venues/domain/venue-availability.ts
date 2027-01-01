@@ -6,7 +6,11 @@ import type {
   VenueResource,
   VenueSlot,
 } from "@hooma/contracts/venues";
-import { expandPitchScheduleInterval, pitchIntervalsOverlap } from "@hooma/domain/pitch";
+import {
+  expandPitchScheduleInterval,
+  pitchIntervalsOverlap,
+  pitchVenueDateTimeFromInstant,
+} from "@hooma/domain/pitch";
 import { VenueError } from "./venue-error.js";
 
 const minuteMs = 60_000;
@@ -14,6 +18,7 @@ const dayMs = 1440 * minuteMs;
 const bookingHorizonDays = 366;
 
 export interface VenueConflict {
+  listingId: string;
   startsAt: Date;
   endsAt: Date;
   quantity: number;
@@ -29,13 +34,18 @@ export interface VenueOptionFacts {
   option: VenueOption;
   resource: VenueResource;
   resourceKey: string;
+  listingId: string;
+  /** Students who book the same group lesson take seats in one session. */
+  sharedSession: boolean;
 }
 
 function addDays(date: string, days: number): string {
   return new Date(Date.parse(date) + days * dayMs).toISOString().slice(0, 10);
 }
 
-function hourWindows(listing: VenueListing, resourceId: string, date: string) {
+type HourWindow = Omit<VenueListing["schedules"][number], "weekday">;
+
+function openingHours(listing: VenueListing, resourceId: string, date: string) {
   if (listing.blackoutDates.includes(date)) return [];
   const weekday = (new Date(date + "T12:00:00Z").getUTCDay() + 6) % 7;
   return listing.schedules.filter(
@@ -47,15 +57,76 @@ function hourWindows(listing: VenueListing, resourceId: string, date: string) {
   );
 }
 
+/** Whether the space is inside its published hours at this moment. */
+export function venueOpenAt(listing: VenueListing, resourceId: string, instant: Date): boolean {
+  const local = listing.timezone && pitchVenueDateTimeFromInstant(instant, listing.timezone);
+  return Boolean(
+    local &&
+    openingHours(listing, resourceId, local.date).some(
+      ({ startMinute, endMinute }) => startMinute <= local.minute && local.minute < endMinute,
+    ),
+  );
+}
+
+export function venueResourceKey(listing: VenueListing, resourceId: string) {
+  return listing.placeId
+    ? `venue-place:${listing.placeId}:${resourceId}`
+    : JSON.stringify(["listing", listing.id, resourceId]);
+}
+
 export function venueOptionFacts(listing: VenueListing, optionId: string): VenueOptionFacts {
   const option = listing.options.find(({ id }) => id === optionId);
   const resource = listing.resources.find(({ id }) => id === option?.resourceId);
   if (!option || !resource)
     throw new VenueError(404, "VENUE_OPTION_NOT_FOUND", "Booking option not found");
-  const resourceKey = listing.placeId
-    ? `venue-place:${listing.placeId}:${resource.id}`
-    : JSON.stringify(["listing", listing.id, resource.id]);
-  return { option, resource, resourceKey };
+  const resourceKey = venueResourceKey(listing, resource.id);
+  const sharedSession =
+    listing.kind === "CLASS" &&
+    option.rateBasis === "PERSON" &&
+    listing.attributes["class-format"] !== "Private 1-on-1";
+  return { option, resource, resourceKey, listingId: listing.id, sharedSession };
+}
+
+function hasFixedStart(listing: VenueListing) {
+  const scheduleType = listing.attributes["schedule-type"];
+  return (
+    listing.kind === "CLASS" &&
+    (scheduleType === "Recurring weekly" || scheduleType === "One-off event")
+  );
+}
+
+/** Whether the listing still offers a time that is already booked. */
+export function venueOpenDuring(
+  listing: VenueListing,
+  facts: VenueOptionFacts,
+  booking: VenueSlotCandidate & { units: number },
+): boolean {
+  const local =
+    listing.timezone && pitchVenueDateTimeFromInstant(booking.startsAt, listing.timezone);
+  if (!local) return false;
+  const { option, resource } = facts;
+  if (hasFixedStart(listing)) {
+    const sold = { ...option, minQuantity: 1, maxUnits: booking.units };
+    const selection = { optionId: option.id, date: local.date, units: booking.units, quantity: 1 };
+    const justBefore = new Date(booking.startsAt.getTime() - 1);
+    return candidateVenueSlots(listing, { ...facts, option: sold }, selection, justBefore).some(
+      ({ startsAt }) => startsAt.getTime() === booking.startsAt.getTime(),
+    );
+  }
+  if (option.unit === "SESSION") {
+    const minutes = option.durationMinutes * booking.units;
+    return openingHours(listing, resource.id, local.date).some(
+      ({ startMinute, endMinute }) =>
+        startMinute <= local.minute && local.minute + minutes <= endMinute,
+    );
+  }
+  const days = (option.durationMinutes * booking.units) / 1440;
+  return (
+    venueOpenAt(listing, resource.id, booking.startsAt) &&
+    Array.from({ length: days }, (_, offset) => addDays(local.date, offset)).every(
+      (date) => openingHours(listing, resource.id, date).length > 0,
+    )
+  );
 }
 
 export function candidateVenueSlots(
@@ -84,17 +155,13 @@ export function candidateVenueSlots(
   }
 
   const duration = option.durationMinutes * units;
-  let windows = hourWindows(listing, resource.id, date);
-  const scheduleType = listing.attributes["schedule-type"];
-  if (
-    listing.kind === "CLASS" &&
-    (scheduleType === "Recurring weekly" || scheduleType === "One-off event")
-  ) {
+  let windows: HourWindow[] = openingHours(listing, resource.id, date);
+  if (hasFixedStart(listing)) {
     const first = listing.attributes["class-start-date"];
     const time = listing.attributes["class-start-time"];
     if (typeof first !== "string" || typeof time !== "string" || date < first) return [];
     if (
-      scheduleType === "One-off event"
+      listing.attributes["schedule-type"] === "One-off event"
         ? date !== first
         : (Date.parse(date) - Date.parse(first)) % (7 * dayMs) !== 0
     )
@@ -127,7 +194,7 @@ export function candidateVenueSlots(
         isOvernight &&
         Array.from(
           { length: days },
-          (_, offset) => hourWindows(listing, resource.id, addDays(date, offset)).length,
+          (_, offset) => openingHours(listing, resource.id, addDays(date, offset)).length,
         ).some((count) => !count)
       )
         continue;
@@ -202,7 +269,18 @@ export function venueSlotAvailable(
       pitchIntervalsOverlap(slot.startsAt, slot.endsAt, booking.startsAt, booking.endsAt),
   );
   if (!overlapping.length) return quantity <= facts.resource.capacity;
-  if (facts.resource.exclusive || overlapping.some((booking) => capacityFacts(booking).exclusive))
+  const sameLesson = (booking: VenueConflict) =>
+    facts.sharedSession &&
+    booking.listingId === facts.listingId &&
+    (booking.details as { optionId?: string } | null)?.optionId === facts.option.id &&
+    booking.startsAt.getTime() === slot.startsAt.getTime() &&
+    booking.endsAt.getTime() === slot.endsAt.getTime();
+  if (
+    overlapping.some(
+      (booking) =>
+        (facts.resource.exclusive || capacityFacts(booking).exclusive) && !sameLesson(booking),
+    )
+  )
     return false;
 
   // Compute the occupied seats at each change inside the proposed interval. A capacity reduction

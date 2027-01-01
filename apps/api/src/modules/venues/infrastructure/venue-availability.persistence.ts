@@ -16,6 +16,7 @@ import {
   venueSlotAvailable,
 } from "../domain/venue-availability.js";
 import type { classCreditSource } from "./venue-credit-eligibility.persistence.js";
+import { holdingVenueBooking } from "./venue-booking-holds.persistence.js";
 import { venueEstimate } from "../domain/venue-pricing.js";
 
 const quoteValidityMs = 5 * 60_000;
@@ -24,6 +25,7 @@ export async function listVenueConflicts(
   tx: Prisma.TransactionClient,
   resourceKey: string,
   candidates: VenueSlotCandidate[],
+  now: Date,
   excludeBookingId?: string,
 ) {
   if (!candidates.length) return [];
@@ -32,12 +34,12 @@ export async function listVenueConflicts(
   return tx.venueBooking.findMany({
     where: {
       resourceKey,
-      status: { in: ["PENDING", "CONFIRMED"] },
+      AND: [holdingVenueBooking(now)],
       startsAt: { lt: max },
       endsAt: { gt: min },
       ...(excludeBookingId ? { id: { not: excludeBookingId } } : {}),
     },
-    select: { startsAt: true, endsAt: true, quantity: true, details: true },
+    select: { listingId: true, startsAt: true, endsAt: true, quantity: true, details: true },
   });
 }
 
@@ -45,6 +47,7 @@ export async function evaluateVenueQuote(
   tx: Prisma.TransactionClient,
   listing: VenueListing,
   selection: VenueQuoteInput,
+  bookableFrom: Date,
   now: Date,
   excludeBookingId?: string,
   creditSource?: Awaited<ReturnType<typeof classCreditSource>> | null,
@@ -80,7 +83,7 @@ export async function evaluateVenueQuote(
       "Reserve a valid group and open spot count",
     );
   const candidates = local
-    ? candidateVenueSlots(listing, facts, { ...selection, date: local.date }, now)
+    ? candidateVenueSlots(listing, facts, { ...selection, date: local.date }, bookableFrom)
     : [];
   const slot = candidates.find(({ startsAt }) => startsAt.getTime() === instant.getTime());
   if (!slot)
@@ -90,7 +93,7 @@ export async function evaluateVenueQuote(
     (await tx.venueBooking.count({
       where: {
         creditSourceId: creditSource.row.id,
-        status: { in: ["PENDING", "CONFIRMED"] },
+        AND: [holdingVenueBooking(now)],
         startsAt: { lt: slot.endsAt },
         endsAt: { gt: slot.startsAt },
       },
@@ -103,7 +106,7 @@ export async function evaluateVenueQuote(
     );
   const conflicts = venueGymAccess(facts.option.unit)
     ? []
-    : await listVenueConflicts(tx, facts.resourceKey, [slot], excludeBookingId);
+    : await listVenueConflicts(tx, facts.resourceKey, [slot], now, excludeBookingId);
   if (!venueSlotAvailable(slot, facts, selection.quantity, conflicts)) {
     throw new VenueError(
       409,
@@ -111,7 +114,7 @@ export async function evaluateVenueQuote(
       "This time or capacity is no longer available",
     );
   }
-  return { slot, facts, estimate: venueEstimate(listing, facts, slot, selection) };
+  return { slot, facts, selection, estimate: venueEstimate(listing, facts, slot, selection) };
 }
 
 export async function saveVenueQuote(
@@ -125,6 +128,7 @@ export async function saveVenueQuote(
     tx,
     listing,
     selection,
+    now,
     now,
     undefined,
     creditSource,
@@ -165,7 +169,15 @@ export async function getCurrentVenueQuote(
     throw new VenueError(409, "VENUE_QUOTE_STALE", "Review a new quote before booking");
   }
   const selection = venueQuoteInputSchema.parse(quote.selection);
-  const evaluated = await evaluateVenueQuote(tx, listing, selection, now, undefined, creditSource);
+  const evaluated = await evaluateVenueQuote(
+    tx,
+    listing,
+    selection,
+    now,
+    now,
+    undefined,
+    creditSource,
+  );
   const estimate = quote.estimate as Record<string, unknown>;
   if (
     estimate.totalMinor !== evaluated.estimate.totalMinor ||
@@ -178,5 +190,5 @@ export async function getCurrentVenueQuote(
       "Price or availability changed. Review a new quote",
     );
   }
-  return { ...evaluated, selection };
+  return evaluated;
 }

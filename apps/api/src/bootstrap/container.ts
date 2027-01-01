@@ -545,6 +545,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       athletes: athletesService,
       teams: teamService,
     }),
+    userPresentationReader,
   );
   const pitchShareTargetService = new PitchShareTargetService(
     pitchShareTargetRepository,

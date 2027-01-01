@@ -1,8 +1,18 @@
 import { HoomaApiError } from "../http";
 import type { VenuesText } from "./use-venues-text";
 
+const errorTexts = {
+  VENUE_ACTIVE_BOOKINGS: "errorActiveBookings",
+  VENUE_RESOURCE_IN_USE: "errorResourceInUse",
+  VENUE_REQUEST_LIMIT: "errorRequestLimit",
+  VENUE_HOST_APPROVAL_REQUIRED: "errorHostApproval",
+  VENUE_OPEN_MATCH_CLOSED: "errorMatchClosed",
+} as const;
+
 export function venueError(reason: unknown, t: VenuesText, fallback: Parameters<VenuesText>[0]) {
   if (reason instanceof HoomaApiError) {
+    const known = errorTexts[reason.code as keyof typeof errorTexts];
+    if (known) return t(known);
     if (reason.status === 400 || reason.status === 422) return t("invalid");
     if (reason.status === 403) return t("forbidden");
     if (reason.status === 404) return t("missing");

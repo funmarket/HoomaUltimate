@@ -57,6 +57,7 @@ export function ListingActivityPicker({
         key={item.id}
         icon={<Icon size={22} />}
         selected={value === item.id}
+        description={item.note ? catalogue(item.note) : undefined}
         onClick={() => {
           onSelect(item.id, item);
           setAll(false);

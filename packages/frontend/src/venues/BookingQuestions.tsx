@@ -27,6 +27,18 @@ type GuestValues = Record<string, string | number>;
 function BookingOverview({ listing }: { listing: VenueListing }) {
   return <VenueInformation listing={listing} />;
 }
+/** A slot in the device's own time, with its day when that differs from the chosen venue day. */
+function slotTime(startsAt: string, venueDay: string, language: string) {
+  const start = new Date(startsAt);
+  const day = [start.getFullYear(), start.getMonth() + 1, start.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
+  return new Intl.DateTimeFormat(language, {
+    hour: "numeric",
+    minute: "2-digit",
+    ...(day === venueDay ? {} : { weekday: "short", day: "numeric" }),
+  }).format(start);
+}
 export function useBookingSessionQuestions({
   listing,
   optionId,
@@ -319,11 +331,7 @@ export function useBookingSessionQuestions({
                     onSlot(slot);
                   }}
                 >
-                  {new Intl.DateTimeFormat(language, {
-                    hour: "numeric",
-                    minute: "2-digit",
-                    timeZone: listing.timezone,
-                  }).format(new Date(slot.startsAt))}
+                  {slotTime(slot.startsAt, date, language)}
                   {!slot.available ? ` · ${t("unavailable")}` : ""}
                 </button>
               ))}

@@ -3,6 +3,7 @@ import test from "node:test";
 import { getDatabaseClient } from "@hooma/database";
 import { venuePlaceSuggestionSchema } from "@hooma/contracts/places";
 import { suggestCanonicalPlace } from "../apps/api/src/modules/places/boundary/canonical-place.persistence.js";
+import { writeVenueBookingNotification as notify } from "../apps/api/src/modules/notifications/infrastructure/venue-booking-notification.writer.js";
 import { PrismaVenuePlacesReader } from "../apps/api/src/modules/places/infrastructure/prisma-venue-places.reader.js";
 const db = getDatabaseClient();
 test("Venue registration preserves the six chosen photos, does not create Watch discovery, and gates publication until the minimum gallery exists", async () => {
@@ -112,13 +113,17 @@ test("new Place listing remains a private editable draft until approval and veri
     published: false,
   });
   try {
-    await assert.rejects(db.$transaction((tx) => createVenueListing(tx, reader, other.id, draft)));
+    await assert.rejects(
+      db.$transaction((tx) => createVenueListing(tx, reader, notify, other.id, draft, new Date())),
+    );
     await assert.rejects(
       db.$transaction((tx) =>
-        createVenueListing(tx, reader, owner.id, { ...draft, published: true }),
+        createVenueListing(tx, reader, notify, owner.id, { ...draft, published: true }, new Date()),
       ),
     );
-    const listing = await db.$transaction((tx) => createVenueListing(tx, reader, owner.id, draft));
+    const listing = await db.$transaction((tx) =>
+      createVenueListing(tx, reader, notify, owner.id, draft, new Date()),
+    );
     assert.equal(listing.place?.id, place.id);
     assert.equal(listing.published, false);
     await assert.rejects(db.$transaction((tx) => getVenueListing(tx, reader, listing.id)));
@@ -130,28 +135,27 @@ test("new Place listing remains a private editable draft until approval and veri
     );
     assert.equal(managed.place?.name, "Draft court");
     const edited = await db.$transaction((tx) =>
-      editVenueListing(tx, reader, owner.id, listing.id, listing.revision, {
+      editVenueListing(tx, reader, notify, owner.id, listing.id, listing.revision, {
         ...draft,
         title: "Updated draft padel",
       }),
     );
     await assert.rejects(
       db.$transaction((tx) =>
-        editVenueListing(tx, reader, owner.id, listing.id, edited.revision, {
+        editVenueListing(tx, reader, notify, owner.id, listing.id, edited.revision, {
           ...draft,
           published: true,
         }),
       ),
     );
     await db.place.update({ where: { id: place.id }, data: { moderationStatus: "APPROVED" } });
-    assert.deepEqual(
-      (await db.$transaction((tx) => listPlaceResources(tx, reader, other.id, place.id, "CLASS")))
-        .resources,
-      [],
+    // Nobody can offer a class here until the Place has a verified owner to approve it.
+    await assert.rejects(
+      db.$transaction((tx) => listPlaceResources(tx, reader, other.id, place.id, "CLASS")),
     );
     await assert.rejects(
       db.$transaction((tx) =>
-        editVenueListing(tx, reader, owner.id, listing.id, edited.revision, {
+        editVenueListing(tx, reader, notify, owner.id, listing.id, edited.revision, {
           ...draft,
           published: true,
         }),
@@ -161,7 +165,7 @@ test("new Place listing remains a private editable draft until approval and veri
       data: { placeId: place.id, userId: owner.id, verifiedByUserId: other.id },
     });
     const published = await db.$transaction((tx) =>
-      editVenueListing(tx, reader, owner.id, listing.id, edited.revision, {
+      editVenueListing(tx, reader, notify, owner.id, listing.id, edited.revision, {
         ...draft,
         published: true,
       }),
