@@ -48,6 +48,7 @@ export type PlayEventInviteInput = z.infer<typeof playEventInviteInputSchema>;
 
 /** Optional narrowing of the open-matches list; without it the list is unchanged. */
 export const openPlayFilterSchema = z.object({
+  placeId: z.string().trim().min(1).max(128).optional(),
   format: footballFormatSchema.optional(),
   community: z.string().min(1).max(64).optional(),
   from: z.string().datetime().optional(),

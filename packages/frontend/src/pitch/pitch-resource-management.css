@@ -190,10 +190,51 @@
 }
 
 .pitch-resource-form__actions button[type="submit"] {
-  border-color: color-mix(in srgb, var(--color-accent, #d8e95b) 65%, transparent);
-  background: var(--color-accent, #d8e95b);
-  color: #11120d;
+  border-color: var(--hooma-palette-accent);
+  background: var(--hooma-palette-accent);
+  color: var(--hooma-palette-on-primary);
 }
+.pitch-slot-duration {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pitch-slot-duration legend {
+  margin-bottom: 7px;
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+
+.pitch-slot-duration__stepper {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.pitch-slot-duration__stepper button,
+.pitch-slot-duration__stepper output {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 800;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+}
+
+.pitch-slot-duration__stepper button {
+  color: var(--hooma-palette-accent);
+}
+
+.pitch-slot-duration__stepper button:disabled {
+  opacity: 0.45;
+}
+
 @media (max-width: 600px) {
   .pitch-resource-form__grid {
     grid-template-columns: minmax(0, 1fr);

@@ -88,14 +88,14 @@ test("Pitch style segments preserve their governed imports and reviewed cascade"
     factsSelectors,
   );
   assert.ok(facts.every((node) => node.nodes.length > 0));
-  // The new Pitch About facts are additive. Retain the exact reviewed cascade for all existing rules.
+  // The approved mobile Pitch detail and owner controls replace the former reviewed cascade.
   const cascade = roots.flatMap((root) =>
     root.nodes.filter((node) => !facts.includes(node)).map(normalize),
   );
-  assert.equal(cascade.length, 381);
+  assert.equal(cascade.length, 419);
   assert.equal(
     createHash("sha256").update(JSON.stringify(cascade)).digest("hex"),
-    "9619c1bbd7e01796f4463fedae6d2f465d0604cd055be34258dab03888048a75",
+    "65528e723e917e2ab3d905d256baf1911d2ebe08b652a64dc4049517b3907d90",
     "ordered selectors, declarations, media blocks and cascade retain the reviewed Pitch presentation",
   );
 });

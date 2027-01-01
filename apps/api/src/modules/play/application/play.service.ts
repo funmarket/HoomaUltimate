@@ -70,6 +70,7 @@ export class PlayService {
       ...(filters.to ? { before: new Date(filters.to) } : {}),
       ...(filters.format ? { format: filters.format } : {}),
       ...(filters.community ? { communityId: filters.community } : {}),
+      ...(filters.placeId ? { placeId: filters.placeId } : {}),
       ...(filters.organiser ? { organiser: true } : {}),
       ...(filters.location ? { located: true } : {}),
     });

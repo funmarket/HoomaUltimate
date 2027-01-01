@@ -1,4 +1,7 @@
 import { HoomaBackIcon } from "@hooma/ui/shell";
+import { Link } from "react-router-dom";
+import { Calendar, CirclePlus } from "lucide-react";
+import { PitchUpcomingGames } from "./PitchUpcomingGames";
 import { venueGeographyLabel } from "../maps/venue-geography-label";
 import { usePitchText } from "./use-pitch-text";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -165,17 +168,6 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
 
   return (
     <section className="pitch-detail-page">
-      <div className="hooma-lane--nav">
-        <nav className="pitch-actions" aria-label={t("sections")}>
-          <a className="pitch-action pitch-action--active" href="/pitch">
-            {t("pitches")}
-          </a>
-          <a className="pitch-action pitch-action--primary" href="/pitch/new">
-            {t("addPitch")}
-          </a>
-        </nav>
-      </div>
-
       <div className="hooma-lane--content">
         <div className="pitch-detail-toolbar">
           <a className="hooma-back-link" href="/pitch" aria-label={t("back")}>
@@ -201,6 +193,19 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
         </div>
       </div>
 
+      {place.images.length || place.imageUrl ? (
+        <div className="hooma-lane--media pitch-detail-media">
+          <PlaceGallery place={place} />
+        </div>
+      ) : (
+        <div className="hooma-lane--media pitch-detail-media">
+          <div className="pitch-detail-media__fallback">
+            <img src="/community-now/hooma-pitch-fallback.webp" alt="" />
+            <span>{t("noPhoto")}</span>
+          </div>
+        </div>
+      )}
+
       <div className="hooma-lane--content">
         <header className="pitch-detail-hero">
           <p className="pitch-detail-hero__eyebrow">
@@ -213,13 +218,45 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
               </>
             ) : null}
           </p>
-          <h1>{place.name}</h1>
-          <p className="pitch-detail-hero__description">{description}</p>
-          <div className="pitch-detail-rate" aria-label={t("hourlyPrice")}>
-            <strong>{rate}</strong>
-            <span>
-              {startingRate ? t("startingHourly", { currency: startingRate.currency }) : ""}
-            </span>
+          <div className="pitch-detail-hero__identity">
+            <div>
+              <h1 dir="auto">{place.name}</h1>
+              <p className="pitch-detail-hero__description" dir="auto">
+                {description}
+              </p>
+            </div>
+            <div className="pitch-detail-rate" aria-label={t("hourlyPrice")}>
+              <strong>{rate}</strong>
+              <span>
+                {startingRate ? t("startingHourly", { currency: startingRate.currency }) : ""}
+              </span>
+            </div>
+          </div>
+          {currentItem.listingDetails ? (
+            <div className="pitch-detail-hero__formats">
+              <span>{t(currentItem.listingDetails.environment)}</span>
+              <span>{t(currentItem.listingDetails.surfaceType)}</span>
+              {currentItem.listingDetails.formats.map((format) => (
+                <span key={format}>{footballFormatLabel(format)}</span>
+              ))}
+            </div>
+          ) : null}
+          <div className="pitch-detail-quick-actions">
+            <Link
+              className="pitch-detail-action pitch-detail-action--secondary"
+              to={`/events/new?${new URLSearchParams({ type: "PLAY", placeId: place.id })}`}
+            >
+              <CirclePlus size={20} /> {t("createMatchAtPitch")}
+            </Link>
+            <button
+              className="pitch-detail-action pitch-detail-action--primary"
+              type="button"
+              onClick={() =>
+                document.getElementById("pitch-book")?.scrollIntoView({ block: "start" })
+              }
+            >
+              <Calendar size={20} /> {t("bookPitchShort")}
+            </button>
           </div>
         </header>
       </div>
@@ -273,12 +310,6 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
         </section>
       </div>
 
-      {place.images.length || place.imageUrl ? (
-        <div className="hooma-lane--media">
-          <PlaceGallery place={place} />
-        </div>
-      ) : null}
-
       <div className="hooma-lane--content">
         <section className="pitch-detail-about" aria-labelledby="pitch-about-heading">
           <h2 id="pitch-about-heading">
@@ -312,6 +343,10 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
             </dl>
           ) : null}
         </section>
+      </div>
+
+      <div className="hooma-lane--content">
+        <PitchUpcomingGames key={place.id} placeId={place.id} />
       </div>
 
       <div className="hooma-lane--content">

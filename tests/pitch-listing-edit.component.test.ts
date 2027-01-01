@@ -83,14 +83,19 @@ test("Pitch listing editor updates metadata without changing the Places-owned me
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
   const { act, cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+  const { MemoryRouter } = await import("react-router-dom");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
   const { PitchListingEditPage } =
     await import("../packages/frontend/src/pitch/PitchListingEditPage.tsx");
   const view = render(
     React.createElement(
-      HoomaFrontendProvider,
-      { transport: { baseUrl: "http://localhost" } },
-      React.createElement(PitchListingEditPage),
+      MemoryRouter,
+      null,
+      React.createElement(
+        HoomaFrontendProvider,
+        { transport: { baseUrl: "http://localhost" } },
+        React.createElement(PitchListingEditPage),
+      ),
     ),
   );
 
@@ -98,6 +103,7 @@ test("Pitch listing editor updates metadata without changing the Places-owned me
     await view.findByRole("heading", { name: "Edit Pitch" });
     assert.equal(view.container.querySelector(".place-photo-editor"), null);
     assert.equal(view.container.querySelector(".place-photo-manager"), null);
+    fireEvent.click(view.getByRole("button", { name: /Public listing/ }));
     const description = view.getByLabelText("About") as HTMLTextAreaElement;
     fireEvent.change(description, { target: { value: "Updated public listing" } });
     await act(async () => {
@@ -105,6 +111,7 @@ test("Pitch listing editor updates metadata without changing the Places-owned me
       await Promise.resolve();
     });
     await waitFor(() => assert.ok(view.getByText("Pitch listing saved.")));
+    fireEvent.click(view.getByRole("button", { name: /^1\s*Pitch overview$/ }));
     const summary = view.getByLabelText("Pitch overview") as HTMLTextAreaElement;
     fireEvent.change(summary, { target: { value: "Updated pitch overview" } });
     await act(async () => {
