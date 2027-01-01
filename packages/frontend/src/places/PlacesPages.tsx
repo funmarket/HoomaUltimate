@@ -1,7 +1,8 @@
 import { prepareInterfaceOverlay, useHoomaTranslation } from "@hooma/ui/i18n";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { BadgeDisclosureScope, BadgeHeading, venueBadge } from "@hooma/ui/badges";
 import { useEffect, useMemo, useState } from "react";
+import { PLACE_OWNER_IMAGE_LIMIT } from "@hooma/contracts/places";
 import type {
   PlaceSubmissionOrigin,
   PlaceSuggestionResult,
@@ -235,14 +236,17 @@ export function AddPlacePage() {
   const { t } = usePlacesText();
   const venueText = useHoomaTranslation("venues");
   const { state } = useLocation();
+  const navigate = useNavigate();
   const venueReturn = state as { venueReturn?: string; venueDraft?: unknown } | null;
   const returnPath = venueReturn?.venueReturn;
   const fromVenue =
     typeof returnPath === "string" &&
     /^\/athletes\/venues\/(?:new|manage\/[A-Za-z0-9_-]+\/edit)$/.test(returnPath);
   useEffect(() => {
-    if (fromVenue)
+    if (fromVenue) {
       void prepareInterfaceOverlay("venues", venueText.language).catch(() => undefined);
+      void prepareInterfaceOverlay("play", venueText.language).catch(() => undefined);
+    }
   }, [fromVenue, venueText.language]);
   const backToVenue = fromVenue ? (
     <Link to={returnPath} state={{ venueDraft: venueReturn?.venueDraft }}>
@@ -290,6 +294,7 @@ export function AddPlacePage() {
       const result = await placesApi.suggest({
         ...placeInput,
         submissionOrigin,
+        ...(fromVenue && { intent: "VENUES" }),
         ...(venueLocation && { venueLocation }),
       });
       setSubmissionResult(result);
@@ -304,6 +309,39 @@ export function AddPlacePage() {
 
   if (submissionResult) {
     const placeId = submissionResult.place.id;
+    if (fromVenue) {
+      const existing = submissionResult.outcome === "EXISTING";
+      const canClaim =
+        existing && submissionResult.status === "APPROVED" && !submissionResult.archivedAt;
+      return (
+        <div className="hooma-lane--content">
+          <section className="place-page">
+            <div className="place-submitted panel">
+              <h1>{venueText.t(existing ? "placeExists" : "placeSubmitted")}</h1>
+              <p>{submissionResult.place.name}</p>
+              {!existing ? <p>{venueText.t("placeReviewNote")}</p> : null}
+              {error ? <p role="alert">{error}</p> : null}
+              {remaining.length ? (
+                <button
+                  className="hooma-outline-control hooma-action"
+                  type="button"
+                  disabled={pending}
+                  onClick={() => void upload(placeId, remaining)}
+                >
+                  {venueText.t("retryPhotos")}
+                </button>
+              ) : null}
+              <div className="place-detail-actions">
+                {canClaim ? (
+                  <Link to={`/places/${placeId}?claim=1`}>{t("claimHeading")}</Link>
+                ) : null}
+                {backToVenue}
+              </div>
+            </div>
+          </section>
+        </div>
+      );
+    }
     if (submissionResult.outcome === "EXISTING") {
       const activeApproved = submissionResult.status === "APPROVED" && !submissionResult.archivedAt;
       return (
@@ -375,18 +413,35 @@ export function AddPlacePage() {
     );
   }
 
+  if (fromVenue) {
+    return (
+      <div className="hooma-lane--content">
+        <PlaceForm
+          guided={{
+            exit: () => navigate(returnPath, { state: { venueDraft: venueReturn?.venueDraft } }),
+            error,
+          }}
+          submitLabel={venueText.t("placeSubmit")}
+          pending={pending}
+          autoFillGeography
+          showCountry
+          allowUploads
+          maxImages={PLACE_OWNER_IMAGE_LIMIT}
+          showMenu={false}
+          onSubmit={submit}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="hooma-lane--content">
       <section className="place-page place-form-page">
         <header className="place-page__header place-form-page__header">
           <div>
             <p className="eyebrow">ADD A PLACE</p>
-            <h1>{fromVenue ? t("addPlace") : "Add a Watch Spot"}</h1>
-            {fromVenue ? (
-              backToVenue
-            ) : (
-              <p>Add a café, lounge, restaurant or other place where people can watch together.</p>
-            )}
+            <h1>Add a Watch Spot</h1>
+            <p>Add a café, lounge, restaurant or other place where people can watch together.</p>
           </div>
         </header>
 
@@ -423,15 +478,7 @@ export function AddPlacePage() {
           </p>
         </section>
 
-        <PlaceForm
-          submitLabel="Submit Place"
-          pending={pending}
-          autoFillGeography={fromVenue}
-          showCountry={fromVenue}
-          allowUploads={fromVenue}
-          showMenu={!fromVenue}
-          onSubmit={submit}
-        />
+        <PlaceForm submitLabel="Submit Place" pending={pending} onSubmit={submit} />
         {error ? <p className="error">{error}</p> : null}
       </section>
     </div>

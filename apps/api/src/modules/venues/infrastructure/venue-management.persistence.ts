@@ -1,6 +1,6 @@
 import type { Prisma as PrismaTypes } from "@hooma/database";
 import { Prisma } from "@hooma/database";
-import type { VenueListingInput } from "@hooma/contracts/venues";
+import type { VenueKind, VenueListingInput, VenueResource } from "@hooma/contracts/venues";
 import type { VenuePlacesReader } from "../../places/boundary/venue-places.reader.js";
 import { VenueError } from "../domain/venue-error.js";
 import {
@@ -43,6 +43,50 @@ export async function lockVenueWriting(
   return locked;
 }
 
+export function eligibleVenuePlace(places: VenuePlacesReader, userId: string, kind: VenueKind) {
+  return places.eligibleWhere(kind === "CLASS" ? undefined : userId);
+}
+
+async function readPlaceResources(
+  tx: PrismaTypes.TransactionClient,
+  placeId: string,
+  excludeListing?: string,
+) {
+  const rows = await tx.venueListing.findMany({
+    where: { placeId, ...(excludeListing ? { id: { not: excludeListing } } : {}) },
+    select: { details: true },
+    orderBy: { id: "asc" },
+  });
+  const resources = new Map<string, VenueResource>();
+  for (const row of rows) {
+    for (const resource of (row.details as unknown as Pick<VenueListingInput, "resources">)
+      .resources) {
+      if (!resources.has(resource.id)) resources.set(resource.id, resource);
+    }
+  }
+  return [...resources.values()];
+}
+
+export async function listPlaceResources(
+  tx: PrismaTypes.TransactionClient,
+  places: VenuePlacesReader,
+  userId: string,
+  placeId: string,
+  kind: VenueKind,
+) {
+  const eligible = await places.list(tx, {
+    id: placeId,
+    AND: [eligibleVenuePlace(places, userId, kind)],
+  });
+  if (!eligible.length)
+    throw new VenueError(
+      403,
+      "VENUE_PLACE_NOT_ELIGIBLE",
+      "This Place is unavailable for the selected listing type",
+    );
+  return { resources: await readPlaceResources(tx, placeId) };
+}
+
 async function ensurePublication(
   tx: PrismaTypes.TransactionClient,
   places: VenuePlacesReader,
@@ -54,7 +98,7 @@ async function ensurePublication(
   if (input.placeId === null) return;
   const eligible = await places.list(tx, {
     id: input.placeId,
-    AND: [places.eligibleWhere(input.kind === "CLASS" ? undefined : userId)],
+    AND: [eligibleVenuePlace(places, userId, input.kind)],
   });
   if (!eligible.length) {
     throw new VenueError(
@@ -64,26 +108,24 @@ async function ensurePublication(
     );
   }
   // The Place lock serializes allocation and reuse across listings.
-  const peers = await tx.venueListing.findMany({
-    where: { placeId: input.placeId, ...(editing ? { id: { not: editing } } : {}) },
-    select: { details: true },
-  });
-  for (const peer of peers) {
-    const { resources } = peer.details as unknown as Pick<VenueListingInput, "resources">;
-    for (const item of input.resources) {
-      for (const existing of resources) {
-        if (existing.id === item.id) {
-          if (existing.capacity !== item.capacity || existing.exclusive !== item.exclusive)
-            throw new VenueError(
-              409,
-              "VENUE_RESOURCE_CHANGED",
-              "Shared resource capacity and access must agree",
-            );
-        } else if (
-          normalizeVenueResourceName(existing.name) === normalizeVenueResourceName(item.name)
-        ) {
-          throw new VenueError(409, "VENUE_RESOURCE_EXISTS", "Select the existing resource");
-        }
+  const resources = await readPlaceResources(tx, input.placeId, editing);
+  for (const item of input.resources) {
+    for (const existing of resources) {
+      if (existing.id === item.id) {
+        if (
+          existing.capacity !== item.capacity ||
+          existing.exclusive !== item.exclusive ||
+          existing.name !== item.name
+        )
+          throw new VenueError(
+            409,
+            "VENUE_RESOURCE_CHANGED",
+            "Select the existing resource to use its current settings",
+          );
+      } else if (
+        normalizeVenueResourceName(existing.name) === normalizeVenueResourceName(item.name)
+      ) {
+        throw new VenueError(409, "VENUE_RESOURCE_EXISTS", "Select the existing resource");
       }
     }
   }

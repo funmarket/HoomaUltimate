@@ -16,21 +16,9 @@ export function ListingResources({
   const resources = draft.resources;
   const api = useVenuesApi();
   const read = useCallback(
-    async (signal: AbortSignal) => {
-      const shared = new Map<string, VenueResource>();
-      let after: string | undefined;
-      do {
-        const page = await api.mine(after, signal);
-        for (const listing of page.listings) {
-          if (listing.placeId === draft.placeId) {
-            for (const resource of listing.resources) shared.set(resource.id, resource);
-          }
-        }
-        after = page.nextCursor ?? undefined;
-      } while (after && !signal.aborted);
-      return [...shared.values()];
-    },
-    [api, draft.placeId],
+    async (signal: AbortSignal) =>
+      draft.placeId ? (await api.placeResources(draft.placeId, draft.kind, signal)).resources : [],
+    [api, draft.placeId, draft.kind],
   );
   const pool = useVenueRead(draft.placeId ? read : null);
   function reuse(index: number, resource: VenueResource) {
@@ -42,6 +30,7 @@ export function ListingResources({
           ? {
               ...item,
               resourceId: resource.id,
+              minQuantity: Math.min(item.minQuantity, resource.capacity),
               maxQuantity: Math.min(item.maxQuantity, resource.capacity),
             }
           : item,
@@ -105,22 +94,30 @@ export function ListingResources({
             {t("name")}
             <input
               value={resource.name}
+              readOnly={pool.value?.some((item) => item.id === resource.id)}
               required
               maxLength={160}
               onChange={(event) => change(index, { name: event.currentTarget.value })}
             />
           </label>
-          <NumberField
-            label={t("capacity")}
-            value={resource.capacity}
-            min={1}
-            max={500}
-            onChange={(capacity) => change(index, { capacity })}
-          />
+          {pool.value?.some((item) => item.id === resource.id) ? (
+            <p>
+              {t("capacity")} · {resource.capacity}
+            </p>
+          ) : (
+            <NumberField
+              label={t("capacity")}
+              value={resource.capacity}
+              min={1}
+              max={500}
+              onChange={(capacity) => change(index, { capacity })}
+            />
+          )}
           <label className="venues-check">
             <input
               type="checkbox"
               checked={resource.exclusive}
+              disabled={pool.value?.some((item) => item.id === resource.id)}
               onChange={(event) => change(index, { exclusive: event.currentTarget.checked })}
             />
             {t("exclusive")}

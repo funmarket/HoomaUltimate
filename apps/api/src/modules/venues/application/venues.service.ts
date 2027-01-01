@@ -7,10 +7,12 @@ import type {
   VenueBookingRequestUpdate,
   VenueBrowseQuery,
   VenueListingInput,
+  VenueKind,
   VenueListingUpdate,
   VenueQuoteInput,
 } from "@hooma/contracts/venues";
 import { Prisma, type PrismaClient } from "@hooma/database";
+import type { VenueBookingNotificationWriter } from "../../notifications/boundary/venue-booking-notifications.js";
 import type { VenuePlacesReader } from "../../places/boundary/venue-places.reader.js";
 import {
   candidateVenueSlots,
@@ -40,6 +42,8 @@ import {
 import {
   createVenueListing,
   editVenueListing,
+  eligibleVenuePlace,
+  listPlaceResources,
 } from "../infrastructure/venue-management.persistence.js";
 
 const readSnapshot = { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead };
@@ -49,6 +53,7 @@ export class VenuesService {
   constructor(
     private readonly db: PrismaClient,
     private readonly places: VenuePlacesReader,
+    private readonly notify: VenueBookingNotificationWriter,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -82,10 +87,35 @@ export class VenuesService {
     }, readCommitted);
   }
 
-  async listPlaces(userId: string, after?: string) {
-    const matches = await this.places.list(this.db, this.places.eligibleWhere(userId), after);
+  async listPlaces(userId: string, kind: VenueKind, after?: string, query?: string) {
+    const where = eligibleVenuePlace(this.places, userId, kind);
+    const matches = await this.places.list(
+      this.db,
+      query
+        ? {
+            AND: [
+              where,
+              {
+                OR: [
+                  { name: { contains: query, mode: "insensitive" } },
+                  { city: { contains: query, mode: "insensitive" } },
+                  { address: { contains: query, mode: "insensitive" } },
+                ],
+              },
+            ],
+          }
+        : where,
+      after,
+    );
     const places = matches.slice(0, venuePageSize);
     return { places, nextCursor: matches.length > venuePageSize ? places.at(-1)!.id : null };
+  }
+
+  placeResources(userId: string, placeId: string, kind: VenueKind) {
+    return this.db.$transaction(
+      (tx) => listPlaceResources(tx, this.places, userId, placeId, kind),
+      readSnapshot,
+    );
   }
 
   mine(userId: string, after?: string) {
@@ -122,14 +152,14 @@ export class VenuesService {
 
   book(userId: string, id: string, input: VenueBookingInput) {
     return this.db.$transaction(
-      (tx) => bookVenue(tx, this.places, userId, id, input, this.now),
+      (tx) => bookVenue(tx, this.notify, this.places, userId, id, input, this.now),
       readCommitted,
     );
   }
 
   requestBookingChange(userId: string, id: string, input: VenueBookingRequestInput) {
     return this.db.$transaction(
-      (tx) => requestVenueBookingChange(tx, this.places, id, userId, input, this.now),
+      (tx) => requestVenueBookingChange(tx, this.notify, this.places, id, userId, input, this.now),
       readCommitted,
     );
   }
@@ -141,14 +171,24 @@ export class VenuesService {
     input: VenueBookingRequestUpdate,
   ) {
     return this.db.$transaction(
-      (tx) => decideVenueBookingChange(tx, this.places, id, requestId, userId, input, this.now),
+      (tx) =>
+        decideVenueBookingChange(
+          tx,
+          this.notify,
+          this.places,
+          id,
+          requestId,
+          userId,
+          input,
+          this.now,
+        ),
       readCommitted,
     );
   }
 
   updateBooking(userId: string, bookingId: string, input: VenueBookingUpdate) {
     return this.db.$transaction(
-      (tx) => changeVenueBooking(tx, this.places, userId, bookingId, input, this.now),
+      (tx) => changeVenueBooking(tx, this.notify, this.places, userId, bookingId, input, this.now),
       readCommitted,
     );
   }

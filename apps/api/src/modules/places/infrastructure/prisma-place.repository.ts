@@ -216,7 +216,7 @@ export class PrismaPlaceRepository implements PlaceRepository {
         userId,
         input,
         input.submissionOrigin,
-        "WATCH_SPOT",
+        input.intent === "VENUES" ? null : "WATCH_SPOT",
         input.submissionOrigin === "OWNER" && input.venueLocation?.countryCode === input.countryCode
           ? (input.venueLocation ?? null)
           : null,

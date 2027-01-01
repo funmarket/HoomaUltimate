@@ -1,9 +1,7 @@
-import type { VenuePlace } from "@hooma/contracts/venues";
+import type { VenueKind, VenuePlace } from "@hooma/contracts/venues";
 import { MapPin } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
-import { useHoomaFrontend } from "../context";
-import { createPlacesApi } from "../places/api";
 import { useVenuesApi } from "./api";
 import { useVenueRead } from "./use-venue-read";
 import { useVenuesText } from "./use-venues-text";
@@ -12,20 +10,18 @@ import { VenueFeedback } from "./VenueFrame";
 export function ListingPlacePicker({
   value,
   initial,
-  classroom,
+  kind,
   returnState,
   onChange,
 }: {
   readonly value: string | null;
   readonly initial?: VenuePlace | null;
-  readonly classroom: boolean;
+  readonly kind: VenueKind;
   readonly returnState: { venueReturn: string; venueDraft: unknown };
   readonly onChange: (id: string | null) => void;
 }) {
   const { t } = useVenuesText();
   const api = useVenuesApi();
-  const { transport } = useHoomaFrontend();
-  const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const [query, setQuery] = useState("");
   const [extra, setExtra] = useState<VenuePlace[]>([]);
   const [cursor, setCursor] = useState<string | null | undefined>(undefined);
@@ -33,15 +29,8 @@ export function ListingPlacePicker({
   const [moreError, setMoreError] = useState(false);
 
   const read = useCallback(
-    async (signal: AbortSignal) => {
-      if (!classroom) return api.places(undefined, signal);
-      const places = await placesApi.list();
-      return {
-        places: places.filter((place) => place.countryCode && place.timezone),
-        nextCursor: null,
-      };
-    },
-    [api, classroom, placesApi],
+    (signal: AbortSignal) => api.places(kind, undefined, signal, query.trim() || undefined),
+    [api, kind, query],
   );
   const source = useVenueRead(read);
   const places = [...(source.value?.places ?? []), ...extra];
@@ -59,7 +48,7 @@ export function ListingPlacePicker({
     setMorePending(true);
     setMoreError(false);
     try {
-      const page = await api.places(after);
+      const page = await api.places(kind, after, undefined, query.trim() || undefined);
       setExtra((current) => [...current, ...page.places]);
       setCursor(page.nextCursor);
     } catch {
@@ -75,8 +64,13 @@ export function ListingPlacePicker({
         {t("searchPlace")}
         <input
           type="search"
+          maxLength={160}
           value={query}
-          onChange={(event) => setQuery(event.currentTarget.value)}
+          onChange={(event) => {
+            setQuery(event.currentTarget.value);
+            setExtra([]);
+            setCursor(undefined);
+          }}
         />
       </label>
       <VenueFeedback
@@ -87,7 +81,7 @@ export function ListingPlacePicker({
       <fieldset className="play-group">
         <legend>{t("existingPlace")}</legend>
         <div className="play-options play-options--rail">
-          {classroom ? (
+          {kind === "CLASS" ? (
             <label className="play-option">
               <input
                 type="radio"

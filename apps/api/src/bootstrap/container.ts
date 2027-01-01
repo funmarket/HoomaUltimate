@@ -197,6 +197,7 @@ import { WhistleService } from "../modules/whistle/application/whistle.service.j
 import { WhistleBoardService } from "../modules/whistle/application/whistle-board.service.js";
 import { PrismaWhistleBoardRepository } from "../modules/whistle/infrastructure/prisma-whistle-board.repository.js";
 import { createWhistleBoardCursor } from "../modules/whistle/infrastructure/whistle-board-cursor.js";
+import { writeVenueBookingNotification } from "../modules/notifications/infrastructure/venue-booking-notification.writer.js";
 import { PrismaNotificationDeliveryRepository } from "../modules/notifications/infrastructure/prisma-notification-delivery.repository.js";
 import { PrismaWhistleRepository } from "../modules/whistle/infrastructure/prisma-whistle.repository.js";
 import { RedisWhistleStore } from "../modules/whistle/infrastructure/redis-whistle-store.js";
@@ -360,7 +361,11 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     },
   });
   const placeImageResolver = new HttpExternalPlaceImageResolver();
-  const venuesService = new VenuesService(database, new PrismaVenuePlacesReader());
+  const venuesService = new VenuesService(
+    database,
+    new PrismaVenuePlacesReader(),
+    writeVenueBookingNotification,
+  );
   const placeService = new PlaceService(placeRepository, platformAdminService, placeImageResolver);
   const placeMediaService = new PlaceMediaService(
     placeRepository,

@@ -7,7 +7,7 @@ import type {
   VenueBookingUpdate,
 } from "@hooma/contracts/venues";
 import { VenueError } from "../domain/venue-error.js";
-import { writeVenueBookingNotification } from "../../notifications/infrastructure/venue-booking-notification.writer.js";
+import type { VenueBookingNotificationWriter } from "../../notifications/boundary/venue-booking-notifications.js";
 import type { VenuePlacesReader } from "../../places/boundary/venue-places.reader.js";
 import { venueBookingTarget } from "../domain/venue-booking-policy.js";
 import { getCurrentVenueQuote } from "./venue-availability.persistence.js";
@@ -129,6 +129,7 @@ export async function listVenueBookings(
 
 export async function notifyManagers(
   tx: Prisma.TransactionClient,
+  notify: VenueBookingNotificationWriter,
   places: VenuePlacesReader,
   actorUserId: string,
   booking: BookingRow,
@@ -140,7 +141,7 @@ export async function notifyManagers(
       ? [listing.publisherUserId]
       : await places.activeOwnerIds(tx, listing.placeId);
   for (const recipientUserId of managerIds) {
-    await writeVenueBookingNotification(tx, {
+    await notify(tx, {
       recipientUserId,
       actorUserId,
       bookingId: booking.id,
@@ -163,6 +164,7 @@ function matchesOriginalBooking(booking: BookingRow, listingId: string, input: V
 
 export async function bookVenue(
   tx: Prisma.TransactionClient,
+  notify: VenueBookingNotificationWriter,
   places: VenuePlacesReader,
   userId: string,
   listingId: string,
@@ -239,12 +241,13 @@ export async function bookVenue(
     include: bookingRequestsInclude,
   });
   await tx.venueQuote.deleteMany({ where: { id: input.quoteId } });
-  await notifyManagers(tx, places, userId, row, locked, "VENUE_BOOKING_REQUESTED");
+  await notifyManagers(tx, notify, places, userId, row, locked, "VENUE_BOOKING_REQUESTED");
   return { booking: bookingSummary(row), created: true };
 }
 
 export async function changeVenueBooking(
   tx: Prisma.TransactionClient,
+  notify: VenueBookingNotificationWriter,
   places: VenuePlacesReader,
   userId: string,
   id: string,
@@ -286,9 +289,9 @@ export async function changeVenueBooking(
     },
   });
   if (isCustomer) {
-    await notifyManagers(tx, places, userId, booking, locked, "VENUE_BOOKING_UPDATED");
+    await notifyManagers(tx, notify, places, userId, booking, locked, "VENUE_BOOKING_UPDATED");
   } else {
-    await writeVenueBookingNotification(tx, {
+    await notify(tx, {
       recipientUserId: current.userId,
       actorUserId: userId,
       bookingId: booking.id,

@@ -1,7 +1,7 @@
 import type { Prisma } from "@hooma/database";
 import type { VenueBookingRequestInput, VenueBookingRequestUpdate } from "@hooma/contracts/venues";
 import type { VenuePlacesReader } from "../../places/boundary/venue-places.reader.js";
-import { writeVenueBookingNotification } from "../../notifications/infrastructure/venue-booking-notification.writer.js";
+import type { VenueBookingNotificationWriter } from "../../notifications/boundary/venue-booking-notifications.js";
 import { VenueError } from "../domain/venue-error.js";
 import { evaluateVenueQuote } from "./venue-availability.persistence.js";
 import {
@@ -92,6 +92,7 @@ async function extensionEstimate(
 
 export async function requestVenueBookingChange(
   tx: Prisma.TransactionClient,
+  notify: VenueBookingNotificationWriter,
   places: VenuePlacesReader,
   bookingId: string,
   userId: string,
@@ -135,12 +136,13 @@ export async function requestVenueBookingChange(
     data: { revision: { increment: 1 } },
     include: bookingRequestsInclude,
   });
-  await notifyManagers(tx, places, userId, updated, listing, "VENUE_BOOKING_UPDATED");
+  await notifyManagers(tx, notify, places, userId, updated, listing, "VENUE_BOOKING_UPDATED");
   return bookingSummary(updated);
 }
 
 export async function decideVenueBookingChange(
   tx: Prisma.TransactionClient,
+  notify: VenueBookingNotificationWriter,
   places: VenuePlacesReader,
   bookingId: string,
   requestId: string,
@@ -204,7 +206,7 @@ export async function decideVenueBookingChange(
     data: bookingUpdate,
     include: bookingRequestsInclude,
   });
-  await writeVenueBookingNotification(tx, {
+  await notify(tx, {
     recipientUserId: booking.userId,
     actorUserId: userId,
     bookingId,

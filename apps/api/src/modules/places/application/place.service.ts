@@ -65,6 +65,13 @@ export class PlaceService {
   }
 
   async suggest(userId: string, input: PlaceSuggestionInput) {
+    if (input.intent === "VENUES" && (input.submissionOrigin !== "OWNER" || !input.phone?.trim())) {
+      throw new AppError(
+        400,
+        "PLACE_VENUE_CONTACT_REQUIRED",
+        "A venue submission requires a business phone and an ownership claim",
+      );
+    }
     const resolvedInput = await resolvePlaceImageFields(input, this.imageResolver);
     return this.repository.suggest(userId, resolvedInput);
   }

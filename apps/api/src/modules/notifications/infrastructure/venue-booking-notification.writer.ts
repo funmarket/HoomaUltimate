@@ -1,15 +1,6 @@
-import type { Prisma } from "@hooma/database";
+import type { VenueBookingNotificationWriter } from "../boundary/venue-booking-notifications.js";
 
-export async function writeVenueBookingNotification(
-  tx: Prisma.TransactionClient,
-  input: {
-    recipientUserId: string;
-    actorUserId: string;
-    bookingId: string;
-    revision: number;
-    type: "VENUE_BOOKING_REQUESTED" | "VENUE_BOOKING_UPDATED";
-  },
-): Promise<void> {
+export const writeVenueBookingNotification: VenueBookingNotificationWriter = async (tx, input) => {
   if (input.actorUserId === input.recipientUserId) return;
   await tx.userNotification.createMany({
     data: [
@@ -30,4 +21,4 @@ export async function writeVenueBookingNotification(
     ],
     skipDuplicates: true,
   });
-}
+};

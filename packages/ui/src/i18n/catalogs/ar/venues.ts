@@ -1,6 +1,23 @@
 import venueLabels from "./venue-labels.js";
 
 export default {
+  placeLocation: "موقع المكان",
+  placeContact: "بيانات التواصل للنشاط",
+  placePhotos: "صور المكان",
+  placePhotoLimit: "أضف ما يصل إلى {{count}} صور برفعها أو إدخال روابطها.",
+  placePhotoLink: "رابط الصورة {{number}}",
+  placePhotoUp: "حرّك الصورة {{number}} إلى الأعلى",
+  placePhotoDown: "حرّك الصورة {{number}} إلى الأسفل",
+  placePhotoUpload: "ارفع الصور",
+  placeEmail: "البريد الإلكتروني للنشاط",
+  placeWebsite: "الموقع الإلكتروني",
+  placeReview: "راجع بيانات المكان",
+  placeReviewNote: "تراجع HOOMA المكان وتتحقق من الملكية بشكل منفصل.",
+  placeOwnerConfirm: "أنا أملك هذا المكان أو أديره.",
+  placeSubmit: "إرسال المكان",
+  placeSubmitted: "تم إرسال المكان",
+  placeExists: "هذا المكان موجود بالفعل.",
+
   reuseResource: "مرفق موجود",
   retryPhotos: "إعادة محاولة رفع الصور المتبقية",
   photoError: "تم حفظ المكان. تعذر رفع بعض الصور.",

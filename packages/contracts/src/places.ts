@@ -111,6 +111,7 @@ export const placeVenueLocationPairSchema = z
 
 export const placeSuggestionSchema = placeSuggestionBaseSchema.extend({
   venueLocation: placeVenueLocationPairSchema.optional(),
+  intent: z.literal("VENUES").optional(),
   submissionOrigin: placeSubmissionOriginSchema.default("FANHUB"),
 });
 

@@ -12,6 +12,8 @@ import type {
   VenueBrowseQuery,
   VenueBrowseResult,
   VenueListing,
+  VenueKind,
+  VenueResource,
   VenueListingInput,
   VenueListingResult,
   VenueListingUpdate,
@@ -72,13 +74,19 @@ export function createVenuesApi(transport: HoomaTransport) {
       ),
     quote: (id: string, input: VenueQuoteInput) =>
       write<VenueQuoteResult>(`${publicRoute}/${idSegment(id)}/quote`, "POST", input),
-    places: async (after?: string, signal?: AbortSignal) => {
+    places: async (kind: VenueKind, after?: string, signal?: AbortSignal, query?: string) => {
       const result = await read<VenuePlacesResult>(
-        `${memberRoute}/places${queryString({ after })}`,
+        `${memberRoute}/places${queryString({ after, kind, query })}`,
         signal,
       );
       return { ...result, places: result.places.map((place) => normalizePlace(transport, place)) };
     },
+    placeResources: (placeId: string, kind: VenueKind, signal: AbortSignal) =>
+      request<{ resources: VenueResource[] }>(
+        transport,
+        `${memberRoute}/places/${encodeURIComponent(placeId)}/resources${queryString({ kind })}`,
+        { signal },
+      ),
     mine: async (after?: string, signal?: AbortSignal) =>
       page(await read<VenueBrowseResult>(`${memberRoute}/mine${queryString({ after })}`, signal)),
     manage: async (id: string, signal?: AbortSignal) => {

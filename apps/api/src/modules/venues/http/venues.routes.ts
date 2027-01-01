@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { Router, type Request, type Response } from "express";
 import {
   venueAvailabilityQuerySchema,
@@ -10,6 +11,7 @@ import {
   venueListingInputSchema,
   venueListingUpdateSchema,
   venueManagementQuerySchema,
+  venueKindSchema,
   venueQuoteInputSchema,
 } from "@hooma/contracts/venues";
 import { AppError } from "../../../http/errors/app-error.js";
@@ -71,8 +73,22 @@ export function createVenuesMemberRouter(service: VenuesService): Router {
   router.get(
     "/places",
     venueHandler(async (request, response) => {
-      const { after } = venueManagementQuerySchema.parse(request.query);
-      response.json(await service.listPlaces(getAuth(request).userId, after));
+      const { after, kind, query } = venueManagementQuerySchema
+        .extend({
+          kind: venueKindSchema.default("RENTAL"),
+          query: z.string().trim().max(160).optional(),
+        })
+        .parse(request.query);
+      response.json(await service.listPlaces(getAuth(request).userId, kind, after, query));
+    }),
+  );
+  router.get(
+    "/places/:placeId/resources",
+    venueHandler(async (request, response) => {
+      const kind = venueKindSchema.parse(request.query.kind);
+      response.json(
+        await service.placeResources(getAuth(request).userId, String(request.params.placeId), kind),
+      );
     }),
   );
   router.get(

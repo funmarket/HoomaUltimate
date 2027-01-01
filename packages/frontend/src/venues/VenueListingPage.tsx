@@ -373,7 +373,7 @@ function ListingFlow({
                 key={draft.kind}
                 value={draft.placeId}
                 initial={listing?.place ?? null}
-                classroom={draft.kind === "CLASS"}
+                kind={draft.kind}
                 returnState={{ venueReturn: returnTo, venueDraft: draft }}
                 onChange={(placeId) => update({ placeId })}
               />

@@ -1,3 +1,6 @@
+import { PlayStep, PlayStepFlow } from "../events/PlayStepFlow";
+import { usePlacesText } from "./use-places-text";
+import { useVenuesText } from "../venues/use-venues-text";
 import { countryCodeSchema } from "@hooma/contracts/countries";
 import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useState, type FormEvent, type ReactNode, type ReactElement } from "react";
@@ -40,6 +43,7 @@ function imageDrafts(place: PublicPlaceSummary | null | undefined, maxImages: nu
 
 type PlaceFormProps = {
   readonly initialPlace?: PublicPlaceSummary | null;
+  readonly guided?: { readonly exit: () => void; readonly error: string };
   readonly autoFillGeography?: boolean;
   readonly showCountry?: boolean;
   readonly submitLabel: string;
@@ -64,7 +68,11 @@ export function PlaceForm(props: PlaceFormProps) {
     maxImages = 4,
     allowUploads = false,
     extraSection,
+    guided,
   } = props;
+  const { t } = useVenuesText();
+  const { t: placesText } = usePlacesText();
+  const [step, setStep] = useState("identity");
   const [menu, setMenu] = useState<MenuDraft[]>(() => menuDrafts(initialPlace));
   const [imageUrls, setImageUrls] = useState<string[]>(() => imageDrafts(initialPlace, maxImages));
   const [imageFiles, setImageFiles] = useState<readonly File[]>([]);
@@ -120,7 +128,11 @@ export function PlaceForm(props: PlaceFormProps) {
       (coordinates.latitude !== null || coordinates.longitude !== null) &&
       !isGeographicCoordinates(coordinates)
     ) {
-      setLocationError("Enter a valid latitude and longitude together, or clear both.");
+      setLocationError(
+        guided
+          ? t("locationFailed")
+          : "Enter a valid latitude and longitude together, or clear both.",
+      );
       return;
     }
     setLocationError("");
@@ -131,7 +143,11 @@ export function PlaceForm(props: PlaceFormProps) {
       : [];
     const canonicalImages = imageUrls.map((value) => value.trim()).filter(Boolean);
     if (!props.metadataOnly && canonicalImages.length + imageFiles.length > maxImages) {
-      setImageError(`Choose no more than ${maxImages} photos in total.`);
+      setImageError(
+        guided
+          ? t("placePhotoLimit", { count: maxImages })
+          : `Choose no more than ${maxImages} photos in total.`,
+      );
       return;
     }
     setImageError("");
@@ -164,103 +180,115 @@ export function PlaceForm(props: PlaceFormProps) {
     }
   }
 
-  return (
-    <form className="hooma-form place-form" onSubmit={(event) => void submit(event)}>
-      <section className="hooma-form__section">
-        <div className="hooma-form__section-heading">
-          <span>01</span>
-          <div>
-            <h2>Place identity</h2>
-            <p>How the venue will appear across HOOMA.</p>
+  const identity = (
+    <>
+      <div className="hooma-form__grid">
+        <label className="hooma-field">
+          <span>{guided ? t("name") : "Place name *"}</span>
+          <input name="name" defaultValue={initialPlace?.name ?? ""} required minLength={2} />
+        </label>
+        <label className="hooma-field">
+          <span>{guided ? t("category") : "Type"}</span>
+          <input
+            name="category"
+            defaultValue={initialPlace?.category ?? ""}
+            placeholder={guided ? undefined : "Sports café & lounge"}
+          />
+        </label>
+      </div>
+    </>
+  );
+  const photos = (
+    <>
+      {!props.metadataOnly ? (
+        <div className="place-photo-editor">
+          <div className="place-photo-editor__heading">
+            <strong>{guided ? t("placePhotos") : "Place photos"}</strong>
+            <small>
+              {guided ? (
+                t("placePhotoLimit", { count: maxImages })
+              ) : (
+                <>
+                  Up to {maxImages} photos. The first photo is the Place cover.
+                  {allowUploads ? " Add links or upload files." : " Add external image links."}
+                </>
+              )}
+            </small>
           </div>
-        </div>
-        <div className="hooma-form__grid">
-          <label className="hooma-field">
-            <span>Place name *</span>
-            <input name="name" defaultValue={initialPlace?.name ?? ""} required minLength={2} />
-          </label>
-          <label className="hooma-field">
-            <span>Type</span>
-            <input
-              name="category"
-              defaultValue={initialPlace?.category ?? ""}
-              placeholder="Sports café & lounge"
-            />
-          </label>
-        </div>
-        {!props.metadataOnly ? (
-          <div className="place-photo-editor">
-            <div className="place-photo-editor__heading">
-              <strong>Place photos</strong>
-              <small>
-                Up to {maxImages} photos. The first photo is the Place cover.
-                {allowUploads ? " Add links or upload files." : " Add external image links."}
-              </small>
-            </div>
-            {imageUrls.map((imageUrl, index) => (
-              <div className="place-photo-editor__row" key={index}>
-                <label className="hooma-field">
-                  <span>Photo {index + 1} URL</span>
-                  <input
-                    type="url"
-                    maxLength={4000}
-                    value={imageUrl}
-                    placeholder="https://…"
-                    onChange={(event) => updateImage(index, event.target.value)}
-                  />
-                </label>
-                <div className="place-photo-editor__order" aria-label={`Photo ${index + 1} order`}>
-                  <button
-                    type="button"
-                    disabled={index === 0}
-                    aria-label={`Move photo ${index + 1} up`}
-                    onClick={() => moveImage(index, -1)}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    disabled={index === imageUrls.length - 1}
-                    aria-label={`Move photo ${index + 1} down`}
-                    onClick={() => moveImage(index, 1)}
-                  >
-                    ↓
-                  </button>
-                </div>
-              </div>
-            ))}
-            {allowUploads ? (
+          {imageUrls.map((imageUrl, index) => (
+            <div className="place-photo-editor__row" key={index}>
               <label className="hooma-field">
-                <span>Upload photos</span>
+                <span>
+                  {guided ? t("placePhotoLink", { number: index + 1 }) : `Photo ${index + 1} URL`}
+                </span>
                 <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  onChange={(event) =>
-                    setImageFiles(Array.from(event.currentTarget.files ?? []).slice(0, maxImages))
-                  }
+                  type="url"
+                  maxLength={4000}
+                  value={imageUrl}
+                  placeholder="https://…"
+                  onChange={(event) => updateImage(index, event.target.value)}
                 />
+              </label>
+              <div className="place-photo-editor__order">
+                <button
+                  type="button"
+                  disabled={index === 0}
+                  aria-label={
+                    guided ? t("placePhotoUp", { number: index + 1 }) : `Move photo ${index + 1} up`
+                  }
+                  onClick={() => moveImage(index, -1)}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  disabled={index === imageUrls.length - 1}
+                  aria-label={
+                    guided
+                      ? t("placePhotoDown", { number: index + 1 })
+                      : `Move photo ${index + 1} down`
+                  }
+                  onClick={() => moveImage(index, 1)}
+                >
+                  ↓
+                </button>
+              </div>
+            </div>
+          ))}
+          {allowUploads ? (
+            <label className="hooma-field">
+              <span>{guided ? t("placePhotoUpload") : "Upload photos"}</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                onChange={(event) =>
+                  setImageFiles(Array.from(event.currentTarget.files ?? []).slice(0, maxImages))
+                }
+              />
+              {guided ? (
+                <small>JPEG, PNG, WebP</small>
+              ) : (
                 <small>
                   JPEG, PNG or WebP. URL and upload photos share the same {maxImages}-photo limit.
                 </small>
-              </label>
-            ) : null}
-            {imageError ? <p className="error">{imageError}</p> : null}
-          </div>
-        ) : null}
-        <label className="hooma-field">
-          <span>About</span>
-          <textarea
-            name="description"
-            rows={5}
-            defaultValue={initialPlace?.description ?? ""}
-            placeholder="Tell supporters what makes this Place worth visiting."
-          />
-        </label>
-      </section>
-
+              )}
+            </label>
+          ) : null}
+          {imageError ? <p className="error">{imageError}</p> : null}
+        </div>
+      ) : null}
+    </>
+  );
+  const locationFields = (
+    <>
       <PlaceLocationFields
         value={location}
+        {...(guided && {
+          flow: { active: step === "location" },
+          preserveLabelOnMove: false,
+          labels: { address: placesText("address") },
+        })}
         onChange={(next) => {
           setLocationError("");
           setLocation(next);
@@ -275,7 +303,102 @@ export function PlaceForm(props: PlaceFormProps) {
             })}
       />
       {locationError ? <p role="alert">{locationError}</p> : null}
+    </>
+  );
+  const contact = (
+    <>
+      <div className="hooma-form__grid">
+        <label className="hooma-field">
+          <span>{guided ? t("contactPhone") : "Phone"}</span>
+          <input
+            name="phone"
+            required={props.autoFillGeography}
+            type="tel"
+            inputMode="tel"
+            defaultValue={initialPlace?.phone ?? ""}
+          />
+        </label>
+        <label className="hooma-field">
+          <span>{guided ? t("placeEmail") : "Email"}</span>
+          <input name="email" type="email" defaultValue={initialPlace?.email ?? ""} />
+        </label>
+      </div>
+      <label className="hooma-field">
+        <span>{guided ? t("placeWebsite") : "Website"}</span>
+        <input
+          name="websiteUrl"
+          type="url"
+          maxLength={2000}
+          defaultValue={initialPlace?.websiteUrl ?? ""}
+          placeholder="https://…"
+        />
+      </label>
+    </>
+  );
+  const descriptionField = (
+    <>
+      <label className="hooma-field">
+        <span>{guided ? t("description") : "About"}</span>
+        <textarea
+          name="description"
+          rows={5}
+          defaultValue={initialPlace?.description ?? ""}
+          placeholder={guided ? undefined : "Tell supporters what makes this Place worth visiting."}
+        />
+      </label>
+    </>
+  );
+  if (guided) {
+    return (
+      <form className="venues-flow play-form" onSubmit={(event) => void submit(event)}>
+        <PlayStepFlow
+          publish={{ label: submitLabel, pending }}
+          onStepChange={setStep}
+          onExit={guided.exit}
+          alert={guided.error || imageError || locationError}
+        >
+          <PlayStep id="identity" title={t("addPlace")}>
+            <div className="hooma-form__grid">
+              {identity}
+              {descriptionField}
+            </div>
+          </PlayStep>
+          <PlayStep id="location" title={t("placeLocation")}>
+            {locationFields}
+          </PlayStep>
+          <PlayStep id="contact" title={t("placeContact")}>
+            <div className="hooma-form__grid">{contact}</div>
+          </PlayStep>
+          <PlayStep id="photos" title={t("placePhotos")}>
+            {photos}
+          </PlayStep>
+          <PlayStep id="review" title={t("placeReview")}>
+            <p>{t("placeReviewNote")}</p>
+            <label className="play-field">
+              <input type="checkbox" required />
+              {t("placeOwnerConfirm")}
+            </label>
+          </PlayStep>
+        </PlayStepFlow>
+      </form>
+    );
+  }
+  return (
+    <form className="hooma-form place-form" onSubmit={(event) => void submit(event)}>
+      <section className="hooma-form__section">
+        <div className="hooma-form__section-heading">
+          <span>01</span>
+          <div>
+            <h2>Place identity</h2>
+            <p>How the venue will appear across HOOMA.</p>
+          </div>
+        </div>
+        {identity}
+        {photos}
+        {descriptionField}
+      </section>
 
+      {locationFields}
       <section className="hooma-form__section">
         <div className="hooma-form__section-heading">
           <span>03</span>
@@ -284,32 +407,7 @@ export function PlaceForm(props: PlaceFormProps) {
             <p>Public business contact information.</p>
           </div>
         </div>
-        <div className="hooma-form__grid">
-          <label className="hooma-field">
-            <span>Phone</span>
-            <input
-              name="phone"
-              required={props.autoFillGeography}
-              type="tel"
-              inputMode="tel"
-              defaultValue={initialPlace?.phone ?? ""}
-            />
-          </label>
-          <label className="hooma-field">
-            <span>Email</span>
-            <input name="email" type="email" defaultValue={initialPlace?.email ?? ""} />
-          </label>
-        </div>
-        <label className="hooma-field">
-          <span>Website</span>
-          <input
-            name="websiteUrl"
-            type="url"
-            maxLength={2000}
-            defaultValue={initialPlace?.websiteUrl ?? ""}
-            placeholder="https://…"
-          />
-        </label>
+        {contact}
       </section>
 
       {extraSection}
