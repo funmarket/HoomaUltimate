@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Calendar, ChevronRight, Users } from "lucide-react";
-import { footballFormatLabel } from "@hooma/contracts";
+import { footballFormatLabel, footballFormatSchema } from "@hooma/contracts";
 import type { PublicEvent } from "@hooma/contracts/events";
 import { useHoomaFrontend } from "../context";
 import { createPlayApi } from "../events/play-api";
 import { usePitchText } from "./use-pitch-text";
+
+function gameFormatLabel(value: string | undefined): string {
+  const format = footballFormatSchema.safeParse(value);
+  return format.success ? footballFormatLabel(format.data) : "";
+}
 
 type FeedState =
   | { readonly kind: "loading" }
@@ -73,9 +78,7 @@ export function PitchUpcomingGames({ placeId }: { readonly placeId: string }) {
                 </span>
                 <span className="pitch-upcoming-game__body">
                   <strong dir="auto">{game.title}</strong>
-                  <span>
-                    {game.playDetails ? footballFormatLabel(game.playDetails.format) : ""}
-                  </span>
+                  <span>{gameFormatLabel(game.playDetails?.format)}</span>
                   <span>
                     <Users size={14} /> {game._count.rsvps}
                     {game.capacity != null ? ` / ${game.capacity}` : ""}
