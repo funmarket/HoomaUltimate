@@ -1,0 +1,101 @@
+import type {
+  VenueAvailabilityQuery,
+  VenueAvailabilityResult,
+  VenueBookingInput,
+  VenueBookingQuery,
+  VenueBookingResult,
+  VenueBookingsResult,
+  VenueBookingUpdate,
+  VenueBrowseQuery,
+  VenueBrowseResult,
+  VenueListing,
+  VenueListingInput,
+  VenueListingResult,
+  VenueListingUpdate,
+  VenuePlace,
+  VenuePlacesResult,
+  VenueQuoteInput,
+  VenueQuoteResult,
+} from "@hooma/contracts/venues";
+import { useMemo } from "react";
+import { useHoomaFrontend } from "../context";
+import { request, type HoomaTransport } from "../http";
+
+const publicRoute = "/api/public/v1/venues";
+const memberRoute = "/api/v1/venues";
+const idSegment = (id: string) => encodeURIComponent(id);
+
+function queryString(query: Record<string, string | number | undefined>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined) params.set(key, String(value));
+  }
+  return params.size ? `?${params}` : "";
+}
+
+function normalizePlace(transport: HoomaTransport, place: VenuePlace): VenuePlace {
+  const normalize = (url: string) => url.startsWith("/api/") ? transport.baseUrl + url : url;
+  return {
+    ...place,
+    imageUrl: place.imageUrl ? normalize(place.imageUrl) : null,
+    images: place.images.map((image) => ({ ...image, imageUrl: normalize(image.imageUrl) })),
+  };
+}
+
+function normalizeListing(transport: HoomaTransport, listing: VenueListing): VenueListing {
+  return { ...listing, place: listing.place ? normalizePlace(transport, listing.place) : null };
+}
+
+export function createVenuesApi(transport: HoomaTransport) {
+  const read = <T>(path: string, signal?: AbortSignal) =>
+    request<T>(transport, path, { cache: "no-store", ...(signal ? { signal } : {}) });
+  const write = <T>(path: string, method: "POST" | "PATCH", body: unknown) =>
+    request<T>(transport, path, { method, body: JSON.stringify(body) });
+  const page = (result: VenueBrowseResult): VenueBrowseResult => ({
+    ...result,
+    listings: result.listings.map((listing) => normalizeListing(transport, listing)),
+  });
+  return {
+    browse: async (query: VenueBrowseQuery, signal?: AbortSignal) =>
+      page(await read<VenueBrowseResult>(publicRoute + queryString(query), signal)),
+    detail: async (id: string, signal?: AbortSignal) => {
+      const { listing } = await read<VenueListingResult>(`${publicRoute}/${idSegment(id)}`, signal);
+      return normalizeListing(transport, listing);
+    },
+    availability: (id: string, query: VenueAvailabilityQuery, signal?: AbortSignal) =>
+      read<VenueAvailabilityResult>(
+        `${publicRoute}/${idSegment(id)}/availability${queryString(query)}`,
+        signal,
+      ),
+    quote: (id: string, input: VenueQuoteInput) =>
+      write<VenueQuoteResult>(`${publicRoute}/${idSegment(id)}/quote`, "POST", input),
+    places: async (after?: string, signal?: AbortSignal) => {
+      const result = await read<VenuePlacesResult>(
+        `${memberRoute}/places${queryString({ after })}`,
+        signal,
+      );
+      return { ...result, places: result.places.map((place) => normalizePlace(transport, place)) };
+    },
+    mine: async (after?: string, signal?: AbortSignal) =>
+      page(await read<VenueBrowseResult>(`${memberRoute}/mine${queryString({ after })}`, signal)),
+    manage: async (id: string, signal?: AbortSignal) => {
+      const { listing } = await read<VenueListingResult>(`${memberRoute}/${idSegment(id)}`, signal);
+      return normalizeListing(transport, listing);
+    },
+    create: (input: VenueListingInput) =>
+      write<VenueListingResult>(memberRoute, "POST", input),
+    update: (id: string, input: VenueListingUpdate) =>
+      write<VenueListingResult>(`${memberRoute}/${idSegment(id)}`, "PATCH", input),
+    book: (id: string, input: VenueBookingInput) =>
+      write<VenueBookingResult>(`${memberRoute}/${idSegment(id)}/bookings`, "POST", input),
+    bookings: (query: VenueBookingQuery, signal?: AbortSignal) =>
+      read<VenueBookingsResult>(`${memberRoute}/bookings${queryString(query)}`, signal),
+    updateBooking: (id: string, input: VenueBookingUpdate) =>
+      write<VenueBookingResult>(`${memberRoute}/bookings/${idSegment(id)}`, "PATCH", input),
+  };
+}
+
+export function useVenuesApi() {
+  const { transport } = useHoomaFrontend();
+  return useMemo(() => createVenuesApi(transport), [transport]);
+}

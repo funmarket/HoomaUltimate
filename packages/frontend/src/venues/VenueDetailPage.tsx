@@ -1,0 +1,86 @@
+import { MapPin } from "lucide-react";
+import { useCallback, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { DeferredOsmRasterMap } from "../maps/DeferredOsmRasterMap";
+import { PlaceVenueDirections } from "../places/PlaceVenueDirections";
+import { useVenuesApi } from "./api";
+import { listingActivity, optionTitle } from "./venue-catalogue";
+import { venueBookingPath, venuesPath } from "./venue-paths";
+import { venueError, venueMoney } from "./venue-presentation";
+import { useVenueRead } from "./use-venue-read";
+import { useVenuesText } from "./use-venues-text";
+import { VenueFeedback, VenueFrame, useVenueSharedText } from "./VenueFrame";
+
+export function VenueDetailPage() {
+  useVenueSharedText("places");
+  const { listingId } = useParams();
+  const [mapOpen, setMapOpen] = useState(false);
+  const api = useVenuesApi();
+  const { t, catalogue, language } = useVenuesText();
+  const read = useCallback((signal: AbortSignal) => api.detail(listingId ?? "", signal), [api, listingId]);
+  const { value: listing, loading, error, retry } = useVenueRead(listingId ? read : null);
+  const place = listing?.place;
+  const point = place && place.latitude !== null && place.longitude !== null
+    ? { latitude: place.latitude, longitude: place.longitude }
+    : null;
+  return (
+    <VenueFrame title={listing?.title ?? t("details")} backTo={venuesPath}>
+      <VenueFeedback loading={loading} error={error ? venueError(error, t, "readError") : undefined} retry={retry} />
+      {listing ? (
+        <>
+          {place?.images.length ? (
+            <div className="venues-photos">
+              {place.images.map((image) => <img key={image.imageUrl} src={image.imageUrl} loading="lazy" alt={place.name} />)}
+            </div>
+          ) : place?.imageUrl ? <img className="venues-cover" src={place.imageUrl} alt={place.name} /> : null}
+          <section className="venues-section" aria-label={t("details")}>
+            <strong>{listingActivity(listing, catalogue)}</strong>
+            {listing.description ? <p dir="auto">{listing.description}</p> : null}
+            {place ? (
+              <>
+                <Link to={`/places/${encodeURIComponent(place.id)}`} dir="auto">{place.name}</Link>
+                <address className="venues-address" dir="auto"><MapPin aria-hidden="true" size={16} /> {place.address}</address>
+              </>
+            ) : (
+              <p dir="auto">{[t("independent"), listing.standaloneLocation?.city].filter(Boolean).join(" · ")}</p>
+            )}
+            {listing.instructions ? <p dir="auto">{listing.instructions}</p> : null}
+            {point && place ? (
+              <div className="venues-row">
+                <button className="hooma-outline-control hooma-action" type="button" aria-expanded={mapOpen} aria-controls="venue-detail-map" onClick={() => setMapOpen(!mapOpen)}>
+                  {t(mapOpen ? "hideMap" : "showMap")}
+                </button>
+                <PlaceVenueDirections placeId={place.id} />
+              </div>
+            ) : place ? <small>{t("noPins")}</small> : null}
+            {point && place && mapOpen ? (
+              <div id="venue-detail-map">
+                <DeferredOsmRasterMap {...point} label={place.name} markerSrc="/brand/map-pin-places.svg" />
+              </div>
+            ) : null}
+          </section>
+          {listing.amenities.length ? (
+            <section className="venues-section">
+              <h2>{t("amenities")}</h2>
+              <ul>{listing.amenities.map((item) => <li key={item}>{catalogue(item)}</li>)}</ul>
+            </section>
+          ) : null}
+          <section className="venues-section">
+            <h2>{t("offers")}</h2>
+            <dl className="venues-quote">
+              {listing.options.map((option) => (
+                <div key={option.id}>
+                  <dt dir="auto">{optionTitle(option, t)}</dt>
+                  <dd>{venueMoney(option.priceMinor, listing.currency, language)} · {t(option.rateBasis)}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <Link to={venueBookingPath(listing.id)} className="hooma-solid-action">
+            {t(listing.kind === "GYM" ? "join" : "book")}
+          </Link>
+        </>
+      ) : null}
+    </VenueFrame>
+  );
+}
