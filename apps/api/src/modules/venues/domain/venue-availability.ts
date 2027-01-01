@@ -1,3 +1,4 @@
+import { venueGymAccess } from "@hooma/contracts/venues";
 import type {
   VenueAvailabilityQuery,
   VenueListing,
@@ -160,8 +161,13 @@ export function venueSlotAvailable(
   quantity: number,
   conflicts: VenueConflict[],
 ): boolean {
-  const overlapping = conflicts.filter((booking) =>
-    pitchIntervalsOverlap(slot.startsAt, slot.endsAt, booking.startsAt, booking.endsAt),
+  // A membership grants access during its term; it does not reserve a physical room
+  // continuously. Only actual timed rentals and lessons compete for room capacity.
+  if (venueGymAccess(facts.option.unit)) return quantity <= facts.resource.capacity;
+  const overlapping = conflicts.filter(
+    (booking) =>
+      (booking.details as { credit?: { kind?: string } } | null)?.credit?.kind !== "GYM_ACCESS" &&
+      pitchIntervalsOverlap(slot.startsAt, slot.endsAt, booking.startsAt, booking.endsAt),
   );
   if (!overlapping.length) return quantity <= facts.resource.capacity;
   if (facts.resource.exclusive || overlapping.some((booking) => capacityFacts(booking).exclusive))

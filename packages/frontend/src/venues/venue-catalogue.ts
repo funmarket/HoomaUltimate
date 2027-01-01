@@ -36,5 +36,13 @@ export function kindTitle(kind: VenueKind, t: VenuesText) {
 }
 
 export function optionTitle(option: VenueOption, t: VenuesText) {
-  return `${option.name} · ${t(option.unit)}`;
+  const access = option.unit === "VISIT_PACK" || option.unit === "MEMBERSHIP";
+  return [
+    option.name,
+    t(option.unit),
+    ...(option.unit === "VISIT_PACK" && option.includedVisits
+      ? [t("packVisits", { count: option.includedVisits })]
+      : []),
+    ...(access ? [t("validDays", { count: option.durationMinutes / 1440 })] : []),
+  ].join(" · ");
 }

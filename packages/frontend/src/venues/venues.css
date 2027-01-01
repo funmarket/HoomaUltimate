@@ -253,8 +253,8 @@
   max-inline-size: calc(100% - 20px);
   padding: 5px 9px;
   border-radius: var(--hooma-ui-radius-control);
-  color: #fff;
-  background: rgb(0 0 0 / 0.72);
+  color: var(--hooma-palette-text);
+  background: color-mix(in srgb, var(--hooma-palette-surface) 94%, transparent);
 }
 
 .venues-feedback {
@@ -775,7 +775,7 @@
   overscroll-behavior: contain;
 }
 .venues-detail-sheet::backdrop {
-  background: rgb(0 0 0 / 0.62);
+  background: color-mix(in srgb, var(--hooma-palette-canvas) 68%, transparent);
   backdrop-filter: blur(2px);
 }
 .venues-detail-sheet > header {

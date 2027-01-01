@@ -15,7 +15,10 @@ import type {
   VenueOpenMatchJoin,
   VenueOpenMatchShare,
   VenueOpenMatchGroupQuery,
+  VenueGymVisitInput,
+  VenueCreditReserveInput,
 } from "@hooma/contracts/venues";
+import { venueGuestQuestions, venueGymAccess } from "@hooma/contracts/venues";
 import { Prisma, type PrismaClient } from "@hooma/database";
 import type { VenueBookingNotificationWriter } from "../../notifications/boundary/venue-booking-notifications.js";
 import type { VenuePlacesReader } from "../../places/boundary/venue-places.reader.js";
@@ -35,6 +38,8 @@ import {
 } from "../infrastructure/venue-booking-requests.persistence.js";
 import {
   bookVenue,
+  bookingRequestsInclude,
+  bookingSummary,
   changeVenueBooking,
   getVenueBooking,
   listVenueBookings,
@@ -68,6 +73,10 @@ import {
   type VenueGroupMembershipReader,
 } from "./venue-group-membership.reader.js";
 
+import { classCreditSource } from "../infrastructure/venue-credit-eligibility.persistence.js";
+import { recordGymVisit } from "../infrastructure/venue-gym-visits.persistence.js";
+import { VenueError } from "../domain/venue-error.js";
+
 const readSnapshot = { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead };
 const readCommitted = { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted };
 
@@ -96,7 +105,9 @@ export class VenuesService {
       const listing = await getVenueListing(tx, this.places, id);
       const facts = venueOptionFacts(listing, query.optionId);
       const candidates = candidateVenueSlots(listing, facts, query, this.now());
-      const conflicts = await listVenueConflicts(tx, facts.resourceKey, candidates);
+      const conflicts = venueGymAccess(facts.option.unit)
+        ? []
+        : await listVenueConflicts(tx, facts.resourceKey, candidates);
       return candidates.map((slot) =>
         toVenueSlot(slot, venueSlotAvailable(slot, facts, query.quantity, conflicts)),
       );
@@ -115,11 +126,13 @@ export class VenuesService {
         return { date, candidates: candidateVenueSlots(listing, facts, { ...query, date }, now) };
       });
       // Read overlapping reservations once for the entire bounded date rail.
-      const conflicts = await listVenueConflicts(
-        tx,
-        facts.resourceKey,
-        days.flatMap(({ candidates }) => candidates),
-      );
+      const conflicts = venueGymAccess(facts.option.unit)
+        ? []
+        : await listVenueConflicts(
+            tx,
+            facts.resourceKey,
+            days.flatMap(({ candidates }) => candidates),
+          );
       return days
         .filter(({ candidates }) =>
           candidates.some((slot) => venueSlotAvailable(slot, facts, query.quantity, conflicts)),
@@ -128,7 +141,9 @@ export class VenuesService {
     }, readSnapshot);
   }
 
-  quote(id: string, input: VenueQuoteInput) {
+  async quote(id: string, input: VenueQuoteInput) {
+    if (input.creditSourceId)
+      throw new VenueError(400, "VENUE_CREDIT_UNAVAILABLE", "Use your confirmed class pack");
     return this.db.$transaction(async (tx) => {
       const listing = await getVenueListing(tx, this.places, id);
       return saveVenueQuote(tx, listing, input, this.now());
@@ -253,6 +268,107 @@ export class VenuesService {
     return this.db.$transaction(
       (tx) => listCommunityOpenMatches(tx, this.places, target, this.now()),
       readSnapshot,
+    );
+  }
+
+  classCreditAvailability(userId: string, id: string, date: string) {
+    return this.db.$transaction(async (tx) => {
+      const source = await classCreditSource(tx, this.places, userId, id);
+      const candidates = candidateVenueSlots(
+        source.listing,
+        source.facts,
+        {
+          optionId: source.details.optionId,
+          date,
+          units: 1,
+          quantity: source.row.quantity,
+        },
+        this.now(),
+      ).filter(({ startsAt }) => startsAt >= source.row.endsAt);
+      const conflicts = await listVenueConflicts(tx, source.facts.resourceKey, candidates);
+      const existing = candidates.length
+        ? await tx.venueBooking.findMany({
+            where: {
+              creditSourceId: id,
+              status: { in: ["PENDING", "CONFIRMED"] },
+              startsAt: { lt: candidates.at(-1)!.endsAt },
+              endsAt: { gt: candidates[0]!.startsAt },
+            },
+            select: { startsAt: true, endsAt: true },
+          })
+        : [];
+      return {
+        slots: candidates.map((slot) =>
+          toVenueSlot(
+            slot,
+            !existing.some(
+              (session) => session.startsAt < slot.endsAt && session.endsAt > slot.startsAt,
+            ) && venueSlotAvailable(slot, source.facts, source.row.quantity, conflicts),
+          ),
+        ),
+      };
+    }, readSnapshot);
+  }
+
+  reserveClassCredit(userId: string, id: string, input: VenueCreditReserveInput) {
+    return this.db.$transaction(async (tx) => {
+      // Match the canonical booking lock order and return the exact same child on a retry.
+      const key = JSON.stringify(["venue-booking", userId, input.idempotencyKey]);
+      await tx.$queryRaw(
+        Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text AS "locked"`,
+      );
+      const prior = await tx.venueBooking.findUnique({
+        where: { userId_idempotencyKey: { userId, idempotencyKey: input.idempotencyKey } },
+        include: bookingRequestsInclude,
+      });
+      if (prior) {
+        if (
+          prior.creditSourceId !== id ||
+          prior.startsAt.toISOString() !== new Date(input.startsAt).toISOString()
+        )
+          throw new VenueError(409, "VENUE_BOOKING_KEY_REUSED", "Request key already used");
+        return { booking: bookingSummary(prior), created: false };
+      }
+      const source = await classCreditSource(tx, this.places, userId, id);
+      const selection = {
+        optionId: source.details.optionId,
+        startsAt: input.startsAt,
+        quantity: source.row.quantity,
+        units: 1,
+        extraIds: [],
+        creditSourceId: id,
+      };
+      const quote = await saveVenueQuote(tx, source.listing, selection, this.now(), source);
+      const questions = venueGuestQuestions(source.listing, []);
+      const needed = new Set([...questions.session, ...questions.equipment].map(({ id }) => id));
+      const answers = Object.fromEntries(
+        (source.details.guestAnswers ?? [])
+          .filter(({ id }) => needed.has(id))
+          .map(({ id, value }) => [id, value]),
+      );
+      return bookVenue(
+        tx,
+        this.notify,
+        this.places,
+        userId,
+        source.row.listingId,
+        {
+          quoteId: quote.id,
+          idempotencyKey: input.idempotencyKey,
+          paymentMethod: source.row.paymentMethod,
+          notes: source.details.notes,
+          ...(source.details.contactPhone ? { contactPhone: source.details.contactPhone } : {}),
+          guestAnswers: answers,
+        },
+        this.now,
+      );
+    }, readCommitted);
+  }
+
+  recordGymVisit(userId: string, id: string, input: VenueGymVisitInput) {
+    return this.db.$transaction(
+      (tx) => recordGymVisit(tx, this.places, userId, id, input, this.now()),
+      readCommitted,
     );
   }
 

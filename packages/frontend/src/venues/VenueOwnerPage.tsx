@@ -21,6 +21,7 @@ import { useVenueRead } from "./use-venue-read";
 import { useVenuesText } from "./use-venues-text";
 import { JoinedVenueOpenMatches } from "./VenueOpenMatches";
 import { VenueOpenMatchManager, VenueParticipantAnswers } from "./VenueOpenMatchManager";
+import { VenueBookingCredits } from "./VenueBookingCredits";
 import { VenueFeedback, VenueFrame } from "./VenueFrame";
 
 function OwnerListingCard({
@@ -191,7 +192,10 @@ function BookingRow({
   const [request, setRequest] = useState<"EXTENSION" | "CUSTOM" | null>(null);
   const [units, setUnits] = useState(1);
   const [message, setMessage] = useState("");
-  const active = booking.status === "PENDING" || booking.status === "CONFIRMED";
+  const active =
+    (booking.status === "PENDING" || booking.status === "CONFIRMED") &&
+    new Date(booking.endsAt).getTime() > Date.now();
+  const beforeStart = new Date(booking.startsAt).getTime() > Date.now();
 
   useEffect(() => {
     if (highlighted && row.current) {
@@ -265,7 +269,7 @@ function BookingRow({
       <p>
         {venueDateTime(booking.startsAt, language)} – {venueDateTime(booking.endsAt, language)}
       </p>
-      <p>{t(booking.paymentMethod)}</p>
+      {!booking.creditSourceId ? <p>{t(booking.paymentMethod)}</p> : null}
       {booking.contactPhone ? (
         <p>
           <a dir="ltr" href={`tel:${booking.contactPhone}`}>
@@ -296,13 +300,23 @@ function BookingRow({
       ) : booking.openMatch?.joined ? (
         <VenueParticipantAnswers bookingId={booking.id} />
       ) : null}
+      <VenueBookingCredits booking={booking} owner={owner} onChanged={changed} />
       <VenueFeedback error={error} />
       {active ? (
         <div className="venues-row">
-          {owner && booking.status === "PENDING" ? status("CONFIRMED", "confirmBooking") : null}
-          {owner && booking.status === "PENDING" ? status("DECLINED", "declineBooking") : null}
-          {!owner || booking.status === "CONFIRMED" ? status("CANCELLED", "cancelBooking") : null}
-          {!owner && booking.status === "CONFIRMED" ? (
+          {owner && booking.status === "PENDING" && beforeStart
+            ? status("CONFIRMED", "confirmBooking")
+            : null}
+          {owner && booking.status === "PENDING" && beforeStart
+            ? status("DECLINED", "declineBooking")
+            : null}
+          {beforeStart && (!owner || booking.status === "CONFIRMED")
+            ? status("CANCELLED", "cancelBooking")
+            : null}
+          {!owner &&
+          booking.status === "CONFIRMED" &&
+          !booking.credit &&
+          !booking.creditSourceId ? (
             <button
               type="button"
               className="hooma-touch-action"

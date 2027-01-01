@@ -19,6 +19,9 @@ import {
   venueOpenMatchJoinSchema,
   venueOpenMatchShareSchema,
   venueOpenMatchGroupQuerySchema,
+  venueCreditDateSchema,
+  venueCreditReserveSchema,
+  venueGymVisitSchema,
 } from "@hooma/contracts/venues";
 import { AppError } from "../../../http/errors/app-error.js";
 import { asyncHandler } from "../../../http/middleware/async-handler.js";
@@ -215,6 +218,41 @@ export function createVenuesMemberRouter(service: VenuesService): Router {
         ),
       ),
     ),
+  );
+  router.get(
+    "/bookings/:bookingId/credit-availability",
+    venueHandler(async (request, response) => {
+      const { date } = venueCreditDateSchema.parse(request.query);
+      response.json(
+        await service.classCreditAvailability(
+          getAuth(request).userId,
+          String(request.params.bookingId),
+          date,
+        ),
+      );
+    }),
+  );
+  router.post(
+    "/bookings/:bookingId/credit-reservations",
+    venueHandler(async (request, response) => {
+      const result = await service.reserveClassCredit(
+        getAuth(request).userId,
+        String(request.params.bookingId),
+        venueCreditReserveSchema.parse(request.body),
+      );
+      response.status(result.created ? 201 : 200).json({ booking: result.booking });
+    }),
+  );
+  router.post(
+    "/bookings/:bookingId/gym-visits",
+    venueHandler(async (request, response) => {
+      const booking = await service.recordGymVisit(
+        getAuth(request).userId,
+        String(request.params.bookingId),
+        venueGymVisitSchema.parse(request.body),
+      );
+      response.json({ booking });
+    }),
   );
   router.get(
     "/bookings/:bookingId",

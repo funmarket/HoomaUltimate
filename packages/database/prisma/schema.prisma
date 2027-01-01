@@ -2220,12 +2220,27 @@ model VenueBooking {
   changes         VenueBookingChange[]
   requests        VenueChangeRequest[]
   openMatch       VenueOpenMatch?
+  creditSourceId  String?
+  creditSource    VenueBooking? @relation("VenueClassCredits", fields: [creditSourceId], references: [id], onDelete: Restrict)
+  creditBookings  VenueBooking[] @relation("VenueClassCredits")
+  gymVisits       VenueGymVisit[]
 
   @@unique([userId, idempotencyKey])
   @@index([resourceKey, status, startsAt, endsAt])
   @@index([listingId, status, endsAt])
   @@index([listingId, id])
   @@index([userId, id])
+  @@index([creditSourceId, status])
+}
+
+model VenueGymVisit {
+  bookingId String
+  idempotencyKey String
+  actorUserId String
+  checkedInAt DateTime @default(now())
+  booking VenueBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@id([bookingId, idempotencyKey])
 }
 
 model VenueBookingChange {

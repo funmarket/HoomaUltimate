@@ -69,6 +69,12 @@ async function extensionEstimate(
   }
   const [listing] = await projectVenueListings(tx, places, [row], false);
   const details = booking.details as unknown as BookingFacts;
+  if (details.credit || booking.creditSourceId)
+    throw new VenueError(
+      409,
+      "VENUE_BOOKING_TRANSITION",
+      "Use the purchased pack or book a separate plan",
+    );
   const units = details.units + additionalUnits;
   const { slot, estimate } = await evaluateVenueQuote(
     tx,
@@ -191,9 +197,19 @@ export async function decideVenueBookingChange(
     }
     bookingUpdate.endsAt = extension.endsAt;
     // Preserve the canonical private guest snapshot without treating interface types as database JSON.
-    const { guestAnswers, participantQuestions, safety, ...facts } = extension.details;
+    const { guestAnswers, participantQuestions, safety, credit, ...facts } = extension.details;
     bookingUpdate.details = {
       ...facts,
+      ...(credit
+        ? {
+            credit: {
+              kind: credit.kind,
+              limit: credit.limit,
+              ...(credit.accessFrom ? { accessFrom: credit.accessFrom } : {}),
+              ...(credit.accessUntil ? { accessUntil: credit.accessUntil } : {}),
+            },
+          }
+        : {}),
       ...(safety
         ? {
             safety: {

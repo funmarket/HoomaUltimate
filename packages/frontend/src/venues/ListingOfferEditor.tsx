@@ -40,9 +40,9 @@ export function newOption(
     ),
     maxUnits: 1,
     minQuantity: 1,
-    maxQuantity: resource.capacity,
+    maxQuantity: kind === "GYM" ? 1 : resource.capacity,
     priceMinor: 0,
-    rateBasis: "BOOKING",
+    rateBasis: kind === "RENTAL" ? "BOOKING" : "PERSON",
   };
 }
 
@@ -251,7 +251,13 @@ export function ListingPrices({
                 onChange={(event) => {
                   const selected = choices.find((choice) => choice === event.currentTarget.value);
                   if (selected)
-                    change(index, { ...saleSettings(selected), includedVisits: undefined });
+                    change(index, {
+                      ...saleSettings(selected),
+                      includedVisits: undefined,
+                      ...(draft.kind === "GYM"
+                        ? { maxUnits: 1, minQuantity: 1, maxQuantity: 1 }
+                        : {}),
+                    });
                 }}
               >
                 <option value="">{t("choose")}</option>
@@ -276,31 +282,35 @@ export function ListingPrices({
                 label={t("visits")}
                 value={option.includedVisits}
                 min={1}
-                max={365}
+                max={1000}
                 onChange={(includedVisits) => change(index, { includedVisits })}
               />
             ) : null}
-            <NumberField
-              label={t("maxUnits")}
-              value={option.maxUnits}
-              min={1}
-              max={14}
-              onChange={(maxUnits) => change(index, { maxUnits })}
-            />
-            <NumberField
-              label={t("minGroup")}
-              value={option.minQuantity}
-              min={1}
-              max={capacity}
-              onChange={(minQuantity) => change(index, { minQuantity })}
-            />
-            <NumberField
-              label={t("maxGroup")}
-              value={option.maxQuantity}
-              min={option.minQuantity}
-              max={capacity}
-              onChange={(maxQuantity) => change(index, { maxQuantity })}
-            />
+            {draft.kind !== "GYM" ? (
+              <>
+                <NumberField
+                  label={t("maxUnits")}
+                  value={option.maxUnits}
+                  min={1}
+                  max={14}
+                  onChange={(maxUnits) => change(index, { maxUnits })}
+                />
+                <NumberField
+                  label={t("minGroup")}
+                  value={option.minQuantity}
+                  min={1}
+                  max={capacity}
+                  onChange={(minQuantity) => change(index, { minQuantity })}
+                />
+                <NumberField
+                  label={t("maxGroup")}
+                  value={option.maxQuantity}
+                  min={option.minQuantity}
+                  max={capacity}
+                  onChange={(maxQuantity) => change(index, { maxQuantity })}
+                />
+              </>
+            ) : null}
             <CashField
               currency={draft.currency}
               value={option.priceMinor}

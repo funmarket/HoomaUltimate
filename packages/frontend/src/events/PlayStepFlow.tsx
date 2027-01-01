@@ -117,7 +117,8 @@ export function PlayStepFlow({
   const previous = () => (index ? go(steps[index - 1]!.id) : onExit?.());
   // The full-screen wizard owns its internal steps. Host Back pops a step first.
   useDismissibleLayer(previous, overlay ?? index > 0);
-  useFlowScreen(overlay ?? true, Boolean(presentation));
+  const sectioned = Boolean(presentation);
+  useFlowScreen(overlay ?? true, sectioned);
 
   // Next waits for the required fields of the screen in view, including ones filled from the map.
   useEffect(() => {
@@ -127,10 +128,12 @@ export function PlayStepFlow({
     let active = true;
     // Native events fire before React's delegated handler. Read the controlled value after that
     // handler has committed, not while React still holds the preceding value.
-    const afterInput = () =>
-      queueMicrotask(() => {
-        if (active) check();
-      });
+    const afterInput = sectioned
+      ? () =>
+          queueMicrotask(() => {
+            if (active) check();
+          })
+      : check;
     check();
     const observer = new section.ownerDocument.defaultView!.MutationObserver(afterInput);
     observer.observe(section, { subtree: true, childList: true, attributes: true });
@@ -142,7 +145,7 @@ export function PlayStepFlow({
       section.removeEventListener("input", afterInput);
       section.removeEventListener("change", afterInput);
     };
-  }, [current]);
+  }, [current, sectioned]);
   useEffect(() => onStepChange?.(current), [current]);
   useEffect(() => {
     if (errorStep) go(errorStep);

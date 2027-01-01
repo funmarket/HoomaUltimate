@@ -1,5 +1,6 @@
 import {
   venueQuoteInputSchema,
+  venueGymAccess,
   canOpenVenueMatch,
   validOpenMatchSpots,
   type VenueListing,
@@ -14,6 +15,7 @@ import {
   venueOptionFacts,
   venueSlotAvailable,
 } from "../domain/venue-availability.js";
+import type { classCreditSource } from "./venue-credit-eligibility.persistence.js";
 import { venueEstimate } from "../domain/venue-pricing.js";
 
 const quoteValidityMs = 5 * 60_000;
@@ -45,7 +47,24 @@ export async function evaluateVenueQuote(
   selection: VenueQuoteInput,
   now: Date,
   excludeBookingId?: string,
+  creditSource?: Awaited<ReturnType<typeof classCreditSource>> | null,
 ) {
+  if (
+    selection.creditSourceId &&
+    (!creditSource ||
+      creditSource.row.id !== selection.creditSourceId ||
+      creditSource.row.listingId !== listing.id ||
+      selection.optionId !== creditSource.details.optionId ||
+      selection.quantity !== creditSource.row.quantity ||
+      selection.units !== 1 ||
+      selection.extraIds.length ||
+      selection.bundle ||
+      selection.openSpots ||
+      new Date(selection.startsAt) < creditSource.row.endsAt)
+  )
+    throw new VenueError(409, "VENUE_CREDIT_UNAVAILABLE", "Select a valid purchased class session");
+  if (listing.kind === "GYM" && selection.quantity !== 1)
+    throw new VenueError(400, "VENUE_INVALID_QUANTITY", "Gym passes are individual");
   const instant = new Date(selection.startsAt);
   const local = listing.timezone && pitchVenueDateTimeFromInstant(instant, listing.timezone);
   const facts = venueOptionFacts(listing, selection.optionId);
@@ -66,7 +85,25 @@ export async function evaluateVenueQuote(
   const slot = candidates.find(({ startsAt }) => startsAt.getTime() === instant.getTime());
   if (!slot)
     throw new VenueError(409, "VENUE_SLOT_UNAVAILABLE", "Choose an available date and start time");
-  const conflicts = await listVenueConflicts(tx, facts.resourceKey, [slot], excludeBookingId);
+  if (
+    creditSource &&
+    (await tx.venueBooking.count({
+      where: {
+        creditSourceId: creditSource.row.id,
+        status: { in: ["PENDING", "CONFIRMED"] },
+        startsAt: { lt: slot.endsAt },
+        endsAt: { gt: slot.startsAt },
+      },
+    }))
+  )
+    throw new VenueError(
+      409,
+      "VENUE_SLOT_UNAVAILABLE",
+      "This pack already reserves an overlapping session",
+    );
+  const conflicts = venueGymAccess(facts.option.unit)
+    ? []
+    : await listVenueConflicts(tx, facts.resourceKey, [slot], excludeBookingId);
   if (!venueSlotAvailable(slot, facts, selection.quantity, conflicts)) {
     throw new VenueError(
       409,
@@ -82,8 +119,16 @@ export async function saveVenueQuote(
   listing: VenueListing,
   selection: VenueQuoteInput,
   now: Date,
+  creditSource?: Awaited<ReturnType<typeof classCreditSource>>,
 ) {
-  const { estimate } = await evaluateVenueQuote(tx, listing, selection, now);
+  const { estimate } = await evaluateVenueQuote(
+    tx,
+    listing,
+    selection,
+    now,
+    undefined,
+    creditSource,
+  );
   // Prune a bounded batch of expired, anonymous quotes without waiting on another request.
   await tx.$executeRaw(Prisma.sql`
     DELETE FROM "VenueQuote" WHERE "id" IN
@@ -108,6 +153,7 @@ export async function getCurrentVenueQuote(
   listing: VenueListing,
   quoteId: string,
   now: Date,
+  creditSource?: Awaited<ReturnType<typeof classCreditSource>> | null,
 ) {
   const quote = await tx.venueQuote.findUnique({ where: { id: quoteId } });
   if (
@@ -119,7 +165,7 @@ export async function getCurrentVenueQuote(
     throw new VenueError(409, "VENUE_QUOTE_STALE", "Review a new quote before booking");
   }
   const selection = venueQuoteInputSchema.parse(quote.selection);
-  const evaluated = await evaluateVenueQuote(tx, listing, selection, now);
+  const evaluated = await evaluateVenueQuote(tx, listing, selection, now, undefined, creditSource);
   const estimate = quote.estimate as Record<string, unknown>;
   if (
     estimate.totalMinor !== evaluated.estimate.totalMinor ||

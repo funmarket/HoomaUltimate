@@ -29,6 +29,8 @@ import type {
   VenueOpenMatchUpdate,
   VenueOpenMatchShare,
   VenueOpenMatchGroupQuery,
+  VenueCreditReserveInput,
+  VenueGymVisitInput,
 } from "@hooma/contracts/venues";
 import { useMemo } from "react";
 import { useHoomaFrontend } from "../context";
@@ -171,6 +173,23 @@ export function createVenuesApi(transport: HoomaTransport) {
       read<VenueBookingsResult>(`${memberRoute}/bookings${queryString(query)}`, signal),
     booking: (id: string, signal?: AbortSignal) =>
       read<VenueBookingDetailResult>(`${memberRoute}/bookings/${idSegment(id)}`, signal),
+    creditAvailability: (id: string, date: string, signal?: AbortSignal) =>
+      read<VenueAvailabilityResult>(
+        `${memberRoute}/bookings/${idSegment(id)}/credit-availability${queryString({ date })}`,
+        signal,
+      ),
+    reserveClassCredit: (id: string, input: VenueCreditReserveInput) =>
+      write<VenueBookingResult>(
+        `${memberRoute}/bookings/${idSegment(id)}/credit-reservations`,
+        "POST",
+        input,
+      ),
+    recordGymVisit: (id: string, input: VenueGymVisitInput) =>
+      write<VenueBookingResult>(
+        `${memberRoute}/bookings/${idSegment(id)}/gym-visits`,
+        "POST",
+        input,
+      ),
     requestBookingChange: (id: string, input: VenueBookingRequestInput) =>
       write<VenueBookingResult>(`${memberRoute}/bookings/${idSegment(id)}/requests`, "POST", input),
     decideBookingChange: (id: string, changeId: string, input: VenueBookingRequestUpdate) =>

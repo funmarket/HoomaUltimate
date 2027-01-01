@@ -8,6 +8,8 @@ import { isIanaTimeZone } from "./time/iana-time-zone.js";
 export * from "./venues-catalog.js";
 export * from "./venue-guest-questions.js";
 export * from "./venue-open-match-policy.js";
+export * from "./venue-credit-policy.js";
+import type { VenueCreditSummary } from "./venue-credit-policy.js";
 import type {
   VenueGuestAnswer,
   VenueGuestQuestion,
@@ -63,7 +65,7 @@ export const venueOptionSchema = z
     maxQuantity: z.number().int().min(1).max(500),
     priceMinor: money,
     rateBasis: z.enum(["BOOKING", "PERSON"]),
-    includedVisits: z.number().int().min(1).max(365).optional(),
+    includedVisits: z.number().int().min(1).max(1000).optional(),
   })
   .strict();
 
@@ -194,6 +196,8 @@ export const venueQuoteInputSchema = z
     units,
     extraIds: z.array(id).max(30).default([]),
     openSpots: z.number().int().min(1).max(499).optional(),
+    bundle: z.boolean().optional(),
+    creditSourceId: id.optional(),
   })
   .strict();
 
@@ -280,6 +284,7 @@ export interface VenueQuote {
   currency: string;
   totalMinor: number;
   lines: VenueQuoteLine[];
+  includedSessions?: number;
 }
 
 export interface VenueBooking {
@@ -302,6 +307,8 @@ export interface VenueBooking {
   guestAnswers?: VenueGuestAnswer[];
   openMatch?: { spotLimit: number; joined: number; open: boolean; remaining: number } | null;
   canOpenMatch?: boolean;
+  credit?: VenueCreditSummary | null;
+  creditSourceId?: string | null;
   requests: VenueBookingRequest[];
   status: VenueBookingStatus;
   revision: number;
@@ -444,3 +451,14 @@ export const venueOpenMatchGroupQuerySchema = venueOpenMatchShareSchema.pick({
   targetId: true,
 });
 export type VenueOpenMatchGroupQuery = z.infer<typeof venueOpenMatchGroupQuerySchema>;
+
+export const venueCreditDateSchema = z.object({ date }).strict();
+export const venueCreditReserveSchema = z.object({ startsAt: time, idempotencyKey: id }).strict();
+export type VenueCreditReserveInput = z.infer<typeof venueCreditReserveSchema>;
+export const venueGymVisitSchema = z
+  .object({
+    revision: z.number().int().positive(),
+    idempotencyKey: id,
+  })
+  .strict();
+export type VenueGymVisitInput = z.infer<typeof venueGymVisitSchema>;

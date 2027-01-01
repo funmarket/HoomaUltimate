@@ -2,6 +2,7 @@ import {
   venueGuestQuestions,
   venueGuestAnswerSnapshot,
   canOpenVenueMatch,
+  venueClassPack,
 } from "@hooma/contracts/venues";
 import type {
   VenueBooking,
@@ -64,6 +65,9 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
   const [date, setDate] = useState("");
   const [dateWindowStart, setDateWindowStart] = useState(initialDate);
   const [units, setUnits] = useState(1);
+  const [bundle, setBundle] = useState(false);
+  const pack = option ? venueClassPack(listing, option) : null;
+  const useBundle = Boolean(pack && bundle);
   const [quantity, setQuantity] = useState(option?.minQuantity ?? 1);
   const [open, setOpen] = useState(false);
   const [openSpots, setOpenSpots] = useState(1);
@@ -148,6 +152,7 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
     setOpen(false);
     setOpenSpots(1);
     setUnits(1);
+    setBundle(false);
     setDate("");
     clearSelection();
   }
@@ -181,6 +186,7 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
         units,
         extraIds,
         ...(open && openEligible ? { openSpots } : {}),
+        ...(useBundle ? { bundle: true } : {}),
       });
       if (revision === quoteRevision.current) setQuote(result.quote);
     } catch (reason) {
@@ -265,7 +271,19 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
                   {quote
                     ? venueMoney(quote.totalMinor, quote.currency, language)
                     : option
-                      ? venueMoney(option.priceMinor, listing.currency, language)
+                      ? venueMoney(
+                          useBundle && pack
+                            ? Math.round(
+                                (option.priceMinor *
+                                  pack.count *
+                                  (option.rateBasis === "PERSON" ? quantity : 1) *
+                                  (100 - pack.discount)) /
+                                  100,
+                              )
+                            : option.priceMinor,
+                          listing.currency,
+                          language,
+                        )
                       : null}
                 </strong>
               </div>
@@ -355,7 +373,36 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
             <p className="venues-muted">{t("scheduleZone", { timezone: listing.timezone })}</p>
             <BookingOverview listing={listing} />
           </PlayStep>
-          {option && option.maxUnits > 1 ? (
+          {pack ? (
+            <PlayStep id="bundle" title={t("whichBundle")} section={t("sectionSession")}>
+              <div className="venues-answer-list">
+                <VenueAnswer
+                  selected={!useBundle}
+                  icon={<Ticket size={22} aria-hidden="true" />}
+                  onClick={() => {
+                    setBundle(false);
+                    clearSelection();
+                  }}
+                >
+                  {t("oneSession")}
+                </VenueAnswer>
+                <VenueAnswer
+                  selected={useBundle}
+                  icon={<Ticket size={22} aria-hidden="true" />}
+                  description={t("packDiscount", { count: pack.discount })}
+                  onClick={() => {
+                    setBundle(true);
+                    setUnits(1);
+                    clearSelection();
+                  }}
+                >
+                  {t("packSessions", { count: pack.count })}
+                </VenueAnswer>
+              </div>
+              <p className="venues-muted">{t("packFirstSession")}</p>
+            </PlayStep>
+          ) : null}
+          {option && option.maxUnits > 1 && !useBundle ? (
             <PlayStep id="units" title={t("consecutive")} section={t("sectionSession")}>
               <div className="venues-answer-list">
                 {Array.from({ length: option.maxUnits }, (_, index) => index + 1).map((value) => (
@@ -610,6 +657,7 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
               openSpots={open && openEligible ? openSpots : 0}
               reservedQuantity={reservedQuantity}
               units={units}
+              bundle={useBundle}
               selectedSlot={selectedSlot}
               dateOnlyPass={dateOnlyPass}
               quote={quote}

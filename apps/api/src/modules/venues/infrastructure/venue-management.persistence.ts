@@ -1,5 +1,6 @@
 import type { Prisma as PrismaTypes } from "@hooma/database";
 import { Prisma } from "@hooma/database";
+import { venueGuestQuestions } from "@hooma/contracts/venues";
 import type { VenueKind, VenueListingInput, VenueResource } from "@hooma/contracts/venues";
 import type { VenuePlacesReader } from "../../places/boundary/venue-places.reader.js";
 import { VenueError } from "../domain/venue-error.js";
@@ -185,6 +186,15 @@ export async function editVenueListing(
         exclusive,
       })),
       activityId: listing.activityId,
+      accessTerms: [
+        "bundle-size",
+        "bundle-discount",
+        "access-window",
+        "access-from",
+        "access-until",
+      ].map((key) => listing.attributes[key] ?? null),
+      guestQuestions: venueGuestQuestions(listing, []),
+      safety: listing.safety,
       schedules: listing.schedules,
       blackoutDates: listing.blackoutDates,
       currency: listing.currency,
@@ -194,7 +204,29 @@ export async function editVenueListing(
     const live = await tx.venueBooking.count({
       where: { listingId, status: { in: ["PENDING", "CONFIRMED"] }, endsAt: { gt: new Date() } },
     });
-    if (live)
+    const packs = await tx.venueBooking.findMany({
+      where: {
+        listingId,
+        status: "CONFIRMED",
+        creditSourceId: null,
+        details: { path: ["credit", "kind"], equals: "CLASS_PACK" },
+      },
+      select: {
+        details: true,
+        _count: {
+          select: {
+            creditBookings: {
+              where: { status: { in: ["PENDING", "CONFIRMED"] } },
+            },
+          },
+        },
+      },
+    });
+    const unspent = packs.some(({ details, _count }) => {
+      const limit = (details as { credit?: { limit?: number } } | null)?.credit?.limit ?? 0;
+      return limit > 1 + _count.creditBookings;
+    });
+    if (live || unspent)
       throw new VenueError(
         409,
         "VENUE_ACTIVE_BOOKINGS",

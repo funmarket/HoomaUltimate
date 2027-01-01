@@ -4,6 +4,10 @@ import {
   venueGuestQuestions,
   openMatchRemaining,
   canOpenVenueMatch,
+  venueClassPack,
+  venueGymAccess,
+  venueCreditSummary,
+  venueQuoteInputSchema,
 } from "@hooma/contracts/venues";
 import type {
   VenueBooking,
@@ -12,6 +16,7 @@ import type {
   VenueBookingRequest,
   VenueBookingUpdate,
   VenueGuestPolicy,
+  VenueCreditPlan,
 } from "@hooma/contracts/venues";
 import { VenueError } from "../domain/venue-error.js";
 import type { VenueBookingNotificationWriter } from "../../notifications/boundary/venue-booking-notifications.js";
@@ -19,6 +24,7 @@ import type { VenuePlacesReader } from "../../places/boundary/venue-places.reade
 import { venueBookingTarget } from "../domain/venue-booking-policy.js";
 import { getCurrentVenueQuote } from "./venue-availability.persistence.js";
 import { getVenueListing, managedVenueWhere, venuePageSize } from "./venue-listings.persistence.js";
+import { classCreditSource } from "./venue-credit-eligibility.persistence.js";
 import { lockVenueWriting } from "./venue-management.persistence.js";
 
 export type BookingRow = Prisma.VenueBookingGetPayload<Record<string, never>>;
@@ -43,9 +49,17 @@ export type BookingFacts = Pick<
   participantQuestions?: ReturnType<typeof venueGuestQuestions>["equipment"];
   safety?: VenueGuestPolicy | null;
   openMatchEligible?: boolean;
+  credit?: VenueCreditPlan;
+  packSessionMinutes?: number;
 };
 
 export const bookingRequestsInclude = {
+  _count: {
+    select: {
+      gymVisits: true,
+      creditBookings: { where: { status: { in: ["PENDING", "CONFIRMED"] } } },
+    },
+  },
   openMatch: { include: { _count: { select: { participants: { where: { leftAt: null } } } } } },
   requests: {
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -93,6 +107,16 @@ export function bookingSummary(row: BookingWithRequests): VenueBooking {
     contactPhone: details.contactPhone,
     guestAnswers: details.guestAnswers ?? [],
     canOpenMatch: Boolean(details.openMatchEligible && row.quantity > 1),
+    creditSourceId: row.creditSourceId,
+    credit:
+      details.credit && row.status !== "CANCELLED" && row.status !== "DECLINED"
+        ? venueCreditSummary(
+            details.credit,
+            details.credit.kind === "CLASS_PACK"
+              ? 1 + row._count.creditBookings
+              : row._count.gymVisits,
+          )
+        : null,
     openMatch: row.openMatch
       ? {
           spotLimit: row.openMatch.spotLimit,
@@ -226,10 +250,19 @@ export async function bookVenue(
   }
 
   const locked = await lockVenueWriting(tx, places, listingId);
-  const listing = await getVenueListing(tx, places, listingId);
+  const storedQuote = await tx.venueQuote.findUnique({ where: { id: input.quoteId } });
+  const quoteSelection = storedQuote ? venueQuoteInputSchema.parse(storedQuote.selection) : null;
+  const creditSource = quoteSelection?.creditSourceId
+    ? await classCreditSource(tx, places, userId, quoteSelection.creditSourceId)
+    : null;
+  const listing = creditSource
+    ? creditSource.listing
+    : await getVenueListing(tx, places, listingId);
+  if (listing.id !== listingId)
+    throw new VenueError(409, "VENUE_QUOTE_STALE", "Review a new quote");
   const timezone = listing.timezone;
   if (!timezone) throw new VenueError(404, "VENUE_NOT_FOUND", "Venue listing not found");
-  if (!listing.paymentMethods.includes(input.paymentMethod)) {
+  if (!creditSource && !listing.paymentMethods.includes(input.paymentMethod)) {
     throw new VenueError(400, "VENUE_INVALID_PAYMENT", "Select an offered payment method");
   }
   const consumed = await tx.venueBooking.findUnique({
@@ -242,7 +275,18 @@ export async function bookVenue(
     listing,
     input.quoteId,
     getNow(),
+    creditSource,
   );
+  if (
+    creditSource &&
+    (selection.optionId !== creditSource.details.optionId ||
+      selection.quantity !== creditSource.row.quantity ||
+      selection.units !== 1 ||
+      selection.extraIds.length ||
+      selection.bundle ||
+      selection.openSpots)
+  )
+    throw new VenueError(409, "VENUE_CREDIT_UNAVAILABLE", "Select the purchased class session");
   if (!input.contactPhone)
     throw new VenueError(400, "VENUE_INVALID_GUEST_DETAILS", "Provide a contact phone number");
   const guestAnswers = venueGuestAnswerSnapshot(
@@ -265,7 +309,29 @@ export async function bookVenue(
       ...(max === undefined ? {} : { max }),
     }),
   );
+  const pack = selection.bundle ? venueClassPack(listing, facts.option) : null;
+  const credit = pack
+    ? { kind: "CLASS_PACK" as const, limit: pack.count }
+    : venueGymAccess(facts.option.unit)
+      ? {
+          kind: "GYM_ACCESS" as const,
+          limit:
+            facts.option.unit === "VISIT_PACK"
+              ? facts.option.includedVisits!
+              : facts.option.unit === "DAY_PASS"
+                ? 1
+                : null,
+          ...(listing.attributes["access-window"] === "Off-peak"
+            ? {
+                accessFrom: String(listing.attributes["access-from"]),
+                accessUntil: String(listing.attributes["access-until"]),
+              }
+            : {}),
+        }
+      : undefined;
   const details = {
+    ...(credit ? { credit } : {}),
+    ...(pack ? { packSessionMinutes: facts.option.durationMinutes } : {}),
     participantQuestions,
     openMatchEligible: canOpenVenueMatch(listing, facts.option),
     safety: listing.safety
@@ -307,12 +373,18 @@ export async function bookVenue(
       quantity: selection.quantity,
       paymentMethod: input.paymentMethod,
       details,
+      ...(creditSource ? { creditSourceId: creditSource.row.id } : {}),
       ...(selection.openSpots
         ? { openMatch: { create: { spotLimit: selection.openSpots, participantQuestions } } }
         : {}),
     },
     include: bookingRequestsInclude,
   });
+  if (creditSource)
+    await tx.venueBooking.update({
+      where: { id: creditSource.row.id },
+      data: { revision: { increment: 1 } },
+    });
   await tx.venueQuote.deleteMany({ where: { id: input.quoteId } });
   await notifyManagers(tx, notify, places, userId, row, locked, "VENUE_BOOKING_REQUESTED");
   return { booking: bookingSummary(row), created: true };
@@ -341,6 +413,18 @@ export async function changeVenueBooking(
     }),
   );
   const status = venueBookingTarget(current, input, isCustomer, isManager, getNow());
+  if (
+    status === "CANCELLED" &&
+    !current.creditSourceId &&
+    (await tx.venueBooking.count({
+      where: { creditSourceId: id, status: { in: ["PENDING", "CONFIRMED"] } },
+    }))
+  )
+    throw new VenueError(
+      409,
+      "VENUE_CREDIT_UNAVAILABLE",
+      "Cancel remaining reserved sessions before cancelling the pack",
+    );
   if (status === "CANCELLED" || status === "DECLINED") {
     await tx.venueChangeRequest.updateMany({
       where: { bookingId: id, status: "PENDING" },
@@ -352,6 +436,11 @@ export async function changeVenueBooking(
     data: { status, revision: { increment: 1 } },
     include: bookingRequestsInclude,
   });
+  if (current.creditSourceId)
+    await tx.venueBooking.update({
+      where: { id: current.creditSourceId },
+      data: { revision: { increment: 1 } },
+    });
   await tx.venueBookingChange.create({
     data: {
       bookingId: id,

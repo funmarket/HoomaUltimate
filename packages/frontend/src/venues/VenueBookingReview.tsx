@@ -1,4 +1,4 @@
-import { canOpenVenueMatch } from "@hooma/contracts/venues";
+import { canOpenVenueMatch, venueClassPack } from "@hooma/contracts/venues";
 import type {
   VenueListing,
   VenueOption,
@@ -21,6 +21,7 @@ export function VenueBookingReview({
   openSpots,
   reservedQuantity,
   units,
+  bundle,
   selectedSlot,
   dateOnlyPass,
   quote,
@@ -41,6 +42,7 @@ export function VenueBookingReview({
   readonly openSpots: number;
   readonly reservedQuantity: number;
   readonly units: number;
+  readonly bundle: boolean;
   readonly selectedSlot: VenueSlot | undefined;
   readonly dateOnlyPass: boolean;
   readonly quote: VenueQuote | undefined;
@@ -63,6 +65,7 @@ export function VenueBookingReview({
   const city = listing.place?.city ?? listing.standaloneLocation?.city;
   const start = quote?.startsAt ?? selectedSlot?.startsAt;
   const end = quote?.endsAt ?? selectedSlot?.endsAt;
+  const pack = option ? venueClassPack(listing, option) : null;
   const minutes = option ? option.durationMinutes * units : 0;
   const dayUnit = minutes >= 1440 && minutes % 1440 === 0;
   const duration = new Intl.NumberFormat(language, {
@@ -92,7 +95,16 @@ export function VenueBookingReview({
             ]
           : []),
         { step: "date", label: t("date"), value: date },
-        ...(option && option.maxUnits > 1
+        ...(pack
+          ? [
+              {
+                step: "bundle",
+                label: t("whichBundle"),
+                value: bundle ? t("packSessions", { count: pack.count }) : t("oneSession"),
+              },
+            ]
+          : []),
+        ...(option && option.maxUnits > 1 && !bundle
           ? [{ step: "units", label: t("consecutive"), value: String(units) }]
           : []),
         ...guestRows(guestQuestions.session),
@@ -156,6 +168,7 @@ export function VenueBookingReview({
         <strong className="venues-review__title" dir="auto">
           {listing.title}
         </strong>
+        {option ? <p dir="auto">{optionTitle(option, t)}</p> : null}
         {city ? (
           <p>
             <MapPin size={16} aria-hidden="true" /> <span dir="auto">{city}</span>
@@ -187,6 +200,12 @@ export function VenueBookingReview({
               <dt>{t("total")}</dt>
               <dd>{money(quote.totalMinor)}</dd>
             </div>
+            {quote.includedSessions ? (
+              <div>
+                <dt>{t("packFirstSession")}</dt>
+                <dd>{t("packSessions", { count: quote.includedSessions })}</dd>
+              </div>
+            ) : null}
             {openSpots > 0 ? (
               <div>
                 <dt>{t("estimatedShare")}</dt>

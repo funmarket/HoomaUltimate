@@ -8627,7 +8627,9 @@ export function venueActivityFields(
     ).flatMap(({ fields }) => fields),
   ];
   return [...new Map(definitions.map((item) => [item.id, item])).values()].filter(
-    ({ appliesWhen }) => {
+    ({ id, appliesWhen }) => {
+      // Visit counts belong to the selected offer, not a competing listing-wide attribute.
+      if (listing.kind === "GYM" && id === "visits-per-pack") return false;
       if (!appliesWhen) return true;
       if ("field" in appliesWhen) {
         const value = listing.attributes[appliesWhen.field];

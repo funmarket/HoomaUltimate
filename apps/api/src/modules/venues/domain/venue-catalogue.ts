@@ -64,6 +64,17 @@ export function validateVenueActivity(listing: VenueListingInput) {
   if (listing.kind === "GYM") {
     accepted.add("gym-programs");
     accepted.add("custom-gym-program");
+    const legacyVisits = listing.attributes["visits-per-pack"];
+    if (legacyVisits !== undefined) {
+      const packs = listing.options.filter(({ unit }) => unit === "VISIT_PACK");
+      if (!packs.length || packs.some(({ includedVisits }) => includedVisits !== legacyVisits))
+        throw new VenueError(
+          400,
+          "VENUE_INVALID_ACTIVITY",
+          "Use the visit count on each pack offer",
+        );
+      delete listing.attributes["visits-per-pack"];
+    }
   }
   if (custom && typeof listing.attributes["custom-description"] === "string")
     accepted.add("custom-description");

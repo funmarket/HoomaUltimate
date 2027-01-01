@@ -1,5 +1,7 @@
 import {
   saleSettings,
+  venueGymAccess,
+  venueClassPack,
   allowedVenueSafetyFlags,
   VENUE_SALE_UNITS,
   VENUE_AMENITIES,
@@ -41,6 +43,12 @@ export function validateVenueListing(input: VenueListingInput) {
     invalid("Select an eligible Place or provide a time zone for a standalone class");
   }
 
+  if (input.kind === "GYM" && input.attributes["access-window"] === "Off-peak") {
+    const from = input.attributes["access-from"];
+    const until = input.attributes["access-until"];
+    if (typeof from !== "string" || typeof until !== "string" || from >= until)
+      invalid("Set a valid off-peak access window");
+  }
   const resources = new Map(input.resources.map((resource) => [resource.id, resource]));
   const resourceNames = new Set(
     input.resources.map(({ name }) => normalizeVenueResourceName(name)),
@@ -82,6 +90,8 @@ export function validateVenueListing(input: VenueListingInput) {
     const longTerm =
       option.unit === "MEMBERSHIP" || option.unit === "VISIT_PACK" || option.unit === "DAY_PASS";
     const overnight = option.unit === "NIGHT" || option.unit === "CAMP";
+    if (input.kind === "GYM" && (!venueGymAccess(option.unit) || option.minQuantity !== 1))
+      invalid("Gym access is an individual pass");
     if (option.unit === "SESSION" && option.durationMinutes * option.maxUnits > 1440) {
       invalid("Consecutive timed sessions must fit one day");
     }
@@ -96,6 +106,12 @@ export function validateVenueListing(input: VenueListingInput) {
       invalid("Set hours for each bookable resource");
     }
   }
+  if (
+    input.kind === "CLASS" &&
+    input.attributes["bundle-size"] &&
+    !input.options.some((option) => venueClassPack(input, option))
+  )
+    invalid("Publish an eligible class session for the selected pack and discount");
   if (input.schedules.some((schedule) => !resources.has(schedule.resourceId))) {
     invalid("Schedules must reference an existing resource");
   }
