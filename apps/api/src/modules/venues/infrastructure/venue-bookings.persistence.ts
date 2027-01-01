@@ -11,6 +11,7 @@ import type {
   VenueBookingQuery,
   VenueBookingRequest,
   VenueBookingUpdate,
+  VenueGuestPolicy,
 } from "@hooma/contracts/venues";
 import { VenueError } from "../domain/venue-error.js";
 import type { VenueBookingNotificationWriter } from "../../notifications/boundary/venue-booking-notifications.js";
@@ -40,7 +41,7 @@ export type BookingFacts = Pick<
   exclusive: boolean;
   resourceCapacity: number;
   participantQuestions?: ReturnType<typeof venueGuestQuestions>["equipment"];
-  safety?: import("@hooma/contracts/venues").VenueGuestPolicy | null;
+  safety?: VenueGuestPolicy | null;
   openMatchEligible?: boolean;
 };
 

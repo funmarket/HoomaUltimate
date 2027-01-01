@@ -1,9 +1,10 @@
-import { Prisma } from "@hooma/database";
+import type { Prisma } from "@hooma/database";
 import {
   canOpenVenueMatch,
   openMatchRemaining,
   validOpenMatchSpots,
   venueAnswerSnapshot,
+  type VenueGuestAnswer,
   type VenueGuestQuestion,
   type VenueOpenMatchCard,
   type VenueOpenMatchGroupQuery,
@@ -343,7 +344,7 @@ export async function venueOpenMatchParticipantAnswers(
   });
   return {
     participants: rows.map(({ answers }) => ({
-      answers: answers as unknown as import("@hooma/contracts/venues").VenueGuestAnswer[],
+      answers: answers as unknown as VenueGuestAnswer[],
     })),
   };
 }
