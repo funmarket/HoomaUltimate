@@ -1,6 +1,10 @@
 import venueLabels from "./venue-labels.js";
 
 export default {
+  reuseResource: "مرفق موجود",
+  retryPhotos: "إعادة محاولة رفع الصور المتبقية",
+  photoError: "تم حفظ المكان. تعذر رفع بعض الصور.",
+
   delivery: "كيف يشارك الطلاب؟",
   deliveryOnline: "عبر الإنترنت",
   deliveryClient: "في موقع العميل",

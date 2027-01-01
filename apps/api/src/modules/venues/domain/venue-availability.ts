@@ -52,7 +52,7 @@ export function venueOptionFacts(listing: VenueListing, optionId: string): Venue
   if (!option || !resource)
     throw new VenueError(404, "VENUE_OPTION_NOT_FOUND", "Booking option not found");
   const resourceKey = listing.placeId
-    ? `venue-place:${listing.placeId}`
+    ? `venue-place:${listing.placeId}:${resource.id}`
     : JSON.stringify(["listing", listing.id, resource.id]);
   return { option, resource, resourceKey };
 }

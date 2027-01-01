@@ -40,6 +40,7 @@ function imageDrafts(place: PublicPlaceSummary | null | undefined, maxImages: nu
 
 type PlaceFormProps = {
   readonly initialPlace?: PublicPlaceSummary | null;
+  readonly autoFillGeography?: boolean;
   readonly showCountry?: boolean;
   readonly submitLabel: string;
   readonly pending: boolean;
@@ -69,6 +70,11 @@ export function PlaceForm(props: PlaceFormProps) {
   const [imageFiles, setImageFiles] = useState<readonly File[]>([]);
   const [imageError, setImageError] = useState("");
   const [locationError, setLocationError] = useState("");
+  const [geography, setGeography] = useState(() => ({
+    city: initialPlace?.city ?? "",
+    countryCode: initialPlace?.countryCode ?? "",
+    houma: initialPlace?.houma ?? "",
+  }));
   const [location, setLocation] = useState<PlaceLocationDraft>({
     address: initialPlace?.address ?? "",
     latitude: initialPlace?.latitude?.toString() ?? "",
@@ -259,10 +265,14 @@ export function PlaceForm(props: PlaceFormProps) {
           setLocationError("");
           setLocation(next);
         }}
-        city={initialPlace?.city ?? null}
-        countryCode={initialPlace?.countryCode ?? null}
         showCountry={props.showCountry ?? false}
-        houma={initialPlace?.houma ?? null}
+        {...(props.autoFillGeography
+          ? { ...geography, autoFillGeography: true, onGeographyChange: setGeography }
+          : {
+              city: initialPlace?.city ?? null,
+              countryCode: initialPlace?.countryCode ?? null,
+              houma: initialPlace?.houma ?? null,
+            })}
       />
       {locationError ? <p role="alert">{locationError}</p> : null}
 
@@ -277,7 +287,13 @@ export function PlaceForm(props: PlaceFormProps) {
         <div className="hooma-form__grid">
           <label className="hooma-field">
             <span>Phone</span>
-            <input name="phone" inputMode="tel" defaultValue={initialPlace?.phone ?? ""} />
+            <input
+              name="phone"
+              required={props.autoFillGeography}
+              type="tel"
+              inputMode="tel"
+              defaultValue={initialPlace?.phone ?? ""}
+            />
           </label>
           <label className="hooma-field">
             <span>Email</span>

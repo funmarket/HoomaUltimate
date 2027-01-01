@@ -90,7 +90,7 @@ test("Spots place one interactive badge in the category heading, not inside the 
 
 test("Add Place defaults to FanHub and sends explicit source intent", () => {
   assert.ok(contracts.includes('placeSubmissionOriginSchema.default("FANHUB")'));
-  assert.ok(placesPage.includes('useState<PlaceSubmissionOrigin>("FANHUB")'));
+  assert.ok(placesPage.includes('fromVenue ? "OWNER" : "FANHUB"'));
   assert.ok(!placesPage.includes("isPitchSuggestion"));
   assert.ok(placesPage.includes("placesApi.suggest({ ...placeInput, submissionOrigin })"));
   assert.ok(!placesPage.includes("pitchApi.suggestPlace"));

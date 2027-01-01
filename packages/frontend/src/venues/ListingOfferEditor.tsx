@@ -1,5 +1,6 @@
 import {
   VENUE_SALE_UNITS,
+  saleSettings,
   venueSaleUnits,
   venueCurrencies,
   type VenueActivityDefinition,
@@ -21,27 +22,6 @@ const saleDefaults: Record<VenueKind, SaleUnit> = {
   GYM: "MONTHLY_30_DAYS",
   CLASS: "SLOT_60M",
 };
-const longUnits: Partial<Record<SaleUnit, { unit: VenueOption["unit"]; days: number }>> = {
-  DAY_PASS: { unit: "DAY_PASS", days: 1 },
-  MULTI_ENTRY_PACK: { unit: "VISIT_PACK", days: 30 },
-  MONTHLY_30_DAYS: { unit: "MEMBERSHIP", days: 30 },
-  QUARTERLY: { unit: "MEMBERSHIP", days: 90 },
-  ANNUAL: { unit: "MEMBERSHIP", days: 365 },
-  PER_NIGHT: { unit: "NIGHT", days: 1 },
-  MULTI_DAY: { unit: "CAMP", days: 1 },
-};
-
-export function saleSettings(
-  key: SaleUnit,
-): Pick<VenueOption, "unit" | "durationMinutes" | "catalogueUnit"> {
-  const long = longUnits[key];
-  return {
-    catalogueUnit: key,
-    unit: long?.unit ?? "SESSION",
-    durationMinutes: long ? long.days * 1440 : (VENUE_SALE_UNITS[key].minutes ?? 60),
-  };
-}
-
 export function newResource(kind: VenueKind): VenueResource {
   return { id: crypto.randomUUID(), name: "", capacity: 1, exclusive: kind === "RENTAL" };
 }
@@ -164,89 +144,6 @@ export function ResourceSelect({
   );
 }
 
-export function ListingResources({
-  draft,
-  update,
-}: {
-  readonly draft: VenueListingInput;
-  readonly update: ListingChange;
-}) {
-  const { t } = useVenuesText();
-  const resources = draft.resources;
-  function change(index: number, patch: Partial<VenueResource>) {
-    update({
-      resources: resources.map((resource, position) =>
-        index === position ? { ...resource, ...patch } : resource,
-      ),
-    });
-  }
-  function remove(id: string) {
-    update({
-      resources: resources.filter((item) => item.id !== id),
-      options: draft.options.filter((item) => item.resourceId !== id),
-      schedules: draft.schedules.filter((item) => item.resourceId !== id),
-    });
-  }
-  return (
-    <div className="venues-editor">
-      {resources.map((resource, index) => (
-        <fieldset key={resource.id}>
-          <legend>
-            {t("resource")} {index + 1}
-          </legend>
-          <label className="venues-field">
-            {t("name")}
-            <input
-              value={resource.name}
-              required
-              maxLength={160}
-              onChange={(event) => change(index, { name: event.currentTarget.value })}
-            />
-          </label>
-          <NumberField
-            label={t("capacity")}
-            value={resource.capacity}
-            min={1}
-            max={500}
-            onChange={(capacity) => change(index, { capacity })}
-          />
-          <label className="venues-check">
-            <input
-              type="checkbox"
-              checked={resource.exclusive}
-              onChange={(event) => change(index, { exclusive: event.currentTarget.checked })}
-            />
-            {t("exclusive")}
-          </label>
-          {resources.length > 1 ? (
-            <button
-              type="button"
-              className="hooma-outline-control"
-              onClick={() => remove(resource.id)}
-            >
-              {t("remove")}
-            </button>
-          ) : null}
-        </fieldset>
-      ))}
-      <button
-        type="button"
-        className="hooma-outline-control hooma-action"
-        disabled={resources.length >= 24}
-        onClick={() => {
-          const resource = newResource(draft.kind);
-          update({
-            resources: [...resources, resource],
-            schedules: [...draft.schedules, newSchedule(resource.id)],
-          });
-        }}
-      >
-        {t("addResource")}
-      </button>
-    </div>
-  );
-}
-
 export function ListingPrices({
   draft,
   activity,
@@ -328,15 +225,7 @@ export function ListingPrices({
                 ))}
               </select>
             </label>
-            {unit === "MULTI_DAY" ? (
-              <NumberField
-                label={t("days")}
-                value={option.durationMinutes / 1440}
-                min={1}
-                max={7}
-                onChange={(days) => change(index, { durationMinutes: days * 1440 })}
-              />
-            ) : unit === "CUSTOM_SLOT" || !unit ? (
+            {unit === "CUSTOM_SLOT" || !unit ? (
               <NumberField
                 label={t("duration")}
                 value={option.durationMinutes}

@@ -115,6 +115,7 @@ test("all registered routes share the permanent shell with only vertical present
     "/watch": "media-first",
     "/hooma": "media-first",
     "/athletes": "media-first",
+    "/athletes/venues": "media-first",
     "/teams": "media-first",
     "/pitch": "media-first",
     "/places": "media-first",

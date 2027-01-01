@@ -91,10 +91,6 @@ const placeSuggestionBaseSchema = z.object({
   menuItems: z.array(placeMenuItemSchema).max(20).optional().default([]),
 });
 
-export const placeSuggestionSchema = placeSuggestionBaseSchema.extend({
-  submissionOrigin: placeSubmissionOriginSchema.default("FANHUB"),
-});
-
 export const placeUpdateSchema = placeSuggestionBaseSchema
   .omit({ imageUrl: true, imageUrls: true, menuItems: true })
   .partial()
@@ -112,6 +108,11 @@ const venueTimezoneSchema = z.string().min(1).max(100).refine(isIanaTimeZone);
 export const placeVenueLocationPairSchema = z
   .object({ countryCode: venueCountryCodeSchema, timezone: venueTimezoneSchema })
   .strict();
+
+export const placeSuggestionSchema = placeSuggestionBaseSchema.extend({
+  venueLocation: placeVenueLocationPairSchema.optional(),
+  submissionOrigin: placeSubmissionOriginSchema.default("FANHUB"),
+});
 
 export const placeVenueLocationUpdateSchema = z
   .object({

@@ -22,11 +22,11 @@ import { ListingCapabilities, listingCapabilities } from "./ListingCapabilities"
 import {
   ListingExtras,
   ListingPrices,
-  ListingResources,
   newOption,
   newResource,
   newSchedule,
 } from "./ListingOfferEditor";
+import { ListingResources } from "./ListingResources";
 import { ListingSchedules } from "./ListingScheduleEditor";
 import { ListingPlacePicker } from "./ListingPlacePicker";
 import { kindTitle, listingActivity, venueKinds } from "./venue-catalogue";
@@ -76,7 +76,7 @@ function ListingFlow({
       resumedDraft ??
       (listing ? venueListingInputSchema.strip().parse(listing) : initialDraft("RENTAL")),
   );
-  const start = listing || resumedDraft ? "place" : "kind";
+  const start = resumedDraft ? "place" : listing ? "activity" : "kind";
   const [step, setStep] = useState(start);
   const [validationStep, setValidationStep] = useState<string>();
   const [search, setSearch] = useState("");
@@ -111,6 +111,14 @@ function ListingFlow({
             valid.length || !resource ? valid : [newOption(next.kind, resource, units[0])];
         }
       }
+      const days = next.attributes["camp-days"];
+      if (typeof days === "number") {
+        next.options = next.options.map((option) =>
+          option.catalogueUnit === "MULTI_DAY"
+            ? { ...option, durationMinutes: days * 1440 }
+            : option,
+        );
+      }
       return next;
     });
     setError("");
@@ -122,7 +130,11 @@ function ListingFlow({
     setGroup("");
     setSearch("");
     update({
-      kind,
+      ...initialDraft(kind),
+      title: draft.title,
+      description: draft.description,
+      currency: draft.currency,
+      paymentMethods: draft.paymentMethods,
       activityId: "",
       customActivity: undefined,
       customCategory: undefined,
@@ -135,22 +147,15 @@ function ListingFlow({
 
   function selectActivity(value: string, definition?: VenueActivityDefinition) {
     if (value === draft.activityId) return;
-    const fields = listingCapabilities(draft, definition);
-    const retained = new Set(fields.map(({ id }) => id));
-    if (draft.kind === "GYM") {
-      retained.add("gym-programs");
-      retained.add("custom-gym-program");
-    }
     update({
       activityId: value,
       customCategory: value === "custom" ? group || undefined : undefined,
       customActivity: undefined,
-      attributes: Object.fromEntries(
-        Object.entries(draft.attributes).filter(([id]) => retained.has(id)),
-      ),
-      extras: draft.extras.filter(
-        ({ name }) =>
-          !activity?.suggestedExtras.includes(name) || definition?.suggestedExtras.includes(name),
+      attributes: {},
+      extras: [],
+      amenities: [],
+      options: draft.resources.map((resource) =>
+        newOption(draft.kind, resource, definition?.saleUnits[0]),
       ),
     });
   }
@@ -243,303 +248,307 @@ function ListingFlow({
   });
 
   return (
-    <form className="venues-flow play-form" onSubmit={(event) => void save(event)}>
-      <PlayStepFlow
-        initialStep={start}
-        publish={{ label: t(listing ? "saveListing" : "publish"), pending }}
-        onStepChange={setStep}
-        onExit={() => navigate(listing ? venueOwnerPath : venuesPath)}
-        errorStep={validationStep}
-        alert={error}
-      >
-        <PlayStep id="kind" title={t("whatListing")}>
-          <PlayChoices
-            legend={t("whatListing")}
-            hideLegend
-            name="venue-kind"
-            layout="joined"
-            value={draft.kind}
-            required
-            onChange={(value) => chooseKind(value as VenueKind)}
-            options={venueKinds.map((kind) => {
-              const Icon = icons[kind];
-              return {
-                value: kind,
-                label: kindTitle(kind, t),
-                icon: <Icon size={20} aria-hidden="true" />,
-              };
-            })}
-          />
-        </PlayStep>
-        <PlayStep id="place" title={t("whereListing")}>
-          {step === "place" ? (
-            <ListingPlacePicker
-              key={draft.kind}
-              value={draft.placeId}
-              initial={listing?.place ?? null}
-              classroom={draft.kind === "CLASS"}
-              returnState={{ venueReturn: returnTo, venueDraft: draft }}
-              onChange={(placeId) => update({ placeId })}
-            />
-          ) : null}
-          {!isIndependent ? (
-            <input
-              className="venues-validity"
-              type="text"
+    <div className="hooma-lane--content">
+      <form className="venues-flow play-form" onSubmit={(event) => void save(event)}>
+        <PlayStepFlow
+          initialStep={start}
+          publish={{ label: t(listing ? "saveListing" : "publish"), pending }}
+          onStepChange={setStep}
+          onExit={() => navigate(listing ? venueOwnerPath : venuesPath)}
+          errorStep={validationStep}
+          alert={error}
+        >
+          <PlayStep id="kind" title={t("whatListing")}>
+            <PlayChoices
+              legend={t("whatListing")}
+              hideLegend
+              name="venue-kind"
+              layout="joined"
+              value={draft.kind}
               required
-              aria-label={t("existingPlace")}
-              tabIndex={-1}
-              value={draft.placeId ?? ""}
-              onChange={() => undefined}
+              onChange={(value) => chooseKind(value as VenueKind)}
+              options={venueKinds.map((kind) => {
+                const Icon = icons[kind];
+                return {
+                  value: kind,
+                  label: kindTitle(kind, t),
+                  icon: <Icon size={20} aria-hidden="true" />,
+                };
+              })}
             />
-          ) : (
+          </PlayStep>
+          <PlayStep id="activity" title={t("whichActivity")}>
             <div className="venues-fields">
               <label className="venues-field">
-                {t("delivery")}
+                {t("category")}
                 <select
                   required
-                  value={draft.delivery ?? ""}
+                  value={group}
                   onChange={(event) => {
-                    const delivery = event.currentTarget.value;
-                    if (
-                      delivery === "ONLINE" ||
-                      delivery === "CLIENT_LOCATION" ||
-                      delivery === "ARRANGED"
-                    )
-                      update({ delivery });
+                    setGroup(event.currentTarget.value);
+                    setSearch("");
+                    update({
+                      activityId: "",
+                      extras: [],
+                      amenities: [],
+                      customCategory: undefined,
+                      customActivity: undefined,
+                      attributes: {},
+                    });
                   }}
                 >
                   <option value="">{t("choose")}</option>
-                  <option value="ONLINE">{t("deliveryOnline")}</option>
-                  <option value="CLIENT_LOCATION">{t("deliveryClient")}</option>
-                  <option value="ARRANGED">{t("deliveryArranged")}</option>
+                  {Object.entries(VENUE_ACTIVITY_CATEGORIES).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {catalogue(label)}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="venues-field">
-                {t("city")}
+                {t("findActivity")}
                 <input
-                  value={standalone.city ?? ""}
-                  maxLength={160}
-                  onChange={(event) =>
-                    update({
-                      standaloneLocation: {
-                        ...standalone,
-                        city: event.currentTarget.value || undefined,
-                      },
-                    })
-                  }
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.currentTarget.value)}
                 />
               </label>
-              <VenueCountryField
-                value={standalone.countryCode ?? ""}
-                className="venues-field"
-                onChange={(value) =>
-                  update({
-                    standaloneLocation: {
-                      ...standalone,
-                      countryCode: countryCodeSchema.safeParse(value).data,
-                    },
-                  })
-                }
-              />
               <label className="venues-field">
-                {t("timeZone")}
-                <input
+                {t("activity")}
+                <select
                   required
-                  value={standalone.timezone}
-                  maxLength={100}
-                  onChange={(event) =>
-                    update({
-                      standaloneLocation: { ...standalone, timezone: event.currentTarget.value },
-                    })
-                  }
-                />
+                  disabled={!group}
+                  value={draft.activityId}
+                  onChange={(event) => {
+                    const value = event.currentTarget.value;
+                    selectActivity(
+                      value,
+                      options.find(({ id }) => id === value),
+                    );
+                  }}
+                >
+                  <option value="">{t("choose")}</option>
+                  {visible.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {catalogue(item.label)}
+                    </option>
+                  ))}
+                  {group ? <option value="custom">{t("customActivity")}</option> : null}
+                </select>
               </label>
-              <button
-                type="button"
-                className="hooma-outline-control hooma-action"
-                onClick={fillTimezone}
-              >
-                {t("deviceZone")}
-              </button>
+              {draft.activityId === "custom" ? (
+                <>
+                  <label className="venues-field">
+                    {t("name")}
+                    <input
+                      value={draft.customActivity ?? ""}
+                      required
+                      maxLength={160}
+                      onChange={(event) => update({ customActivity: event.currentTarget.value })}
+                    />
+                  </label>
+                  <label className="venues-field">
+                    {t("description")}
+                    <input
+                      required
+                      maxLength={160}
+                      value={String(draft.attributes["custom-description"] ?? "")}
+                      onChange={(event) =>
+                        update({
+                          attributes: {
+                            ...draft.attributes,
+                            "custom-description": event.currentTarget.value,
+                          },
+                        })
+                      }
+                    />
+                  </label>
+                </>
+              ) : null}
             </div>
-          )}
-        </PlayStep>
-        <PlayStep id="activity" title={t("whichActivity")}>
-          <div className="venues-fields">
-            <label className="venues-field">
-              {t("category")}
-              <select
-                required
-                value={group}
-                onChange={(event) => {
-                  setGroup(event.currentTarget.value);
-                  setSearch("");
-                  update({
-                    activityId: "",
-                    customCategory: undefined,
-                    customActivity: undefined,
-                    attributes: {},
-                  });
-                }}
-              >
-                <option value="">{t("choose")}</option>
-                {Object.entries(VENUE_ACTIVITY_CATEGORIES).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {catalogue(label)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="venues-field">
-              {t("findActivity")}
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.currentTarget.value)}
+          </PlayStep>
+          <PlayStep id="place" title={t("whereListing")}>
+            {step === "place" ? (
+              <ListingPlacePicker
+                key={draft.kind}
+                value={draft.placeId}
+                initial={listing?.place ?? null}
+                classroom={draft.kind === "CLASS"}
+                returnState={{ venueReturn: returnTo, venueDraft: draft }}
+                onChange={(placeId) => update({ placeId })}
               />
-            </label>
-            <label className="venues-field">
-              {t("activity")}
-              <select
+            ) : null}
+            {!isIndependent ? (
+              <input
+                className="venues-validity"
+                type="text"
                 required
-                disabled={!group}
-                value={draft.activityId}
-                onChange={(event) => {
-                  const value = event.currentTarget.value;
-                  selectActivity(
-                    value,
-                    options.find(({ id }) => id === value),
-                  );
-                }}
-              >
-                <option value="">{t("choose")}</option>
-                {visible.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {catalogue(item.label)}
-                  </option>
-                ))}
-                {group ? <option value="custom">{t("customActivity")}</option> : null}
-              </select>
-            </label>
-            {draft.activityId === "custom" ? (
-              <>
+                aria-label={t("existingPlace")}
+                tabIndex={-1}
+                value={draft.placeId ?? ""}
+                onChange={() => undefined}
+              />
+            ) : (
+              <div className="venues-fields">
                 <label className="venues-field">
-                  {t("name")}
-                  <input
-                    value={draft.customActivity ?? ""}
+                  {t("delivery")}
+                  <select
                     required
-                    maxLength={160}
-                    onChange={(event) => update({ customActivity: event.currentTarget.value })}
-                  />
+                    value={draft.delivery ?? ""}
+                    onChange={(event) => {
+                      const delivery = event.currentTarget.value;
+                      if (
+                        delivery === "ONLINE" ||
+                        delivery === "CLIENT_LOCATION" ||
+                        delivery === "ARRANGED"
+                      )
+                        update({ delivery });
+                    }}
+                  >
+                    <option value="">{t("choose")}</option>
+                    <option value="ONLINE">{t("deliveryOnline")}</option>
+                    <option value="CLIENT_LOCATION">{t("deliveryClient")}</option>
+                    <option value="ARRANGED">{t("deliveryArranged")}</option>
+                  </select>
                 </label>
                 <label className="venues-field">
-                  {t("description")}
+                  {t("city")}
                   <input
-                    required
+                    value={standalone.city ?? ""}
                     maxLength={160}
-                    value={String(draft.attributes["custom-description"] ?? "")}
                     onChange={(event) =>
                       update({
-                        attributes: {
-                          ...draft.attributes,
-                          "custom-description": event.currentTarget.value,
+                        standaloneLocation: {
+                          ...standalone,
+                          city: event.currentTarget.value || undefined,
                         },
                       })
                     }
                   />
                 </label>
-              </>
+                <VenueCountryField
+                  value={standalone.countryCode ?? ""}
+                  className="venues-field"
+                  onChange={(value) =>
+                    update({
+                      standaloneLocation: {
+                        ...standalone,
+                        countryCode: countryCodeSchema.safeParse(value).data,
+                      },
+                    })
+                  }
+                />
+                <label className="venues-field">
+                  {t("timeZone")}
+                  <input
+                    required
+                    value={standalone.timezone}
+                    maxLength={100}
+                    onChange={(event) =>
+                      update({
+                        standaloneLocation: { ...standalone, timezone: event.currentTarget.value },
+                      })
+                    }
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="hooma-outline-control hooma-action"
+                  onClick={fillTimezone}
+                >
+                  {t("deviceZone")}
+                </button>
+              </div>
+            )}
+          </PlayStep>
+          <PlayStep id="resources" title={t("resourcesTitle")}>
+            <ListingResources draft={draft} update={update} />
+          </PlayStep>
+          <PlayStep id="schedule" title={t("scheduleTitle")}>
+            <ListingSchedules draft={draft} update={update} />
+          </PlayStep>
+          <PlayStep id="offers" title={t("offerTitle")}>
+            {classFormat ? (
+              <label className="venues-field">
+                {catalogue(classFormat.label)}
+                <select
+                  value={String(draft.attributes["class-format"] ?? "")}
+                  onChange={(event) => {
+                    const attributes = { ...draft.attributes };
+                    if (event.currentTarget.value)
+                      attributes["class-format"] = event.currentTarget.value;
+                    else delete attributes["class-format"];
+                    update({ attributes });
+                  }}
+                >
+                  <option value="">{t("choose")}</option>
+                  {classFormat.options?.map((option) => (
+                    <option key={option} value={option}>
+                      {catalogue(option)}
+                    </option>
+                  ))}
+                </select>
+              </label>
             ) : null}
-          </div>
-        </PlayStep>
-        <PlayStep id="resources" title={t("resourcesTitle")}>
-          <ListingResources draft={draft} update={update} />
-        </PlayStep>
-        <PlayStep id="schedule" title={t("scheduleTitle")}>
-          <ListingSchedules draft={draft} update={update} />
-        </PlayStep>
-        <PlayStep id="offers" title={t("offerTitle")}>
-          {classFormat ? (
-            <label className="venues-field">
-              {catalogue(classFormat.label)}
-              <select
-                value={String(draft.attributes["class-format"] ?? "")}
-                onChange={(event) => {
-                  const attributes = { ...draft.attributes };
-                  if (event.currentTarget.value)
-                    attributes["class-format"] = event.currentTarget.value;
-                  else delete attributes["class-format"];
-                  update({ attributes });
-                }}
-              >
-                <option value="">{t("choose")}</option>
-                {classFormat.options?.map((option) => (
-                  <option key={option} value={option}>
-                    {catalogue(option)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          <ListingPrices draft={draft} activity={activity} update={update} />
-        </PlayStep>
-        <PlayStep id="capabilities" title={t("facilityTitle")}>
-          <ListingCapabilities draft={draft} activity={activity} update={update} />
-        </PlayStep>
-        <PlayStep id="extras" title={t("whichExtras")}>
-          <ListingExtras draft={draft} activity={activity} update={update} />
-        </PlayStep>
-        <PlayStep id="description" title={t("listingCopy")}>
-          <div className="venues-fields">
-            <label className="venues-field">
-              {t("listingName")}
-              <input
-                required
-                maxLength={160}
-                value={draft.title}
-                onChange={(event) => update({ title: event.currentTarget.value })}
-              />
-            </label>
-            <label className="venues-field">
-              {t("description")}
-              <textarea
-                rows={4}
-                maxLength={3000}
-                value={draft.description}
-                onChange={(event) => update({ description: event.currentTarget.value })}
-              />
-            </label>
-          </div>
-        </PlayStep>
-        <PlayStep id="review" title={t("reviewListing")}>
-          <div className="venues-fields">
-            <strong dir="auto">{draft.title}</strong>
-            <p dir="auto">
-              {listingActivity(draft, catalogue)} ·{" "}
-              {draft.placeId ? t("existingPlace") : t("independent")}
-            </p>
-            {draft.currency ? (
-              <ul>
-                {draft.options.map((option) => (
-                  <li key={option.id}>
-                    {option.name} · {venueMoney(option.priceMinor, draft.currency, language)}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <label className="venues-check">
-              <input
-                type="checkbox"
-                checked={draft.published}
-                onChange={(event) => update({ published: event.currentTarget.checked })}
-              />
-              {t("visibleListing")}
-            </label>
-          </div>
-        </PlayStep>
-      </PlayStepFlow>
-    </form>
+            <ListingPrices draft={draft} activity={activity} update={update} />
+          </PlayStep>
+          <PlayStep id="capabilities" title={t("facilityTitle")}>
+            <ListingCapabilities draft={draft} activity={activity} update={update} />
+          </PlayStep>
+          <PlayStep id="extras" title={t("whichExtras")}>
+            <ListingExtras draft={draft} activity={activity} update={update} />
+          </PlayStep>
+          <PlayStep id="description" title={t("listingCopy")}>
+            <div className="venues-fields">
+              <label className="venues-field">
+                {t("listingName")}
+                <input
+                  required
+                  maxLength={160}
+                  value={draft.title}
+                  onChange={(event) => update({ title: event.currentTarget.value })}
+                />
+              </label>
+              <label className="venues-field">
+                {t("description")}
+                <textarea
+                  rows={4}
+                  maxLength={3000}
+                  value={draft.description}
+                  onChange={(event) => update({ description: event.currentTarget.value })}
+                />
+              </label>
+            </div>
+          </PlayStep>
+          <PlayStep id="review" title={t("reviewListing")}>
+            <div className="venues-fields">
+              <strong dir="auto">{draft.title}</strong>
+              <p dir="auto">
+                {listingActivity(draft, catalogue)} ·{" "}
+                {draft.placeId ? t("existingPlace") : t("independent")}
+              </p>
+              {draft.currency ? (
+                <ul>
+                  {draft.options.map((option) => (
+                    <li key={option.id}>
+                      {option.name} · {venueMoney(option.priceMinor, draft.currency, language)}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <label className="venues-check">
+                <input
+                  type="checkbox"
+                  checked={draft.published}
+                  onChange={(event) => update({ published: event.currentTarget.checked })}
+                />
+                {t("visibleListing")}
+              </label>
+            </div>
+          </PlayStep>
+        </PlayStepFlow>
+      </form>
+    </div>
   );
 }
 

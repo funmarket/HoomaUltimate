@@ -137,213 +137,216 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
   }
 
   return (
-    <form className="venues-flow play-form" onSubmit={(event) => void book(event)}>
-      <PlayStepFlow
-        publish={{ label: t("requestBooking"), pending, disabled: !quote }}
-        onStepChange={setStep}
-        onExit={() => navigate(venueDetailPath(listing.id))}
-        alert={error ? venueError(error, t, "bookError") : undefined}
-      >
-        <PlayStep id="option" title={t("whichOffer")}>
-          <PlayChoices
-            legend={t("whichOffer")}
-            hideLegend
-            name="venue-option"
-            layout="rail"
-            required
-            value={optionId}
-            onChange={(id) => {
-              const next = listing.options.find((item) => item.id === id);
-              if (next) chooseOption(next);
-            }}
-            options={listing.options.map((item) => ({
-              value: item.id,
-              label: optionTitle(item, t),
-              note: venueMoney(item.priceMinor, listing.currency, language),
-            }))}
-          />
-        </PlayStep>
-        <PlayStep id="date" title={t("whichDay")}>
-          <label className="venues-field">
-            {t("date")}
-            <input
-              type="date"
+    <div className="hooma-lane--content">
+      <form className="venues-flow play-form" onSubmit={(event) => void book(event)}>
+        <PlayStepFlow
+          publish={{ label: t("requestBooking"), pending, disabled: !quote }}
+          onStepChange={setStep}
+          onExit={() => navigate(venueDetailPath(listing.id))}
+          alert={error ? venueError(error, t, "bookError") : undefined}
+        >
+          <PlayStep id="option" title={t("whichOffer")}>
+            <PlayChoices
+              legend={t("whichOffer")}
+              hideLegend
+              name="venue-option"
+              layout="rail"
               required
-              min={initialDate}
-              value={date}
-              onChange={(event) => {
-                setDate(event.currentTarget.value);
-                clearSelection();
+              value={optionId}
+              onChange={(id) => {
+                const next = listing.options.find((item) => item.id === id);
+                if (next) chooseOption(next);
               }}
+              options={listing.options.map((item) => ({
+                value: item.id,
+                label: optionTitle(item, t),
+                note: venueMoney(item.priceMinor, listing.currency, language),
+              }))}
             />
-          </label>
-          <p className="venues-muted">{t("scheduleZone", { timezone: listing.timezone })}</p>
-        </PlayStep>
-        <PlayStep id="size" title={t("sizeTitle")}>
-          <div className="venues-fields">
+          </PlayStep>
+          <PlayStep id="date" title={t("whichDay")}>
             <label className="venues-field">
-              {t("participants")}
+              {t("date")}
               <input
-                type="number"
+                type="date"
                 required
-                min={option?.minQuantity ?? 1}
-                max={option?.maxQuantity ?? 1}
-                value={quantity || ""}
+                min={initialDate}
+                value={date}
                 onChange={(event) => {
-                  setQuantity(Number(event.currentTarget.value));
+                  setDate(event.currentTarget.value);
                   clearSelection();
                 }}
               />
             </label>
-            <label className="venues-field">
-              {t("consecutive")}
-              <input
-                type="number"
-                required
-                min={1}
-                max={option?.maxUnits ?? 1}
-                value={units || ""}
-                onChange={(event) => {
-                  setUnits(Number(event.currentTarget.value));
-                  clearSelection();
-                }}
-              />
-            </label>
-          </div>
-        </PlayStep>
-        <PlayStep id="time" title={t("pickTime")}>
-          <VenueFeedback
-            loading={slots.loading}
-            error={slots.error ? venueError(slots.error, t, "readError") : undefined}
-            retry={slots.retry}
-          />
-          {slots.value?.slots.length ? (
-            <div className="venues-row">
-              {slots.value.slots.map((slot) => (
-                <button
-                  type="button"
-                  className="hooma-outline-control hooma-action"
-                  aria-pressed={selectedSlot?.startsAt === slot.startsAt}
-                  disabled={!slot.available}
-                  key={slot.startsAt}
-                  onClick={() => {
-                    setSelectedSlot(slot);
-                    setQuote(undefined);
-                    setError(undefined);
-                  }}
-                >
-                  {venueDateTime(slot.startsAt, language)}
-                  {!slot.available ? ` · ${t("unavailable")}` : ""}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {step === "time" &&
-          !selectedSlot &&
-          !slots.loading &&
-          !slots.error &&
-          !slots.value?.slots.some((slot) => slot.available) ? (
-            <p>{t("noSlots")}</p>
-          ) : null}
-          <input
-            className="venues-validity"
-            type="text"
-            tabIndex={-1}
-            readOnly={false}
-            required
-            aria-label={t("pickTime")}
-            value={selectedSlot?.startsAt ?? ""}
-            onChange={() => undefined}
-          />
-        </PlayStep>
-        {listing.extras.length ? (
-          <PlayStep id="extras" title={t("whichExtras")}>
-            {listing.extras.map((extra) => (
-              <label key={extra.id} className="venues-check">
+            <p className="venues-muted">{t("scheduleZone", { timezone: listing.timezone })}</p>
+          </PlayStep>
+          <PlayStep id="size" title={t("sizeTitle")}>
+            <div className="venues-fields">
+              <label className="venues-field">
+                {t("participants")}
                 <input
-                  type="checkbox"
-                  checked={extraIds.includes(extra.id)}
+                  type="number"
+                  required
+                  min={option?.minQuantity ?? 1}
+                  max={option?.maxQuantity ?? 1}
+                  value={quantity || ""}
                   onChange={(event) => {
-                    const checked = event.currentTarget.checked;
-                    setExtraIds((current) =>
-                      checked ? [...current, extra.id] : current.filter((id) => id !== extra.id),
-                    );
-                    setQuote(undefined);
+                    setQuantity(Number(event.currentTarget.value));
+                    clearSelection();
                   }}
                 />
-                {extra.name} · {venueMoney(extra.priceMinor, listing.currency, language)} ·{" "}
-                {t(extra.rateBasis)}
               </label>
-            ))}
+              <label className="venues-field">
+                {t("consecutive")}
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={option?.maxUnits ?? 1}
+                  value={units || ""}
+                  onChange={(event) => {
+                    setUnits(Number(event.currentTarget.value));
+                    clearSelection();
+                  }}
+                />
+              </label>
+            </div>
           </PlayStep>
-        ) : null}
-        <PlayStep id="payment" title={t("howPay")}>
-          <PlayChoices
-            legend={t("howPay")}
-            hideLegend
-            name="venue-payment"
-            layout="rail"
-            required
-            value={payment}
-            onChange={(value) => setPayment(value as VenuePaymentMethod)}
-            options={listing.paymentMethods.map((value) => ({ value, label: t(value) }))}
-          />
-          <p>{t("offlinePayment")}</p>
-          <label className="venues-field">
-            {t("contactPhone")}
-            <input
-              type="tel"
-              autoComplete="tel"
-              maxLength={30}
-              value={phone}
-              onChange={(event) => setPhone(event.currentTarget.value)}
+          <PlayStep id="time" title={t("pickTime")}>
+            <VenueFeedback
+              loading={slots.loading}
+              error={slots.error ? venueError(slots.error, t, "readError") : undefined}
+              retry={slots.retry}
             />
-          </label>
-          <label className="venues-field">
-            {t("specialRequests")}
-            <textarea
-              value={notes}
-              maxLength={2000}
-              rows={3}
-              onChange={(event) => setNotes(event.currentTarget.value)}
-            />
-          </label>
-          {listing.instructions ? <p dir="auto">{listing.instructions}</p> : null}
-        </PlayStep>
-        <PlayStep id="review" title={t("reviewBooking")}>
-          {quote ? (
-            <>
-              <p>
-                {venueDateTime(quote.startsAt, language)} – {venueDateTime(quote.endsAt, language)}
-              </p>
-              <dl className="venues-quote">
-                {quote.lines.map((line, index) => (
-                  <div key={index}>
-                    <dt dir="auto">
-                      {line.label} × {new Intl.NumberFormat(language).format(line.quantity)}
-                    </dt>
-                    <dd>{venueMoney(line.amountMinor, quote.currency, language)}</dd>
-                  </div>
+            {slots.value?.slots.length ? (
+              <div className="venues-row">
+                {slots.value.slots.map((slot) => (
+                  <button
+                    type="button"
+                    className="hooma-outline-control hooma-action"
+                    aria-pressed={selectedSlot?.startsAt === slot.startsAt}
+                    disabled={!slot.available}
+                    key={slot.startsAt}
+                    onClick={() => {
+                      setSelectedSlot(slot);
+                      setQuote(undefined);
+                      setError(undefined);
+                    }}
+                  >
+                    {venueDateTime(slot.startsAt, language)}
+                    {!slot.available ? ` · ${t("unavailable")}` : ""}
+                  </button>
                 ))}
-                <div>
-                  <dt>{t("total")}</dt>
-                  <dd>{venueMoney(quote.totalMinor, quote.currency, language)}</dd>
-                </div>
-              </dl>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="hooma-outline-control hooma-action"
-              disabled={pending || !selectedSlot}
-              onClick={() => void calculate()}
-            >
-              {t(pending ? "loading" : "getQuote")}
-            </button>
-          )}
-        </PlayStep>
-      </PlayStepFlow>
-    </form>
+              </div>
+            ) : null}
+            {step === "time" &&
+            !selectedSlot &&
+            !slots.loading &&
+            !slots.error &&
+            !slots.value?.slots.some((slot) => slot.available) ? (
+              <p>{t("noSlots")}</p>
+            ) : null}
+            <input
+              className="venues-validity"
+              type="text"
+              tabIndex={-1}
+              readOnly={false}
+              required
+              aria-label={t("pickTime")}
+              value={selectedSlot?.startsAt ?? ""}
+              onChange={() => undefined}
+            />
+          </PlayStep>
+          {listing.extras.length ? (
+            <PlayStep id="extras" title={t("whichExtras")}>
+              {listing.extras.map((extra) => (
+                <label key={extra.id} className="venues-check">
+                  <input
+                    type="checkbox"
+                    checked={extraIds.includes(extra.id)}
+                    onChange={(event) => {
+                      const checked = event.currentTarget.checked;
+                      setExtraIds((current) =>
+                        checked ? [...current, extra.id] : current.filter((id) => id !== extra.id),
+                      );
+                      setQuote(undefined);
+                    }}
+                  />
+                  {extra.name} · {venueMoney(extra.priceMinor, listing.currency, language)} ·{" "}
+                  {t(extra.rateBasis)}
+                </label>
+              ))}
+            </PlayStep>
+          ) : null}
+          <PlayStep id="payment" title={t("howPay")}>
+            <PlayChoices
+              legend={t("howPay")}
+              hideLegend
+              name="venue-payment"
+              layout="rail"
+              required
+              value={payment}
+              onChange={(value) => setPayment(value as VenuePaymentMethod)}
+              options={listing.paymentMethods.map((value) => ({ value, label: t(value) }))}
+            />
+            <p>{t("offlinePayment")}</p>
+            <label className="venues-field">
+              {t("contactPhone")}
+              <input
+                type="tel"
+                autoComplete="tel"
+                maxLength={30}
+                value={phone}
+                onChange={(event) => setPhone(event.currentTarget.value)}
+              />
+            </label>
+            <label className="venues-field">
+              {t("specialRequests")}
+              <textarea
+                value={notes}
+                maxLength={2000}
+                rows={3}
+                onChange={(event) => setNotes(event.currentTarget.value)}
+              />
+            </label>
+            {listing.instructions ? <p dir="auto">{listing.instructions}</p> : null}
+          </PlayStep>
+          <PlayStep id="review" title={t("reviewBooking")}>
+            {quote ? (
+              <>
+                <p>
+                  {venueDateTime(quote.startsAt, language)} –{" "}
+                  {venueDateTime(quote.endsAt, language)}
+                </p>
+                <dl className="venues-quote">
+                  {quote.lines.map((line, index) => (
+                    <div key={index}>
+                      <dt dir="auto">
+                        {line.label} × {new Intl.NumberFormat(language).format(line.quantity)}
+                      </dt>
+                      <dd>{venueMoney(line.amountMinor, quote.currency, language)}</dd>
+                    </div>
+                  ))}
+                  <div>
+                    <dt>{t("total")}</dt>
+                    <dd>{venueMoney(quote.totalMinor, quote.currency, language)}</dd>
+                  </div>
+                </dl>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="hooma-outline-control hooma-action"
+                disabled={pending || !selectedSlot}
+                onClick={() => void calculate()}
+              >
+                {t(pending ? "loading" : "getQuote")}
+              </button>
+            )}
+          </PlayStep>
+        </PlayStepFlow>
+      </form>
+    </div>
   );
 }
 

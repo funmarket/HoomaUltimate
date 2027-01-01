@@ -352,26 +352,26 @@ function BookingRow({
           ) : null}
           {owner && change.status === "PENDING" ? (
             <div className="venues-row">
-              {(
-                ["APPROVED", "REFUSED", ...(change.kind === "CUSTOM" ? ["FOLLOW_UP"] : [])] as const
-              ).map((next) => (
-                <button
-                  key={next}
-                  type="button"
-                  className="hooma-outline-control"
-                  disabled={pending}
-                  onClick={() =>
-                    void execute(() =>
-                      api.decideBookingChange(booking.id, change.id, {
-                        revision: booking.revision,
-                        status: next as "APPROVED" | "REFUSED" | "FOLLOW_UP",
-                      }),
-                    )
-                  }
-                >
-                  {t(next as "APPROVED" | "REFUSED" | "FOLLOW_UP")}
-                </button>
-              ))}
+              {(change.kind === "CUSTOM" ? ["FOLLOW_UP", "REFUSED"] : ["APPROVED", "REFUSED"]).map(
+                (next) => (
+                  <button
+                    key={next}
+                    type="button"
+                    className="hooma-outline-control"
+                    disabled={pending}
+                    onClick={() =>
+                      void execute(() =>
+                        api.decideBookingChange(booking.id, change.id, {
+                          revision: booking.revision,
+                          status: next as "APPROVED" | "REFUSED" | "FOLLOW_UP",
+                        }),
+                      )
+                    }
+                  >
+                    {t(next as "APPROVED" | "REFUSED" | "FOLLOW_UP")}
+                  </button>
+                ),
+              )}
             </div>
           ) : null}
         </div>

@@ -2,7 +2,10 @@ import { useHoomaTranslation, type TranslateOptions } from "@hooma/ui/i18n";
 import { useCallback } from "react";
 import english from "@hooma/ui/venues-english";
 
-export type VenuesText = (key: keyof typeof english, options?: TranslateOptions) => string;
+export type VenuesText = (
+  key: Exclude<keyof typeof english, "catalogue">,
+  options?: TranslateOptions,
+) => string;
 
 export function useVenuesText() {
   const { t: translate, language } = useHoomaTranslation("venues");

@@ -111,6 +111,16 @@ test("physical listings share reservation identity regardless of the resource na
     id: "second-listing",
     resources: first.resources.map((r) => ({ ...r, name: "Court renamed" })),
   };
+  const separate = {
+    ...first,
+    resources: first.resources.map((r) => ({ ...r, id: "court-two" })),
+    options: first.options.map((o) => ({ ...o, resourceId: "court-two" })),
+  };
+  equal(
+    venueOptionFacts(first, "option").resourceKey ===
+      venueOptionFacts(separate, "option").resourceKey,
+    false,
+  );
   equal(
     venueOptionFacts(first, "option").resourceKey,
     venueOptionFacts(renamed, "option").resourceKey,

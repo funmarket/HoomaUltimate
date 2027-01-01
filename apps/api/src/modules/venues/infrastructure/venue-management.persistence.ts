@@ -3,7 +3,10 @@ import { Prisma } from "@hooma/database";
 import type { VenueListingInput } from "@hooma/contracts/venues";
 import type { VenuePlacesReader } from "../../places/boundary/venue-places.reader.js";
 import { VenueError } from "../domain/venue-error.js";
-import { validateVenueListing } from "../domain/venue-listing-policy.js";
+import {
+  normalizeVenueResourceName,
+  validateVenueListing,
+} from "../domain/venue-listing-policy.js";
 import {
   managedVenueWhere,
   projectVenueListings,
@@ -45,6 +48,7 @@ async function ensurePublication(
   places: VenuePlacesReader,
   input: VenueListingInput,
   userId: string,
+  editing?: string,
 ) {
   validateVenueListing(input);
   if (input.placeId === null) return;
@@ -58,6 +62,30 @@ async function ensurePublication(
       "VENUE_PLACE_NOT_ELIGIBLE",
       "This Place is unavailable for the selected listing type",
     );
+  }
+  // The Place lock serializes allocation and reuse across listings.
+  const peers = await tx.venueListing.findMany({
+    where: { placeId: input.placeId, ...(editing ? { id: { not: editing } } : {}) },
+    select: { details: true },
+  });
+  for (const peer of peers) {
+    const { resources } = peer.details as unknown as Pick<VenueListingInput, "resources">;
+    for (const item of input.resources) {
+      for (const existing of resources) {
+        if (existing.id === item.id) {
+          if (existing.capacity !== item.capacity || existing.exclusive !== item.exclusive)
+            throw new VenueError(
+              409,
+              "VENUE_RESOURCE_CHANGED",
+              "Shared resource capacity and access must agree",
+            );
+        } else if (
+          normalizeVenueResourceName(existing.name) === normalizeVenueResourceName(item.name)
+        ) {
+          throw new VenueError(409, "VENUE_RESOURCE_EXISTS", "Select the existing resource");
+        }
+      }
+    }
   }
 }
 
@@ -101,7 +129,12 @@ export async function editVenueListing(
       placeId: listing.placeId,
       standaloneLocation: listing.standaloneLocation,
       options: listing.options,
-      resources: listing.resources,
+      resources: listing.resources.map(({ id, capacity, exclusive }) => ({
+        id,
+        capacity,
+        exclusive,
+      })),
+      activityId: listing.activityId,
       schedules: listing.schedules,
       blackoutDates: listing.blackoutDates,
       currency: listing.currency,
@@ -118,7 +151,7 @@ export async function editVenueListing(
         "Future bookings still use the current availability and pricing",
       );
   }
-  await ensurePublication(tx, places, input, userId);
+  await ensurePublication(tx, places, input, userId, listingId);
   const row = await tx.venueListing.update({
     where: { id: listingId },
     data: { ...venueListingWrite(input), revision: { increment: 1 } },

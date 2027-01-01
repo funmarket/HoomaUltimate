@@ -1,3 +1,4 @@
+import { VENUE_SALE_UNITS, type VenueSaleUnit as SaleUnit } from "./venues-catalog.js";
 import { z } from "zod";
 import { countryCodeSchema } from "./countries.js";
 import type { PublicPlaceSummary } from "./places.js";
@@ -335,4 +336,25 @@ export interface VenueBookingRequest {
   endsAt: string | null;
   addedMinor: number | null;
   totalMinor: number | null;
+}
+
+const longUnits: Partial<Record<SaleUnit, { unit: VenueOption["unit"]; days: number }>> = {
+  DAY_PASS: { unit: "DAY_PASS", days: 1 },
+  MULTI_ENTRY_PACK: { unit: "VISIT_PACK", days: 30 },
+  MONTHLY_30_DAYS: { unit: "MEMBERSHIP", days: 30 },
+  QUARTERLY: { unit: "MEMBERSHIP", days: 90 },
+  ANNUAL: { unit: "MEMBERSHIP", days: 365 },
+  PER_NIGHT: { unit: "NIGHT", days: 1 },
+  MULTI_DAY: { unit: "CAMP", days: 1 },
+};
+
+export function saleSettings(
+  key: SaleUnit,
+): Pick<VenueOption, "unit" | "durationMinutes" | "catalogueUnit"> {
+  const long = longUnits[key];
+  return {
+    catalogueUnit: key,
+    unit: long?.unit ?? "SESSION",
+    durationMinutes: long ? long.days * 1440 : (VENUE_SALE_UNITS[key].minutes ?? 60),
+  };
 }

@@ -17,6 +17,7 @@ import { NearbyLocationControl, NEARBY_RADIUS_KM } from "../maps/device/NearbyLo
 import { useNearbyDevicePosition } from "../maps/device/useNearbyDevicePosition";
 import { matchesPlaceQuery } from "./place-discovery";
 import { createPlacesApi } from "./api";
+import { detectedVenueLocation } from "./venue-timezone";
 import { PlaceForm } from "./PlaceForm";
 import { usePlacesText, type PlacesText } from "./use-places-text";
 
@@ -257,14 +258,43 @@ export function AddPlacePage() {
   const [submissionResult, setSubmissionResult] = useState<PlaceSuggestionResult | null>(null);
   const [pending, setPending] = useState(false);
 
+  const [remaining, setRemaining] = useState<readonly File[]>([]);
+  async function upload(placeId: string, files: readonly File[]) {
+    setPending(true);
+    setError("");
+    let index = 0;
+    try {
+      for (const file of files) {
+        await placesApi.uploadImage(placeId, file);
+        index++;
+      }
+    } catch {
+      setError(venueText.t("photoError"));
+    } finally {
+      setRemaining(files.slice(index));
+      setPending(false);
+    }
+  }
+
   async function submit(input: PlaceFormInput) {
+    if (pending || submissionResult) return;
     const { imageFiles, ...placeInput } = input;
-    void imageFiles;
+
     setPending(true);
     setError("");
     try {
-      const result = await placesApi.suggest({ ...placeInput, submissionOrigin });
+      const venueLocation =
+        fromVenue && submissionOrigin === "OWNER"
+          ? detectedVenueLocation(placeInput.countryCode)
+          : null;
+      const result = await placesApi.suggest({
+        ...placeInput,
+        submissionOrigin,
+        ...(venueLocation && { venueLocation }),
+      });
       setSubmissionResult(result);
+      if (result.outcome !== "EXISTING" && imageFiles.length)
+        await upload(result.place.id, imageFiles);
     } catch (reason) {
       setError(protectedError(reason, "Unable to submit Place"));
     } finally {
@@ -317,6 +347,17 @@ export function AddPlacePage() {
           <div className="place-submitted panel">
             <p className="eyebrow">SUBMITTED</p>
             <h1>Place submitted</h1>
+            {error ? <p role="alert">{error}</p> : null}
+            {remaining.length ? (
+              <button
+                className="hooma-outline-control hooma-action"
+                type="button"
+                disabled={pending}
+                onClick={() => void upload(placeId, remaining)}
+              >
+                {venueText.t("retryPhotos")}
+              </button>
+            ) : null}
             <p>
               {submissionOrigin === "OWNER"
                 ? "The App Admin will review this Spot first. Your ownership claim stays separate and can be verified after the Place itself is approved."
@@ -385,6 +426,9 @@ export function AddPlacePage() {
         <PlaceForm
           submitLabel="Submit Place"
           pending={pending}
+          autoFillGeography={fromVenue}
+          showCountry={fromVenue}
+          allowUploads={fromVenue}
           showMenu={!fromVenue}
           onSubmit={submit}
         />

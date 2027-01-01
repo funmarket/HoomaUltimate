@@ -1,3 +1,9 @@
+import {
+  saleSettings,
+  VENUE_SALE_UNITS,
+  VENUE_AMENITIES,
+  type VenueSaleUnit,
+} from "@hooma/contracts/venues";
 import type { VenueListingInput } from "@hooma/contracts/venues";
 import { VenueError } from "./venue-error.js";
 import { validateVenueActivity } from "./venue-catalogue.js";
@@ -12,6 +18,9 @@ function invalid(message: string): never {
 
 export function validateVenueListing(input: VenueListingInput) {
   validateVenueActivity(input);
+  if (input.amenities.some((name) => !VENUE_AMENITIES.some((item) => item === name)))
+    invalid("Unknown amenity");
+  if (input.placeId === null && !input.delivery) invalid("Choose how students attend");
   if (input.delivery && (input.placeId !== null || input.kind !== "CLASS")) {
     invalid("Choose instructor delivery only for an independent class");
   }
@@ -39,6 +48,20 @@ export function validateVenueListing(input: VenueListingInput) {
 
   for (const option of input.options) {
     const resource = resources.get(option.resourceId);
+    const key = option.catalogueUnit;
+    if (!key || !Object.hasOwn(VENUE_SALE_UNITS, key)) invalid("Choose an eligible booking unit");
+    const settings = saleSettings(key as VenueSaleUnit);
+    if (
+      option.unit !== settings.unit ||
+      (key !== "CUSTOM_SLOT" &&
+        key !== "MULTI_DAY" &&
+        option.durationMinutes !== settings.durationMinutes) ||
+      (key === "MULTI_DAY" &&
+        option.durationMinutes !== Number(input.attributes["camp-days"]) * 1440) ||
+      (key === "MULTI_ENTRY_PACK" && !option.includedVisits) ||
+      (key !== "MULTI_ENTRY_PACK" && option.includedVisits !== undefined)
+    )
+      invalid("Check the duration and booking unit");
     if (
       !resource ||
       option.minQuantity > option.maxQuantity ||

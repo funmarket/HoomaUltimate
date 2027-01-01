@@ -211,7 +211,16 @@ export class PrismaPlaceRepository implements PlaceRepository {
 
   async suggest(userId: string, input: PlaceSuggestionInput): Promise<PlaceSuggestionResult> {
     return this.db.$transaction((tx) =>
-      suggestCanonicalPlace(tx, userId, input, input.submissionOrigin, "WATCH_SPOT"),
+      suggestCanonicalPlace(
+        tx,
+        userId,
+        input,
+        input.submissionOrigin,
+        "WATCH_SPOT",
+        input.submissionOrigin === "OWNER" && input.venueLocation?.countryCode === input.countryCode
+          ? (input.venueLocation ?? null)
+          : null,
+      ),
     );
   }
 

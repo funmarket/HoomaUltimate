@@ -31,14 +31,16 @@ export function VenueFrame({
   return (
     <div className="page venues-page">
       {hub ? <PageBanner placementId="ATHLETES_TOP" className="page-banner--athletes-hub" /> : null}
-      <header className="venues-title hooma-lane--content">
-        {backTo ? (
-          <Link to={backTo} className="venues-back hooma-outline-control" aria-label={t("back")}>
-            <ChevronLeft aria-hidden="true" size={20} />
-          </Link>
-        ) : null}
-        <h1 dir="auto">{title}</h1>
-      </header>
+      <div className="hooma-lane--content">
+        <header className="venues-title">
+          {backTo ? (
+            <Link to={backTo} className="venues-back hooma-outline-control" aria-label={t("back")}>
+              <ChevronLeft aria-hidden="true" size={20} />
+            </Link>
+          ) : null}
+          <h1 dir="auto">{title}</h1>
+        </header>
+      </div>
       {hub ? (
         <div className="hooma-lane--nav">
           <AthletesHubTabs active="venues" />
