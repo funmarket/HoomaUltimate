@@ -624,14 +624,72 @@
 .venues-booking-total strong {
   font-size: 22px;
 }
-.venues-owner-booking {
-  display: grid;
-  gap: 10px;
-  padding-block: 12px;
-  border-block-end: 1px solid var(--hooma-palette-outline);
-}
-.venues-owner-booking :is(h3, p) {
+.venue-booking p,
+.venue-booking dl {
   margin: 0;
+}
+.venue-booking:not(.venue-information) {
+  display: grid;
+  gap: 6px;
+  padding-block: 14px;
+  border-block-end: 1px solid var(--hooma-palette-outline);
+  overflow-wrap: anywhere;
+}
+.venue-booking > strong {
+  font-size: 17px;
+}
+.venue-booking-match {
+  color: var(--hooma-palette-accent);
+  font-size: 14px;
+}
+.venue-booking-phone {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--hooma-palette-accent);
+}
+.venue-booking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.venue-booking-action,
+.venue-booking-cancel {
+  min-block-size: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 11px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.venue-booking-cancel {
+  border-color: transparent;
+  background: transparent;
+  color: var(--hooma-palette-accent);
+  text-decoration: underline;
+}
+.venue-booking-action:disabled,
+.venue-booking-cancel:disabled {
+  opacity: 0.45;
+}
+.venue-booking-check input {
+  inline-size: 20px;
+  block-size: 20px;
+  accent-color: var(--venues-action);
+}
+.venue-booking-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-block-size: 44px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: var(--hooma-palette-raised);
+  font-weight: 600;
 }
 .venues-owner-tabs {
   display: grid;
@@ -855,5 +913,6 @@
   border-block-end: 1px solid var(--hooma-palette-outline);
 }
 .venue-change-header h2 {
+  flex: 1;
   font: 700 19px/1.25 var(--font-ui, system-ui);
 }

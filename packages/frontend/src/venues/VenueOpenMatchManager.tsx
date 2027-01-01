@@ -3,9 +3,9 @@ import type { VenueBooking, VenueOpenMatchGroupQuery } from "@hooma/contracts/ve
 import { useHoomaFrontend } from "../context";
 import { useVenuesApi } from "./api";
 import { useVenuesText } from "./use-venues-text";
-import { VenueQuantityControl } from "./VenueQuantityControl";
 import { VenueFeedback } from "./VenueFrame";
-import { venueError, venueMoney } from "./venue-presentation";
+import { VenueSheet } from "./VenueSheet";
+import { venueError } from "./venue-presentation";
 import { openMatchHref } from "./VenueOpenMatches";
 import { useVenueRead } from "./use-venue-read";
 
@@ -82,7 +82,7 @@ function GroupShare({ bookingId }: { readonly bookingId: string }) {
         <button
           type="button"
           key={groupKey(group)}
-          className="hooma-touch-action"
+          className="venue-prototype-outline"
           aria-pressed={targets.some((target) => groupKey(target) === groupKey(group))}
           disabled={!!busy}
           onClick={() => void toggle(group)}
@@ -128,11 +128,16 @@ function MemberInvite({ bookingId }: { readonly bookingId: string }) {
           autoCapitalize="none"
           autoComplete="off"
           onChange={(event) => setUsername(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            void invite();
+          }}
         />
       </label>
       <button
         type="button"
-        className="hooma-touch-action"
+        className="venue-prototype-outline"
         disabled={pending || !username.trim()}
         onClick={() => void invite()}
       >
@@ -144,29 +149,28 @@ function MemberInvite({ bookingId }: { readonly bookingId: string }) {
   );
 }
 
-export function VenueOpenMatchManager({
+type SheetProps = { readonly booking: VenueBooking; readonly onClose: () => void };
+
+export function VenueOpenSpotsSheet({
   booking,
+  onClose,
   onChanged,
-}: {
-  readonly booking: VenueBooking;
-  readonly onChanged: (booking: VenueBooking) => void;
-}) {
+}: SheetProps & { readonly onChanged: (booking: VenueBooking) => void }) {
   const api = useVenuesApi();
-  const { t, language } = useVenuesText();
+  const { t } = useVenuesText();
+  const published = Boolean(booking.openMatch?.open);
+  const [open, setOpen] = useState(true);
   const [spots, setSpots] = useState(
     booking.openMatch?.spotLimit ?? Math.min(2, booking.quantity - 1),
   );
   const [pending, setPending] = useState(false);
-  const [shareGroups, setShareGroups] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-  const active = booking.status === "CONFIRMED" && Date.parse(booking.startsAt) > Date.now();
-  if (!active || (!booking.canOpenMatch && !booking.openMatch)) return null;
-  async function update(open: boolean) {
+  const min = Math.max(1, booking.openMatch?.joined ?? 0);
+  const valid = Number.isInteger(spots) && spots >= min && spots <= booking.quantity - 1;
+  async function save() {
     if (pending) return;
     setPending(true);
     setError("");
-    setMessage("");
     try {
       const result = await api.updateOpenMatch(booking.id, {
         revision: booking.revision,
@@ -174,27 +178,72 @@ export function VenueOpenMatchManager({
         open,
       });
       onChanged(result.booking);
+      onClose();
     } catch (reason) {
       setError(venueError(reason, t, "saveError"));
     } finally {
       setPending(false);
     }
   }
-  async function shareLink() {
-    const url = new URL(
-      openMatchHref({ bookingId: booking.id, listingId: booking.listingId }),
-      window.location.origin,
-    ).toString();
+  return (
+    <VenueSheet
+      title={t("openSpotsTitle")}
+      onClose={onClose}
+      onSubmit={() => void save()}
+      footer={
+        <>
+          <VenueFeedback error={error} />
+          <button
+            type="submit"
+            className="venues-primary"
+            disabled={pending || (open ? !valid : !published)}
+          >
+            {t("saveOpenSpots")}
+          </button>
+        </>
+      }
+    >
+      <div className="venue-information">
+        <strong dir="auto">{booking.listingTitle}</strong>
+        <small>{t("keepsBooking")}</small>
+      </div>
+      <label className="venue-booking-check">
+        <input
+          type="checkbox"
+          checked={open}
+          onChange={(event) => setOpen(event.currentTarget.checked)}
+        />
+        {t("openToJoin")}
+      </label>
+      {open ? (
+        <label className="venue-prototype-field">
+          {t("spotsAvailable")}
+          <input
+            type="number"
+            inputMode="numeric"
+            required
+            min={min}
+            max={booking.quantity - 1}
+            value={Number.isFinite(spots) ? spots : ""}
+            onChange={(event) => setSpots(event.currentTarget.valueAsNumber)}
+          />
+        </label>
+      ) : null}
+    </VenueSheet>
+  );
+}
+
+export function VenueShareSheet({ booking, onClose }: SheetProps) {
+  const { t } = useVenuesText();
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const url = new URL(
+    openMatchHref({ bookingId: booking.id, listingId: booking.listingId }),
+    window.location.origin,
+  ).toString();
+  async function copy() {
     setError("");
     setMessage("");
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: booking.listingTitle, url });
-        return;
-      } catch (reason) {
-        if (reason instanceof DOMException && reason.name === "AbortError") return;
-      }
-    }
     try {
       await navigator.clipboard.writeText(url);
       setMessage(t("shareCopied"));
@@ -203,74 +252,25 @@ export function VenueOpenMatchManager({
     }
   }
   return (
-    <section className="venues-fields">
-      <h3>{t("openMatch")}</h3>
-      <p>{t("reservedOpenSpots")}</p>
-      <VenueQuantityControl
-        label={t("openSpots")}
-        value={spots}
-        min={Math.max(1, booking.openMatch?.joined ?? 0)}
-        max={booking.quantity - 1}
-        onChange={setSpots}
-      />
-      <p>
-        {t("total")}: {venueMoney(booking.totalMinor, booking.currency, language)} ·{" "}
-        {t("estimatedShare")}:{" "}
-        {venueMoney(Math.round(booking.totalMinor / booking.quantity), booking.currency, language)}
-      </p>
-      {booking.openMatch ? (
-        <p>
-          {booking.openMatch.joined} / {booking.openMatch.spotLimit} · {booking.openMatch.remaining}{" "}
-          {t("openSpots")}
-        </p>
-      ) : null}
-      {booking.openMatch?.open && booking.openMatch.remaining > 0 ? (
-        <MemberInvite bookingId={booking.id} />
-      ) : null}
+    <VenueSheet title={t("shareBooking")} onClose={onClose}>
+      <div className="venue-information">
+        <small>{t("shareNote")}</small>
+        <label className="venue-prototype-field">
+          {t("shareUrl")}
+          <input dir="ltr" readOnly value={url} />
+        </label>
+      </div>
+      <div className="venue-booking-actions">
+        <button type="button" className="venue-booking-action" onClick={() => void copy()}>
+          {t("copyLink")}
+        </button>
+      </div>
       <VenueFeedback error={error} />
       {message ? <p role="status">{message}</p> : null}
-      <div className="venues-row">
-        <button
-          type="button"
-          className="venues-primary"
-          disabled={
-            pending ||
-            !Number.isInteger(spots) ||
-            spots < Math.max(1, booking.openMatch?.joined ?? 0) ||
-            spots > booking.quantity - 1
-          }
-          onClick={() => void update(true)}
-        >
-          {t(booking.openMatch?.open ? "saveOpenSpots" : "openMatch")}
-        </button>
-        {booking.openMatch?.open ? (
-          <button
-            type="button"
-            className="hooma-touch-action"
-            disabled={pending}
-            onClick={() => void update(false)}
-          >
-            {t("closeOpenMatch")}
-          </button>
-        ) : null}
-      </div>
-      {booking.openMatch?.open && booking.openMatch.remaining > 0 ? (
-        <div className="venues-row">
-          <button type="button" className="hooma-touch-action" onClick={() => void shareLink()}>
-            {t("inviteOpenMatch")}
-          </button>
-          <button
-            type="button"
-            className="hooma-touch-action"
-            aria-expanded={shareGroups}
-            onClick={() => setShareGroups(!shareGroups)}
-          >
-            {t("shareCommunity")}
-          </button>
-        </div>
-      ) : null}
-      {shareGroups && booking.openMatch?.open ? <GroupShare bookingId={booking.id} /> : null}
-    </section>
+      <MemberInvite bookingId={booking.id} />
+      <h3 className="venues-review__section">{t("shareCommunity")}</h3>
+      <GroupShare bookingId={booking.id} />
+    </VenueSheet>
   );
 }
 
@@ -287,7 +287,7 @@ export function VenueParticipantAnswers({ bookingId }: { readonly bookingId: str
     <div className="venues-fields">
       <button
         type="button"
-        className="hooma-touch-action"
+        className="venue-booking-action"
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
       >

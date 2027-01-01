@@ -3,11 +3,10 @@ import type {
   VenueBookingRequestInput,
   VenueBookingResult,
 } from "@hooma/contracts/venues";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ChevronLeft, X } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
 import { useVenuesText } from "./use-venues-text";
 import { useVenuesApi } from "./api";
-import { useDismissibleLayer } from "../navigation/dismissible-layers";
+import { VenueSheet } from "./VenueSheet";
 import { VenueFeedback } from "./VenueFrame";
 import { useVenueRead } from "./use-venue-read";
 import { venueDateTime, venueMoney, venueError } from "./venue-presentation";
@@ -25,13 +24,6 @@ export function VenueBookingChangeSheet({
 }) {
   const { t, language } = useVenuesText();
   const api = useVenuesApi();
-  const dialog = useRef<HTMLDialogElement>(null);
-  useDismissibleLayer(onClose);
-  useEffect(() => {
-    const node = dialog.current;
-    node?.showModal();
-    return () => node?.close();
-  }, []);
   const [additionalUnits, setUnits] = useState(1);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -48,8 +40,7 @@ export function VenueBookingChangeSheet({
   );
   const preview = useVenueRead(kind === "EXTENSION" ? read : null);
   const max = preview.value?.maxAdditionalUnits ?? additionalUnits;
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submit() {
     if (locked.current || (kind === "EXTENSION" && !preview.value)) return;
     const input: VenueBookingRequestInput =
       kind === "EXTENSION" && preview.value
@@ -76,100 +67,14 @@ export function VenueBookingChangeSheet({
       setPending(false);
     }
   }
-  const title = t(kind === "EXTENSION" ? "extendBooking" : "customRequestQuestion");
+  const title = t(kind === "EXTENSION" ? "extendBooking" : "customOrderTitle");
   return (
-    <dialog
-      className="venues-detail-sheet"
-      ref={dialog}
-      aria-label={title}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-    >
-      <form onSubmit={(event) => void submit(event)}>
-        <header className="venue-change-header">
-          <button
-            type="button"
-            className="venues-sheet-close"
-            aria-label={t("back")}
-            onClick={onClose}
-          >
-            <ChevronLeft size={22} />
-          </button>
-          <h2>{title}</h2>
-          <button
-            type="button"
-            className="venues-sheet-close"
-            aria-label={t("closeFlow")}
-            onClick={onClose}
-          >
-            <X size={21} />
-          </button>
-        </header>
-        <div className="venues-detail-content">
-          <div className="venue-information">
-            <strong>{booking.listingTitle}</strong>
-            <small>
-              {venueDateTime(booking.startsAt, language)} –{" "}
-              {venueDateTime(booking.endsAt, language)}
-            </small>
-          </div>
-          {kind === "EXTENSION" ? (
-            <>
-              <VenueFeedback
-                loading={preview.loading}
-                error={preview.error ? t("extensionUnavailable") : undefined}
-                retry={preview.retry}
-              />
-              <label className="venue-prototype-field">
-                {t("revisedBookingQuestion")}
-                <select
-                  value={additionalUnits}
-                  onChange={(e) => setUnits(Number(e.currentTarget.value))}
-                >
-                  {Array.from({ length: max }, (_, i) => (
-                    <option key={i + 1} value={i + 1}>
-                      {t("unitsCount", { count: i + 1 })}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {preview.value ? (
-                <dl className="venue-information__facts">
-                  <div>
-                    <dt>{t("revisedTime")}</dt>
-                    <dd>{venueDateTime(preview.value.endsAt, language)}</dd>
-                  </div>
-                  <div>
-                    <dt>{t("additionalPrice")}</dt>
-                    <dd>{venueMoney(preview.value.addedMinor, booking.currency, language)}</dd>
-                  </div>
-                  <div>
-                    <dt>{t("revisedTotal")}</dt>
-                    <dd>{venueMoney(preview.value.totalMinor, booking.currency, language)}</dd>
-                  </div>
-                </dl>
-              ) : null}
-              <p className="venue-prototype-note">{t("extensionUnchanged")}</p>
-            </>
-          ) : (
-            <>
-              <label className="venue-prototype-field">
-                {t("customNeedsQuestion")}
-                <textarea
-                  required
-                  maxLength={240}
-                  rows={4}
-                  value={message}
-                  onChange={(event) => setMessage(event.currentTarget.value)}
-                />
-              </label>
-              <p className="venue-prototype-note">{t("customUnchanged")}</p>
-            </>
-          )}
-        </div>
-        <footer className="venue-detail-foot">
+    <VenueSheet
+      title={title}
+      onClose={onClose}
+      onSubmit={() => void submit()}
+      footer={
+        <>
           {error ? <p role="alert">{error}</p> : null}
           <button
             type="submit"
@@ -178,8 +83,70 @@ export function VenueBookingChangeSheet({
           >
             {t(kind === "EXTENSION" ? "requestExtensionQuestion" : "sendRequest")}
           </button>
-        </footer>
-      </form>
-    </dialog>
+        </>
+      }
+    >
+      <div className="venue-information">
+        <strong>{booking.listingTitle}</strong>
+        <small>
+          {t("original")} · {venueDateTime(booking.startsAt, language)} –{" "}
+          {venueDateTime(booking.endsAt, language)}
+        </small>
+      </div>
+      {kind === "EXTENSION" ? (
+        <>
+          <VenueFeedback
+            loading={preview.loading}
+            error={preview.error ? t("extensionUnavailable") : undefined}
+            retry={preview.retry}
+          />
+          <label className="venue-prototype-field">
+            {t("revisedBookingQuestion")}
+            <select
+              value={additionalUnits}
+              onChange={(e) => setUnits(Number(e.currentTarget.value))}
+            >
+              {Array.from({ length: max }, (_, i) => (
+                <option key={i + 1} value={i + 1}>
+                  {t("unitsCount", { count: i + 1 })}
+                </option>
+              ))}
+            </select>
+          </label>
+          {preview.value ? (
+            <dl className="venue-information__facts">
+              <div>
+                <dt>{t("revisedTime")}</dt>
+                <dd>{venueDateTime(preview.value.endsAt, language)}</dd>
+              </div>
+              <div>
+                <dt>{t("additionalPrice")}</dt>
+                <dd>{venueMoney(preview.value.addedMinor, booking.currency, language)}</dd>
+              </div>
+              <div>
+                <dt>{t("revisedTotal")}</dt>
+                <dd>{venueMoney(preview.value.totalMinor, booking.currency, language)}</dd>
+              </div>
+            </dl>
+          ) : null}
+          <p className="venue-prototype-note">{t("extensionUnchanged")}</p>
+        </>
+      ) : (
+        <>
+          <label className="venue-prototype-field">
+            {t("customNeedsQuestion")}
+            <textarea
+              required
+              placeholder={t("customPlaceholder")}
+              maxLength={240}
+              rows={4}
+              value={message}
+              onChange={(event) => setMessage(event.currentTarget.value)}
+            />
+          </label>
+          <p className="venue-prototype-note">{t("customUnchanged")}</p>
+        </>
+      )}
+    </VenueSheet>
   );
 }

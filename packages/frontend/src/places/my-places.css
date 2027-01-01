@@ -66,7 +66,7 @@
 .my-places-row__target {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 22px;
-  align-items: center;
+  align-items: start;
   gap: 12px;
   min-block-size: 80px;
   padding-block: 14px;

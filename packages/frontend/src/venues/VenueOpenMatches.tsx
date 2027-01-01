@@ -67,7 +67,7 @@ function OpenMatchRow({
     }
   }
   return (
-    <article className="venues-section" id={`open-match-${match.bookingId}`}>
+    <article className="venue-information venue-booking" id={`open-match-${match.bookingId}`}>
       <strong dir="auto">{match.title}</strong>
       <p>
         {venueDateTime(match.startsAt, language)} · {match.optionName}
@@ -89,7 +89,7 @@ function OpenMatchRow({
           {canJoin || (match.status === "CONFIRMED" && Date.parse(match.startsAt) > Date.now()) ? (
             <button
               type="button"
-              className="hooma-touch-action"
+              className="venue-booking-cancel"
               disabled={pending}
               onClick={() => void leave()}
             >

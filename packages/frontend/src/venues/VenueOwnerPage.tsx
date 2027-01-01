@@ -1,4 +1,4 @@
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { venuesPath } from "./venue-paths";
 import { useVenuesText } from "./use-venues-text";
 import { JoinedVenueOpenMatches, VenueDeepOpenMatch } from "./VenueOpenMatches";
@@ -6,6 +6,7 @@ import { VenueBookingList, VenueDeepBooking } from "./VenueBookingList";
 import { VenueOwnerListings } from "./VenueOwnerListings";
 import { VenueHostRequests } from "./VenueHostRequests";
 import { PlacesListingsSheet } from "../places/PlacesListingsSheet";
+import { VenueSheet } from "./VenueSheet";
 
 export function VenueOwnerPage() {
   const { t } = useVenuesText();
@@ -14,8 +15,29 @@ export function VenueOwnerPage() {
   const createdDraft = (state as { newPlaceDraft?: boolean } | null)?.newPlaceDraft === true;
   const booking = params.get("booking");
   const match = params.get("match");
-  const view = booking || match ? "bookings" : params.get("view");
-  const current = view === "bookings" || view === "incoming" ? view : "listings";
+  const navigate = useNavigate();
+  const view = params.get("view");
+  const incoming = view === "incoming";
+  // The customer's own bookings are their own screen, not part of the owner workspace.
+  if (booking || match || view === "bookings")
+    return (
+      <VenueSheet
+        back={Boolean(booking || match)}
+        title={t(booking ? "bookingsTab" : "myBookings")}
+        onClose={() => void navigate(venuesPath)}
+      >
+        {booking ? (
+          <VenueDeepBooking key={booking} id={booking} />
+        ) : match ? (
+          <VenueDeepOpenMatch key={match} id={match} />
+        ) : (
+          <>
+            <VenueBookingList owner={false} />
+            <JoinedVenueOpenMatches />
+          </>
+        )}
+      </VenueSheet>
+    );
   return (
     <PlacesListingsSheet
       title={t("workspace")}
@@ -26,14 +48,12 @@ export function VenueOwnerPage() {
       active="listings"
       backTo={venuesPath}
     >
-      {createdDraft && current === "listings" ? (
-        <p role="status">{t("placeAndListingDraft")}</p>
-      ) : null}
+      {createdDraft && !incoming ? <p role="status">{t("placeAndListingDraft")}</p> : null}
       <div className="venues-owner-tabs">
         <button
           type="button"
           className="hooma-touch-action"
-          aria-pressed={current === "listings"}
+          aria-pressed={!incoming}
           onClick={() => setParams({ view: "listings" })}
         >
           {t("listingsTab")}
@@ -41,45 +61,18 @@ export function VenueOwnerPage() {
         <button
           type="button"
           className="hooma-touch-action"
-          aria-pressed={current !== "listings"}
-          onClick={() => setParams({ view: "bookings" })}
+          aria-pressed={incoming}
+          onClick={() => setParams({ view: "incoming" })}
         >
           {t("bookingsTab")}
         </button>
       </div>
-      {current !== "listings" ? (
-        <div className="venues-owner-tabs">
-          <button
-            type="button"
-            className="hooma-touch-action"
-            aria-pressed={current === "bookings"}
-            onClick={() => setParams({ view: "bookings" })}
-          >
-            {t("myBookings")}
-          </button>
-          <button
-            type="button"
-            className="hooma-touch-action"
-            aria-pressed={current === "incoming"}
-            onClick={() => setParams({ view: "incoming" })}
-          >
-            {t("incoming")}
-          </button>
-        </div>
-      ) : null}
-      {booking ? (
-        <VenueDeepBooking key={booking} id={booking} />
-      ) : current === "listings" ? (
+      {incoming ? (
+        <VenueBookingList owner />
+      ) : (
         <>
           <VenueHostRequests highlighted={params.get("hosting")} />
           <VenueOwnerListings highlighted={params.get("listing")} />
-        </>
-      ) : match ? (
-        <VenueDeepOpenMatch key={match} id={match} />
-      ) : (
-        <>
-          <VenueBookingList key={current} owner={current === "incoming"} />
-          {current === "bookings" ? <JoinedVenueOpenMatches /> : null}
         </>
       )}
     </PlacesListingsSheet>

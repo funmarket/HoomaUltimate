@@ -1,12 +1,15 @@
 import type { VenueBooking, VenueBookingUpdate } from "@hooma/contracts/venues";
 import { canCancelVenueBooking } from "@hooma/contracts/venues";
-import { CalendarDays } from "lucide-react";
 import { useRef, useState } from "react";
 import { useHighlight } from "./use-highlight";
 import { useVenuesApi } from "./api";
 import { venueDateTime, venueError, venueMoney } from "./venue-presentation";
 import { useVenuesText } from "./use-venues-text";
-import { VenueOpenMatchManager, VenueParticipantAnswers } from "./VenueOpenMatchManager";
+import {
+  VenueOpenSpotsSheet,
+  VenueParticipantAnswers,
+  VenueShareSheet,
+} from "./VenueOpenMatchManager";
 import { VenueBookingChangeSheet } from "./VenueBookingChangeSheet";
 import { VenueBookingCredits } from "./VenueBookingCredits";
 import { VenueFeedback } from "./VenueFrame";
@@ -29,7 +32,7 @@ export function VenueBookingRow({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState<VenueBookingUpdate["status"] | null>(null);
-  const [request, setRequest] = useState<"EXTENSION" | "CUSTOM" | null>(null);
+  const [request, setRequest] = useState<"EXTENSION" | "CUSTOM" | "SPOTS" | "SHARE" | null>(null);
   const active =
     (booking.status === "PENDING" || booking.status === "CONFIRMED") &&
     new Date(booking.endsAt).getTime() > Date.now();
@@ -37,6 +40,27 @@ export function VenueBookingRow({
   const cancellable =
     (!owner || booking.status === "CONFIRMED") &&
     canCancelVenueBooking(booking, owner ? "OWNER" : "CUSTOMER", new Date());
+
+  const upcoming =
+    !owner && booking.status === "CONFIRMED" && Date.parse(booking.startsAt) > Date.now();
+  const match = booking.openMatch;
+  const shareable = upcoming && Boolean(match?.open && match.remaining > 0);
+
+  function action(next: NonNullable<typeof request>, label: Parameters<typeof t>[0]) {
+    return (
+      <button
+        type="button"
+        className="venue-booking-action"
+        disabled={pending}
+        onClick={() => {
+          setConfirm(null);
+          setRequest(next);
+        }}
+      >
+        {t(label)}
+      </button>
+    );
+  }
 
   async function execute(action: () => Promise<{ booking: VenueBooking }>) {
     if (busy.current) return;
@@ -56,11 +80,15 @@ export function VenueBookingRow({
     }
   }
 
-  function status(next: VenueBookingUpdate["status"], label: Parameters<typeof t>[0]) {
+  function status(
+    next: VenueBookingUpdate["status"],
+    label: Parameters<typeof t>[0],
+    className = "venue-booking-action",
+  ) {
     return (
       <button
         type="button"
-        className="hooma-touch-action"
+        className={className}
         disabled={pending}
         onClick={() => setConfirm(next)}
       >
@@ -71,26 +99,28 @@ export function VenueBookingRow({
 
   return (
     <article
-      className="venues-owner-booking"
+      className={owner ? "venue-booking" : "venue-information venue-booking"}
       id={`venue-booking-${booking.id}`}
       ref={row}
       tabIndex={-1}
     >
-      <div className="venues-row">
-        <CalendarDays size={20} aria-hidden="true" />
-        <h3 dir="auto">{booking.listingTitle}</h3>
-        <strong>{t(booking.status)}</strong>
-      </div>
-      <p dir="auto">
-        {booking.optionName} · {venueMoney(booking.totalMinor, booking.currency, language)}
-      </p>
-      <p>
+      <strong dir="auto">{booking.listingTitle}</strong>
+      <small>
         {venueDateTime(booking.startsAt, language)} – {venueDateTime(booking.endsAt, language)}
-      </p>
-      {!booking.creditSourceId ? <p>{t(booking.paymentMethod)}</p> : null}
+      </small>
+      <small dir="auto">
+        {[
+          booking.optionName,
+          venueMoney(booking.totalMinor, booking.currency, language),
+          booking.creditSourceId ? null : t(booking.paymentMethod),
+          t(booking.status),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </small>
       {booking.contactPhone ? (
         <p>
-          <a dir="ltr" href={`tel:${booking.contactPhone}`}>
+          <a className="venue-booking-phone" dir="ltr" href={`tel:${booking.contactPhone}`}>
             {booking.contactPhone}
           </a>
         </p>
@@ -113,55 +143,33 @@ export function VenueBookingRow({
         </dl>
       ) : null}
       {booking.instructions ? <p dir="auto">{booking.instructions}</p> : null}
-      {!owner ? (
-        <VenueOpenMatchManager booking={booking} onChanged={changed} />
-      ) : booking.openMatch?.joined ? (
-        <VenueParticipantAnswers bookingId={booking.id} />
+      {match?.open ? (
+        <span className="venue-booking-match">{t("spotsNotice", { count: match.remaining })}</span>
       ) : null}
+      {owner && match?.joined ? <VenueParticipantAnswers bookingId={booking.id} /> : null}
       <VenueBookingCredits booking={booking} owner={owner} onChanged={changed} />
       <VenueFeedback error={error} />
       {active ? (
-        <div className="venues-row">
+        <div className="venue-booking-actions">
           {owner && booking.status === "PENDING" ? status("CONFIRMED", "confirmBooking") : null}
           {owner && booking.status === "PENDING" ? status("DECLINED", "declineBooking") : null}
-          {cancellable ? status("CANCELLED", "cancelBooking") : null}
-          {!owner &&
-          booking.status === "CONFIRMED" &&
-          !booking.credit &&
-          !booking.creditSourceId ? (
-            <button
-              type="button"
-              className="hooma-touch-action"
-              disabled={pending}
-              onClick={() => {
-                setConfirm(null);
-                setRequest("EXTENSION");
-              }}
-            >
-              {t("extendBooking")}
-            </button>
-          ) : null}
-          {!owner ? (
-            <button
-              type="button"
-              className="hooma-touch-action"
-              disabled={pending}
-              onClick={() => {
-                setConfirm(null);
-                setRequest("CUSTOM");
-              }}
-            >
-              {t("customRequest")}
-            </button>
-          ) : null}
+          {!owner && booking.status === "CONFIRMED" && !booking.credit && !booking.creditSourceId
+            ? action("EXTENSION", "extendBooking")
+            : null}
+          {!owner ? action("CUSTOM", "customRequest") : null}
+          {upcoming && (booking.canOpenMatch || match)
+            ? action("SPOTS", match?.open ? "manageOpenSpots" : "flipOpenMatch")
+            : null}
+          {shareable ? action("SHARE", "shareLink") : null}
+          {cancellable ? status("CANCELLED", "cancelShort", "venue-booking-cancel") : null}
         </div>
       ) : null}
       {confirm ? (
-        <div className="venues-row">
+        <div className="venue-booking-actions">
           <strong>{t("confirmChange", { status: t(confirm) })}</strong>
           <button
             type="button"
-            className="hooma-touch-action"
+            className="venue-booking-action"
             disabled={pending}
             onClick={() =>
               void execute(() =>
@@ -173,7 +181,7 @@ export function VenueBookingRow({
           </button>
           <button
             type="button"
-            className="hooma-touch-action"
+            className="venue-booking-action"
             disabled={pending}
             onClick={() => setConfirm(null)}
           >
@@ -181,7 +189,17 @@ export function VenueBookingRow({
           </button>
         </div>
       ) : null}
-      {request ? (
+      {request === "SPOTS" ? (
+        <VenueOpenSpotsSheet
+          booking={booking}
+          onClose={() => setRequest(null)}
+          onChanged={changed}
+        />
+      ) : null}
+      {request === "SHARE" ? (
+        <VenueShareSheet booking={booking} onClose={() => setRequest(null)} />
+      ) : null}
+      {request === "EXTENSION" || request === "CUSTOM" ? (
         <VenueBookingChangeSheet
           key={request}
           booking={booking}
@@ -206,13 +224,13 @@ export function VenueBookingRow({
             </p>
           ) : null}
           {owner && change.status === "PENDING" ? (
-            <div className="venues-row">
+            <div className="venue-booking-actions">
               {(change.kind === "CUSTOM" ? ["FOLLOW_UP", "REFUSED"] : ["APPROVED", "REFUSED"]).map(
                 (next) => (
                   <button
                     key={next}
                     type="button"
-                    className="hooma-touch-action"
+                    className="venue-booking-action"
                     disabled={pending}
                     onClick={() =>
                       void execute(() =>

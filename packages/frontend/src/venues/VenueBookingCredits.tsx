@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { useVenuesApi } from "./api";
 import { VenueAnswer } from "./VenueAnswer";
 import { VenueFeedback } from "./VenueFrame";
+import { VenueSheet } from "./VenueSheet";
 import { venueOwnerPath } from "./venue-paths";
 import { venueDateTime, venueError, venueLocalDate } from "./venue-presentation";
 import { useVenueRead } from "./use-venue-read";
@@ -119,14 +120,14 @@ export function VenueBookingCredits({
         <p>{t("sessionsReserved", { count: credit.used })}</p>
       )}
       {available && classPack && !owner ? (
-        <button type="button" className="hooma-touch-action" onClick={() => setShow(!show)}>
-          {t(show ? "back" : "reserveCredit")}
+        <button type="button" className="venue-booking-action" onClick={() => setShow(true)}>
+          {t("reserveCredit")}
         </button>
       ) : null}
       {available && gymActive && owner ? (
         <button
           type="button"
-          className="hooma-touch-action"
+          className="venue-booking-action"
           disabled={pending}
           onClick={() => setShow(!show)}
         >
@@ -148,8 +149,24 @@ export function VenueBookingCredits({
         </div>
       ) : null}
       {show && available && classPack && !owner ? (
-        <div className="venues-fields">
-          <label className="hooma-touch-field">
+        <VenueSheet
+          title={t("reserveCredit")}
+          onClose={() => setShow(false)}
+          footer={
+            <>
+              <VenueFeedback error={error} />
+              <button
+                type="button"
+                className="venues-primary"
+                disabled={pending || !slot}
+                onClick={() => void reserve()}
+              >
+                {t(pending ? "loading" : "reserveCredit")}
+              </button>
+            </>
+          }
+        >
+          <label className="venue-prototype-field">
             {t("date")}
             <input
               type="date"
@@ -186,17 +203,9 @@ export function VenueBookingCredits({
                 </VenueAnswer>
               ))}
           </div>
-          <button
-            type="button"
-            className="venues-primary"
-            disabled={pending || !slot}
-            onClick={() => void reserve()}
-          >
-            {t(pending ? "loading" : "reserveCredit")}
-          </button>
-        </div>
+        </VenueSheet>
       ) : null}
-      <VenueFeedback error={error} />
+      <VenueFeedback error={show && classPack ? "" : error} />
     </section>
   );
 }
