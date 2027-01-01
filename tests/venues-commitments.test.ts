@@ -8,8 +8,6 @@ import {
   type VenueListing,
 } from "@hooma/contracts/venues";
 import {
-  candidateVenueSlots,
-  venueOpenAt,
   venueOptionFacts,
   venueSlotAvailable,
 } from "../apps/api/src/modules/venues/domain/venue-availability.js";

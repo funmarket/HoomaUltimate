@@ -18,7 +18,6 @@ import type {
   VenueListing,
   VenueKind,
   VenueListingCreate,
-  VenueListingInput,
   VenuePlaceResourcesResult,
   VenueHostDecision,
   VenueHostRequestResult,

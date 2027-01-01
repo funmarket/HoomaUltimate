@@ -1142,12 +1142,6 @@ const courtLessonSetup = [
   field.Intensity,
   field.EquipmentPolicy,
 ] as const;
-const courtDropInSetup = [
-  field.ClassFormat2,
-  field.ScheduleType,
-  field.Intensity,
-  field.EquipmentPolicy,
-] as const;
 const dropInSetup = [
   field.ClassFormat2,
   field.ScheduleType,

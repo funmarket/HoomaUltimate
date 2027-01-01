@@ -1,5 +1,5 @@
 import type { Prisma } from "@hooma/database";
-import { venueGymAccess, type VenueListing } from "@hooma/contracts/venues";
+import type { VenueListing } from "@hooma/contracts/venues";
 import { venueResourceKey } from "../domain/venue-availability.js";
 import { VenueError } from "../domain/venue-error.js";
 import {
