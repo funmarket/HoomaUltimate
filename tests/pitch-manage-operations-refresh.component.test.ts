@@ -110,7 +110,9 @@ test("Manage Pitch shares one field list and refreshes only the data each owner 
         },
       });
     if (path.endsWith("/pitch/place-1/resources") && method === "POST") {
-      fields = [...fields, field("field-2", "South field")];
+      const payload = JSON.parse(String(init?.body));
+      assert.equal(payload.slotDurationMinutes, 90);
+      fields = [...fields, { ...field("field-2", "South field"), slotDurationMinutes: 90 }];
       return json(fields[1], 201);
     }
     if (path.endsWith("/pitch/place-1/resources")) return json(fields);
@@ -252,8 +254,11 @@ test("Manage Pitch shares one field list and refreshes only the data each owner 
     // calendar re-reads when it is next opened.
     await backToDashboard();
     openSection(/^Rentable fields/);
+    fireEvent.click(await view.findByRole("button", { name: "Add a rentable field" }));
     before = snapshot();
     fireEvent.change(view.getByLabelText("Field name"), { target: { value: "South field" } });
+    fireEvent.click(view.getByRole("button", { name: "Add 30 minutes" }));
+    assert.ok(view.getByText("90 min"));
     fireEvent.click(view.getByRole("button", { name: "Add field" }));
     await waitFor(() => assert.ok(view.getAllByText("South field").length >= 1));
     await settle();

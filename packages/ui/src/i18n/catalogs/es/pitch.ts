@@ -248,6 +248,19 @@ const pitch: PitchCatalog = {
   managePublicInformation: "Información pública",
   manageVenueDescription: "Descripción del campo",
   manageVenueInformation: "Información del campo",
+  managePitchTitle: "Gestionar cancha",
+  managePitchShort: "Gestionar",
+  manageOperations: "Gestión de la cancha",
+  pitchShortDescription: "Descripción pública breve",
+  pitchListingFactsNote:
+    "Estos datos describen la cancha. Las tarifas, reservas y horarios se gestionan por separado.",
+  addRentableField: "Añadir una cancha de alquiler",
+  editPitchField: "Editar cancha",
+  closePitchEditor: "Cerrar",
+  pitchFieldName: "Nombre de la cancha",
+  pitchFloodlitField: "Cancha iluminada",
+  savePitchField: "Guardar cancha",
+  addPitchField: "Añadir cancha",
 };
 
 export default pitch;

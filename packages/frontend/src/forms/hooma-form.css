@@ -276,3 +276,64 @@
   background: var(--hooma-field-fill);
   color: var(--hooma-field-ink);
 }
+
+/* Compact owner-editing presentation of the same canonical Place form. */
+.hooma-form--compact {
+  width: 100%;
+  min-width: 0;
+  gap: 14px;
+}
+.hooma-form--compact .hooma-form__section {
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 18px;
+  background: var(--hooma-palette-surface);
+}
+.hooma-form--compact .hooma-form__section-heading {
+  gap: 8px;
+}
+.hooma-form--compact .hooma-form__section-heading > span {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 9px;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-accent);
+}
+.hooma-form--compact .hooma-form__section-heading h2 {
+  font: 800 1rem/1.3 var(--font-ui, system-ui);
+}
+.hooma-form--compact .hooma-form__section-heading p {
+  color: var(--hooma-palette-muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.hooma-form--compact .hooma-form__grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.hooma-form--compact .hooma-field {
+  font-size: 0.85rem;
+  gap: 6px;
+}
+.hooma-form--compact .hooma-field :is(input, select, textarea) {
+  min-height: 48px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border-color: var(--hooma-palette-outline);
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+  font-size: 1rem;
+}
+.hooma-form--compact .hooma-field textarea {
+  min-height: 100px;
+}
+.hooma-form--compact > button[type="submit"] {
+  width: 100%;
+  min-height: 50px;
+  border-radius: 14px;
+  background: var(--hooma-palette-accent);
+  border-color: var(--hooma-palette-accent);
+  color: var(--hooma-palette-on-primary);
+}

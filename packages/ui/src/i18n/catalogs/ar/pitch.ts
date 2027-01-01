@@ -242,6 +242,18 @@ const pitch: PitchCatalog = {
   managePublicInformation: "المعلومات العامة",
   manageVenueDescription: "وصف الملعب",
   manageVenueInformation: "معلومات الملعب",
+  managePitchTitle: "إدارة الملعب",
+  managePitchShort: "الإدارة",
+  manageOperations: "إدارة عمليات الملعب",
+  pitchShortDescription: "وصف مختصر للملعب",
+  pitchListingFactsNote: "هذه المعلومات تخص الملعب. الأسعار والحجوزات والمواعيد منفصلة.",
+  addRentableField: "إضافة ملعب للكراء",
+  editPitchField: "تعديل الملعب",
+  closePitchEditor: "إغلاق",
+  pitchFieldName: "اسم الملعب",
+  pitchFloodlitField: "ملعب مضاء",
+  savePitchField: "حفظ الملعب",
+  addPitchField: "إضافة ملعب",
 };
 
 export default pitch;

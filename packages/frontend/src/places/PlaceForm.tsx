@@ -41,6 +41,7 @@ function imageDrafts(place: PublicPlaceSummary | null | undefined, maxImages: nu
 type PlaceFormProps = {
   readonly initialPlace?: PublicPlaceSummary | null;
   readonly showCountry?: boolean;
+  readonly presentation?: "compact";
   readonly submitLabel: string;
   readonly pending: boolean;
   readonly showMenu?: boolean;
@@ -159,7 +160,10 @@ export function PlaceForm(props: PlaceFormProps) {
   }
 
   return (
-    <form className="hooma-form place-form" onSubmit={(event) => void submit(event)}>
+    <form
+      className={`hooma-form place-form${props.presentation === "compact" ? " hooma-form--compact" : ""}`}
+      onSubmit={(event) => void submit(event)}
+    >
       <section className="hooma-form__section">
         <div className="hooma-form__section-heading">
           <span>01</span>

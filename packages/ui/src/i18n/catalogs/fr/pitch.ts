@@ -250,6 +250,19 @@ const pitch: PitchCatalog = {
   managePublicInformation: "Informations publiques",
   manageVenueDescription: "Description du terrain",
   manageVenueInformation: "Informations du terrain",
+  managePitchTitle: "Gérer le terrain",
+  managePitchShort: "Gérer",
+  manageOperations: "Gestion du terrain",
+  pitchShortDescription: "Description publique courte",
+  pitchListingFactsNote:
+    "Ces informations décrivent le terrain. Les tarifs, réservations et horaires sont gérés séparément.",
+  addRentableField: "Ajouter un terrain à louer",
+  editPitchField: "Modifier le terrain",
+  closePitchEditor: "Fermer",
+  pitchFieldName: "Nom du terrain",
+  pitchFloodlitField: "Terrain éclairé",
+  savePitchField: "Enregistrer le terrain",
+  addPitchField: "Ajouter le terrain",
 };
 
 export default pitch;

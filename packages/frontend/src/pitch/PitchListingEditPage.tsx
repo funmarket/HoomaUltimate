@@ -1,5 +1,6 @@
 import { HoomaBackIcon } from "@hooma/ui/shell";
 import { Link } from "react-router-dom";
+import { Eye } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { ManagedPlaceSummary } from "@hooma/contracts/places";
 import type { PlaceUpdateInput } from "@hooma/contracts/places";
@@ -123,17 +124,32 @@ export function PitchListingEditPage() {
 
   return (
     <div className="hooma-lane--content">
-      <section className="place-page place-form-page pitch-listing-editor">
-        <Link className="hooma-back-link" to={`/pitch/${encodeURIComponent(place.id)}`}>
-          <HoomaBackIcon />
-          {place.name}
-        </Link>
-        <header className="place-page__header place-form-page__header">
-          <div>
-            <h1>{t("editPitchTitle")}</h1>
-            <p>{t("editPitchDescription")}</p>
-          </div>
+      <section className="pitch-owner-page pitch-listing-editor">
+        <header className="pitch-owner-header">
+          <Link
+            className="pitch-owner-header__back"
+            to={
+              editorState?.role !== "VERIFIED_OWNER"
+                ? `/pitch/${encodeURIComponent(place.id)}`
+                : `/pitch/manage?placeId=${encodeURIComponent(place.id)}`
+            }
+          >
+            <HoomaBackIcon />
+            {editorState?.role !== "VERIFIED_OWNER" ? t("back") : t("managePitchShort")}
+          </Link>
+          <h1>{t("editPitchTitle")}</h1>
+          <Link
+            className="pitch-owner-header__icon"
+            to={`/pitch/${encodeURIComponent(place.id)}`}
+            aria-label={t("manageViewPitch")}
+          >
+            <Eye size={20} />
+          </Link>
         </header>
+        <div className="pitch-listing-editor__intro">
+          <h2 dir="auto">{place.name}</h2>
+          <p>{t("editPitchDescription")}</p>
+        </div>
         {editorState?.role !== "PLATFORM_ADMIN" ? (
           <nav className="pitch-listing-editor__steps" aria-label={t("sections")}>
             <button
@@ -156,12 +172,13 @@ export function PitchListingEditPage() {
         ) : null}
         {editorState?.role !== "PLATFORM_ADMIN" ? (
           <form
-            className="pitch-listing-summary-editor panel"
+            className="pitch-listing-summary-editor"
             hidden={step !== "overview"}
             onSubmit={(event) => void saveSummary(event)}
           >
-            <label className="hooma-field">
-              <span>{t("pitchOverview")}</span>
+            <h3>{t("pitchOverview")}</h3>
+            <label className="hooma-touch-field">
+              <span>{t("pitchShortDescription")}</span>
               <textarea
                 name="summary"
                 rows={4}
@@ -173,11 +190,8 @@ export function PitchListingEditPage() {
               />
             </label>
             <PitchListingDetailsFields value={details} onChange={setDetails} />
-            <p className="muted">
-              Public listing facts describe the venue. Resource pricing, schedules, reservations,
-              and payment confirmation stay with the verified owner.
-            </p>
-            <button type="submit" disabled={summaryPending}>
+            <p className="pitch-listing-editor__note">{t("pitchListingFactsNote")}</p>
+            <button className="pitch-owner-primary" type="submit" disabled={summaryPending}>
               {summaryPending ? t("savingPitch") : t("savePitchOverview")}
             </button>
             {summaryNotice ? (
@@ -198,6 +212,7 @@ export function PitchListingEditPage() {
         >
           <PlaceForm
             metadataOnly
+            presentation="compact"
             showMenu={false}
             showCountry
             initialPlace={place}

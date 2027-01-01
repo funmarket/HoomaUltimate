@@ -1,18 +1,11 @@
 import { useMemo, useState } from "react";
-import { PitchSlotDurationControl } from "./PitchSlotDurationControl";
-import type {
-  PitchResourceCreateInput,
-  PitchResourceEnvironment,
-  PitchResourceSummary,
-  PitchResourceSurfaceType,
-} from "@hooma/contracts/pitch";
+import { PitchResourceEditor } from "./PitchResourceEditor";
+import { usePitchText } from "./use-pitch-text";
+import type { PitchResourceCreateInput, PitchResourceSummary } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
 import { formatPitchHourlyRate } from "./pricing";
 import {
-  PITCH_ENVIRONMENT_OPTIONS,
-  PITCH_FORMAT_OPTIONS,
-  PITCH_SURFACE_OPTIONS,
   pitchEnvironmentLabel,
   pitchFormatLabel,
   pitchSurfaceLabel,
@@ -68,10 +61,12 @@ export function PitchResourceManager({
   onFieldsChanged,
   onHoursChanged,
 }: Props) {
+  const { t } = usePitchText();
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const resources = sharedResources ?? [];
   const [form, setForm] = useState<PitchResourceCreateInput>(EMPTY_FORM);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [archivingId, setArchivingId] = useState<string | null>(null);
   const loading = sharedResources === null && !loadError;
@@ -82,6 +77,8 @@ export function PitchResourceManager({
 
   function startEditing(resource: PitchResourceSummary) {
     setEditingId(resource.id);
+    setError("");
+    setEditorOpen(true);
     setArchivingId(null);
     setForm({
       name: resource.name,
@@ -94,13 +91,14 @@ export function PitchResourceManager({
   }
 
   function resetForm() {
+    setEditorOpen(false);
     setEditingId(null);
     setForm(EMPTY_FORM);
   }
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (readOnly) return;
+    if (readOnly || saving) return;
     setSaving(true);
     setError("");
     try {
@@ -139,7 +137,7 @@ export function PitchResourceManager({
   }
 
   return (
-    <section className="panel pitch-resource-manager" aria-labelledby="pitch-resources-title">
+    <section className="pitch-resource-manager" aria-labelledby="pitch-resources-title">
       <h3 id="pitch-resources-title">{VIEW_TITLE[view]}</h3>
       <p className="muted">{VIEW_HINT[view]}</p>
       {!venueTimeZoneReady ? (
@@ -148,9 +146,9 @@ export function PitchResourceManager({
           once they are.
         </p>
       ) : null}
-      {error || loadError ? (
+      {(!editorOpen && error) || loadError ? (
         <p className="error" role="alert">
-          {error || loadError}
+          {(!editorOpen && error) || loadError}
         </p>
       ) : null}
       {loading ? <p className="status">Loading fields…</p> : null}
@@ -257,87 +255,35 @@ export function PitchResourceManager({
         ))}
       </div>
       {view === "fields" && !readOnly ? (
-        <form className="pitch-resource-form" onSubmit={(event) => void save(event)}>
-          <h4>{editingId ? "Edit field" : "Add a rentable field"}</h4>
-          <label>
-            Field name
-            <input
-              required
-              maxLength={120}
-              value={form.name}
-              onChange={(event) => setForm({ ...form, name: event.target.value })}
-            />
-          </label>
-          <div className="pitch-resource-form__grid">
-            <label>
-              Football format
-              <select
-                value={form.format}
-                onChange={(event) =>
-                  setForm({ ...form, format: event.target.value as typeof form.format })
-                }
-              >
-                {PITCH_FORMAT_OPTIONS.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Surface
-              <select
-                value={form.surfaceType}
-                onChange={(event) =>
-                  setForm({ ...form, surfaceType: event.target.value as PitchResourceSurfaceType })
-                }
-              >
-                {PITCH_SURFACE_OPTIONS.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Environment
-              <select
-                value={form.environment}
-                onChange={(event) =>
-                  setForm({ ...form, environment: event.target.value as PitchResourceEnvironment })
-                }
-              >
-                {PITCH_ENVIRONMENT_OPTIONS.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <PitchSlotDurationControl
-              value={form.slotDurationMinutes}
-              onChange={(slotDurationMinutes) => setForm({ ...form, slotDurationMinutes })}
-            />
-          </div>
-          <label className="pitch-resource-form__checkbox">
-            <input
-              type="checkbox"
-              checked={form.floodlit}
-              onChange={(event) => setForm({ ...form, floodlit: event.target.checked })}
-            />
-            Floodlit field
-          </label>
-          <div className="pitch-resource-form__actions">
-            <button type="submit" disabled={saving}>
-              {saving ? "Saving…" : editingId ? "Save field" : "Add field"}
-            </button>
-            {editingId ? (
-              <button type="button" disabled={saving} onClick={resetForm}>
-                Cancel edit
-              </button>
-            ) : null}
-          </div>
-        </form>
+        <button
+          className="pitch-owner-primary"
+          type="button"
+          disabled={saving}
+          onClick={() => {
+            setError("");
+            setForm(EMPTY_FORM);
+            setEditingId(null);
+            setEditorOpen(true);
+          }}
+        >
+          {t("addRentableField")}
+        </button>
+      ) : null}
+      {view === "fields" && !readOnly && editorOpen ? (
+        <PitchResourceEditor
+          form={form}
+          editingId={editingId}
+          saving={saving}
+          error={error}
+          onChange={setForm}
+          onSave={(event) => void save(event)}
+          onClose={() => {
+            if (!saving) {
+              resetForm();
+              setError("");
+            }
+          }}
+        />
       ) : null}
     </section>
   );
