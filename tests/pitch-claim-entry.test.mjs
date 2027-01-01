@@ -54,7 +54,10 @@ test("Duplicate owner Pitch intent uses canonical Place claim and Pitch setup en
   const add = source("packages/frontend/src/pitch/PitchAddPage.tsx");
   const detail = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
 
-  assert.match(add, /approvedPitchHref\(result\.place\)\s*\?\?\s*`\/places\/\$\{encodeURIComponent\(placeId\)\}`/);
+  assert.match(
+    add,
+    /approvedPitchHref\(result\.place\)\s*\?\?\s*`\/places\/\$\{encodeURIComponent\(placeId\)\}`/,
+  );
   assert.match(add, /href=\{`\$\{existingHref\}\?claim=1`\}/);
   assert.match(add, /\/pitch\/manage\?placeId=\$\{encodeURIComponent\(placeId\)\}/);
   assert.match(detail, /new URLSearchParams\(window\.location\.search\)\.get\("claim"\) === "1"/);
