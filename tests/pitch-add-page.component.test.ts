@@ -41,6 +41,7 @@ type SuggestionResponse = {
     readonly email: string | null;
     readonly menuItems: readonly [];
     readonly submissionOrigin: "OWNER" | "FANHUB" | null;
+    readonly hasApprovedPitch?: boolean;
   };
   readonly status: "APPROVED" | "PENDING";
   readonly matchedBy: "NAME_ADDRESS" | null;
@@ -290,7 +291,7 @@ async function fillAndSubmit(
 test("Pitch Add reuses five guided steps and submits typed details through the Pitch API", async () => {
   const page = await renderPitchAddPage({
     outcome: "EXISTING",
-    place: existingPlace(),
+    place: { ...existingPlace(), hasApprovedPitch: true },
     status: "APPROVED",
     matchedBy: "NAME_ADDRESS",
     archivedAt: null,
@@ -332,7 +333,7 @@ test("Pitch Add reuses five guided steps and submits typed details through the P
     assert.equal(page.view.queryByLabelText("Hourly rental price *"), null);
     assert.equal(
       page.view.getByRole("link", { name: "Claim this Place" }).getAttribute("href"),
-      "/places/place-1?claim=1",
+      "/pitch/place-1?claim=1",
     );
     assert.equal(
       page.view
@@ -347,7 +348,7 @@ test("Pitch Add reuses five guided steps and submits typed details through the P
   }
 });
 
-test("FanHub duplicate does not expose owner claim or Pitch management actions", async () => {
+test("FanHub duplicate without an approved Pitch retains the existing Place link and no owner actions", async () => {
   const page = await renderPitchAddPage({
     outcome: "EXISTING",
     place: existingPlace(),
@@ -359,6 +360,10 @@ test("FanHub duplicate does not expose owner claim or Pitch management actions",
     await fillAndSubmit(page, { origin: "FANHUB" });
     await page.waitFor(() =>
       assert.ok(page.view.getByRole("heading", { name: "No duplicate created" })),
+    );
+    assert.equal(
+      page.view.getByRole("link", { name: "View existing Place" }).getAttribute("href"),
+      "/places/place-1",
     );
     assert.equal(page.view.queryByRole("link", { name: "Claim this Place" }), null);
     assert.equal(

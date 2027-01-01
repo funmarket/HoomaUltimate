@@ -218,14 +218,24 @@ export class PrismaPlaceRepository implements PlaceRepository {
   async getApproved(placeId: string): Promise<PublicPlaceSummary | null> {
     const place = await this.db.place.findFirst({
       where: { id: placeId, moderationStatus: "APPROVED", archivedAt: null },
-      select: canonicalPlaceSelect,
+      select: {
+        ...canonicalPlaceSelect,
+        capabilities: {
+          where: { kind: "PITCH", status: "APPROVED" },
+          select: { id: true },
+          take: 1,
+        },
+      },
     });
     if (!place) return null;
     const images = await this.db.placeImage.findMany({
       where: { placeId },
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     });
-    return canonicalPlaceSummary(place, images);
+    return {
+      ...canonicalPlaceSummary(place, images),
+      hasApprovedPitch: place.capabilities.length > 0,
+    };
   }
 
   async getManaged(placeId: string): Promise<ManagedPlaceSummary | null> {
