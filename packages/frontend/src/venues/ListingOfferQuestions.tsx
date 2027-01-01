@@ -294,8 +294,8 @@ export function useListingOfferQuestions(
           answer={draft.currency ? venueMoney(option.priceMinor, draft.currency, language) : ""}
           title={
             (option.id === main.id
-              ? t("mainVenuePriceQuestion")
-              : t("alternateVenuePriceQuestion", { duration: catalogue(option.name) })) + suffix
+              ? t("mainPriceQuestion")
+              : t("alternatePriceQuestion", { duration: catalogue(option.name) })) + suffix
           }
           section={section}
           contextIcon={<Coins size={19} />}

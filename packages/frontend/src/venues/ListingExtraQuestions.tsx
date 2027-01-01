@@ -114,7 +114,7 @@ export function useListingExtraQuestions(
         key={extra.id + "fee"}
         id={extra.id + "fee"}
         answer={draft.currency ? venueMoney(extra.priceMinor, draft.currency, language) : ""}
-        title={t("extraVenuePriceQuestion", { name: catalogue(extra.name) })}
+        title={t("extraPriceQuestion", { name: catalogue(extra.name) })}
         section={section}
         contextIcon={<Coins size={19} />}
       >
