@@ -5,12 +5,18 @@ import type { EventOpenPlayListInput } from "../application/event.repository.js"
 
 export const OPEN_PLAY_CALENDAR_LIMIT = 500;
 
-type Filters = Pick<EventOpenPlayListInput, "format" | "communityId" | "before">;
+type Filters = Pick<EventOpenPlayListInput, "format" | "communityId" | "before" | "placeId">;
 
 /** The list filters as a Prisma condition. */
 export function openPlayFilterWhere(input: Filters): Prisma.EventWhereInput {
   return {
     ...(input.communityId ? { communityId: input.communityId } : {}),
+    ...(input.placeId
+      ? {
+          placeId: input.placeId,
+          OR: [{ communityId: null }, { community: { visibility: "PUBLIC" } }],
+        }
+      : {}),
     ...(input.format ? { playDetails: { is: { visibility: "OPEN", format: input.format } } } : {}),
     ...(input.before ? { AND: [{ startsAt: { lt: input.before } }] } : {}),
   };
@@ -22,6 +28,11 @@ export function openPlayFilterSql(input: Filters): Prisma.Sql {
     [
       Prisma.sql`TRUE`,
       ...(input.communityId ? [Prisma.sql`e."communityId" = ${input.communityId}`] : []),
+      ...(input.placeId
+        ? [
+            Prisma.sql`e."placeId" = ${input.placeId} AND (e."communityId" IS NULL OR EXISTS (SELECT 1 FROM "Community" c WHERE c.id = e."communityId" AND c.visibility = 'PUBLIC'))`,
+          ]
+        : []),
       ...(input.format ? [Prisma.sql`play.format::text = ${input.format}`] : []),
       ...(input.before
         ? [Prisma.sql`e."startsAt" < CAST(${input.before.toISOString()} AS timestamp)`]

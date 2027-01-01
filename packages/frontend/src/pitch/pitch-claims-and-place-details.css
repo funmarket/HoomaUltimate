@@ -73,3 +73,160 @@
   margin: 0;
   color: var(--color-text, inherit);
 }
+
+/* Listing fields belong to Pitch, and render the same in Add and Edit without Play CSS context. */
+.pitch-listing-details {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+.pitch-listing-details__group {
+  display: grid;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 8px;
+}
+.pitch-listing-details__group > legend {
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--hooma-palette-text);
+}
+.pitch-listing-details__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pitch-listing-details__facilities {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.pitch-listing-details__option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 12px;
+  background: var(--hooma-palette-raised);
+  color: var(--hooma-palette-text);
+  font: 700 0.84rem/1.25 var(--font-ui, system-ui);
+  text-align: center;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+}
+.pitch-listing-details__option[aria-pressed="true"] {
+  border-color: var(--hooma-palette-accent);
+  background: color-mix(in srgb, var(--hooma-palette-accent) 12%, var(--hooma-palette-surface));
+  color: var(--hooma-palette-accent);
+  box-shadow: inset 0 0 0 1px var(--hooma-palette-accent);
+}
+.pitch-listing-details__facilities .pitch-listing-details__option {
+  justify-content: flex-start;
+  text-align: start;
+}
+.pitch-listing-details__icon {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+}
+.pitch-listing-details__option:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+.pitch-listing-details__hint {
+  margin: 0;
+  color: var(--hooma-palette-muted);
+  font-size: 0.8rem;
+}
+
+.pitch-listing-editor__intro {
+  display: grid;
+  gap: 5px;
+}
+.pitch-listing-editor__intro h2 {
+  margin: 0;
+  font: 850 1.4rem/1.2 var(--font-ui, system-ui);
+  overflow-wrap: anywhere;
+}
+.pitch-listing-editor__intro p {
+  margin: 0;
+  color: var(--hooma-palette-muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.pitch-listing-editor__steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.pitch-listing-editor__steps button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 58px;
+  padding: 8px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 14px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  font: 800 0.78rem/1.25 var(--font-ui, system-ui);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.pitch-listing-editor__steps button > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 25px;
+  height: 25px;
+  border-radius: 8px;
+  background: var(--hooma-palette-raised);
+}
+.pitch-listing-editor__steps button[aria-pressed="true"] {
+  border-color: var(--hooma-palette-accent);
+  background: color-mix(in srgb, var(--hooma-palette-accent) 10%, var(--hooma-palette-surface));
+}
+.pitch-listing-editor__steps button[aria-pressed="true"] > span {
+  background: var(--hooma-palette-accent);
+  color: var(--hooma-palette-on-primary);
+}
+.pitch-listing-summary-editor {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  margin: 0;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 18px;
+  background: var(--hooma-palette-surface);
+  min-inline-size: 0;
+}
+.pitch-listing-summary-editor h3 {
+  margin: 0;
+  font: 820 1.05rem/1.3 var(--font-ui, system-ui);
+}
+.pitch-listing-summary-editor textarea {
+  min-block-size: 100px;
+}
+.pitch-listing-editor__note {
+  margin: 0;
+  padding: 11px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--hooma-palette-accent) 8%, var(--hooma-palette-surface));
+  color: var(--hooma-palette-muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.pitch-listing-editor__listing[hidden],
+.pitch-listing-summary-editor[hidden] {
+  display: none;
+}

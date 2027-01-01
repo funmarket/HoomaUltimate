@@ -223,6 +223,8 @@ export interface PublicPlaceSummary {
   readonly menuItems: readonly PublicPlaceMenuItem[];
   readonly submissionOrigin: PlaceSubmissionOrigin | null;
   readonly hasActiveVerifiedOwnership?: boolean;
+  /** Public routing fact, present on Place detail and existing Pitch suggestion responses. */
+  readonly hasApprovedPitch?: boolean;
 }
 
 export interface PlaceSuggestionResult {
