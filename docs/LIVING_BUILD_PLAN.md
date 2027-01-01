@@ -6,7 +6,7 @@ Purpose: keep HOOMA moving through bounded, correct source changes. [AGENTS.md](
 
 ## 1. What stays authoritative
 
-Product behavior/UX → requirements; domain architecture → structure; data/authority → CANONICAL_MODEL; decisions → DECISIONS. Owner's latest explicit instruction controls the conflict it resolves. The source and runtime establish current facts. No drift or guesswork. `requirements.md` §3.0 and `AGENTS.md` §0A define the approved phone-touch-first Create Match/Drive approach, protected surfaces and actual UI verification.
+Product behavior/UX → requirements; domain architecture → structure; data/authority → CANONICAL_MODEL; decisions → DECISIONS. Owner's latest explicit instruction controls the conflict it resolves. The source and runtime establish current facts. No drift or guesswork. `requirements.md` §3.0 and `AGENTS.md` §0A define an exact owner-approved feature reference as the first visual and interaction authority. The actual Play + Create Match flow is the default phone-first standard only when no feature-specific design exists. Source and runtime prove implementation, not permission to revive old presentation.
 
 ## 2. Bounded build loop
 
@@ -16,13 +16,13 @@ Confirm current foundation and open PR overlap, owner scope, relevant domain map
 
 ### B. Implementer — deliver
 
-Read task, relevant owner and dependencies; resolve any real source contradiction. Use connected GitHub directly when it works; do not stop on an irrelevant local clone failure. Make the smallest complete source change; reuse existing owned contracts, services, components and styles. Keep changed consumers coherent and permissions/data protected. Document only changed authoritative facts. Add or update a meaningful focused regression where needed and format touched source. A functioning environment may run the focused check locally; absence of that environment does not prevent scoped GitHub publication for normal CI.
+Read task, relevant owner and dependencies; resolve any real source contradiction. Use connected GitHub directly when it works; do not stop on an irrelevant local clone failure. Make the smallest complete source change; reuse existing owned contracts and services, canonical theme tokens and only visual components/styles that match the governing reference. For reference-driven or remodeled UI, pin the accessible reference and map each distinct affected screen and transition, including secondary screens, submenus, dialogs, user and owner roles and entry/Back, before coding. Keep changed consumers coherent and permissions/data protected. Document only changed authoritative facts. Add or update a meaningful focused regression where needed and format touched source. A functioning environment may run the focused check locally; absence of that environment does not prevent scoped GitHub publication for normal CI.
 
 Recheck exact base/head and changed files before publishing one PR. Normal CI runs on its **published** commit. Hand back PR link, exact SHA, concise changes, actual checks and unverified gaps. Do not hold up handback waiting for an audit or polling CI. No merge/deploy unless separately authorized. Continue authorized productive work; a real failure is handled by its actual log and source, not reopening every earlier step.
 
 ### C. NOUR — inspect and verify
 
-Review exact candidate against current foundation and owner instruction; inspect the affected source/contract/boundary, not unrelated features. Check normal CI on its head; correct verified material failures in the same PR if authorized. A source-level fix is not a hosted or physical-device result. For UI, compare real affected render with approved current reference; normal CI alone is not visual acceptance. Do not weaken valid tests or invent a result. Record meaningful findings once. Minor unrelated/hypothetical exceptions are not release blockers without material evidence.
+Review exact candidate against current foundation and owner instruction; inspect the affected source/contract/boundary, not unrelated features. Check normal CI on its head; correct verified material failures in the same PR if authorized. A source-level fix is not a hosted or physical-device result. For UI, compare each distinct affected screen and transition once with its governing reference; exercise relevant real user/owner actions, direct entry and Back/readback. Confirm the owner/source inventory is covered, not merely a happy path. Disclose unverified screens; normal CI or fixture evidence alone is not visual acceptance. Do not weaken valid tests or invent a result. Record meaningful findings once. Minor unrelated/hypothetical exceptions are not release blockers without material evidence.
 
 ### D. NOUR — release only with authorization
 
@@ -30,7 +30,7 @@ One scoped PR at a time. Verify exact reviewed head and clean merge state; merge
 
 ## 3. Non-drift and no-monolith rules
 
-Read the relevant ownership in structure.md. Existing owning service, contract, repository, component and stylesheet first; no duplicate models/tables/permissions/API clients, cross-domain catch-all ownership, circular deps, lower-level importing higher-level domains, private foreign persistence access, arbitrary CSS workaround, direct hosted DB fix, guessed facts, fake mock data or speculative architecture. The API is one modular monolith with distinct domains and narrow ports. Shared infrastructure is not shared business ownership. For changes to a shared contract/authorization boundary, check all known affected consumers. Keep unrelated product worlds independently loading; no blanket invalidation, queries or polling. Preserve approved source/UI and no secret exposure.
+Read the relevant ownership in structure.md. Existing owning service, contract and repository first; reuse owning presentation only if it matches the governing reference; no duplicate models/tables/permissions/API clients, cross-domain catch-all ownership, circular deps, lower-level importing higher-level domains, private foreign persistence access, arbitrary CSS workaround, direct hosted DB fix, guessed facts, fake mock data or speculative architecture. The API is one modular monolith with distinct domains and narrow ports. Shared infrastructure is not shared business ownership. For changes to a shared contract/authorization boundary, check all known affected consumers. Keep unrelated product worlds independently loading; no blanket invalidation, queries or polling. Preserve approved source/UI and no secret exposure.
 
 ## 3A. Protected Web/Telegram hardening gate
 
