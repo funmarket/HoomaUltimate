@@ -10,6 +10,7 @@ export function VenueSheet({
   onSubmit,
   footer,
   back = true,
+  onBack = onClose,
   children,
 }: {
   readonly title: string;
@@ -17,6 +18,8 @@ export function VenueSheet({
   readonly onSubmit?: () => void;
   readonly footer?: ReactNode;
   readonly back?: boolean;
+  /** Where Back leads when that differs from closing. */
+  readonly onBack?: () => void;
   readonly children: ReactNode;
 }) {
   const { t } = useVenuesText();
@@ -56,7 +59,7 @@ export function VenueSheet({
               type="button"
               className="venues-sheet-close"
               aria-label={t("back")}
-              onClick={onClose}
+              onClick={onBack}
             >
               <ChevronLeft size={22} />
             </button>

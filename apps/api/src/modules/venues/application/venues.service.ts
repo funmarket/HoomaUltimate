@@ -96,6 +96,8 @@ import {
 } from "../infrastructure/venue-hosting.persistence.js";
 import { recordGymVisit } from "../infrastructure/venue-gym-visits.persistence.js";
 import { VenueError } from "../domain/venue-error.js";
+import { lockVenueWriting } from "../infrastructure/venue-management.persistence.js";
+import { venueBookingWhistleParties } from "../infrastructure/venue-booking-whistle.persistence.js";
 
 const readSnapshot = { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead };
 const readCommitted = { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted };
@@ -293,26 +295,24 @@ export class VenuesService {
   /** The booker or a manager reads the booking's Whistle; posting ends with the booking. */
   async requireBookingWhistle(userId: string, id: string, action: "read" | "post") {
     const { booking } = await this.booking(userId, id);
-    const live =
-      (booking.status === "PENDING" || booking.status === "CONFIRMED") &&
-      new Date(booking.endsAt) > this.now();
-    if (action === "read") return [];
+    if (action === "post") this.requireOpenBooking(booking.status, booking.endsAt);
+  }
+
+  async bookingWhistleRecipients(tx: Prisma.TransactionClient, userId: string, id: string) {
+    const found = await venueBookingWhistleParties(tx, this.places, id, this.now());
+    if (!found) throw new VenueError(404, "VENUE_BOOKING_NOT_FOUND", "Booking not found");
+    // The same lock every listing and booking write takes, then a fresh look at both.
+    await lockVenueWriting(tx, this.places, found.listingId);
+    const { booking, viewerRole } = await getVenueBooking(tx, this.places, userId, id, this.now());
+    this.requireOpenBooking(booking.status, booking.endsAt);
+    const parties = await venueBookingWhistleParties(tx, this.places, id, this.now());
+    const told = viewerRole === "CUSTOMER" ? parties!.managerIds : [parties!.bookerId];
+    return told.filter((recipientId) => recipientId !== userId);
+  }
+
+  private requireOpenBooking(status: string, endsAt: string) {
+    const live = (status === "PENDING" || status === "CONFIRMED") && new Date(endsAt) > this.now();
     if (!live) throw new VenueError(409, "VENUE_BOOKING_CLOSED", "This booking is closed");
-    return this.db.$transaction(async (tx) => {
-      const { userId: bookerId, listing } = await tx.venueBooking.findUniqueOrThrow({
-        where: { id },
-        select: {
-          userId: true,
-          listing: { select: { kind: true, placeId: true, publisherUserId: true } },
-        },
-      });
-      if (userId !== bookerId) return [bookerId];
-      const managers =
-        listing.kind === "CLASS" || !listing.placeId
-          ? [listing.publisherUserId]
-          : await this.places.activeOwnerIds(tx, listing.placeId);
-      return managers.filter((managerId) => managerId !== userId);
-    }, readSnapshot);
   }
 
   bookings(userId: string, query: VenueBookingQuery) {

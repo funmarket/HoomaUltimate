@@ -1,3 +1,4 @@
+import { venueBookingWhistleAccess } from "../modules/venues/http/venue-booking-whistle.js";
 import { createArenaPersonTable } from "../modules/arena/application/arena-person-table.js";
 import { createTeamSeasonStatistics } from "../modules/teams/application/team-season-statistics.js";
 import {
@@ -822,7 +823,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     createRideEligibility(database),
     requestDeviceTimeZone,
     createTeamRoomWhistleAccess(teamDisciplineService),
-    venuesService,
+    venueBookingWhistleAccess(venuesService),
   );
   const teamGameMatchWhistleService = new TeamGameMatchWhistleService(
     new PrismaTeamGameMatchWhistleRepository(database),

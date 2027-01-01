@@ -1,3 +1,5 @@
+import type { Prisma } from "@hooma/database";
+
 export type WhistleContextType =
   | "COMMUNITY"
   | "EVENT"
@@ -43,7 +45,8 @@ export interface WhistleRepository {
       timeZone: string;
       dailyLimit: number;
       notificationRecipientUserId?: string;
-      notificationRecipientUserIds?: readonly string[];
+      /** The context's own authorization, run first inside the saving transaction. */
+      resolveRecipients?: (tx: Prisma.TransactionClient) => Promise<readonly string[]>;
       notifyPublicParticipants?: boolean;
     },
   ): Promise<(WhistleMetadataRecord & { quotaUsed: number; resetsAt: Date }) | null>;

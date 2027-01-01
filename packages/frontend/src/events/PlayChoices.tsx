@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Check } from "lucide-react";
 
 /** A labelled group of tappable options backed by native radios, so the form submits and validates it. */
 export function PlayChoices({
@@ -29,7 +28,7 @@ export function PlayChoices({
   readonly onChange?: (value: string) => void;
   readonly required?: boolean;
   /** Arrangement, styled by `.play-options--*`. */
-  readonly layout: "formats" | "levels" | "rail" | "fit" | "pills" | "joined" | "switch" | "cards";
+  readonly layout: "formats" | "levels" | "rail" | "fit" | "pills" | "joined" | "switch";
   /** Hint, status or follow-up field under the options. */
   readonly children?: ReactNode;
 }) {
@@ -49,22 +48,9 @@ export function PlayChoices({
                 : { checked: option.value === value })}
               onChange={() => onChange?.(option.value)}
             />
-            {layout === "cards" ? (
-              <>
-                {option.icon ? <span className="play-choice-card__icon">{option.icon}</span> : null}
-                <span className="play-choice-card__copy" dir="auto">
-                  <span>{option.label}</span>
-                  {option.note ? <small>{option.note}</small> : null}
-                </span>
-                <Check className="play-choice-card__check" size={20} aria-hidden="true" />
-              </>
-            ) : (
-              <>
-                {option.icon}
-                <span dir="auto">{option.label}</span>
-                {option.note ? <small>{option.note}</small> : null}
-              </>
-            )}
+            {option.icon}
+            <span dir="auto">{option.label}</span>
+            {option.note ? <small>{option.note}</small> : null}
           </label>
         ))}
       </div>

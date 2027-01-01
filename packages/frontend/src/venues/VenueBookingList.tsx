@@ -6,6 +6,7 @@ import { useVenueRead } from "./use-venue-read";
 import { useVenuesText } from "./use-venues-text";
 import { VenueBookingRow } from "./VenueBookingRow";
 import { VenueFeedback } from "./VenueFrame";
+import { VenueSheet } from "./VenueSheet";
 
 function BookingPages({
   owner,
@@ -94,26 +95,46 @@ export function VenueBookingList({
   );
 }
 
-export function VenueDeepBooking({ id }: { readonly id: string }) {
+/** One booking over the page. Back leads to the viewer's own list, from any way in. */
+export function VenueDeepBooking({
+  id,
+  onClose,
+  onBack,
+}: {
+  readonly id: string;
+  readonly onClose: () => void;
+  readonly onBack: (owner: boolean) => void;
+}) {
   const api = useVenuesApi();
   const { t } = useVenuesText();
   const read = useCallback((signal: AbortSignal) => api.booking(id, signal), [api, id]);
   const { value, loading, error, retry } = useVenueRead(read);
   const [changed, setChanged] = useState<VenueBooking>();
-  return value ? (
-    <VenueBookingList owner={value.viewerRole === "OWNER"} omit={id}>
-      <VenueBookingRow
-        booking={changed ?? value.booking}
-        owner={value.viewerRole === "OWNER"}
-        highlighted
-        changed={setChanged}
-      />
-    </VenueBookingList>
-  ) : (
-    <VenueFeedback
-      loading={loading}
-      error={error ? venueError(error, t, "readError") : undefined}
-      retry={retry}
-    />
+  // The server says who is looking; the address does not.
+  const owner = value?.viewerRole === "OWNER";
+  return (
+    <VenueSheet
+      back={Boolean(value)}
+      onBack={() => onBack(owner)}
+      title={t("bookingsTab")}
+      onClose={onClose}
+    >
+      {value ? (
+        <VenueBookingList owner={owner} omit={id}>
+          <VenueBookingRow
+            booking={changed ?? value.booking}
+            owner={owner}
+            highlighted
+            changed={setChanged}
+          />
+        </VenueBookingList>
+      ) : (
+        <VenueFeedback
+          loading={loading}
+          error={error ? venueError(error, t, "readError") : undefined}
+          retry={retry}
+        />
+      )}
+    </VenueSheet>
   );
 }

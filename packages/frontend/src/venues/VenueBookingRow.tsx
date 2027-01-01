@@ -126,7 +126,7 @@ export function VenueBookingRow({
             }}
           >
             <AccountMenuWhistleIcon />
-            Whistle
+            {t("bookingWhistle")}
           </button>
         ) : null}
         {active && shareable ? (

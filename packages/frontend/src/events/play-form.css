@@ -158,56 +158,6 @@
   block-size: 18px;
 }
 
-/* Portrait answer cards: the same native-radio control with a full-width touch layout. */
-.play-options--cards {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-}
-
-.play-options--cards > .play-option {
-  min-inline-size: 0;
-  min-block-size: 68px;
-  border-radius: 15px;
-  padding: 12px;
-  gap: 12px;
-  justify-content: flex-start;
-  text-align: start;
-}
-
-.play-choice-card__icon {
-  flex: 0 0 40px;
-  block-size: 40px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  background: var(--play-note);
-  color: var(--play-accent);
-}
-
-.play-choice-card__copy {
-  flex: 1;
-  min-inline-size: 0;
-  display: grid;
-  gap: 4px;
-  overflow-wrap: anywhere;
-}
-
-.play-choice-card__copy small {
-  color: inherit;
-  font-size: 14px;
-  font-weight: 400;
-}
-
-.play-choice-card__check {
-  flex: none;
-  visibility: hidden;
-}
-
-.play-option:has(> input:checked) .play-choice-card__check {
-  visibility: visible;
-}
-
 /* Equal share of the row. */
 .play-options--fit {
   flex-wrap: nowrap;

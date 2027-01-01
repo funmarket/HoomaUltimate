@@ -31,6 +31,11 @@
     "typescript": "5.9.2"
   },
   "exports": {
+    "./venue-booking-whistle": {
+      "types": "./src/bootstrap/venue-booking-whistle.d.ts",
+      "hooma-source": "./src/bootstrap/venue-booking-whistle.ts",
+      "default": "./dist/bootstrap/venue-booking-whistle.js"
+    },
     "./referee-expiration": {
       "types": "./src/bootstrap/referee-expiration.d.ts",
       "hooma-source": "./src/bootstrap/referee-expiration.ts",

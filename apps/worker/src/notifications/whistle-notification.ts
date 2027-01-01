@@ -3,6 +3,7 @@ import {
   WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
   whistleNotificationRequestedSchema,
 } from "@hooma/contracts/whistle";
+import { readVenueBookingWhistleParties } from "@hooma/api/venue-booking-whistle";
 import {
   utcTimestamp,
   Prisma,
@@ -69,14 +70,18 @@ export function createWhistleNotificationHandler(database: PrismaClient): Outbox
         if (!selection || selection.counterpartUserId !== payload.recipientUserId) return;
         recipients = [selection.counterpartUserId];
       } else if (payload.contextType === "VENUE_BOOKING") {
-        // Venues chose the recipient when the message committed; one side is always the booker.
-        const booking = await tx.venueBooking.findUnique({
-          where: { id: payload.contextId },
-          select: { userId: true },
-        });
-        const between = [payload.actorUserId, payload.recipientUserId];
-        if (!booking || !between.includes(booking.userId)) return;
-        recipients = payload.recipientUserId ? [payload.recipientUserId] : [];
+        // Venues answers again at delivery: a closed booking or a revoked manager hears nothing.
+        const parties = await readVenueBookingWhistleParties(tx, payload.contextId);
+        const recipient = payload.recipientUserId;
+        if (!parties?.live || !recipient) return;
+        const booker = parties.bookerId;
+        const managers = parties.managerIds;
+        const allowed =
+          payload.actorUserId === booker
+            ? managers.includes(recipient)
+            : recipient === booker && managers.includes(payload.actorUserId);
+        if (!allowed) return;
+        recipients = [recipient];
       } else if (payload.recipientUserId) {
         if ([payload.actorUserId, payload.recipientUserId].sort().join(":") !== payload.contextId)
           return;

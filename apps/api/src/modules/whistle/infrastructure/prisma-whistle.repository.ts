@@ -50,16 +50,18 @@ export class PrismaWhistleRepository implements WhistleRepository {
       timeZone: string;
       dailyLimit: number;
       notificationRecipientUserId?: string;
-      notificationRecipientUserIds?: readonly string[];
+      resolveRecipients?: (tx: Prisma.TransactionClient) => Promise<readonly string[]>;
       notifyPublicParticipants?: boolean;
     },
   ): Promise<(WhistleMetadataRecord & { quotaUsed: number; resetsAt: Date }) | null> {
     return this.db.$transaction(async (tx) => {
+      // Domain locks come before the quota lock, and the answer holds until commit.
+      const resolved = await input.resolveRecipients?.(tx);
       const quota = await this.lockQuota(tx, input.authorUserId, input.createdAt, input.timeZone);
       if (quota.used >= input.dailyLimit) return null;
       const row = await this.insertActiveMetadata(tx, input);
       const recipients: (string | undefined)[] =
-        input.notificationRecipientUserIds?.slice() ??
+        resolved?.slice() ??
         (input.notificationRecipientUserId || input.notifyPublicParticipants
           ? [input.notificationRecipientUserId]
           : []);

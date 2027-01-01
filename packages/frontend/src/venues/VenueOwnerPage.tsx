@@ -1,5 +1,5 @@
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { venuesPath } from "./venue-paths";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { venueNewPath, venueOwnerPath, venuesPath } from "./venue-paths";
 import { useVenuesText } from "./use-venues-text";
 import { JoinedVenueOpenMatches, VenueDeepOpenMatch } from "./VenueOpenMatches";
 import { VenueBookingList, VenueDeepBooking } from "./VenueBookingList";
@@ -28,19 +28,30 @@ function VenueOwnerScreens() {
   const navigate = useNavigate();
   const view = params.get("view");
   const incoming = view === "incoming";
-  // The customer's own bookings are their own screen, not part of the owner workspace.
-  if (booking || match || view === "bookings")
+  const close = () => void navigate(venuesPath);
+  if (booking)
     return (
       <>
         <VenuesDirectoryPage />
-        <VenueSheet
-          back={Boolean(booking || match)}
-          title={t(booking ? "bookingsTab" : "myBookings")}
-          onClose={() => void navigate(venuesPath)}
-        >
-          {booking ? (
-            <VenueDeepBooking key={booking} id={booking} />
-          ) : match ? (
+        <VenueDeepBooking
+          key={booking}
+          id={booking}
+          onClose={close}
+          onBack={(owner) =>
+            void navigate(`${venueOwnerPath}?view=${owner ? "incoming" : "bookings"}`, {
+              replace: true,
+            })
+          }
+        />
+      </>
+    );
+  // The customer's own bookings are their own screen, not part of the owner workspace.
+  if (match || view === "bookings")
+    return (
+      <>
+        <VenuesDirectoryPage />
+        <VenueSheet back={Boolean(match)} title={t("myBookings")} onClose={close}>
+          {match ? (
             <VenueDeepOpenMatch key={match} id={match} />
           ) : (
             <>
@@ -86,6 +97,9 @@ function VenueOwnerScreens() {
         <>
           <VenueHostRequests highlighted={params.get("hosting")} />
           <VenueOwnerListings highlighted={params.get("listing")} />
+          <Link to={venueNewPath} className="venues-primary">
+            {t("add")}
+          </Link>
         </>
       )}
     </PlacesListingsSheet>
