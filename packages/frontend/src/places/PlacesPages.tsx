@@ -64,7 +64,7 @@ function PlaceDirectoryCard({
           </span>
         ) : null}
       </BadgeHeading>
-      <a className="place-card place-card--directory" href={`/places/${place.id}`}>
+      <a className="place-card place-card--directory" href={`/places/${place.id}?surface=watch`}>
         <div className="place-card__copy">
           <h2>{place.name}</h2>
           <p>{locationLabel(place)}</p>
@@ -276,12 +276,12 @@ export function AddPlacePage() {
               ) : null}
               <div className="place-detail-actions">
                 {activeApproved ? (
-                  <a className="place-primary-link" href={`/places/${placeId}`}>
+                  <a className="place-primary-link" href={`/places/${placeId}?surface=watch`}>
                     View existing Place
                   </a>
                 ) : null}
                 {activeApproved && submissionOrigin === "OWNER" ? (
-                  <a href={`/places/${placeId}?claim=1`}>Claim this Place</a>
+                  <a href={`/places/${placeId}?surface=watch&claim=1`}>Claim this Place</a>
                 ) : null}
                 <a href="/places">Back to Spots</a>
               </div>
@@ -303,7 +303,7 @@ export function AddPlacePage() {
                 : t("fanSubmissionConfirmation")}
             </p>
             <div className="place-detail-actions">
-              <a className="place-primary-link" href={`/places/${placeId}/edit`}>
+              <a className="place-primary-link" href={`/places/${placeId}/edit?surface=watch`}>
                 Manage submitted Place
               </a>
               <a href="/watch">Back to Watch</a>

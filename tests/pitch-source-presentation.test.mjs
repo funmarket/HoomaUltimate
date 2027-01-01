@@ -91,7 +91,11 @@ test("Pitch submission is owned by Pitch while Places keeps its independent Spot
 test("Duplicate Pitch submissions keep Place ownership canonical and offer verified-owner setup", () => {
   const add = source("packages/frontend/src/pitch/PitchAddPage.tsx");
 
-  assert.match(add, /\/places\/\$\{placeId\}\?claim=1/);
+  assert.match(
+    add,
+    /approvedPitchHref\(result\.place\)\s*\?\?\s*`\/places\/\$\{encodeURIComponent\(placeId\)\}`/,
+  );
+  assert.match(add, /href=\{`\$\{existingHref\}\?claim=1`\}/);
   assert.match(add, /\/pitch\/manage\?placeId=\$\{encodeURIComponent\(placeId\)\}/);
   assert.match(add, /\{t\("continuePitchSetup"\)\}/);
   assert.equal(pitchEnglish.continuePitchSetup, "Continue Pitch setup after ownership is verified");
