@@ -1,3 +1,4 @@
+import { squadErrorText } from "./use-athletes-text";
 import type { AthletesPublicDetail } from "@hooma/contracts/athletes";
 import { translate } from "@hooma/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -33,7 +34,7 @@ export function useAthletesDetail(id: string) {
     } catch (reason) {
       if (active()) {
         const fallback = translate("athletes", "loadCommunityError");
-        setError(protectedError(reason, fallback) || fallback);
+        setError(squadErrorText(reason, fallback, protectedError));
       }
     } finally {
       if (active()) setLoading(false);
@@ -66,7 +67,8 @@ export function useAthletesDetail(id: string) {
       if (after) await after();
       else await reload();
     } catch (reason) {
-      if (mounted.current) setError(protectedError(reason, "Unable to complete this action"));
+      if (mounted.current)
+        setError(squadErrorText(reason, "Unable to complete this action", protectedError));
     } finally {
       actionPending.current = false;
       if (mounted.current) setBusy(false);

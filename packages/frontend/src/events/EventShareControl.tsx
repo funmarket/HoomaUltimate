@@ -222,6 +222,7 @@ function CommunityShare({ eventId }: { readonly eventId: string }) {
           <option value="">{t("communityShareChoose")}</option>
           {targets.map((target) => (
             <option key={`${target.kind}:${target.id}`} value={`${target.kind}:${target.id}`}>
+              {t(target.kind === "ATHLETES" ? "playShareAthletes" : "playShareHooma")} ·{" "}
               {target.name}
             </option>
           ))}

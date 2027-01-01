@@ -5,7 +5,7 @@ import { useHoomaFrontend } from "../context";
 import { useDismissibleLayer } from "../navigation/dismissible-layers";
 import { externalIdentityUrl } from "./identity-url-option";
 import { sports, sportLabel } from "./sports";
-import { useAthletesText } from "./use-athletes-text";
+import { squadErrorText, useAthletesText } from "./use-athletes-text";
 
 export function AthletesCommunityForm({
   community,
@@ -106,7 +106,7 @@ export function AthletesCommunityForm({
     } catch (reason) {
       if (mounted.current) {
         const fallback = t("saveSquadError");
-        setError(protectedError(reason, fallback) || fallback);
+        setError(squadErrorText(reason, fallback, protectedError));
       }
     } finally {
       submitting.current = false;

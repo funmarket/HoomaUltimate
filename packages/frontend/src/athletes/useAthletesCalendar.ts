@@ -1,3 +1,4 @@
+import { squadErrorText } from "./use-athletes-text";
 import type { AthletesCalendarEntryView } from "@hooma/contracts/athletes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HoomaApiError } from "../http";
@@ -29,7 +30,7 @@ export function useAthletesCalendar(athletesCommunityId: string, monthKey: strin
           setEntries([]);
           setNextCursor(null);
         }
-        setError(protectedError(reason, "Unable to load Athletes Calendar"));
+        setError(squadErrorText(reason, "Unable to load Athletes Calendar", protectedError));
       }
     } finally {
       if (version === generation.current) setLoading(false);
@@ -54,7 +55,9 @@ export function useAthletesCalendar(athletesCommunityId: string, monthKey: strin
       setNextCursor(page.nextCursor);
     } catch (reason) {
       if (version === generation.current) {
-        setError(protectedError(reason, "Unable to load more Athletes Calendar entries"));
+        setError(
+          squadErrorText(reason, "Unable to load more Athletes Calendar entries", protectedError),
+        );
       }
     } finally {
       if (version === generation.current) setLoadingMore(false);

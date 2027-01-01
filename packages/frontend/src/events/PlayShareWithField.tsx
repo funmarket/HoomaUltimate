@@ -59,7 +59,7 @@ export function PlayShareWithField({ enabled }: { readonly enabled: boolean }) {
       </PlayChoices>
       {kind !== "EVERYONE" ? (
         <PlayChoices
-          legend={t("playShareChooseTarget")}
+          legend={t(kind === "ATHLETES" ? "playShareChooseSquad" : "playShareChooseTarget")}
           layout="rail"
           name="shareTargetId"
           required
@@ -74,11 +74,17 @@ export function PlayShareWithField({ enabled }: { readonly enabled: boolean }) {
           {options.length ? null : (
             <p className="play-hint" role="status">
               {t(
-                state === "loading"
-                  ? "playShareLoading"
-                  : state === "failed"
-                    ? "playShareUnavailable"
-                    : "playShareNoTargets",
+                kind === "ATHLETES"
+                  ? state === "loading"
+                    ? "playShareSquadsLoading"
+                    : state === "failed"
+                      ? "playShareSquadsUnavailable"
+                      : "playShareNoSquads"
+                  : state === "loading"
+                    ? "playShareLoading"
+                    : state === "failed"
+                      ? "playShareUnavailable"
+                      : "playShareNoTargets",
               )}
             </p>
           )}

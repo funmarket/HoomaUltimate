@@ -1,3 +1,4 @@
+import { squadErrorText } from "./use-athletes-text";
 import type { AthletesJoinRequestForManager, AthletesMember } from "@hooma/contracts/athletes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useHoomaFrontend } from "../context";
@@ -29,7 +30,7 @@ export function useAthletesMembershipPages(id: string, enabled: boolean, canMana
       setMembersNextCursor(page.nextCursor);
     } catch (reason) {
       if (current === generation.current) {
-        setMembersError(protectedError(reason, "Unable to load members"));
+        setMembersError(squadErrorText(reason, "Unable to load members", protectedError));
       }
     }
   }, [api, id, protectedError]);
@@ -44,7 +45,7 @@ export function useAthletesMembershipPages(id: string, enabled: boolean, canMana
       setRequestsNextCursor(page.nextCursor);
     } catch (reason) {
       if (current === generation.current) {
-        setRequestsError(protectedError(reason, "Unable to load join requests"));
+        setRequestsError(squadErrorText(reason, "Unable to load join requests", protectedError));
       }
     }
   }, [api, id, protectedError]);
@@ -66,7 +67,7 @@ export function useAthletesMembershipPages(id: string, enabled: boolean, canMana
       setMembersNextCursor(page.nextCursor);
     } catch (reason) {
       if (current === generation.current) {
-        setMembersError(protectedError(reason, "Unable to load members"));
+        setMembersError(squadErrorText(reason, "Unable to load members", protectedError));
       }
     } finally {
       if (current === generation.current) setLoadingMoreMembers(false);
@@ -85,7 +86,7 @@ export function useAthletesMembershipPages(id: string, enabled: boolean, canMana
       setRequestsNextCursor(page.nextCursor);
     } catch (reason) {
       if (current === generation.current) {
-        setRequestsError(protectedError(reason, "Unable to load join requests"));
+        setRequestsError(squadErrorText(reason, "Unable to load join requests", protectedError));
       }
     } finally {
       if (current === generation.current) setLoadingMoreRequests(false);

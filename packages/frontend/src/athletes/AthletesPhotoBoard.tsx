@@ -1,4 +1,4 @@
-import { useAthletesText } from "./use-athletes-text";
+import { squadErrorText, useAthletesText } from "./use-athletes-text";
 import {
   ATHLETES_PHOTO_CONTENT_TYPES,
   ATHLETES_PHOTO_MAX_BYTES,
@@ -71,7 +71,7 @@ export function AthletesPhotoBoard({
         setNextCursor(metadata.length === 24 ? (metadata.at(-1)?.id ?? null) : null);
       } catch (reason) {
         if (loadVersion === loadVersionRef.current)
-          setServerError(protectedError(reason, "Unable to load Photo Board"));
+          setServerError(squadErrorText(reason, "Unable to load Photo Board", protectedError));
       } finally {
         if (loadVersion === loadVersionRef.current) setLoading(false);
       }
@@ -109,7 +109,7 @@ export function AthletesPhotoBoard({
       await api.athletes.uploadPhoto(athletesCommunityId, file, contentType);
       await loadPhotos();
     } catch (reason) {
-      setServerError(protectedError(reason, "Unable to upload photo"));
+      setServerError(squadErrorText(reason, "Unable to upload photo", protectedError));
     } finally {
       setUploading(false);
     }
@@ -250,7 +250,7 @@ function AthletesPhoto({
           if (active) setContentUrl(delivery.contentUrl);
         })
         .catch((reason) => {
-          if (active) setLoadError(protectedError(reason, "Unable to load photo"));
+          if (active) setLoadError(squadErrorText(reason, "Unable to load photo", protectedError));
         });
     }
     return () => {
@@ -267,7 +267,7 @@ function AthletesPhoto({
       await api.athletes.deletePhoto(athletesCommunityId, photo.id);
       onDeleted(photo.id);
     } catch (reason) {
-      setDeleteError(protectedError(reason, "Unable to delete photo"));
+      setDeleteError(squadErrorText(reason, "Unable to delete photo", protectedError));
       setConfirmDelete(false);
     } finally {
       setDeleting(false);

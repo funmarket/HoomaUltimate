@@ -14,6 +14,7 @@ const athletes = {
   squadSportIntro: "اختر الرياضة التي ستتمرّن عليها المجموعة.",
   squadPublicDescription: "يمكن للآخرين العثور على مجموعة التدريب.",
   saveSquadError: "تعذّر حفظ مجموعة التدريب.",
+  squadNameConflict: "اسم مجموعة التدريب مستعمل. اختار اسم آخر.",
   savingSquad: "جارٍ الحفظ…",
   saveSquadChanges: "احفظ التغييرات",
   squadPhotoBoardDescription: "صور مجموعة التدريب التي اختارها المؤسّس.",

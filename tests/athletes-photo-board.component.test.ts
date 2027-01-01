@@ -69,8 +69,8 @@ test("Photo Board presents loading, empty, upload, validation, delete confirmati
   assert.match(component, /Unable to delete photo/);
   assert.match(component, /validationError/);
   assert.match(component, /serverError/);
-  assert.match(component, /protectedError\(reason, "Unable to load Photo Board"\)/);
-  assert.match(component, /protectedError\(reason, "Unable to upload photo"\)/);
+  assert.match(component, /squadErrorText\(reason, "Unable to load Photo Board", protectedError\)/);
+  assert.match(component, /squadErrorText\(reason, "Unable to upload photo", protectedError\)/);
 });
 
 test("Photo Board stays mobile-first and gives the Founder delete control a safe touch target", () => {

@@ -142,8 +142,8 @@ test("Founder can edit settings, change roles, remove members and archive throug
       calls.some((call) => call.method === "DELETE" && call.path.endsWith("/members/runner")),
     ),
   );
-  fireEvent.click(await view.findByText("Edit community"));
-  fireEvent.change(view.getByLabelText("Name"), { target: { value: "Updated runners" } });
+  fireEvent.click(await view.findByText("Edit Squad"));
+  fireEvent.change(view.getByLabelText("Squad name"), { target: { value: "Updated runners" } });
   fireEvent.click(view.getByText("Save changes"));
   await waitFor(() =>
     assert.ok(
@@ -152,7 +152,7 @@ test("Founder can edit settings, change roles, remove members and archive throug
       ),
     ),
   );
-  fireEvent.click(await view.findByText("Archive community"));
+  fireEvent.click(await view.findByText("Archive Squad"));
   fireEvent.click(view.getByText("Confirm archive"));
   await waitFor(() =>
     assert.ok(
@@ -186,7 +186,7 @@ test("Members have no management controls; managers see request load failures", 
   scenario(community("one", "MEMBER"));
   const view = render(wrap(h(AthletesDetailPage, { athletesCommunityId: "one" })));
   await view.findByText("Active Athletes");
-  assert.equal(view.queryByText("Edit community"), null);
+  assert.equal(view.queryByText("Edit Squad"), null);
   assert.equal(view.queryByText("Remove member"), null);
   view.unmount();
   scenario(community("two", "MODERATOR"), {
@@ -288,7 +288,7 @@ test("Changing community ignores delayed detail from the previous community", as
   await view.findByText("Community two");
   finish(response(community("one")));
   await waitFor(() => assert.equal(view.queryByText("Community one"), null));
-  assert.equal(view.queryByText("Edit community"), null);
+  assert.equal(view.queryByText("Edit Squad"), null);
 });
 
 test("Discovery consumes the cursor and appends older communities", async () => {
@@ -304,7 +304,7 @@ test("Discovery consumes the cursor and appends older communities", async () => 
   const view = render(
     wrap(h(AthletesPage, { onCreateCommunity: () => {} }), "/athletes?tab=communities"),
   );
-  fireEvent.click(await view.findByText("Load more communities"));
+  fireEvent.click(await view.findByText("Load more squads"));
   await view.findByText("Community older");
   assert.ok(view.getByText("Community newer"));
   assert.ok(urls.some((url) => url.includes("cursor=newer")));
@@ -521,7 +521,10 @@ test("A malformed shared-match response cannot break member management", async (
   assert.equal(view.queryByRole("link", { name: "View Game" }), null);
 });
 
-test("Switching between community kinds reuses the destination list and clears old selection", async () => {
+test("Switching between Squad and HOOMA uses their labels and clears old selection", async (t) => {
+  const { setInterfaceProduct } = await import("@hooma/ui/i18n");
+  await setInterfaceProduct("play");
+  t.after(() => setInterfaceProduct(null));
   const endpoint = "/api/v1/events/share-targets";
   const calls = scenario(community(), {
     [`GET ${endpoint}`]: () =>
@@ -542,11 +545,39 @@ test("Switching between community kinds reuses the destination list and clears o
   const chosenTarget = () => view.container.querySelector('input[name="shareTargetId"]:checked');
   assert.equal(calls.filter(({ path }) => path === endpoint).length, 0);
   fireEvent.click(audience("ATHLETES"));
+  await view.findByText("Choose a Squad");
   fireEvent.click(await view.findByRole("radio", { name: "Runners" }));
   assert.equal(chosenTarget().value, "athletes-one");
   fireEvent.click(audience("HOOMA"));
   await view.findByRole("radio", { name: "Our HOOMA" });
+  assert.ok(view.getByText("Choose a community"));
+  assert.equal(view.queryByText("Choose a Squad"), null);
   assert.equal(chosenTarget(), null);
   assert.equal(view.queryByRole("radio", { name: "Runners" }), null);
   assert.equal(calls.filter(({ path }) => path === endpoint).length, 1);
+});
+
+test("legacy missing Squad and name conflict errors are localized without hiding actionable errors", async () => {
+  const { squadErrorText } =
+    await import("../packages/frontend/dist/athletes/use-athletes-text.js");
+  const { HoomaApiError } = await import("../packages/frontend/dist/http.js");
+  const missing = new HoomaApiError("Athletes community not found", 404, "ATHLETES_NOT_FOUND");
+  const conflictingName = new HoomaApiError(
+    "Athletes community slug is already taken",
+    409,
+    "ATHLETES_CONFLICT",
+  );
+  const invalidPhoto = new Error("Choose a nonempty JPEG, PNG or WebP image up to 5 MiB.");
+  let resolved = 0;
+  const resolve = (reason, fallback) => {
+    resolved++;
+    return reason instanceof Error ? reason.message : fallback;
+  };
+  assert.equal(squadErrorText(missing, "Unable to load Squad", resolve), "Squad unavailable.");
+  assert.equal(
+    squadErrorText(conflictingName, "Unable to save Squad", resolve),
+    "A Squad with this name already exists. Choose a different name.",
+  );
+  assert.equal(squadErrorText(invalidPhoto, "Unable to save Squad", resolve), invalidPhoto.message);
+  assert.equal(resolved, 3);
 });

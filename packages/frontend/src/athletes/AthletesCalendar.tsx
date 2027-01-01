@@ -1,4 +1,4 @@
-import { useAthletesText } from "./use-athletes-text";
+import { squadErrorText, useAthletesText } from "./use-athletes-text";
 import type { LabeledGeographicPoint } from "@hooma/contracts/geolocation";
 import {
   ATHLETES_PHOTO_CONTENT_TYPES,
@@ -241,7 +241,7 @@ export function AthletesCalendar({ athletesCommunityId, founder }: Props) {
           // Recovery intent still owns unattached bytes; Worker cleanup remains authoritative.
         }
       }
-      setActionError(protectedError(reason, "Unable to save Calendar entry"));
+      setActionError(squadErrorText(reason, "Unable to save Calendar entry", protectedError));
     } finally {
       setBusy(false);
     }
@@ -258,7 +258,7 @@ export function AthletesCalendar({ athletesCommunityId, founder }: Props) {
       setEditingId(null);
       await reload();
     } catch (reason) {
-      setActionError(protectedError(reason, "Unable to cancel Calendar entry"));
+      setActionError(squadErrorText(reason, "Unable to cancel Calendar entry", protectedError));
     } finally {
       setBusy(false);
     }
@@ -272,7 +272,7 @@ export function AthletesCalendar({ athletesCommunityId, founder }: Props) {
       await api.athletes.setCalendarRsvp(athletesCommunityId, entryId, { status });
       await reload();
     } catch (reason) {
-      setRsvpError(protectedError(reason, "Unable to update your RSVP"));
+      setRsvpError(squadErrorText(reason, "Unable to update your RSVP", protectedError));
     } finally {
       setRsvpBusyId(null);
     }
@@ -620,7 +620,7 @@ function AthletesCalendarPhoto({
       .then((delivery) => setContentUrl(delivery.contentUrl))
       .catch((reason) => {
         if (!controller.signal.aborted) {
-          setLoadError(protectedError(reason, "Unable to load event photo"));
+          setLoadError(squadErrorText(reason, "Unable to load event photo", protectedError));
         }
       });
     return () => controller.abort();

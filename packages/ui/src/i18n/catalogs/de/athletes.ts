@@ -14,6 +14,8 @@ const athletes = {
   squadSportIntro: "Wähle die Sportart für deine Trainingsgruppe.",
   squadPublicDescription: "Andere Personen können diese Gruppe finden.",
   saveSquadError: "Die Gruppe konnte nicht gespeichert werden.",
+  squadNameConflict:
+    "Eine Trainingsgruppe mit diesem Namen existiert bereits. Wähle einen anderen Namen.",
   savingSquad: "Wird gespeichert…",
   saveSquadChanges: "Änderungen speichern",
   squadPhotoBoardDescription: "Vom Gründer ausgewählte Fotos dieser Gruppe.",

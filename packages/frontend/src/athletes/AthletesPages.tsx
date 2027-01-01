@@ -1,6 +1,6 @@
 import { translate } from "@hooma/ui";
 import { HoomaBackIcon } from "@hooma/ui/shell";
-import { useAthletesText } from "./use-athletes-text";
+import { squadErrorText, useAthletesText } from "./use-athletes-text";
 import { CommunityNowBoard } from "../discovery/CommunityNowBoard";
 import { useAthletesDetail } from "./useAthletesDetail";
 import { useAthletesMembershipPages } from "./useAthletesMembershipPages";
@@ -21,10 +21,6 @@ import { AthletesHubTitle } from "./AthletesHubTitle";
 import { AthleteDirectory } from "./directory/AthleteDirectory";
 import type { MeResponse } from "@hooma/contracts";
 import { PageBanner } from "../page-banner/PageBanner";
-
-function report(reason: unknown, fallback: string): string {
-  return reason instanceof Error ? reason.message : fallback;
-}
 
 function locationLabel(item: Pick<PublicAthletesSummary, "city" | "houma" | "slug">): string {
   return [item.city, item.houma].filter(Boolean).join(" · ") || `@${item.slug}`;
@@ -89,7 +85,7 @@ export function AthletesPage({
       } catch (reason) {
         if (version === generation.current) {
           const fallback = translate("athletes", "loadAthletesError");
-          setError(report(reason, fallback) || fallback);
+          setError(squadErrorText(reason, fallback));
         }
       } finally {
         if (version === generation.current) {
