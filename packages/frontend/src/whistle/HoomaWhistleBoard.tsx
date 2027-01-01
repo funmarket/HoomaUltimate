@@ -1,3 +1,4 @@
+import { useHoomaTranslation } from "@hooma/ui";
 import type { WhistleDraft, HoomaGPreset } from "@hooma/contracts/whistle";
 import { useCallback } from "react";
 import { useHoomaFrontend } from "../context";
@@ -226,13 +227,14 @@ export function AthletesWhistleBoard({
 }: {
   readonly athletesCommunityId: string;
 }) {
+  const { t } = useHoomaTranslation("athletes");
   return (
     <WhistleBoard
       contextType="ATHLETES"
       contextId={athletesCommunityId}
-      eyebrow="ATHLETES · MEMBERS ONLY"
-      emptyTitle="Quiet in this Athletes community."
-      emptyText="Be the first active member to send a short signal today."
+      eyebrow={t("squadWhistleEyebrow")}
+      emptyTitle={t("squadWhistleEmptyTitle")}
+      emptyText={t("squadWhistleEmptyText")}
     />
   );
 }

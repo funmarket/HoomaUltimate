@@ -104,8 +104,10 @@ export function AthletesCommunityForm({
       }
       if (mounted.current) onSaved(saved.id);
     } catch (reason) {
-      protectedError(reason, t("saveSquadError"));
-      if (mounted.current) setError(t("saveSquadError"));
+      if (mounted.current) {
+        const fallback = t("saveSquadError");
+        setError(protectedError(reason, fallback) || fallback);
+      }
     } finally {
       submitting.current = false;
       if (mounted.current) setCreating(false);
@@ -130,7 +132,9 @@ export function AthletesCommunityForm({
             <span className="eyebrow">
               {community ? t("communitySettings") : t("createCommunity")}
             </span>
-            <h1>{community ? t("editCommunity") : t("createCommunity")}</h1>
+            <h1>
+              {community ? `${t("editCommunity")} · ${community.name}` : t("createCommunity")}
+            </h1>
             <p>{t("squadSportIntro")}</p>
           </div>
         </section>

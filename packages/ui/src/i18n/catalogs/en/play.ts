@@ -192,7 +192,7 @@ const play = {
   homeNowUnshared: "Removed from public HOOMA NOW.",
   homeNowShareError: "Could not update HOOMA NOW sharing.",
   playShareEveryone: "Everyone",
-  playShareAthletes: "Athlete Community",
+  playShareAthletes: "Squad",
   playShareHooma: "HOOMA Community",
   playShareChooseTarget: "Choose a community",
   playShareLoading: "Loading communities…",

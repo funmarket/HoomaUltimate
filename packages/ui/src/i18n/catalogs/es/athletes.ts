@@ -19,6 +19,11 @@ const athletes = {
   squadPhotoBoardDescription: "Fotos del grupo seleccionadas por su fundador.",
   squadPublisher: "Grupo · {{name}}",
   squadMembers: "Miembros del grupo · {{name}}",
+  squadCalendarDescription:
+    "Entrenamientos, encuentros y planes del grupo en la zona horaria de tu teléfono.",
+  squadWhistleEyebrow: "GRUPO · SOLO PARA MIEMBROS",
+  squadWhistleEmptyTitle: "No hay señales en este grupo.",
+  squadWhistleEmptyText: "Sé el primer miembro activo en enviar una señal breve hoy.",
   communities: "Grupo",
   meetingPoint: "Punto de encuentro:",
   closeMeetingPicker: "Cerrar selección del punto de encuentro",

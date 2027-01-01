@@ -1,3 +1,4 @@
+import { translate } from "@hooma/ui";
 import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useAthletesText } from "./use-athletes-text";
 import { CommunityNowBoard } from "../discovery/CommunityNowBoard";
@@ -86,7 +87,10 @@ export function AthletesPage({
         );
         setNextCursor(response.nextCursor);
       } catch (reason) {
-        if (version === generation.current) setError(report(reason, "Unable to load squads"));
+        if (version === generation.current) {
+          const fallback = translate("athletes", "loadAthletesError");
+          setError(report(reason, fallback) || fallback);
+        }
       } finally {
         if (version === generation.current) {
           pagePending.current = false;
@@ -180,8 +184,7 @@ export function AthletesPage({
       {activeView === "communities" && error ? (
         <div className="hooma-lane--content">
           <div className="error-box" role="alert">
-            {language === "en" ? error : t("loadAthletesError")}{" "}
-            <button onClick={() => void load(nextCursor ?? undefined)}>{t("retry")}</button>
+            {error} <button onClick={() => void load(nextCursor ?? undefined)}>{t("retry")}</button>
           </div>
         </div>
       ) : null}
@@ -352,7 +355,7 @@ function AthletesDetailContent({
       <div className="page athletes-page">
         <div className="hooma-lane--content">
           <div className="error-box" role="alert">
-            {t("communityUnavailable")}
+            {error || t("communityUnavailable")}
           </div>
         </div>
         <div className="hooma-lane--content">
@@ -438,7 +441,7 @@ function AthletesDetailContent({
       {error ? (
         <div className="hooma-lane--content">
           <div className="error-box" role="alert">
-            {language === "en" ? error : t("loadCommunityError")}
+            {error}
           </div>
         </div>
       ) : null}

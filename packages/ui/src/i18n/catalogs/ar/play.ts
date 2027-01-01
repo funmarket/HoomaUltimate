@@ -193,7 +193,7 @@ const play = {
   homeNowUnshared: "تنحّى من HOOMA NOW العام.",
   homeNowShareError: "ما نجّمناش نبدّلوا المشاركة في HOOMA NOW.",
   playShareEveryone: "الناس الكل",
-  playShareAthletes: "مجتمع الرياضيين",
+  playShareAthletes: "مجموعة تدريب",
   playShareHooma: "حومة",
   playShareChooseTarget: "اختار المجتمع",
   playShareLoading: "المجتمعات قاعدة تتحمّل…",

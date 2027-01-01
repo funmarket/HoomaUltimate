@@ -106,7 +106,7 @@ test("Athletes hub orders PageBanner, title, tabs, then the open tab, with no CT
   assert.equal(bannerMarkup.includes("fallback={"), false);
   assert.equal(bannerMarkup.includes("pageBannerFallbackUrl"), false);
   assert.equal(bannerMarkup.includes("page-banner__semantic-title--athletes"), false);
-  assert.equal(bannerMarkup.includes("Create community"), false);
+  assert.equal(bannerMarkup.includes("Create Squad"), false);
   assert.equal(bannerMarkup.includes("onCreateCommunity"), false);
   assert.equal(bannerMarkup.includes("athletes-hub-create"), false);
 

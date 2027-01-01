@@ -97,7 +97,7 @@ const profile = {
   manage: "إدارة",
   manageName: "إدارة {{name}}",
   noCommunityMembershipsYet: "ما انضمّيت لأي حومة لسه.",
-  athletesCommunities: "مجتمعات الرياضيين",
+  athletesCommunities: "مجموعات التدريب",
   openPlatformControlRoom: "افتح Platform Control Room",
   unableToLoadHoomaProfile: "تعذّر تحميل ملف HOOMA",
   loadingHoomaProfile: "جارٍ تحميل ملف HOOMA…",

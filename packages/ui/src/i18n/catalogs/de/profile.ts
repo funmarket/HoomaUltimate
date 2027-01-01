@@ -98,7 +98,7 @@ const profile = {
   manage: "Verwalten",
   manageName: "{{name}} verwalten",
   noCommunityMembershipsYet: "Du bist noch in keiner Community.",
-  athletesCommunities: "Athletes-Communitys",
+  athletesCommunities: "Trainingsgruppen",
   openPlatformControlRoom: "Platform Control Room öffnen",
   unableToLoadHoomaProfile: "HOOMA-Profil konnte nicht geladen werden",
   loadingHoomaProfile: "HOOMA-Profil wird geladen…",

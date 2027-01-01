@@ -1,4 +1,5 @@
 import type { AthletesPublicDetail } from "@hooma/contracts/athletes";
+import { translate } from "@hooma/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useHoomaFrontend } from "../context";
 
@@ -30,7 +31,10 @@ export function useAthletesDetail(id: string) {
       if (!active()) return;
       setDetail(next);
     } catch (reason) {
-      if (active()) setError(protectedError(reason, "Unable to load Squad"));
+      if (active()) {
+        const fallback = translate("athletes", "loadCommunityError");
+        setError(protectedError(reason, fallback) || fallback);
+      }
     } finally {
       if (active()) setLoading(false);
     }

@@ -193,7 +193,7 @@ const play = {
   homeNowUnshared: "Rimosso dal feed pubblico di HOOMA NOW.",
   homeNowShareError: "Impossibile modificare la condivisione in HOOMA NOW.",
   playShareEveryone: "Tutti",
-  playShareAthletes: "Community Atleti",
+  playShareAthletes: "Gruppo di allenamento",
   playShareHooma: "Community HOOMA",
   playShareChooseTarget: "Scegli una community",
   playShareLoading: "Caricamento delle community…",

@@ -288,8 +288,10 @@ test("route activation respects the translated reader surfaces and excludes unto
     "/hooma": "community",
     "/hooma/community-id": "community",
     "/requests": "community",
+    "/requests/new": "athletes",
     "/requests/request-id": "community",
     "/athletes": "athletes",
+    "/athletes/new": "athletes",
     "/athletes/community-id": "athletes",
     "/athletes/gear-up": "athletes",
     "/athletes/gear-up/shops/place-id": "athletes",
@@ -309,10 +311,8 @@ test("route activation respects the translated reader surfaces and excludes unto
     "/places/venue-id/edit",
     "/hooma/new",
     "/hooma/community-id/edit",
-    "/requests/new",
     "/requests/donations",
     "/requests/fundme",
-    "/athletes/new",
     "/athletes/gear-up/add-store",
     "/athletes/gear-up/shops/shop-id/manage",
     "/rides/mine",
@@ -321,6 +321,31 @@ test("route activation respects the translated reader surfaces and excludes unto
     "/admin",
   ]) {
     assert.equal(interfaceProductForRoute(path, ""), null, path);
+  }
+});
+
+test("cold-entry Squad creation and standalone Request choices load the Athletes catalog", async () => {
+  const { interfaceProductForRoute } =
+    await import("../apps/web/src/app/shell/interface-product-for-route.ts");
+  const runtime = await import("../packages/ui/src/i18n/instance.ts");
+  const localized = await catalog("ar", "athletes");
+  try {
+    for (const [path, search, key] of [
+      ["/athletes/new", "", "createCommunity"],
+      ["/requests/new", "", "squadPublisher"],
+      ["/requests/new", "?surface=ATHLETES", "squadMembers"],
+    ] as const) {
+      await runtime.setInterfaceProduct(null);
+      await runtime.changeInterfaceLanguage("ar", { explicit: false });
+      const product = interfaceProductForRoute(path, search);
+      assert.equal(product, "athletes", path + search);
+      await runtime.setInterfaceProduct(product);
+      assert.equal(runtime.translate("athletes", key), localized.get(key), path + search);
+      await runtime.changeInterfaceLanguage("en", { explicit: false });
+    }
+  } finally {
+    await runtime.setInterfaceProduct(null);
+    await runtime.changeInterfaceLanguage("en", { explicit: false });
   }
 });
 

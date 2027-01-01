@@ -46,13 +46,13 @@ test("Athletes opens on published athletes, without reading communities", async 
   assert.match(row.textContent!, /Open to opportunities/);
   assert.deepEqual(
     [...view.getByRole("navigation").querySelectorAll("a")].map((one) => one.textContent),
-    ["Athletes", "Communities", "Gear Up", "Requests"],
+    ["Athletes", "Venues & Classes", "Squad", "Gear Up"],
   );
   assert.equal(
     view.getByRole("link", { name: "My Passport ›" }).getAttribute("href"),
     "/signin?returnTo=%2Fathletes",
   );
-  assert.ok(!view.queryByRole("button", { name: /Create community/ }));
+  assert.ok(!view.queryByRole("button", { name: /Create Squad/ }));
   assert.ok(!urls.some((url) => /\/api\/(public\/)?v1\/athletes(\?|$)/.test(url)));
   rtl.cleanup();
 });

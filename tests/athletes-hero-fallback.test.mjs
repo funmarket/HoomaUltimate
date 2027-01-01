@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test, { afterEach } from "node:test";
 import { JSDOM } from "jsdom";
 import { createElement as h } from "react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { HoomaFrontendProvider } from "../packages/frontend/dist/context.js";
 import { AthletesPage } from "../packages/frontend/dist/athletes/AthletesPages.js";
 
@@ -50,25 +50,40 @@ function mount(bannerResponse, onCreate = () => {}) {
       h(
         HoomaFrontendProvider,
         { transport: { baseUrl: "https://api.example.test" } },
-        h(AthletesPage, { onCreateCommunity: onCreate }),
+        h(
+          Routes,
+          null,
+          h(Route, {
+            path: "/athletes",
+            element: h(AthletesPage, { onCreateCommunity: onCreate }),
+          }),
+          h(Route, {
+            path: "/athletes/venues",
+            element: h(AthletesPage, { onCreateCommunity: onCreate, showVenues: true }),
+          }),
+        ),
       ),
     ),
   );
   return { view, legacyRequests: () => legacyRequests };
 }
 
-test("Athletes hub renders Create community and tabs with no PageBanner when empty", async () => {
+test("Athletes hub renders Create Squad and tabs with no PageBanner when empty", async () => {
   let created = 0;
   const { view, legacyRequests } = mount(
     async () => json({ placementId: "ATHLETES_TOP", enabled: true, slides: [] }),
     () => created++,
   );
-  await waitFor(() => assert.ok(view.getByRole("button", { name: /Create community/ })));
+  await waitFor(() => assert.ok(view.getByRole("button", { name: /Create Squad/ })));
   assert.equal(view.container.querySelector("[data-page-banner]"), null);
-  fireEvent.click(view.getByRole("button", { name: /Create community/ }));
+  fireEvent.click(view.getByRole("button", { name: /Create Squad/ }));
   assert.equal(created, 1);
-  fireEvent.click(view.getByRole("link", { name: "Requests" }));
-  assert.equal(view.getByRole("link", { name: "Requests" }).getAttribute("aria-current"), "page");
+  fireEvent.click(view.getByRole("link", { name: "Venues & Classes" }));
+  assert.equal(
+    view.getByRole("link", { name: "Venues & Classes" }).getAttribute("aria-current"),
+    "page",
+  );
+  assert.ok(view.getByText("Venues & Classes are not available yet."));
   assert.equal(legacyRequests(), 0);
 });
 
@@ -76,7 +91,7 @@ test("API failure leaves no native hero, no banner error box, and retains action
   const { view, legacyRequests } = mount(async () => {
     throw new Error("banner unavailable");
   });
-  await waitFor(() => assert.ok(view.getByRole("button", { name: /Create community/ })));
+  await waitFor(() => assert.ok(view.getByRole("button", { name: /Create Squad/ })));
   assert.equal(view.container.querySelector("[data-page-banner]"), null);
   assert.equal(view.queryByText("Banner unavailable."), null);
   assert.equal(view.queryByText("Move together. Train together."), null);
@@ -86,8 +101,8 @@ test("API failure leaves no native hero, no banner error box, and retains action
 test("pending banner API never displays an old hero or prevents community discovery", async () => {
   const { view, legacyRequests } = mount(() => new Promise(() => {}));
   assert.equal(view.container.querySelector("[data-page-banner]"), null);
-  assert.ok(view.getByRole("button", { name: /Create community/ }));
-  assert.ok(view.getByRole("link", { name: "Communities" }));
+  assert.ok(view.getByRole("button", { name: /Create Squad/ }));
+  assert.ok(view.getByRole("link", { name: "Squad" }));
   assert.equal(legacyRequests(), 0);
 });
 
@@ -95,7 +110,7 @@ test("disabled placement produces no empty hero footprint", async () => {
   const { view, legacyRequests } = mount(async () =>
     json({ placementId: "ATHLETES_TOP", enabled: false, slides: [] }),
   );
-  await waitFor(() => assert.ok(view.getByRole("link", { name: "Communities" })));
+  await waitFor(() => assert.ok(view.getByRole("link", { name: "Squad" })));
   assert.equal(view.container.querySelector(".page-banner--athletes-hub"), null);
   assert.equal(legacyRequests(), 0);
 });

@@ -98,7 +98,7 @@ const profile = {
   manage: "Gérer",
   manageName: "Gérer {{name}}",
   noCommunityMembershipsYet: "Tu n’as pas encore rejoint de communauté.",
-  athletesCommunities: "Communautés Athletes",
+  athletesCommunities: "Groupes d’entraînement",
   openPlatformControlRoom: "Ouvrir Platform Control Room",
   unableToLoadHoomaProfile: "Impossible de charger le profil HOOMA",
   loadingHoomaProfile: "Chargement du profil HOOMA…",

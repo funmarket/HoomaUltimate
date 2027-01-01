@@ -84,14 +84,14 @@ test("Athletes hero maps missing or failed storage to safe Athletes errors", asy
   );
 });
 
-test("Athletes hub retains Create community without legacy hero presentation or delivery", () => {
+test("Athletes hub retains Create Squad without legacy hero presentation or delivery", () => {
   const hub = athletesPage.slice(
     athletesPage.indexOf("export function AthletesPage"),
     athletesPage.indexOf("export function CreateAthletesPage"),
   );
   assert.ok(hub.includes("onClick={onCreateCommunity}"));
   assert.ok(hub.includes('{t("createCommunity")}'));
-  assert.equal(athletesEnglish.createCommunity, "Create community");
+  assert.equal(athletesEnglish.createCommunity, "Create Squad");
   assert.ok(hub.includes('placementId="ATHLETES_TOP"'));
   assert.equal(hub.includes("page-banner__fallback"), false);
   assert.equal(hub.includes("Move together. Train together."), false);
@@ -116,9 +116,13 @@ test("Athletes hero uses a public signed-delivery endpoint and no local Git-host
   assert.doesNotMatch(combined, /apps\/web\/public/);
 });
 
-test("Athletes section navigation remains Communities, Gear Up, Requests", () => {
+test("Athletes section navigation uses the four approved links", () => {
   assert.match(athletesTabs, /\{t\("communities"\)\}/);
-  assert.equal(athletesEnglish.communities, "Communities");
-  assert.match(athletesTabs, />\s*Gear Up\s*</);
-  assert.match(athletesTabs, />\s*Requests\s*</);
+  assert.equal(athletesEnglish.communities, "Squad");
+  assert.equal(athletesEnglish.venuesAndClasses, "Venues & Classes");
+  assert.equal(athletesEnglish.gearUp, "Gear Up");
+  assert.deepEqual(
+    [...athletesTabs.matchAll(/\bto="([^"]+)"/g)].map((match) => match[1]),
+    ["/athletes", "/athletes/venues", "/athletes?tab=communities", "/athletes/gear-up"],
+  );
 });

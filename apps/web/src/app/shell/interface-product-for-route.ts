@@ -38,7 +38,8 @@ export function interfaceProductForRoute(pathname: string, search: string) {
     return "community";
   if (
     pathname === "/athletes" ||
-    (/^\/athletes\/[^/]+$/.test(pathname) && pathname !== "/athletes/new") ||
+    pathname === "/requests/new" ||
+    /^\/athletes\/[^/]+$/.test(pathname) ||
     /^\/athletes\/gear-up\/(?:shops|products)\/[^/]+$/.test(pathname)
   )
     return "athletes";

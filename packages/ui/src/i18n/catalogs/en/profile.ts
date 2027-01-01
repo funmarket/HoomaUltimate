@@ -95,7 +95,7 @@ const profile = {
   manage: "Manage",
   manageName: "Manage {{name}}",
   noCommunityMembershipsYet: "No community memberships yet.",
-  athletesCommunities: "Athletes Communities",
+  athletesCommunities: "Squads",
   openPlatformControlRoom: "Open Platform Control Room",
   unableToLoadHoomaProfile: "Unable to load HOOMA profile",
   loadingHoomaProfile: "Loading HOOMA profile…",

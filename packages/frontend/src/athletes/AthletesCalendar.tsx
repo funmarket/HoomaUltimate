@@ -1,3 +1,4 @@
+import { useAthletesText } from "./use-athletes-text";
 import type { LabeledGeographicPoint } from "@hooma/contracts/geolocation";
 import {
   ATHLETES_PHOTO_CONTENT_TYPES,
@@ -88,6 +89,7 @@ function rsvpCount(entry: AthletesCalendarEntryView, status: AthletesCalendarRsv
 }
 
 export function AthletesCalendar({ athletesCommunityId, founder }: Props) {
+  const { t } = useAthletesText();
   const { api, protectedError } = useHoomaFrontend();
   const timezone = useMemo(deviceTimezone, []);
   const today = todayKey(timezone);
@@ -285,7 +287,7 @@ export function AthletesCalendar({ athletesCommunityId, founder }: Props) {
         <div>
           <span className="eyebrow">ATHLETES · MEMBERS ONLY</span>
           <h2 id="athletes-calendar-heading">Calendar</h2>
-          <p>Training, meetups and community plans in your phone timezone.</p>
+          <p>{t("squadCalendarDescription")}</p>
         </div>
         <button type="button" className="athletes-mini-action" onClick={showToday}>
           Today

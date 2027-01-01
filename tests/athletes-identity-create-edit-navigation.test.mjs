@@ -115,26 +115,32 @@ test("creating an Athletes community navigates to detail and edit returns to det
   );
 
   try {
-    fireEvent.change(view.getByLabelText("Name"), { target: { value: "Training circle" } });
-    fireEvent.click(view.getByRole("button", { name: "Create community" }));
+    fireEvent.change(view.getByLabelText("Squad name"), { target: { value: "Training circle" } });
+    fireEvent.click(view.getByRole("button", { name: "Create Squad" }));
     await waitFor(() =>
       assert.equal(view.getByTestId("location").textContent, "/athletes/community-test"),
     );
-    await waitFor(() => assert.ok(view.getByRole("button", { name: "Edit community" })));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: "Edit Squad" })));
 
-    fireEvent.click(view.getByRole("button", { name: "Edit community" }));
-    await waitFor(() => assert.ok(view.getByRole("heading", { name: "Edit Training circle" })));
+    fireEvent.click(view.getByRole("button", { name: "Edit Squad" }));
+    await waitFor(() =>
+      assert.ok(view.getByRole("heading", { name: "Edit Squad · Training circle" })),
+    );
     // Shared Back closes this in-page editor without leaving the community or saving.
     act(() => assert.equal(dismissTopDismissibleLayer(), true));
-    await waitFor(() => assert.ok(view.getByRole("button", { name: "Edit community" })));
+    await waitFor(() => assert.ok(view.getByRole("button", { name: "Edit Squad" })));
     assert.equal(view.getByTestId("location").textContent, "/athletes/community-test");
     assert.equal(
       calls.some((call) => call.method === "PATCH"),
       false,
     );
-    fireEvent.click(view.getByRole("button", { name: "Edit community" }));
-    await waitFor(() => assert.ok(view.getByRole("heading", { name: "Edit Training circle" })));
-    fireEvent.change(view.getByLabelText("Name"), { target: { value: "Updated training circle" } });
+    fireEvent.click(view.getByRole("button", { name: "Edit Squad" }));
+    await waitFor(() =>
+      assert.ok(view.getByRole("heading", { name: "Edit Squad · Training circle" })),
+    );
+    fireEvent.change(view.getByLabelText("Squad name"), {
+      target: { value: "Updated training circle" },
+    });
     fireEvent.click(view.getByRole("button", { name: "Save changes" }));
     await waitFor(() => assert.ok(view.getByRole("heading", { name: "Updated training circle" })));
     assert.equal(view.getByTestId("location").textContent, "/athletes/community-test");

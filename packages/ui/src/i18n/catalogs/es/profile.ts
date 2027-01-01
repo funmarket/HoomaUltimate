@@ -97,7 +97,7 @@ const profile = {
   manage: "Gestionar",
   manageName: "Gestionar {{name}}",
   noCommunityMembershipsYet: "Aún no perteneces a ninguna comunidad.",
-  athletesCommunities: "Comunidades de Athletes",
+  athletesCommunities: "Grupos de entrenamiento",
   openPlatformControlRoom: "Abrir Platform Control Room",
   unableToLoadHoomaProfile: "No se pudo cargar el perfil de HOOMA",
   loadingHoomaProfile: "Cargando perfil de HOOMA…",
