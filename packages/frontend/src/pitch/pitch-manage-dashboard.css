@@ -20,11 +20,11 @@
 .pitch-manage-overview {
   display: grid;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: 18px;
 }
 
 .pitch-manage-overview__media {
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 2.1;
   background: var(--app-surface);
 }
 
@@ -90,7 +90,7 @@
 }
 
 .pitch-manage-overview__fields {
-  color: var(--app-positive);
+  color: var(--hooma-palette-accent);
   font-size: 0.85rem;
   font-weight: 800;
 }
@@ -101,7 +101,7 @@
   align-items: center;
   gap: 2px;
   margin-inline-start: auto;
-  color: var(--app-text-strong);
+  color: var(--hooma-palette-accent);
   font-size: 0.85rem;
   font-weight: 800;
   text-decoration: none;
@@ -127,12 +127,20 @@
 
 .pitch-manage-needs {
   min-height: 64px;
+  border-color: color-mix(in srgb, var(--app-warning) 50%, var(--app-line));
+  background: color-mix(in srgb, var(--app-warning) 9%, var(--app-surface));
 }
 
 .pitch-manage-row__icon,
 .pitch-manage-tile__icon {
-  display: inline-flex;
-  color: var(--app-positive);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 39px;
+  height: 39px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--hooma-palette-accent) 12%, var(--hooma-palette-surface));
+  color: var(--hooma-palette-accent);
 }
 
 .pitch-manage-row__text {
@@ -170,10 +178,10 @@
 
 .pitch-manage-tile {
   display: grid;
-  min-height: 88px;
+  min-height: 114px;
   align-content: start;
   justify-items: start;
-  gap: 4px;
+  gap: 6px;
   padding: 12px;
   border-radius: 14px;
   font: inherit;
@@ -209,6 +217,6 @@
 .pitch-manage-tile:focus-visible,
 .pitch-manage-row:focus-visible,
 .pitch-manage-overview__view:focus-visible {
-  outline: 2px solid var(--app-positive);
+  outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 2px;
 }

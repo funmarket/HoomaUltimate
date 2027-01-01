@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { usePitchText } from "./use-pitch-text";
 import type { PitchManagementState } from "@hooma/contracts/pitch";
 import {
   CalendarIcon,
@@ -24,10 +25,13 @@ type Props = {
   readonly onOpen: (section: PitchManageSection) => void;
 };
 
-function statusLabel(management: PitchManagementState): string {
-  if (management.approvedPitch) return "Currently public";
-  if (management.pendingApplication) return "Pending review";
-  return "Not public";
+function statusLabel(
+  management: PitchManagementState,
+  t: ReturnType<typeof usePitchText>["t"],
+): string {
+  if (management.approvedPitch) return t("manageCurrentlyPublic");
+  if (management.pendingApplication) return t("managePendingReview");
+  return t("manageNotPublic");
 }
 
 function Tile({
@@ -103,6 +107,7 @@ function Row({
  * no data and no mutation; every entry opens the existing component that does.
  */
 export function PitchManageDashboard({ management, activeFieldCount, awaiting, onOpen }: Props) {
+  const { t } = usePitchText();
   const { place, verifiedOwnership } = management;
   const approved = Boolean(management.approvedPitch);
   const cover = place.images[0]?.imageUrl ?? place.imageUrl;
@@ -111,19 +116,19 @@ export function PitchManageDashboard({ management, activeFieldCount, awaiting, o
 
   return (
     <>
-      <section className="pitch-manage-overview" aria-label="Venue overview">
+      <section className="pitch-manage-overview" aria-label={t("manageVenueOverview")}>
         <div className="pitch-manage-overview__media">
           {cover ? (
             <img src={cover} alt="" />
           ) : (
             <div className="pitch-manage-overview__empty">
               <img src="/brand/hooma-wordmark.webp" alt="" />
-              <span>Pitch photo unavailable</span>
+              <span>{t("noPhoto")}</span>
             </div>
           )}
         </div>
         <div className="pitch-manage-overview__body">
-          <p className="pitch-manage-overview__status">{statusLabel(management)}</p>
+          <p className="pitch-manage-overview__status">{statusLabel(management, t)}</p>
           <h2 dir="auto">{place.name}</h2>
           <p className="pitch-manage-overview__where" dir="auto">
             {where}
@@ -131,14 +136,16 @@ export function PitchManageDashboard({ management, activeFieldCount, awaiting, o
           <div className="pitch-manage-overview__foot">
             {approved && activeFieldCount !== null ? (
               <span className="pitch-manage-overview__fields">
-                {activeFieldCount} rentable {activeFieldCount === 1 ? "field" : "fields"}
+                {t(activeFieldCount === 1 ? "manageRentableOne" : "manageRentableMany", {
+                  count: activeFieldCount,
+                })}
               </span>
             ) : (
               <span />
             )}
             {approved ? (
               <a className="pitch-manage-overview__view" href={`/pitch/${place.id}`}>
-                View Pitch <ChevronRightIcon size={14} />
+                {t("manageViewPitch")} <ChevronRightIcon size={14} />
               </a>
             ) : null}
           </div>
@@ -156,21 +163,21 @@ export function PitchManageDashboard({ management, activeFieldCount, awaiting, o
             <TicketIcon size={20} />
           </span>
           <span className="pitch-manage-row__text">
-            <strong>Needs action</strong>
+            <strong>{t("manageNeedsAction")}</strong>
             <span role="status">
               {awaiting.error
                 ? awaiting.error
                 : !awaiting.loaded
-                  ? "Loading reservations…"
+                  ? t("manageLoadingReservations")
                   : waiting
-                    ? `${waiting} awaiting confirmation`
-                    : "Nothing is waiting for confirmation"}
+                    ? t("manageAwaiting", { count: waiting })
+                    : t("manageNothingWaiting")}
             </span>
           </span>
           {waiting ? (
             <span
               className="pitch-booking-management__badge"
-              aria-label={`${waiting} awaiting confirmation`}
+              aria-label={t("manageAwaiting", { count: waiting })}
             >
               {waiting}
             </span>
@@ -187,15 +194,15 @@ export function PitchManageDashboard({ management, activeFieldCount, awaiting, o
               <Tile
                 section="calendar"
                 icon={<CalendarIcon size={20} />}
-                title="Calendar"
-                detail="Daily schedule"
+                title={t("manageCalendar")}
+                detail={t("manageDailySchedule")}
                 onOpen={onOpen}
               />
               <Tile
                 section="reservations"
                 icon={<TicketIcon size={20} />}
-                title="Reservations"
-                detail="Manage bookings"
+                title={t("manageReservations")}
+                detail={t("manageBookings")}
                 onOpen={onOpen}
               />
             </>
@@ -203,53 +210,55 @@ export function PitchManageDashboard({ management, activeFieldCount, awaiting, o
           <Tile
             section="fields"
             icon={<FootballIcon size={20} />}
-            title="Rentable fields"
+            title={t("manageRentableFields")}
             detail={
               activeFieldCount === null
-                ? "Fields"
-                : `${activeFieldCount} ${activeFieldCount === 1 ? "field" : "fields"}`
+                ? t("fields")
+                : t(activeFieldCount === 1 ? "manageFieldOne" : "manageFieldMany", {
+                    count: activeFieldCount,
+                  })
             }
             onOpen={onOpen}
           />
           <Tile
             section="pricing"
             icon={<WalletIcon size={20} />}
-            title="Pricing"
-            detail="Field rates"
+            title={t("managePricing")}
+            detail={t("manageFieldRates")}
             onOpen={onOpen}
           />
           <Tile
             section="hours"
             icon={<ClockIcon size={20} />}
-            title="Opening hours"
-            detail="Weekly schedules"
+            title={t("manageOpeningHours")}
+            detail={t("manageWeeklySchedules")}
             onOpen={onOpen}
           />
           <Tile
             section="setup"
             icon={<ChecklistIcon size={20} />}
-            title="Setup checklist"
-            detail="Setup progress"
+            title={t("manageSetup")}
+            detail={t("manageSetupProgress")}
             onOpen={onOpen}
           />
         </div>
       ) : null}
 
       <section className="pitch-manage-info" aria-labelledby="pitch-manage-info-title">
-        <h3 id="pitch-manage-info-title">Venue information</h3>
+        <h3 id="pitch-manage-info-title">{t("manageVenueInformation")}</h3>
         <Row
           section="gallery"
           icon={<ImageIcon size={20} />}
-          title="Pitch gallery"
-          detail="Manage venue photos"
+          title={t("managePitchGallery")}
+          detail={t("manageVenuePhotos")}
           onOpen={onOpen}
         />
         {verifiedOwnership ? (
           <Row
             section="location"
             icon={<PinIcon size={20} />}
-            title="Location"
-            detail="Address and map position"
+            title={t("manageLocation")}
+            detail={t("manageAddressMap")}
             onOpen={onOpen}
           />
         ) : null}
@@ -257,8 +266,8 @@ export function PitchManageDashboard({ management, activeFieldCount, awaiting, o
           <Row
             href={`/pitch/edit?placeId=${encodeURIComponent(place.id)}`}
             icon={<InfoIcon size={20} />}
-            title="Public information"
-            detail="Venue description"
+            title={t("managePublicInformation")}
+            detail={t("manageVenueDescription")}
             onOpen={onOpen}
           />
         ) : null}

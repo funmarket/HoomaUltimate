@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { PitchSlotDurationControl } from "./PitchSlotDurationControl";
 import type {
   PitchResourceCreateInput,
   PitchResourceEnvironment,
@@ -313,20 +314,10 @@ export function PitchResourceManager({
                 ))}
               </select>
             </label>
-            <label>
-              Slot duration (minutes)
-              <input
-                required
-                type="number"
-                min={1}
-                max={1440}
-                step={1}
-                value={form.slotDurationMinutes}
-                onChange={(event) =>
-                  setForm({ ...form, slotDurationMinutes: Number(event.target.value) })
-                }
-              />
-            </label>
+            <PitchSlotDurationControl
+              value={form.slotDurationMinutes}
+              onChange={(slotDurationMinutes) => setForm({ ...form, slotDurationMinutes })}
+            />
           </div>
           <label className="pitch-resource-form__checkbox">
             <input

@@ -26,6 +26,7 @@ export interface EventPublicListInput {
 }
 
 export interface EventOpenPlayListInput {
+  readonly placeId?: string;
   readonly availableOnly?: boolean;
   readonly from: Date;
   readonly limit: number;
