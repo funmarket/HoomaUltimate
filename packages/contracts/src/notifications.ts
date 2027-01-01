@@ -311,6 +311,7 @@ export type TournamentInvitationNotification = z.infer<
 export const venueBookingNotificationTypes = [
   "VENUE_BOOKING_REQUESTED",
   "VENUE_BOOKING_UPDATED",
+  "VENUE_BOOKING_WHISTLE",
   "VENUE_OPEN_MATCH_UPDATED",
   "VENUE_HOST_REQUESTED",
   "VENUE_HOST_DECIDED",
@@ -437,6 +438,7 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
       return [{ context: "PITCH_BOOKING", prefix: "/pitch/bookings/" }];
     case "VENUE_BOOKING_REQUESTED":
     case "VENUE_BOOKING_UPDATED":
+    case "VENUE_BOOKING_WHISTLE":
       return [{ context: "VENUE_BOOKING", prefix: "/athletes/venues/mine?booking=" }];
     case "VENUE_OPEN_MATCH_INVITED":
     case "VENUE_OPEN_MATCH_UPDATED":

@@ -137,8 +137,12 @@ test("Open Match reserves the organizer-paid total once, serializes joins, and s
     assert.equal(extension.totalMinor, 40_000);
     const unchanged = await service.booking(organizer!.id, booking.id);
     assert.equal(unchanged.booking.revision, confirmed.revision);
-    await service.requireBookingWhistle(organizer!.id, booking.id, "post");
-    await service.requireBookingWhistle(owner!.id, booking.id, "post");
+    assert.deepEqual(await service.requireBookingWhistle(organizer!.id, booking.id, "post"), [
+      owner!.id,
+    ]);
+    assert.deepEqual(await service.requireBookingWhistle(owner!.id, booking.id, "post"), [
+      organizer!.id,
+    ]);
     await assert.rejects(() => service.requireBookingWhistle(first!.id, booking.id, "read"), {
       code: "VENUE_BOOKING_NOT_FOUND",
     });

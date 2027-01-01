@@ -43,6 +43,7 @@ export interface WhistleRepository {
       timeZone: string;
       dailyLimit: number;
       notificationRecipientUserId?: string;
+      notificationRecipientUserIds?: readonly string[];
       notifyPublicParticipants?: boolean;
     },
   ): Promise<(WhistleMetadataRecord & { quotaUsed: number; resetsAt: Date }) | null>;

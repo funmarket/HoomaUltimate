@@ -1,0 +1,1 @@
+ALTER TYPE "UserNotificationType" ADD VALUE 'VENUE_BOOKING_WHISTLE';

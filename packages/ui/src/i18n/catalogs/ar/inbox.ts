@@ -99,6 +99,7 @@ const inbox = {
   titleTeamOfferAccepted: "قُبلت دعوة الفريق",
   titleTeamOfferDeclined: "رُفضت دعوة الفريق",
   titleVenueBookingRequested: "طلب حجز منشأة جديد",
+  titleVenueBookingWhistle: "صفارة جديدة بخصوص الحجز",
   titleVenueBookingUpdated: "تم تحديث حجز المنشأة",
   titleVenueOpenMatchUpdated: "تحديث المباراة المفتوحة",
   titleVenueOpenMatchInvited: "دعوة إلى مباراة مفتوحة",

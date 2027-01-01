@@ -7,7 +7,7 @@ export const whistleNotificationRequestedSchema = z
   .object({
     recipientUserId: z.string().min(1).optional(),
     actorUserId: z.string().min(1),
-    contextType: z.enum(["RIDE", "USER_DIRECT", "RIDE_REQUEST_RESPONSE"]),
+    contextType: z.enum(["RIDE", "USER_DIRECT", "RIDE_REQUEST_RESPONSE", "VENUE_BOOKING"]),
     contextId: z.string().min(1),
     whistleId: z.string().min(1),
     createdAt: z.string().datetime(),

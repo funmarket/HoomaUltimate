@@ -18,7 +18,12 @@ export function createWhistleNotificationHandler(database: PrismaClient): Outbox
     const parsed = whistleNotificationRequestedSchema.safeParse(event.payload);
     if (!parsed.success) throw new Error("Invalid Whistle notification intent");
     const payload = parsed.data;
-    const type = payload.contextType === "USER_DIRECT" ? "DIRECT_USER_WHISTLE" : "RIDE_WHISTLE";
+    const type =
+      payload.contextType === "USER_DIRECT"
+        ? "DIRECT_USER_WHISTLE"
+        : payload.contextType === "VENUE_BOOKING"
+          ? "VENUE_BOOKING_WHISTLE"
+          : "RIDE_WHISTLE";
     await database.$transaction(async (tx) => {
       // Serialize with cleanup, binding the audience cutoff to original metadata.
       const [active] = await tx.$queryRaw<Array<{ expiresAt: Date }>>(Prisma.sql`
@@ -63,6 +68,15 @@ export function createWhistleNotificationHandler(database: PrismaClient): Outbox
         // Never redirect an old intent to a replacement selection or changed counterpart.
         if (!selection || selection.counterpartUserId !== payload.recipientUserId) return;
         recipients = [selection.counterpartUserId];
+      } else if (payload.contextType === "VENUE_BOOKING") {
+        // Venues chose the recipient when the message committed; one side is always the booker.
+        const booking = await tx.venueBooking.findUnique({
+          where: { id: payload.contextId },
+          select: { userId: true },
+        });
+        const between = [payload.actorUserId, payload.recipientUserId];
+        if (!booking || !between.includes(booking.userId)) return;
+        recipients = payload.recipientUserId ? [payload.recipientUserId] : [];
       } else if (payload.recipientUserId) {
         if ([payload.actorUserId, payload.recipientUserId].sort().join(":") !== payload.contextId)
           return;

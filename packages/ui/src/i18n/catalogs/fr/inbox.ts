@@ -100,6 +100,7 @@ const inbox = {
   titleTeamOfferAccepted: "Invitation d’équipe acceptée",
   titleTeamOfferDeclined: "Invitation d’équipe refusée",
   titleVenueBookingRequested: "Nouvelle demande de réservation",
+  titleVenueBookingWhistle: "Nouveau Whistle sur la réservation",
   titleVenueBookingUpdated: "Réservation mise à jour",
   titleVenueOpenMatchUpdated: "Match ouvert mis à jour",
   titleVenueOpenMatchInvited: "Invitation à un match ouvert",

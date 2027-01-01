@@ -99,6 +99,7 @@ const inbox = {
   titleTeamOfferAccepted: "Convite de time aceito",
   titleTeamOfferDeclined: "Convite de time recusado",
   titleVenueBookingRequested: "Nova solicitação de reserva",
+  titleVenueBookingWhistle: "Novo Whistle da reserva",
   titleVenueBookingUpdated: "Reserva atualizada",
   titleVenueOpenMatchUpdated: "Partida aberta atualizada",
   titleVenueOpenMatchInvited: "Convite para partida aberta",

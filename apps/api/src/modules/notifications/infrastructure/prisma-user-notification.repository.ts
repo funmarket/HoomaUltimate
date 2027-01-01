@@ -76,7 +76,16 @@ function recipientNotificationWhere(
       },
       {
         OR: [
-          { type: { notIn: ["PASSWORD_RECOVERY", "DIRECT_USER_WHISTLE", "RIDE_WHISTLE"] } },
+          {
+            type: {
+              notIn: [
+                "PASSWORD_RECOVERY",
+                "DIRECT_USER_WHISTLE",
+                "RIDE_WHISTLE",
+                "VENUE_BOOKING_WHISTLE",
+              ],
+            },
+          },
           { expiresAt: { gt: now } },
         ],
       },

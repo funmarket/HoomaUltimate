@@ -176,7 +176,11 @@ test("a challenge looking for an opponent stays hidden in older inbox clients", 
 });
 
 test("Venue booking notices preserve older inbox views and use the authorized booking workspace", () => {
-  for (const type of ["VENUE_BOOKING_REQUESTED", "VENUE_BOOKING_UPDATED"] as const) {
+  for (const type of [
+    "VENUE_BOOKING_REQUESTED",
+    "VENUE_BOOKING_UPDATED",
+    "VENUE_BOOKING_WHISTLE",
+  ] as const) {
     assert.equal(notificationTypesForView("19").includes(type), false);
     assert.equal(notificationTypesForView(notificationInboxClientView).includes(type), true);
     assert.equal(

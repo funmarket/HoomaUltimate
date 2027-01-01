@@ -296,8 +296,23 @@ export class VenuesService {
     const live =
       (booking.status === "PENDING" || booking.status === "CONFIRMED") &&
       new Date(booking.endsAt) > this.now();
-    if (action === "post" && !live)
-      throw new VenueError(409, "VENUE_BOOKING_CLOSED", "This booking is closed");
+    if (action === "read") return [];
+    if (!live) throw new VenueError(409, "VENUE_BOOKING_CLOSED", "This booking is closed");
+    return this.db.$transaction(async (tx) => {
+      const { userId: bookerId, listing } = await tx.venueBooking.findUniqueOrThrow({
+        where: { id },
+        select: {
+          userId: true,
+          listing: { select: { kind: true, placeId: true, publisherUserId: true } },
+        },
+      });
+      if (userId !== bookerId) return [bookerId];
+      const managers =
+        listing.kind === "CLASS" || !listing.placeId
+          ? [listing.publisherUserId]
+          : await this.places.activeOwnerIds(tx, listing.placeId);
+      return managers.filter((managerId) => managerId !== userId);
+    }, readSnapshot);
   }
 
   bookings(userId: string, query: VenueBookingQuery) {

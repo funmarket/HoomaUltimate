@@ -66,6 +66,7 @@ function decodeListCursor(value: string | undefined): WhistleListCursor | undefi
 }
 
 type ContextAuthorization = {
+  readonly notificationRecipientUserIds?: readonly string[];
   readonly notificationRecipientUserId?: string;
   readonly notifyPublicParticipants?: boolean;
   readonly publicOwnerUserId?: string;
@@ -226,8 +227,13 @@ export class WhistleService {
       return { notificationRecipientUserId: selection.counterpartUserId };
     }
     if (contextType === "VENUE_BOOKING" && this.venueBookings) {
-      await this.venueBookings.requireBookingWhistle(userId, contextId, action);
-      return {};
+      return {
+        notificationRecipientUserIds: await this.venueBookings.requireBookingWhistle(
+          userId,
+          contextId,
+          action,
+        ),
+      };
     }
     throw new AppError(
       409,
@@ -264,11 +270,13 @@ export class WhistleService {
       contextType,
       contextId,
       rawBody,
-      authorization.notifyPublicParticipants
-        ? { publicParticipants: true }
-        : authorization.notificationRecipientUserId
-          ? { recipientUserId: authorization.notificationRecipientUserId }
-          : {},
+      authorization.notificationRecipientUserIds
+        ? { recipientUserIds: authorization.notificationRecipientUserIds }
+        : authorization.notifyPublicParticipants
+          ? { publicParticipants: true }
+          : authorization.notificationRecipientUserId
+            ? { recipientUserId: authorization.notificationRecipientUserId }
+            : {},
     );
   }
 
@@ -521,7 +529,11 @@ export class WhistleService {
     contextType: WhistleContextType,
     contextId: string,
     rawBody: WhistleDraft,
-    notification: { readonly recipientUserId?: string; readonly publicParticipants?: boolean } = {},
+    notification: {
+      readonly recipientUserId?: string;
+      readonly recipientUserIds?: readonly string[];
+      readonly publicParticipants?: boolean;
+    } = {},
   ) {
     const hoomaG =
       typeof rawBody === "string" ? undefined : hoomaGPresetSchema.parse(rawBody.hoomaG);
@@ -558,6 +570,9 @@ export class WhistleService {
             contextType === "USER_DIRECT" ||
             contextType === "RIDE_REQUEST_RESPONSE")
             ? { notificationRecipientUserId: notification.recipientUserId }
+            : {}),
+          ...(notification.recipientUserIds?.length
+            ? { notificationRecipientUserIds: notification.recipientUserIds }
             : {}),
           ...(notification.publicParticipants && contextType === "RIDE"
             ? { notifyPublicParticipants: true }
