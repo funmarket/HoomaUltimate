@@ -252,6 +252,19 @@ const pitch: PitchCatalog = {
   managePublicInformation: "Öffentliche Informationen",
   manageVenueDescription: "Platzbeschreibung",
   manageVenueInformation: "Platzinformationen",
+  managePitchTitle: "Platz verwalten",
+  managePitchShort: "Verwalten",
+  manageOperations: "Platzverwaltung",
+  pitchShortDescription: "Kurze öffentliche Beschreibung",
+  pitchListingFactsNote:
+    "Diese Angaben beschreiben den Platz. Preise, Buchungen und Zeiten werden separat verwaltet.",
+  addRentableField: "Mietplatz hinzufügen",
+  editPitchField: "Platz bearbeiten",
+  closePitchEditor: "Schließen",
+  pitchFieldName: "Platzname",
+  pitchFloodlitField: "Flutlichtplatz",
+  savePitchField: "Platz speichern",
+  addPitchField: "Platz hinzufügen",
 };
 
 export default pitch;

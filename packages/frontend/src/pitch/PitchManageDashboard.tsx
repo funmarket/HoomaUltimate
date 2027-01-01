@@ -57,6 +57,7 @@ function Tile({
       <span className="pitch-manage-tile__icon">{icon}</span>
       <strong>{title}</strong>
       <span className="pitch-manage-tile__detail">{detail}</span>
+      <ChevronRightIcon size={17} className="pitch-manage-tile__chevron" />
     </button>
   );
 }
@@ -126,9 +127,9 @@ export function PitchManageDashboard({ management, activeFieldCount, awaiting, o
               <span>{t("noPhoto")}</span>
             </div>
           )}
+          <p className="pitch-manage-overview__status">{statusLabel(management, t)}</p>
         </div>
         <div className="pitch-manage-overview__body">
-          <p className="pitch-manage-overview__status">{statusLabel(management, t)}</p>
           <h2 dir="auto">{place.name}</h2>
           <p className="pitch-manage-overview__where" dir="auto">
             {where}
@@ -156,6 +157,7 @@ export function PitchManageDashboard({ management, activeFieldCount, awaiting, o
         <button
           type="button"
           className="pitch-manage-needs"
+          data-attention={Boolean(awaiting.error || (awaiting.loaded && waiting > 0))}
           data-pitch-manage-entry="needs-action"
           onClick={() => onOpen("reservations")}
         >
@@ -188,89 +190,97 @@ export function PitchManageDashboard({ management, activeFieldCount, awaiting, o
       ) : null}
 
       {approved ? (
-        <div className="pitch-manage-grid">
-          {verifiedOwnership ? (
-            <>
-              <Tile
-                section="calendar"
-                icon={<CalendarIcon size={20} />}
-                title={t("manageCalendar")}
-                detail={t("manageDailySchedule")}
-                onOpen={onOpen}
-              />
-              <Tile
-                section="reservations"
-                icon={<TicketIcon size={20} />}
-                title={t("manageReservations")}
-                detail={t("manageBookings")}
-                onOpen={onOpen}
-              />
-            </>
-          ) : null}
-          <Tile
-            section="fields"
-            icon={<FootballIcon size={20} />}
-            title={t("manageRentableFields")}
-            detail={
-              activeFieldCount === null
-                ? t("fields")
-                : t(activeFieldCount === 1 ? "manageFieldOne" : "manageFieldMany", {
-                    count: activeFieldCount,
-                  })
-            }
-            onOpen={onOpen}
-          />
-          <Tile
-            section="pricing"
-            icon={<WalletIcon size={20} />}
-            title={t("managePricing")}
-            detail={t("manageFieldRates")}
-            onOpen={onOpen}
-          />
-          <Tile
-            section="hours"
-            icon={<ClockIcon size={20} />}
-            title={t("manageOpeningHours")}
-            detail={t("manageWeeklySchedules")}
-            onOpen={onOpen}
-          />
-          <Tile
-            section="setup"
-            icon={<ChecklistIcon size={20} />}
-            title={t("manageSetup")}
-            detail={t("manageSetupProgress")}
-            onOpen={onOpen}
-          />
-        </div>
+        <section
+          className="pitch-manage-operations"
+          aria-labelledby="pitch-manage-operations-title"
+        >
+          <h2 id="pitch-manage-operations-title">{t("manageOperations")}</h2>
+          <div className="pitch-manage-grid">
+            {verifiedOwnership ? (
+              <>
+                <Tile
+                  section="calendar"
+                  icon={<CalendarIcon size={20} />}
+                  title={t("manageCalendar")}
+                  detail={t("manageDailySchedule")}
+                  onOpen={onOpen}
+                />
+                <Tile
+                  section="reservations"
+                  icon={<TicketIcon size={20} />}
+                  title={t("manageReservations")}
+                  detail={t("manageBookings")}
+                  onOpen={onOpen}
+                />
+              </>
+            ) : null}
+            <Tile
+              section="fields"
+              icon={<FootballIcon size={20} />}
+              title={t("manageRentableFields")}
+              detail={
+                activeFieldCount === null
+                  ? t("fields")
+                  : t(activeFieldCount === 1 ? "manageFieldOne" : "manageFieldMany", {
+                      count: activeFieldCount,
+                    })
+              }
+              onOpen={onOpen}
+            />
+            <Tile
+              section="pricing"
+              icon={<WalletIcon size={20} />}
+              title={t("managePricing")}
+              detail={t("manageFieldRates")}
+              onOpen={onOpen}
+            />
+            <Tile
+              section="hours"
+              icon={<ClockIcon size={20} />}
+              title={t("manageOpeningHours")}
+              detail={t("manageWeeklySchedules")}
+              onOpen={onOpen}
+            />
+            <Tile
+              section="setup"
+              icon={<ChecklistIcon size={20} />}
+              title={t("manageSetup")}
+              detail={t("manageSetupProgress")}
+              onOpen={onOpen}
+            />
+          </div>
+        </section>
       ) : null}
 
       <section className="pitch-manage-info" aria-labelledby="pitch-manage-info-title">
-        <h3 id="pitch-manage-info-title">{t("manageVenueInformation")}</h3>
-        <Row
-          section="gallery"
-          icon={<ImageIcon size={20} />}
-          title={t("managePitchGallery")}
-          detail={t("manageVenuePhotos")}
-          onOpen={onOpen}
-        />
-        {verifiedOwnership ? (
+        <h2 id="pitch-manage-info-title">{t("manageVenueInformation")}</h2>
+        <div className="pitch-manage-info__rows">
           <Row
-            section="location"
-            icon={<PinIcon size={20} />}
-            title={t("manageLocation")}
-            detail={t("manageAddressMap")}
+            section="gallery"
+            icon={<ImageIcon size={20} />}
+            title={t("managePitchGallery")}
+            detail={t("manageVenuePhotos")}
             onOpen={onOpen}
           />
-        ) : null}
-        {approved && verifiedOwnership ? (
-          <Row
-            href={`/pitch/edit?placeId=${encodeURIComponent(place.id)}`}
-            icon={<InfoIcon size={20} />}
-            title={t("managePublicInformation")}
-            detail={t("manageVenueDescription")}
-            onOpen={onOpen}
-          />
-        ) : null}
+          {verifiedOwnership ? (
+            <Row
+              section="location"
+              icon={<PinIcon size={20} />}
+              title={t("manageLocation")}
+              detail={t("manageAddressMap")}
+              onOpen={onOpen}
+            />
+          ) : null}
+          {approved && verifiedOwnership ? (
+            <Row
+              href={`/pitch/edit?placeId=${encodeURIComponent(place.id)}`}
+              icon={<InfoIcon size={20} />}
+              title={t("managePublicInformation")}
+              detail={t("manageVenueDescription")}
+              onOpen={onOpen}
+            />
+          ) : null}
+        </div>
       </section>
     </>
   );

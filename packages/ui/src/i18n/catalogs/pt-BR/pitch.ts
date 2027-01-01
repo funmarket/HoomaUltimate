@@ -248,6 +248,19 @@ const pitch: PitchCatalog = {
   managePublicInformation: "Informações públicas",
   manageVenueDescription: "Descrição do campo",
   manageVenueInformation: "Informações do campo",
+  managePitchTitle: "Gerenciar campo",
+  managePitchShort: "Gerenciar",
+  manageOperations: "Gestão do campo",
+  pitchShortDescription: "Breve descrição pública",
+  pitchListingFactsNote:
+    "Estas informações descrevem o campo. Preços, reservas e horários são gerenciados separadamente.",
+  addRentableField: "Adicionar campo para aluguel",
+  editPitchField: "Editar campo",
+  closePitchEditor: "Fechar",
+  pitchFieldName: "Nome do campo",
+  pitchFloodlitField: "Campo iluminado",
+  savePitchField: "Salvar campo",
+  addPitchField: "Adicionar campo",
 };
 
 export default pitch;

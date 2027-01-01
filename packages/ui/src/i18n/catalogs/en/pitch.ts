@@ -248,6 +248,19 @@ const pitch = {
   managePublicInformation: "Public information",
   manageVenueDescription: "Venue description",
   manageVenueInformation: "Venue information",
+  managePitchTitle: "Manage Pitch",
+  managePitchShort: "Manage",
+  manageOperations: "Pitch operations",
+  pitchShortDescription: "Short public description",
+  pitchListingFactsNote:
+    "These facts describe the pitch. Rates, bookings and schedules are managed separately.",
+  addRentableField: "Add a rentable field",
+  editPitchField: "Edit field",
+  closePitchEditor: "Close",
+  pitchFieldName: "Field name",
+  pitchFloodlitField: "Floodlit field",
+  savePitchField: "Save field",
+  addPitchField: "Add field",
 };
 
 export default pitch;
