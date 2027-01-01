@@ -7,7 +7,7 @@ import {
 } from "@hooma/contracts/venues";
 import { CalendarDays, Ticket, Dumbbell } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useVenuesApi } from "./api";
 import { listingActivity } from "./venue-catalogue";
 import { venueDetailPath, venueEditPath, venuesPath } from "./venue-paths";
@@ -508,6 +508,8 @@ function DeepBooking({ id }: { readonly id: string }) {
 export function VenueOwnerPage() {
   const { t } = useVenuesText();
   const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
+  const createdDraft = (state as { newPlaceDraft?: boolean } | null)?.newPlaceDraft === true;
   const booking = params.get("booking");
   const view = booking ? "bookings" : params.get("view");
   const current = view === "bookings" || view === "incoming" ? view : "listings";
@@ -521,6 +523,9 @@ export function VenueOwnerPage() {
       active="listings"
       backTo={venuesPath}
     >
+      {createdDraft && current === "listings" ? (
+        <p role="status">{t("placeAndListingDraft")}</p>
+      ) : null}
       <div className="venues-owner-tabs">
         <button
           type="button"

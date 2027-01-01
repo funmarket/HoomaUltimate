@@ -32,6 +32,7 @@ export function managedVenueWhere(
   return {
     OR: [
       { kind: "CLASS", publisherUserId: userId },
+      { published: false, publisherUserId: userId, place: { is: places.draftWhere(userId) } },
       { kind: { in: ["RENTAL", "GYM"] }, place: { is: places.eligibleWhere(userId) } },
     ],
   };
@@ -47,9 +48,10 @@ export async function projectVenueListings(
   places: VenuePlacesReader,
   rows: VenueListingRow[],
   publicly: boolean,
+  draftOwnerId?: string,
 ): Promise<VenueListing[]> {
   const ids = [...new Set(rows.flatMap(({ placeId }) => (placeId ? [placeId] : [])))];
-  const location = await places.project(tx, ids);
+  const location = await places.project(tx, ids, publicly ? undefined : draftOwnerId);
   return rows.map((row) => {
     const { id, revision, kind, title, placeId, activityId, published, details } = row;
     const listing = venueListingInputSchema.parse({
@@ -84,7 +86,7 @@ export async function getVenueListing(
   const where = ownerId ? managedVenueWhere(places, ownerId) : publicVenueWhere(places);
   const row = await tx.venueListing.findFirst({ where: { id, AND: [where] } });
   if (!row) throw new VenueError(404, "VENUE_NOT_FOUND", "Venue listing not found");
-  const [listing] = await projectVenueListings(tx, places, [row], !ownerId);
+  const [listing] = await projectVenueListings(tx, places, [row], !ownerId, ownerId);
   return listing!;
 }
 
@@ -172,6 +174,6 @@ export async function browseVenueListings(
     take: venuePageSize + 1,
   });
   const page = matches.slice(0, venuePageSize);
-  const listings = await projectVenueListings(tx, places, page, !ownerId);
+  const listings = await projectVenueListings(tx, places, page, !ownerId, ownerId);
   return { listings, nextCursor: matches.length > venuePageSize ? page.at(-1)!.id : null };
 }

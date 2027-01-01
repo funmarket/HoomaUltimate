@@ -10,7 +10,7 @@ test("managed Place upload prepares, writes, and persists one exact typed master
     persisted: [] as string[],
   };
   const places = {
-    canManageOwnerMedia: async () => true,
+    ownerMediaImageLimit: async () => 3,
     getImage: async () => null,
     prepareImageUpload: async (_placeId: string, _imageId: string, objectKey: string) => {
       calls.prepared.push(objectKey);

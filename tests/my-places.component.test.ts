@@ -7,6 +7,13 @@ test("My Places opens existing controls without granting a contributor the owner
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/places/mine",
   });
+  // JSDOM does not implement native dialog presentation.
+  dom.window.HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute("open", "");
+  };
+  dom.window.HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute("open");
+  };
   const keys = ["window", "document", "navigator", "HTMLElement", "Element", "Node", "Event"];
   const previous = new Map(
     keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),

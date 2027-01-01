@@ -53,6 +53,7 @@ export default {
   placeReviewNote: "HOOMA reviews the Place and verifies ownership separately.",
   placeOwnerConfirm: "I own or manage this Place.",
   placeSubmit: "Submit Place",
+  placeAndListingDraft: "Place submitted for approval. Listing saved as a draft.",
   placeSubmitted: "Place submitted",
   placeExists: "This Place already exists.",
 

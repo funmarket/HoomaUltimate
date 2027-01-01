@@ -53,6 +53,7 @@ export default {
   placeReviewNote: "HOOMA prüft den Standort und bestätigt die Inhaberschaft separat.",
   placeOwnerConfirm: "Ich bin Inhaber oder betreibe diesen Standort.",
   placeSubmit: "Standort einreichen",
+  placeAndListingDraft: "Ort zur Genehmigung eingereicht. Angebot als Entwurf gespeichert.",
   placeSubmitted: "Standort eingereicht",
   placeExists: "Dieser Standort ist bereits vorhanden.",
 

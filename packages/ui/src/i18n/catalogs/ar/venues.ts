@@ -53,6 +53,7 @@ export default {
   placeReviewNote: "تراجع HOOMA المكان وتتحقق من الملكية بشكل منفصل.",
   placeOwnerConfirm: "أنا أملك هذا المكان أو أديره.",
   placeSubmit: "إرسال المكان",
+  placeAndListingDraft: "أُرسل المكان للمراجعة وحُفظ العرض كمسودة.",
   placeSubmitted: "تم إرسال المكان",
   placeExists: "هذا المكان موجود بالفعل.",
 

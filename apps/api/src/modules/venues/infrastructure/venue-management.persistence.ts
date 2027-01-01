@@ -78,7 +78,10 @@ export async function listPlaceResources(
 ) {
   const eligible = await places.list(tx, {
     id: placeId,
-    AND: [eligibleVenuePlace(places, userId, kind)],
+    OR: [
+      eligibleVenuePlace(places, userId, kind),
+      ...(editingListingId ? [places.draftWhere(userId)] : []),
+    ],
   });
   if (!eligible.length)
     throw new VenueError(
@@ -107,7 +110,10 @@ async function ensurePublication(
   if (input.placeId === null) return;
   const eligible = await places.list(tx, {
     id: input.placeId,
-    AND: [eligibleVenuePlace(places, userId, input.kind)],
+    OR: [
+      eligibleVenuePlace(places, userId, input.kind),
+      ...(!input.published ? [places.draftWhere(userId)] : []),
+    ],
   });
   if (!eligible.length) {
     throw new VenueError(
@@ -158,7 +164,7 @@ export async function createVenueListing(
   const row = await tx.venueListing.create({
     data: { ...venueListingWrite(input), publisherUserId: userId },
   });
-  const [listing] = await projectVenueListings(tx, places, [row], false);
+  const [listing] = await projectVenueListings(tx, places, [row], false, userId);
   return listing!;
 }
 
@@ -181,7 +187,7 @@ export async function editVenueListing(
     throw new VenueError(400, "VENUE_INVALID_LISTING", "The listing type cannot change");
 
   // Let managers close discovery without stranding active bookings or changing their terms.
-  const [existing] = await projectVenueListings(tx, places, [current], false);
+  const [existing] = await projectVenueListings(tx, places, [current], false, userId);
   const inventory = (listing: VenueListingInput) =>
     JSON.stringify({
       placeId: listing.placeId,
@@ -245,6 +251,6 @@ export async function editVenueListing(
     where: { id: listingId },
     data: { ...venueListingWrite(input), revision: { increment: 1 } },
   });
-  const [listing] = await projectVenueListings(tx, places, [row], false);
+  const [listing] = await projectVenueListings(tx, places, [row], false, userId);
   return listing!;
 }

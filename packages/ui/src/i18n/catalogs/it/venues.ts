@@ -52,6 +52,7 @@ export default {
   placeReviewNote: "HOOMA esamina il luogo e verifica separatamente la titolarità.",
   placeOwnerConfirm: "Sono il titolare o gestisco questo luogo.",
   placeSubmit: "Invia il luogo",
+  placeAndListingDraft: "Luogo inviato per approvazione. Annuncio salvato come bozza.",
   placeSubmitted: "Luogo inviato",
   placeExists: "Questo luogo esiste già.",
 

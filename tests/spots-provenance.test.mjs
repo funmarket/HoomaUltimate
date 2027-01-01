@@ -6,6 +6,10 @@ const placesPage = await readFile(
   new URL("../packages/frontend/src/places/PlacesPages.tsx", import.meta.url),
   "utf8",
 );
+const venuePlaceWriter = await readFile(
+  new URL("../packages/frontend/src/places/use-venue-place-writer.ts", import.meta.url),
+  "utf8",
+);
 const placeDetailPage = await readFile(
   new URL("../packages/frontend/src/places/PlaceDetailPage.tsx", import.meta.url),
   "utf8",
@@ -90,10 +94,11 @@ test("Spots place one interactive badge in the category heading, not inside the 
 
 test("Add Place defaults to FanHub and sends explicit source intent", () => {
   assert.ok(contracts.includes('placeSubmissionOriginSchema.default("FANHUB")'));
-  assert.ok(placesPage.includes('fromVenue ? "OWNER" : "FANHUB"'));
+  assert.match(placesPage, /useState<PlaceSubmissionOrigin>\("FANHUB"\)/);
   assert.ok(!placesPage.includes("isPitchSuggestion"));
   assert.match(placesPage, /placesApi\.suggest\(\{\s*\.\.\.placeInput,\s*submissionOrigin,/);
-  assert.match(placesPage, /fromVenue && \{ intent: "VENUES" \}/);
+  assert.doesNotMatch(placesPage, /intent: "VENUES"/);
+  assert.match(venuePlaceWriter, /submissionOrigin: "OWNER",\s*intent: "VENUES"/);
   assert.ok(!placesPage.includes("pitchApi.suggestPlace"));
   assert.ok(placesPage.includes("WHO IS ADDING THIS SPOT?"));
   assert.ok(placesPage.includes("Suggesting it does not make you its owner."));

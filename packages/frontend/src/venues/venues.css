@@ -555,8 +555,8 @@
   inline-size: 44px;
   block-size: 44px;
   border-radius: 10px;
-  background: var(--venues-action-glow);
-  color: var(--venues-action);
+  background: var(--venues-action);
+  color: var(--venues-action-ink);
   display: grid;
   place-items: center;
 }

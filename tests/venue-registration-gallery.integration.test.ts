@@ -49,3 +49,127 @@ test("Venue registration preserves the six chosen photos, does not create Watch 
     await db.user.delete({ where: { id: owner.id } });
   }
 });
+
+test("new Place listing remains a private editable draft until approval and verified ownership", async () => {
+  const [owner, other] = await Promise.all([
+    db.user.create({ data: {} }),
+    db.user.create({ data: {} }),
+  ]);
+  const reader = new PrismaVenuePlacesReader();
+  const { createVenueListing, editVenueListing } =
+    await import("../apps/api/src/modules/venues/infrastructure/venue-management.persistence.js");
+  const { getVenueListing } =
+    await import("../apps/api/src/modules/venues/infrastructure/venue-listings.persistence.js");
+  const { venueListingInputSchema } = await import("@hooma/contracts/venues");
+  const place = await db.place.create({
+    data: {
+      slug: "venue-draft-" + crypto.randomUUID(),
+      name: "Draft court",
+      address: "Fixture street",
+      city: "Tunis",
+      countryCode: "TN",
+      timezone: "Africa/Tunis",
+      phone: "+21622123456",
+      suggestedByUserId: owner.id,
+      submissionOrigin: "OWNER",
+      venueRegistration: true,
+      moderationStatus: "PENDING",
+      images: {
+        create: [0, 1, 2].map((sortOrder) => ({
+          imageUrl: "https://example.test/fixture-" + sortOrder + ".webp",
+          sortOrder,
+        })),
+      },
+    },
+  });
+  const resourceId = crypto.randomUUID();
+  const draft = venueListingInputSchema.parse({
+    kind: "RENTAL",
+    placeId: place.id,
+    title: "Draft padel",
+    description: "Fixture",
+    activityId: "rental-padel",
+    attributes: { "singles-or-doubles": "Both" },
+    resources: [{ id: resourceId, name: "Court", capacity: 4, exclusive: true }],
+    options: [
+      {
+        id: crypto.randomUUID(),
+        resourceId,
+        name: "60 minutes",
+        unit: "SESSION",
+        catalogueUnit: "SLOT_60M",
+        durationMinutes: 60,
+        maxUnits: 1,
+        minQuantity: 1,
+        maxQuantity: 4,
+        priceMinor: 5000,
+        rateBasis: "BOOKING",
+      },
+    ],
+    schedules: [{ resourceId, weekday: 0, startMinute: 540, endMinute: 1020 }],
+    currency: "TND",
+    paymentMethods: ["CASH"],
+    published: false,
+  });
+  try {
+    await assert.rejects(db.$transaction((tx) => createVenueListing(tx, reader, other.id, draft)));
+    await assert.rejects(
+      db.$transaction((tx) =>
+        createVenueListing(tx, reader, owner.id, { ...draft, published: true }),
+      ),
+    );
+    const listing = await db.$transaction((tx) => createVenueListing(tx, reader, owner.id, draft));
+    assert.equal(listing.place?.id, place.id);
+    assert.equal(listing.published, false);
+    await assert.rejects(db.$transaction((tx) => getVenueListing(tx, reader, listing.id)));
+    await assert.rejects(
+      db.$transaction((tx) => getVenueListing(tx, reader, listing.id, other.id)),
+    );
+    const managed = await db.$transaction((tx) =>
+      getVenueListing(tx, reader, listing.id, owner.id),
+    );
+    assert.equal(managed.place?.name, "Draft court");
+    const edited = await db.$transaction((tx) =>
+      editVenueListing(tx, reader, owner.id, listing.id, listing.revision, {
+        ...draft,
+        title: "Updated draft padel",
+      }),
+    );
+    await assert.rejects(
+      db.$transaction((tx) =>
+        editVenueListing(tx, reader, owner.id, listing.id, edited.revision, {
+          ...draft,
+          published: true,
+        }),
+      ),
+    );
+    await db.place.update({ where: { id: place.id }, data: { moderationStatus: "APPROVED" } });
+    await assert.rejects(
+      db.$transaction((tx) =>
+        editVenueListing(tx, reader, owner.id, listing.id, edited.revision, {
+          ...draft,
+          published: true,
+        }),
+      ),
+    );
+    await db.placeOwnership.create({
+      data: { placeId: place.id, userId: owner.id, verifiedByUserId: other.id },
+    });
+    const published = await db.$transaction((tx) =>
+      editVenueListing(tx, reader, owner.id, listing.id, edited.revision, {
+        ...draft,
+        published: true,
+      }),
+    );
+    assert.equal(
+      (await db.$transaction((tx) => getVenueListing(tx, reader, listing.id))).id,
+      published.id,
+    );
+  } finally {
+    await db.venueListing.deleteMany({ where: { placeId: place.id } });
+    await db.placeImage.deleteMany({ where: { placeId: place.id } });
+    await db.placeOwnership.deleteMany({ where: { placeId: place.id } });
+    await db.place.delete({ where: { id: place.id } });
+    await db.user.deleteMany({ where: { id: { in: [owner.id, other.id] } } });
+  }
+});

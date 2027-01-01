@@ -52,6 +52,7 @@ export default {
   placeReviewNote: "A HOOMA analisa o local e verifica a propriedade separadamente.",
   placeOwnerConfirm: "Sou proprietário ou administro este local.",
   placeSubmit: "Enviar local",
+  placeAndListingDraft: "Local enviado para aprovação. Anúncio salvo como rascunho.",
   placeSubmitted: "Local enviado",
   placeExists: "Este local já existe.",
 

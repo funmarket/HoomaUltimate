@@ -17,6 +17,10 @@ function fixture(user: string) {
   const ownerWhere = { id: "place-one" };
   const places = {
     eligibleWhere: (owner?: string | true) => (owner === "owner" ? ownerWhere : {}),
+    draftWhere: (submitterId: string) => ({
+      suggestedByUserId: submitterId,
+      venueRegistration: true,
+    }),
     list: async () => [{ id: "place-one" } as VenuePlace],
   } as unknown as VenuePlacesReader;
   const tx = {
@@ -29,6 +33,7 @@ function fixture(user: string) {
             {
               OR: [
                 { kind: "CLASS", publisherUserId: user },
+                { published: false, publisherUserId: user, place: { is: places.draftWhere(user) } },
                 { kind: { in: ["RENTAL", "GYM"] }, place: { is: places.eligibleWhere(user) } },
               ],
             },

@@ -52,6 +52,7 @@ export default {
   placeReviewNote: "HOOMA examine le lieu et vérifie la propriété séparément.",
   placeOwnerConfirm: "Je possède ou je gère ce lieu.",
   placeSubmit: "Envoyer le lieu",
+  placeAndListingDraft: "Lieu soumis pour approbation. Annonce enregistrée comme brouillon.",
   placeSubmitted: "Lieu envoyé",
   placeExists: "Ce lieu existe déjà.",
 

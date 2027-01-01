@@ -2,7 +2,6 @@ import { X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDismissibleLayer } from "../navigation/dismissible-layers";
-import "./places-listings-sheet.css";
 
 export function PlacesListingsSheet({
   title,
@@ -37,37 +36,39 @@ export function PlacesListingsSheet({
     return () => node?.close();
   }, []);
   return (
-    <dialog
-      ref={dialog}
-      className="places-listings-sheet"
-      aria-labelledby={heading}
-      onCancel={(event) => {
-        event.preventDefault();
-        close();
-      }}
-    >
-      <header>
-        <h2 id={heading}>{title}</h2>
-        <button type="button" aria-label={closeLabel} onClick={close}>
-          <X size={21} />
-        </button>
-      </header>
-      <div className="places-listings-sheet__body">
-        <p>{note}</p>
-        <div className="places-listings-sheet__tabs" role="group" aria-label={title}>
-          <Link to="/places/mine" replace aria-current={active === "places" ? "page" : undefined}>
-            {placesLabel}
-          </Link>
-          <Link
-            to="/athletes/venues/mine"
-            replace
-            aria-current={active === "listings" ? "page" : undefined}
-          >
-            {listingsLabel}
-          </Link>
+    <div className="hooma-lane--content">
+      <dialog
+        ref={dialog}
+        className="places-listings-sheet"
+        aria-labelledby={heading}
+        onCancel={(event) => {
+          event.preventDefault();
+          close();
+        }}
+      >
+        <header>
+          <h2 id={heading}>{title}</h2>
+          <button type="button" aria-label={closeLabel} onClick={close}>
+            <X size={21} />
+          </button>
+        </header>
+        <div className="places-listings-sheet__body">
+          <p>{note}</p>
+          <div className="places-listings-sheet__tabs" role="group" aria-label={title}>
+            <Link to="/places/mine" replace aria-current={active === "places" ? "page" : undefined}>
+              {placesLabel}
+            </Link>
+            <Link
+              to="/athletes/venues/mine"
+              replace
+              aria-current={active === "listings" ? "page" : undefined}
+            >
+              {listingsLabel}
+            </Link>
+          </div>
+          {children}
         </div>
-        {children}
-      </div>
-    </dialog>
+      </dialog>
+    </div>
   );
 }

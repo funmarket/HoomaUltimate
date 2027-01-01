@@ -11,7 +11,7 @@ import {
   type VenuePlace,
 } from "@hooma/contracts/venues";
 import { useCallback, useRef, useState, type FormEvent } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { VenueStep, VenueGuide } from "./VenueGuide";
 import { detectDeviceTimezone } from "../time/device-timezone";
 import { useVenuesApi } from "./api";
@@ -26,17 +26,14 @@ import { ListingSafety } from "./ListingSafety";
 import { ListingResources } from "./ListingResources";
 import { defaultVenueSchedule, useListingCalendarQuestions } from "./ListingCalendarQuestions";
 import { listingActivity } from "./venue-catalogue";
-import {
-  venueEditPath,
-  venueNewPath,
-  venueOwnerPath,
-  venuePlaceNewPath,
-  venuesPath,
-} from "./venue-paths";
+import { venueOwnerPath, venuesPath } from "./venue-paths";
 import { venueError, venueMoney } from "./venue-presentation";
 import { useVenueRead } from "./use-venue-read";
 import { useVenuesText } from "./use-venues-text";
 import { VenueFeedback, VenueFrame, useVenueSharedText } from "./VenueFrame";
+import { PLACE_VENUE_OWNER_IMAGE_LIMIT } from "@hooma/contracts/places";
+import { useVenuePlaceQuestions } from "../places/use-venue-place-questions";
+import { useVenuePlaceWriter } from "../places/use-venue-place-writer";
 
 const independent: NonNullable<VenueListingInput["standaloneLocation"]> = { timezone: "" };
 
@@ -62,23 +59,14 @@ function initialDraft(kind: VenueKind): VenueListingInput {
   };
 }
 
-function ListingFlow({
-  listing,
-  resumedDraft,
-}: {
-  readonly listing?: VenueListing | undefined;
-  readonly resumedDraft?: VenueListingInput | undefined;
-}) {
+function ListingFlow({ listing }: { readonly listing?: VenueListing | undefined }) {
   const { t, catalogue, language } = useVenuesText();
   const api = useVenuesApi();
   const navigate = useNavigate();
-  const [draft, setDraft] = useState<VenueListingInput>(
-    () =>
-      resumedDraft ??
-      (listing ? venueListingInputSchema.strip().parse(listing) : initialDraft("RENTAL")),
+  const [draft, setDraft] = useState<VenueListingInput>(() =>
+    listing ? venueListingInputSchema.strip().parse(listing) : initialDraft("RENTAL"),
   );
-  const start =
-    resumedDraft?.placeId || listing ? "activity" : resumedDraft ? "place-source" : "kind";
+  const start = listing ? "activity" : "kind";
   const [step, setStep] = useState<string>(start);
   const [requestedStep, setRequestedStep] = useState<string>();
   const [placeMode, setPlaceMode] = useState<"existing" | "independent" | "new" | undefined>(
@@ -94,7 +82,9 @@ function ListingFlow({
   const [error, setError] = useState("");
   const inFlight = useRef(false);
   const activity = VENUE_ACTIVITY_CATALOG.find(({ id }) => id === draft.activityId);
-  const returnTo = listing ? venueEditPath(listing.id) : venueNewPath;
+  const newPlace = useVenuePlaceQuestions(step, PLACE_VENUE_OWNER_IMAGE_LIMIT);
+  const placeWriter = useVenuePlaceWriter();
+  const addingNewPlace = placeMode === "new" && !listing;
   const detectedTimezone = detectDeviceTimezone();
   const standalone =
     draft.standaloneLocation ??
@@ -185,7 +175,7 @@ function ListingFlow({
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step !== "review" || inFlight.current) return;
-    if (!draft.placeId && !isIndependent) {
+    if (!draft.placeId && !isIndependent && !addingNewPlace) {
       setError(t("noPlaces"));
       setValidationStep("place");
       return;
@@ -210,8 +200,19 @@ function ListingFlow({
           (draft.activityId === "custom" && key === "custom-description"),
       ),
     );
+    const placeInput = addingNewPlace ? newPlace.submission() : undefined;
+    if (placeInput && "error" in placeInput) {
+      setError(placeInput.error ?? t("invalid"));
+      setValidationStep(placeInput.step);
+      return;
+    }
     const checked = venueListingInputSchema.safeParse({
       ...draft,
+      resources: draft.resources.map((resource) => ({
+        ...resource,
+        name: resource.name.trim() || draft.title.trim(),
+      })),
+      ...(addingNewPlace ? { published: false } : {}),
       attributes,
       standaloneLocation: isIndependent ? standalone : undefined,
       delivery: isIndependent ? draft.delivery : undefined,
@@ -246,8 +247,19 @@ function ListingFlow({
     try {
       if (listing)
         await api.update(listing.id, { revision: listing.revision, listing: checked.data });
-      else await api.create(checked.data);
-      navigate(venueOwnerPath);
+      else {
+        // The review is the first write. Save the physical Place through Places, complete
+        // its gallery, then save the full listing as a private draft awaiting approval.
+        const physical =
+          placeInput && "value" in placeInput && placeInput.value
+            ? await placeWriter.submit(placeInput.value)
+            : undefined;
+        await api.create({
+          ...checked.data,
+          ...(physical ? { placeId: physical.place.id } : {}),
+        });
+      }
+      navigate(venueOwnerPath, { state: addingNewPlace ? { newPlaceDraft: true } : undefined });
     } catch (reason) {
       setError(venueError(reason, t, "saveError"));
     } finally {
@@ -269,8 +281,7 @@ function ListingFlow({
     setRequestedStep,
     update,
     setChosenPlace,
-    onCreatePlace: () =>
-      navigate(venuePlaceNewPath, { state: { venueReturn: returnTo, venueDraft: draft } }),
+    newPlaceQuestions: newPlace.questions,
   });
   const activityQuestions = useListingActivityQuestions({
     draft,
@@ -328,19 +339,21 @@ function ListingFlow({
           >
             <ListingPrices draft={draft} update={update} part="currency" />
           </VenueStep>
-          <VenueStep
-            id="resources"
-            answer={draft.resources.map((resource) => resource.name).join(" · ")}
-            title={t("resourcesTitle")}
-            section={t("sectionOperating")}
-          >
-            <ListingResources
-              draft={draft}
-              update={update}
-              editingListingId={listing?.id}
-              onSharedResources={setSharedResourceIds}
-            />
-          </VenueStep>
+          {!addingNewPlace && !isIndependent ? (
+            <VenueStep
+              id="resources"
+              answer={draft.resources.map((resource) => resource.name).join(" · ")}
+              title={t("resourcesTitle")}
+              section={t("sectionOperating")}
+            >
+              <ListingResources
+                draft={draft}
+                update={update}
+                editingListingId={listing?.id}
+                onSharedResources={setSharedResourceIds}
+              />
+            </VenueStep>
+          ) : null}
           {scheduleQuestions}
           <VenueStep
             id="payment"
@@ -438,7 +451,11 @@ function ListingFlow({
               <strong dir="auto">{draft.title}</strong>
               <p dir="auto">
                 {listingActivity(draft, catalogue)} ·{" "}
-                {draft.placeId ? t("existingPlace") : t("independent")}
+                {addingNewPlace
+                  ? newPlace.name
+                  : draft.placeId
+                    ? t("existingPlace")
+                    : t("independent")}
               </p>
               {draft.currency ? (
                 <ul>
@@ -449,14 +466,24 @@ function ListingFlow({
                   ))}
                 </ul>
               ) : null}
-              <label className="venues-check">
-                <input
-                  type="checkbox"
-                  checked={draft.published}
-                  onChange={(event) => update({ published: event.currentTarget.checked })}
-                />
-                {t("visibleListing")}
-              </label>
+              {addingNewPlace ? (
+                <>
+                  <p className="venue-prototype-note">{t("placeReviewNote")}</p>
+                  <label className="venues-check">
+                    <input type="checkbox" required />
+                    {t("placeOwnerConfirm")}
+                  </label>
+                </>
+              ) : (
+                <label className="venues-check">
+                  <input
+                    type="checkbox"
+                    checked={draft.published}
+                    onChange={(event) => update({ published: event.currentTarget.checked })}
+                  />
+                  {t("visibleListing")}
+                </label>
+              )}
             </div>
           </VenueStep>
         </VenueGuide>
@@ -466,10 +493,8 @@ function ListingFlow({
 }
 
 export function VenueListingPage() {
-  useVenueSharedText("play", "profile");
+  useVenueSharedText("play", "profile", "places");
   const { listingId } = useParams();
-  const location = useLocation();
-  const state = location.state as { venueDraft?: VenueListingInput } | null;
   const { t } = useVenuesText();
   const api = useVenuesApi();
   const read = useCallback(
@@ -477,10 +502,7 @@ export function VenueListingPage() {
     [api, listingId],
   );
   const { value, loading, error, retry } = useVenueRead(listingId ? read : null);
-  if (!listingId || value)
-    return (
-      <ListingFlow key={listingId ?? "new"} listing={value} resumedDraft={state?.venueDraft} />
-    );
+  if (!listingId || value) return <ListingFlow key={listingId ?? "new"} listing={value} />;
   return (
     <VenueFrame title={t("edit")} backTo={venueOwnerPath}>
       <VenueFeedback

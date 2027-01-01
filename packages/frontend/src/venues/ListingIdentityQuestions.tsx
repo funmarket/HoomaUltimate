@@ -30,7 +30,7 @@ export function useListingPlaceQuestions({
   standalone,
   setRequestedStep,
   update,
-  onCreatePlace,
+  newPlaceQuestions,
   setChosenPlace,
 }: {
   draft: VenueListingInput;
@@ -44,7 +44,7 @@ export function useListingPlaceQuestions({
   standalone: NonNullable<VenueListingInput["standaloneLocation"]>;
   setRequestedStep: (id: string) => void;
   update: ListingChange;
-  onCreatePlace: () => void;
+  newPlaceQuestions: ReactNode;
   setChosenPlace: (value: VenuePlace | undefined) => void;
 }): ReactNode {
   const { t } = useVenuesText();
@@ -93,11 +93,6 @@ export function useListingPlaceQuestions({
                   ? t("createPlace")
                   : ""
           }
-          onNext={() => {
-            if (placeMode !== "new") return true;
-            onCreatePlace();
-            return false;
-          }}
         >
           <div className="venues-answer-list">
             <VenueAnswer
@@ -105,7 +100,7 @@ export function useListingPlaceQuestions({
               selected={placeMode === "existing"}
               onClick={() => {
                 setPlaceMode("existing");
-                update({ delivery: undefined });
+                update({ delivery: undefined, standaloneLocation: undefined });
               }}
             >
               {t("existingPlace")}
@@ -113,7 +108,11 @@ export function useListingPlaceQuestions({
             <VenueAnswer
               icon={<Plus size={22} />}
               selected={placeMode === "new"}
-              onClick={() => setPlaceMode("new")}
+              onClick={() => {
+                setPlaceMode("new");
+                setChosenPlace(undefined);
+                update({ placeId: null, delivery: undefined, standaloneLocation: undefined });
+              }}
             >
               {t("createPlace")}
             </VenueAnswer>
@@ -140,7 +139,9 @@ export function useListingPlaceQuestions({
           />
         </VenueStep>
       ) : null}
-      {!isIndependent ? (
+      {placeMode === "new" && !listing ? (
+        newPlaceQuestions
+      ) : !isIndependent ? (
         <VenueStep
           id="place"
           title={t("whichPlaceQuestion")}

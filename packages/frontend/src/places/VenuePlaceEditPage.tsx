@@ -9,7 +9,7 @@ import { createPlacesApi } from "./api";
 import { VenuePlaceCreateForm, type VenuePlaceSubmission } from "./VenuePlaceCreateForm";
 import { VenuePlaceGalleryEditor } from "./VenuePlaceGalleryEditor";
 export function VenuePlaceEditPage() {
-  useVenueSharedText("places", "profile");
+  useVenueSharedText("places", "profile", "play");
   const { placeId } = useParams();
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPlacesApi(transport), [transport]);

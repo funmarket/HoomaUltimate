@@ -1,5 +1,5 @@
-import { Map, Navigation } from "lucide-react";
 import { useId, useMemo, useState, Suspense } from "react";
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { COUNTRY_CODES } from "@hooma/contracts/countries";
 import { geographyFromCandidate } from "../maps/venue-geography";
 import { PlaceMapPicker, type PlaceLocationDraft } from "./PlaceLocationFields";
@@ -25,7 +25,7 @@ export function VenuePlaceLocationStep({
   readonly onGeography: (value: VenuePlaceGeography) => void;
 }) {
   const { t, language } = useVenuesText();
-  const [mode, setMode] = useState<"full" | "gps-first" | null>(null);
+  const { t: playText } = useHoomaTranslation("play");
   const [typedCountry, setTypedCountry] = useState<string | null>(null);
   const listId = useId();
   const countries = useMemo(() => {
@@ -47,72 +47,8 @@ export function VenuePlaceLocationStep({
       setTypedCountry(null);
     }
   }
-  return (
+  const geographyFields = (
     <div className="venue-prototype-fields">
-      <label className="venue-prototype-field">
-        <span>{t("venueName")}</span>
-        <input
-          required
-          minLength={2}
-          maxLength={160}
-          value={name}
-          placeholder={t("venueNameHint")}
-          onChange={(e) => onName(e.currentTarget.value)}
-        />
-      </label>
-      <label className="venue-prototype-field">
-        <span>{t("venueStreet")}</span>
-        <input
-          name="address"
-          required
-          minLength={3}
-          maxLength={300}
-          value={location.address}
-          placeholder={t("venueStreetHint")}
-          onChange={(e) => editAddress(e.currentTarget.value)}
-        />
-      </label>
-      <div className="venue-prototype-pair venue-prototype-map-actions">
-        <button
-          type="button"
-          className="venue-prototype-outline"
-          aria-expanded={mode === "gps-first"}
-          onClick={() => setMode(mode === "gps-first" ? null : "gps-first")}
-        >
-          <Navigation size={18} aria-hidden="true" />
-          {t("venueUseGps")}
-        </button>
-        <button
-          type="button"
-          className="venue-prototype-outline"
-          aria-expanded={mode === "full"}
-          onClick={() => setMode(mode === "full" ? null : "full")}
-        >
-          <Map size={18} aria-hidden="true" />
-          {t("venueChooseMap")}
-        </button>
-      </div>
-      <p className="venue-prototype-note">{t("venueGpsNote")}</p>
-      {active && mode ? (
-        <Suspense fallback={<p role="status">{t("loading")}</p>}>
-          <PlaceMapPicker
-            key={mode}
-            presentation={mode}
-            value={location}
-            autoFillGeography
-            preserveLabelOnMove={false}
-            onConfirm={(draft, candidate) => {
-              onLocation(draft);
-              if (candidate !== undefined) {
-                onGeography(geographyFromCandidate(candidate));
-                setTypedCountry(null);
-              }
-              setMode(null);
-            }}
-            onCancel={() => setMode(null)}
-          />
-        </Suspense>
-      ) : null}
       <div className="venue-prototype-pair">
         <label className="venue-prototype-field">
           <span>{t("city")}</span>
@@ -169,6 +105,76 @@ export function VenuePlaceLocationStep({
           onChange={(e) => onGeography({ ...geography, houma: e.currentTarget.value })}
         />
       </label>
+    </div>
+  );
+  const addressFallback = (
+    <>
+      <label className="venue-prototype-field">
+        <span>{t("venueStreet")}</span>
+        <input
+          name="address"
+          required
+          minLength={3}
+          maxLength={300}
+          value={location.address}
+          placeholder={t("venueStreetHint")}
+          onChange={(e) => editAddress(e.currentTarget.value)}
+        />
+      </label>
+      {geographyFields}
+    </>
+  );
+  return (
+    <div className="venue-prototype-fields">
+      <label className="venue-prototype-field">
+        <span>{t("venueName")}</span>
+        <input
+          required
+          minLength={2}
+          maxLength={160}
+          value={name}
+          placeholder={t("venueNameHint")}
+          onChange={(e) => onName(e.currentTarget.value)}
+        />
+      </label>
+      {active ? (
+        <Suspense fallback={addressFallback}>
+          <PlaceMapPicker
+            presentation="full"
+            value={location}
+            autoFillGeography
+            preserveLabelOnMove={false}
+            flowAddressField={{
+              name: "address",
+              label: t("venueStreet"),
+              placeholder: t("venueStreetHint"),
+              value: location.address,
+              required: true,
+              minLength: 3,
+              onType: editAddress,
+              text: {
+                searching: playText("playVenueSearching"),
+                locating: playText("playVenueLocating"),
+                lookingUp: playText("playVenueLookingUp"),
+                noResults: playText("playVenueNoResults"),
+                locationFailed: playText("playVenueLocationFailed"),
+                useCurrentLocation: playText("playVenueUseLocation"),
+              },
+              children: geographyFields,
+            }}
+            onConfirm={(draft, candidate) => {
+              onLocation(draft);
+              if (candidate !== undefined) {
+                onGeography(geographyFromCandidate(candidate));
+                setTypedCountry(null);
+              }
+            }}
+            onCancel={() => undefined}
+          />
+        </Suspense>
+      ) : (
+        addressFallback
+      )}
     </div>
   );
 }

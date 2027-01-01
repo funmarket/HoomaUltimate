@@ -1,15 +1,20 @@
 /* The one-box address picker: its map, the sheet under it and the address input. Create-form roles only. */
 .osm-address {
+  --osm-map-filter: invert(0.9) hue-rotate(180deg) saturate(0.55) contrast(0.85);
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
+}
+
+:root[data-theme="light"] .osm-address {
+  --osm-map-filter: none;
 }
 
 .osm-address__map {
   position: relative;
   flex: 1 0 240px;
   overflow: hidden;
-  background: var(--play-card);
+  background: var(--play-card, var(--hooma-palette-surface));
 }
 
 /* --osm-address-drop lowers the map centre, and so the pin, below whatever covers the top. */
@@ -21,15 +26,17 @@
 
 /* The tiles take the theme; the pin stays true. */
 .osm-address__map .maplibregl-canvas {
-  filter: var(--play-map-filter);
+  filter: var(--play-map-filter, var(--osm-map-filter));
 }
 
 .osm-address__map .maplibregl-marker {
-  color: var(--play-accent);
+  color: var(--play-accent, var(--hooma-palette-accent));
 }
 
 .osm-address__map .maplibregl-marker > svg {
-  filter: drop-shadow(0 0 9px color-mix(in srgb, var(--play-accent) 55%, transparent));
+  filter: drop-shadow(
+    0 0 9px color-mix(in srgb, var(--play-accent, var(--hooma-palette-accent)) 55%, transparent)
+  );
 }
 
 /* The address under the pin. */
@@ -41,14 +48,14 @@
   display: -webkit-box;
   inline-size: 170px;
   overflow: hidden;
-  color: var(--play-text);
+  color: var(--play-text, var(--hooma-palette-text));
   font-size: 16px;
   font-weight: 500;
   line-height: 20px;
   text-align: center;
   text-shadow:
-    0 0 3px var(--play-canvas),
-    0 0 6px var(--play-canvas);
+    0 0 3px var(--play-canvas, var(--hooma-palette-canvas)),
+    0 0 6px var(--play-canvas, var(--hooma-palette-canvas));
   pointer-events: none;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -60,16 +67,16 @@
   flex-wrap: wrap;
   gap: 13px 8px;
   margin-block-start: -20px;
-  padding: 34px var(--play-gutter) 13px;
+  padding: 34px var(--play-gutter, 17px) 13px;
   border-radius: 20px 20px 0 0;
-  background: var(--play-canvas);
+  background: var(--play-canvas, var(--hooma-palette-canvas));
 }
 
 /* The map's credit is the first line under it. */
 .osm-address__sheet > .osm-credit {
   flex-basis: 100%;
   margin: -12px 0 0;
-  color: var(--play-muted);
+  color: var(--play-muted, var(--hooma-palette-muted));
 }
 
 /* Grab mark. */
@@ -81,7 +88,7 @@
   inline-size: 44px;
   block-size: 5px;
   border-radius: 3px;
-  background: var(--play-off);
+  background: var(--play-off, var(--hooma-palette-outline));
 }
 
 .osm-address__sheet > * {
@@ -100,7 +107,7 @@
   inline-size: 20px;
   block-size: 20px;
   fill: none;
-  stroke: var(--play-muted);
+  stroke: var(--play-muted, var(--hooma-palette-muted));
   stroke-width: 1.8;
   stroke-linecap: round;
   pointer-events: none;
@@ -110,16 +117,16 @@
   inline-size: 100%;
   min-block-size: 46px;
   padding: 10px 14px 10px 44px;
-  border: 1px solid var(--play-line);
+  border: 1px solid var(--play-line, var(--hooma-palette-outline));
   border-radius: 8px;
-  background: var(--play-field);
-  color: var(--play-text);
+  background: var(--play-field, var(--hooma-palette-surface));
+  color: var(--play-text, var(--hooma-palette-text));
   font: inherit;
   text-overflow: ellipsis;
 }
 
 .osm-address__input::placeholder {
-  color: var(--play-muted);
+  color: var(--play-muted, var(--hooma-palette-muted));
   opacity: 1;
 }
 
@@ -135,9 +142,9 @@
   min-block-size: 44px;
   padding: 9px 4px;
   border: 0;
-  border-block-end: 1px solid var(--play-line);
+  border-block-end: 1px solid var(--play-line, var(--hooma-palette-outline));
   background: transparent;
-  color: var(--play-text);
+  color: var(--play-text, var(--hooma-palette-text));
   font: inherit;
   font-size: 15px;
   text-align: start;
@@ -154,8 +161,11 @@
   padding: 0 14px;
   border: 0;
   border-radius: 999px;
-  background: var(--play-tint);
-  color: var(--play-accent);
+  background: var(
+    --play-tint,
+    color-mix(in srgb, var(--hooma-palette-accent) 16%, var(--hooma-palette-canvas))
+  );
+  color: var(--play-accent, var(--hooma-palette-accent));
   font: inherit;
   font-size: 15px;
   cursor: pointer;

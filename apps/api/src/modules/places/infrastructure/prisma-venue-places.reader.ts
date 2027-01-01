@@ -63,6 +63,19 @@ export class PrismaVenuePlacesReader implements VenuePlacesReader {
     };
   }
 
+  /** A submitter may prepare an unpublished listing without becoming an approved owner. */
+  draftWhere(submitterId: string): Prisma.PlaceWhereInput {
+    return {
+      suggestedByUserId: submitterId,
+      venueRegistration: true,
+      submissionOrigin: "OWNER",
+      moderationStatus: { in: ["PENDING", "APPROVED"] },
+      archivedAt: null,
+      countryCode: { not: null },
+      timezone: { not: null },
+    };
+  }
+
   async list(tx: Prisma.TransactionClient, where: Prisma.PlaceWhereInput, after?: string) {
     const rows = await tx.place.findMany({
       where: { AND: [where, ...(after ? [{ id: { gt: after } }] : [])] },
@@ -73,10 +86,13 @@ export class PrismaVenuePlacesReader implements VenuePlacesReader {
     return rows.map(venuePlace);
   }
 
-  async project(tx: Prisma.TransactionClient, ids: string[]) {
+  async project(tx: Prisma.TransactionClient, ids: string[], draftOwnerId?: string) {
     if (!ids.length) return new Map<string, VenuePlace>();
     const rows = await tx.place.findMany({
-      where: { id: { in: ids }, AND: [this.eligibleWhere()] },
+      where: {
+        id: { in: ids },
+        OR: [this.eligibleWhere(), ...(draftOwnerId ? [this.draftWhere(draftOwnerId)] : [])],
+      },
       select: venuePlaceSelect,
     });
     return new Map(rows.map((row) => [row.id, venuePlace(row)]));

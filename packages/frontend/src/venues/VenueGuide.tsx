@@ -11,7 +11,6 @@ import {
 import { ChevronLeft, ChevronRight, X, CircleHelp } from "lucide-react";
 import { useDismissibleLayer } from "../navigation/dismissible-layers";
 import { useVenuesText } from "./use-venues-text";
-import "./venue-guide.css";
 
 export type VenueStepProps = {
   readonly id: string;
@@ -45,7 +44,6 @@ export function VenueGuide({
   alert,
   summary,
   reviewAnswers = false,
-  progressOffset = 0,
 }: {
   readonly children: ReactNode;
   readonly initialStep?: string;
@@ -58,7 +56,6 @@ export function VenueGuide({
   readonly alert?: ReactNode;
   readonly summary?: ReactNode;
   readonly reviewAnswers?: boolean;
-  readonly progressOffset?: number;
 }) {
   const { t } = useVenuesText();
   const steps = Children.toArray(children)
@@ -76,10 +73,10 @@ export function VenueGuide({
   const body = useRef<HTMLDivElement>(null);
   const sectionIndex = presentation.sections.indexOf(active.section ?? "");
   const sectionSteps = steps.filter((step) => step.section === active.section);
-  const sectionTotal = sectionSteps.length + progressOffset - (progressOffset ? 1 : 0);
+  const sectionTotal = sectionSteps.length;
   const position = Math.min(
     sectionTotal,
-    sectionSteps.findIndex((step) => step.id === active.id) + 1 + progressOffset,
+    sectionSteps.findIndex((step) => step.id === active.id) + 1,
   );
   function go(id: string) {
     setCurrent(id);
