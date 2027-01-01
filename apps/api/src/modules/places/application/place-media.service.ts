@@ -4,7 +4,6 @@ import {
   PLACE_FAN_PITCH_SUBMISSION_IMAGE_LIMIT,
   PLACE_IMAGE_CONTENT_TYPES,
   PLACE_IMAGE_MAX_BYTES,
-  PLACE_OWNER_IMAGE_LIMIT,
   placeExternalImageInputSchema,
   placeImageOrderSchema,
   placeManagedImagePath as managedImagePath,
@@ -271,8 +270,7 @@ export class PlaceMediaService {
 
   async managementImageLimit(userId: string, placeId: string): Promise<number | null> {
     if (await this.platformAdmin.isPlatformAdmin(userId)) return PLACE_APP_ADMIN_IMAGE_LIMIT;
-    if (await this.places.canManageOwnerMedia(placeId, userId)) return PLACE_OWNER_IMAGE_LIMIT;
-    return null;
+    return this.places.ownerMediaImageLimit(placeId, userId);
   }
 
   // Original Fan Pitch submitters may finish the pending submission's upload and ordering,

@@ -101,6 +101,8 @@ const inbox = {
   titleTeamOfferReceived: "Neue Teameinladung",
   titleTeamOfferAccepted: "Teameinladung angenommen",
   titleTeamOfferDeclined: "Teameinladung abgelehnt",
+  titleVenueBookingRequested: "Neue Buchungsanfrage",
+  titleVenueBookingUpdated: "Buchung aktualisiert",
   titlePitchBookingCreated: "Neue Pitch-Buchung",
   titlePitchBookingCancelled: "Pitch-Buchung storniert",
   titlePitchBookingPaymentConfirmed: "Pitch-Zahlung bestätigt",

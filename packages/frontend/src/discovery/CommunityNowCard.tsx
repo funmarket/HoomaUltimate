@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useLayoutEffect, useRef, useState } from "react";
 import { footballFormatSchema, FOOTBALL_FORMAT_PLAYER_COUNTS } from "@hooma/contracts";
 import type { PitchProposalRsvpStatus } from "@hooma/contracts/pitch";
@@ -26,6 +27,8 @@ export type CommunityNowCopy = Record<
   | "kindPitch"
   | "kindRide"
   | "kindRideOffered"
+  | "kindVenue"
+  | "openVenue"
   | "kickoff"
   | "pitchSlot"
   | "join"
@@ -53,6 +56,7 @@ export type CommunityNowCopy = Record<
   | "sourcePlay"
   | "sourcePitch"
   | "sourceRide"
+  | "sourceVenues"
   | "boardDenied"
   | "boardLoading"
   | "boardEmpty"
@@ -78,6 +82,7 @@ const typeLabel = {
   PITCH_RENTAL: "kindPitch",
   RIDE_NEEDED: "kindRide",
   RIDE_OFFERED: "kindRideOffered",
+  VENUE_OPEN_MATCH: "kindVenue",
 } as const;
 
 const bannerArtwork = {
@@ -85,6 +90,7 @@ const bannerArtwork = {
   PITCH_RENTAL: "/community-now/hooma-pitch-fallback.webp",
   RIDE_NEEDED: "/community-now/hooma-ride-banner.webp",
   RIDE_OFFERED: "/community-now/hooma-ride-banner.webp",
+  VENUE_OPEN_MATCH: "",
 } satisfies Record<Card["kind"], string>;
 
 function PlayDetails({
@@ -368,12 +374,15 @@ export function CommunityNowCard({
       ? card.viewGameHref
       : card.kind === "PITCH_RENTAL"
         ? card.viewPitchHref
-        : card.openRideHref;
+        : card.kind === "VENUE_OPEN_MATCH"
+          ? card.viewVenueHref
+          : card.openRideHref;
   const label =
     card.kind === "PITCH_RENTAL" && card.state !== "CONFIRMED"
       ? copy.waiting
       : copy[typeLabel[card.kind]];
-  const photo = card.kind === "PITCH_RENTAL" ? card.coverUrl : null;
+  const photo =
+    card.kind === "PITCH_RENTAL" || card.kind === "VENUE_OPEN_MATCH" ? card.coverUrl : null;
 
   return (
     <NowCardFrame
@@ -406,6 +415,33 @@ export function CommunityNowCard({
           onChanged={onPitchChanged}
           onCalendarPromoted={onCalendarPromoted}
         />
+      ) : null}
+      {card.kind === "VENUE_OPEN_MATCH" ? (
+        <>
+          <div className="community-now__details">
+            <NowCardTime
+              at={card.scheduledAt}
+              end={card.endsAt}
+              timeZone={card.timeZone}
+              locale={locale}
+              label={copy.kickoff}
+            />
+            <NowCardVenueTitle venue={card.placeName} title={card.title} />
+            <div className="community-now__facts">
+              <span>
+                {copy.spots} <bdi>{card.remaining.toLocaleString(locale)}</bdi>
+              </span>
+            </div>
+          </div>
+          <div className="community-now__links">
+            <Link
+              className="hooma-touch-action hooma-touch-action--primary"
+              to={card.viewVenueHref}
+            >
+              {copy.openVenue}
+            </Link>
+          </div>
+        </>
       ) : null}
       {card.kind === "RIDE_NEEDED" || card.kind === "RIDE_OFFERED" ? (
         <>

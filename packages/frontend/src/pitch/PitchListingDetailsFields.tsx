@@ -67,15 +67,15 @@ export function PitchListingDetailsFields({
     items.includes(item) ? items.filter((value) => value !== item) : [...items, item];
 
   return (
-    <div className="pitch-listing-details">
-      <fieldset className="pitch-listing-details__group">
+    <div className="pitch-add-details">
+      <fieldset className="play-group">
         <legend>{t("environment")}</legend>
-        <div className="pitch-listing-details__options">
+        <div className="play-options play-options--pills">
           {pitchResourceEnvironmentSchema.options.map((item) => (
             <button
               key={item}
               type="button"
-              className="pitch-listing-details__option"
+              className="play-option"
               aria-pressed={value.environment === item}
               onClick={() => onChange({ ...value, environment: item })}
             >
@@ -84,14 +84,14 @@ export function PitchListingDetailsFields({
           ))}
         </div>
       </fieldset>
-      <fieldset className="pitch-listing-details__group">
+      <fieldset className="play-group">
         <legend>{t("surface")}</legend>
-        <div className="pitch-listing-details__options">
+        <div className="play-options play-options--pills">
           {pitchResourceSurfaceTypeSchema.options.map((item) => (
             <button
               key={item}
               type="button"
-              className="pitch-listing-details__option"
+              className="play-option"
               aria-pressed={value.surfaceType === item}
               onClick={() => onChange({ ...value, surfaceType: item })}
             >
@@ -100,14 +100,14 @@ export function PitchListingDetailsFields({
           ))}
         </div>
       </fieldset>
-      <fieldset className="pitch-listing-details__group">
+      <fieldset className="play-group">
         <legend>{t("formats")}</legend>
-        <div className="pitch-listing-details__options">
+        <div className="play-options play-options--pills">
           {FOOTBALL_FORMATS.map((item) => (
             <button
               key={item}
               type="button"
-              className="pitch-listing-details__option"
+              className="play-option"
               aria-pressed={value.formats.includes(item)}
               onClick={() => onChange({ ...value, formats: toggle(value.formats, item) })}
             >
@@ -115,20 +115,18 @@ export function PitchListingDetailsFields({
             </button>
           ))}
         </div>
-        {!value.formats.length ? (
-          <p className="pitch-listing-details__hint">{t("selectOneFormat")}</p>
-        ) : null}
+        {!value.formats.length ? <p className="play-hint">{t("selectOneFormat")}</p> : null}
       </fieldset>
-      <fieldset className="pitch-listing-details__group">
+      <fieldset className="play-group">
         <legend>{t("facilities")}</legend>
-        <div className="pitch-listing-details__facilities">
+        <div className="play-options">
           {pitchListingFacilitySchema.options.map((item) => {
             const Icon = facilityIcons[item];
             return (
               <button
                 key={item}
                 type="button"
-                className="pitch-listing-details__option"
+                className="play-option"
                 aria-pressed={value.facilities.includes(item)}
                 onClick={() =>
                   onChange({
@@ -137,7 +135,7 @@ export function PitchListingDetailsFields({
                   })
                 }
               >
-                <Icon className="pitch-listing-details__icon" aria-hidden="true" />
+                <Icon className="play-icon" aria-hidden="true" />
                 <span>{t(item)}</span>
               </button>
             );

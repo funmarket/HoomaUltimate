@@ -88,6 +88,10 @@
       "types": "./src/money.ts",
       "default": "./dist/money.js"
     },
+    "./venues": {
+      "types": "./src/venues.ts",
+      "default": "./dist/venues.js"
+    },
     "./places": {
       "types": "./src/places.ts",
       "default": "./dist/places.js"

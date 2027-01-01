@@ -8,7 +8,7 @@ const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "u
 test("Place detail uses canonical Watch event context for ticket, RSVP and share actions", () => {
   const detail = source("packages/frontend/src/places/PlaceDetailPage.tsx");
 
-  assert.match(detail, /const query = new URLSearchParams\(search\)/);
+  assert.match(detail, /const query = new URLSearchParams\(window\.location\.search\)/);
   assert.match(detail, /const selectedEventId = query\.get\("eventId"\)/);
   assert.match(detail, /eventsApi\.publicDetail\(eventId\)/);
   assert.match(detail, /row\.type === "WATCH" && row\.placeId === placeId/);
@@ -129,7 +129,7 @@ test("Place detail keeps owner management contextual instead of a dominant dange
   assert.match(places, /export \{ PlaceDetailPage \} from "\.\/PlaceDetailPage"/);
   assert.doesNotMatch(places, /function PlaceDetailPage/);
   assert.match(detail, /<details className="place-owner-tools">/);
-  assert.match(detail, /href=\{`\/places\/\$\{place\.id\}\/edit\?surface=watch`\}/);
+  assert.match(detail, /href=\{`\/places\/\$\{place\.id\}\/edit`\}/);
   assert.match(detail, /placesApi\.archive\(placeId\)/);
   assert.doesNotMatch(detail, /className="entity-danger-zone place-danger-zone"/);
 });
@@ -161,14 +161,7 @@ test("Place detail first paint is independent from bounded Watch event paginatio
   assert.match(watch, /t\(loadingMore \? "loadingMore" : "loadMore"\)/);
   assert.match(source("packages/ui/src/i18n/catalogs/en/watch.ts"), /loadMore: "More events"/);
   assert.match(detail, /const PLACE_EVENT_PAGE_SIZE = 20/);
-  assert.match(
-    detail,
-    /placesApi\s*\.get\(placeId\)[\s\S]*?\.then\(\(row\) => \{[\s\S]*?setPlace\(row\);\s*void loadPlaceEvents\(\)/,
-  );
-  assert.match(
-    detail,
-    /const pitchHref = legacyPitchRedirect\(row, search\);[\s\S]*?navigate\(pitchHref, \{ replace: true \}\);\s*return;[\s\S]*?void loadPlaceEvents\(\)/,
-  );
+  assert.match(detail, /placesApi\s*\.get\(placeId\)[\s\S]*?\.then\(\(row\) => setPlace\(row\)\)/);
   assert.match(
     detail,
     /eventsApi\.publicWatch\(\{[\s\S]*?placeId,[\s\S]*?limit: PLACE_EVENT_PAGE_SIZE/,

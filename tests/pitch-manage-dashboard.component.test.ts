@@ -210,7 +210,7 @@ test("every dashboard entry opens its existing management component and returns 
   const entries: ReadonlyArray<readonly [RegExp, RegExp | string]> = [
     [/^Calendar/, "Calendar field"],
     [/^Reservations/, /Needs action/],
-    [/^Rentable fields/, "Add a rentable field"],
+    [/^Rentable fields/, "Field name"],
     [/^Pricing/, /Manage rates/],
     [/^Opening hours/, /Manage hours/],
     [/^Setup checklist/, /Setup checklist/],

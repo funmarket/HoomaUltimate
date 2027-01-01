@@ -4,6 +4,8 @@ import {
 } from "@hooma/contracts/geolocation/nearby";
 import {
   PLACE_IMAGE_RECONCILE_TOPIC,
+  PLACE_OWNER_IMAGE_LIMIT,
+  PLACE_VENUE_OWNER_IMAGE_LIMIT,
   placeImageObjectKey,
   placeManagedImagePath,
 } from "@hooma/contracts/places";
@@ -126,6 +128,7 @@ export class PrismaPlaceRepository implements PlaceRepository {
         city: true,
         houma: true,
         countryCode: true,
+        venueRegistration: true,
         suggestedByUserId: true,
         submissionOrigin: true,
         moderationStatus: true,
@@ -150,6 +153,7 @@ export class PrismaPlaceRepository implements PlaceRepository {
         city: place.city,
         houma: place.houma,
         countryCode: place.countryCode,
+        ...(place.venueRegistration ? { venueRegistration: true } : {}),
         moderationStatus: place.moderationStatus,
         submissionOrigin: place.submissionOrigin,
         pitchStatus,
@@ -211,20 +215,41 @@ export class PrismaPlaceRepository implements PlaceRepository {
 
   async suggest(userId: string, input: PlaceSuggestionInput): Promise<PlaceSuggestionResult> {
     return this.db.$transaction((tx) =>
-      suggestCanonicalPlace(tx, userId, input, input.submissionOrigin, "WATCH_SPOT"),
+      suggestCanonicalPlace(
+        tx,
+        userId,
+        input,
+        input.submissionOrigin,
+        input.intent === "VENUES" ? null : "WATCH_SPOT",
+        input.submissionOrigin === "OWNER" && input.venueLocation?.countryCode === input.countryCode
+          ? (input.venueLocation ?? null)
+          : null,
+        input.intent !== "VENUES",
+      ),
     );
   }
 
   async getApproved(placeId: string): Promise<PublicPlaceSummary | null> {
     const place = await this.db.place.findFirst({
       where: { id: placeId, moderationStatus: "APPROVED", archivedAt: null },
+      select: canonicalPlaceSelect,
+    });
+    if (!place) return null;
+    const images = await this.db.placeImage.findMany({
+      where: { placeId },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    });
+    return canonicalPlaceSummary(place, images);
+  }
+
+  async getManaged(placeId: string): Promise<ManagedPlaceSummary | null> {
+    const place = await this.db.place.findUnique({
+      where: { id: placeId },
       select: {
         ...canonicalPlaceSelect,
-        capabilities: {
-          where: { kind: "PITCH", status: "APPROVED" },
-          select: { id: true },
-          take: 1,
-        },
+        moderationStatus: true,
+        archivedAt: true,
+        venueRegistration: true,
       },
     });
     if (!place) return null;
@@ -234,23 +259,8 @@ export class PrismaPlaceRepository implements PlaceRepository {
     });
     return {
       ...canonicalPlaceSummary(place, images),
-      hasApprovedPitch: place.capabilities.length > 0,
-    };
-  }
-
-  async getManaged(placeId: string): Promise<ManagedPlaceSummary | null> {
-    const place = await this.db.place.findUnique({
-      where: { id: placeId },
-      select: { ...canonicalPlaceSelect, moderationStatus: true, archivedAt: true },
-    });
-    if (!place) return null;
-    const images = await this.db.placeImage.findMany({
-      where: { placeId },
-      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
-    });
-    return {
-      ...canonicalPlaceSummary(place, images),
       moderationStatus: place.moderationStatus,
+      ...(place.venueRegistration ? { venueRegistration: true } : {}),
       archivedAt: place.archivedAt?.toISOString() ?? null,
     };
   }
@@ -454,20 +464,27 @@ export class PrismaPlaceRepository implements PlaceRepository {
     );
   }
 
-  async canManageOwnerMedia(placeId: string, userId: string): Promise<boolean> {
-    if (await this.hasVerifiedOwnership(placeId, userId)) return true;
-    return Boolean(
-      await this.db.place.findFirst({
-        where: {
-          id: placeId,
-          suggestedByUserId: userId,
-          submissionOrigin: "OWNER",
-          moderationStatus: "PENDING",
-          archivedAt: null,
-        },
-        select: { id: true },
-      }),
-    );
+  async ownerMediaImageLimit(placeId: string, userId: string): Promise<number | null> {
+    const place = await this.db.place.findFirst({
+      where: {
+        id: placeId,
+        OR: [
+          { ownerships: { some: { userId, revokedAt: null } } },
+          {
+            suggestedByUserId: userId,
+            submissionOrigin: "OWNER",
+            moderationStatus: "PENDING",
+            archivedAt: null,
+          },
+        ],
+      },
+      select: { venueRegistration: true },
+    });
+    return place
+      ? place.venueRegistration
+        ? PLACE_VENUE_OWNER_IMAGE_LIMIT
+        : PLACE_OWNER_IMAGE_LIMIT
+      : null;
   }
 
   private pendingPitchContributorWhere(placeId: string, userId: string): Prisma.PlaceWhereInput {

@@ -5,6 +5,7 @@ import { createEventApi } from "../events/api";
 import { HoomaApiError, type HoomaTransport } from "../http";
 import { useIdentityScope } from "../identity-scope";
 import { createPitchApi } from "../pitch/api";
+import { createVenuesApi } from "../venues/api";
 import { createRideApi } from "../rides/api";
 import { startRideDiscoveryRefresh } from "../rides/ride-discovery-refresh";
 import {
@@ -20,7 +21,7 @@ function cutoffInstant(item: CommunityNowSourceItem): number {
   return timestamp ? Date.parse(timestamp) : Infinity;
 }
 
-const SOURCES = ["play", "pitch", "ride"] as const;
+const SOURCES = ["play", "pitch", "ride", "venues"] as const;
 export type CommunityNowSource = (typeof SOURCES)[number];
 
 type Scope = {
@@ -40,6 +41,7 @@ const initialSources: Record<CommunityNowSource, SourceState> = {
   play: initialSource,
   pitch: initialSource,
   ride: initialSource,
+  venues: initialSource,
 };
 
 type Snapshot = {
@@ -58,6 +60,7 @@ const membershipRefusals = new Set([
   "PLAY_SHARE_MEMBER_REQUIRED",
   "PITCH_SHARE_TARGET_MEMBER_REQUIRED",
   "RIDE_REQUEST_COMMUNITY_FEED_FORBIDDEN",
+  "VENUE_SHARE_MEMBER_REQUIRED",
 ]);
 
 function lostAccess(reason: unknown): boolean {
@@ -103,6 +106,24 @@ async function readSource(
         id: cardId,
         kind: "PITCH_RENTAL",
         scheduledAt: startsAt,
+      }));
+    }
+    case "venues": {
+      const { matches } = await createVenuesApi(transport).groupOpenMatches(
+        { targetType: group.kind === "HOOMA" ? "COMMUNITY" : "ATHLETES", targetId: group.targetId },
+        signal,
+      );
+      return matches.map((match) => ({
+        kind: "VENUE_OPEN_MATCH",
+        id: match.bookingId,
+        listingId: match.listingId,
+        title: match.title,
+        placeName: match.placeName ?? null,
+        coverUrl: match.coverUrl ?? null,
+        scheduledAt: match.startsAt,
+        endsAt: match.endsAt,
+        timeZone: match.timezone,
+        remaining: match.remaining,
       }));
     }
     case "ride": {
@@ -284,6 +305,7 @@ export function useCommunityNowSources(group: PlayShareGroup, isMember: boolean)
       setClock(Date.now());
       void refresh("play");
       void refresh("pitch");
+      void refresh("venues");
     }
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);

@@ -1,0 +1,85 @@
+.places-listings-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  padding: 0;
+  inline-size: min(100%, 560px);
+  max-inline-size: 100%;
+  block-size: 94dvh;
+  max-block-size: 95dvh;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 22px 22px 0 0;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  font: 15px/1.46 var(--font-ui, "Source Sans 3", system-ui, sans-serif);
+  overflow: hidden;
+}
+.places-listings-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.places-listings-sheet::backdrop {
+  background: color-mix(in srgb, var(--hooma-palette-canvas) 68%, transparent);
+  backdrop-filter: blur(3px);
+}
+.places-listings-sheet > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 14px 11px;
+  border-block-end: 1px solid var(--hooma-palette-outline);
+  gap: 12px;
+}
+.places-listings-sheet > header h2 {
+  margin: 0;
+  font: 600 24px/1.25 var(--font-ui, system-ui);
+}
+.places-listings-sheet > header button {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  flex: none;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 99px;
+  color: inherit;
+}
+.places-listings-sheet__body {
+  display: grid;
+  align-content: start;
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  gap: 20px;
+  padding: 20px 16px 32px;
+  overscroll-behavior: contain;
+}
+.places-listings-sheet__body > p {
+  margin: 0;
+  color: var(--hooma-palette-muted);
+  font-size: 16px;
+}
+.places-listings-sheet__tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-block-end: 1px solid var(--hooma-palette-outline);
+}
+.places-listings-sheet__tabs a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 48px;
+  padding: 8px;
+  color: var(--hooma-palette-muted);
+  font: 600 16px/1.25 var(--font-ui, system-ui);
+  text-decoration: none;
+  text-align: center;
+  overflow-wrap: anywhere;
+  border-block-end: 2px solid transparent;
+}
+.places-listings-sheet__tabs a[aria-current] {
+  color: var(--hooma-palette-accent);
+  border-block-end-color: currentColor;
+}

@@ -159,7 +159,6 @@ test("duplicate OWNER intent preserves existing provenance and authority state",
     });
     assert.equal(second.outcome, "EXISTING");
     assert.equal(second.place.id, placeId);
-    assert.equal(second.place.hasApprovedPitch, false);
 
     assert.equal(
       await db.place.count({
@@ -199,21 +198,6 @@ test("duplicate OWNER intent preserves existing provenance and authority state",
       null,
       "duplicate suggestions cannot attach details to an existing Pitch",
     );
-
-    await db.place.update({ where: { id: placeId }, data: { moderationStatus: "APPROVED" } });
-    const places = new PrismaPlaceRepository(db, new PrismaAuditWriter(db));
-    assert.equal((await places.getApproved(placeId))?.hasApprovedPitch, false);
-    await db.placeCapability.update({
-      where: { placeId_kind: { placeId, kind: "PITCH" } },
-      data: { status: "APPROVED" },
-    });
-    const approvedDuplicate = await repository.suggestPlace(
-      ownerUser.id,
-      pitchInput(suffix, "OWNER"),
-    );
-    assert.equal(approvedDuplicate.place.id, placeId);
-    assert.equal(approvedDuplicate.place.hasApprovedPitch, true);
-    assert.equal((await places.getApproved(placeId))?.hasApprovedPitch, true);
   } finally {
     await cleanup(placeId ? [placeId] : [], [fanHubUser.id, ownerUser.id]);
   }
@@ -242,9 +226,6 @@ test("duplicate OWNER Pitch intent on an approved non-Pitch Place does not inven
     assert.equal(result.place.id, place.id);
     assert.equal(result.status, "APPROVED");
     assert.equal(result.archivedAt, null);
-    assert.equal(result.place.hasApprovedPitch, false);
-    const places = new PrismaPlaceRepository(db, new PrismaAuditWriter(db));
-    assert.equal((await places.getApproved(place.id))?.hasApprovedPitch, false);
     assert.equal(
       await db.placeCapability.count({
         where: { placeId: place.id, kind: "PITCH" },

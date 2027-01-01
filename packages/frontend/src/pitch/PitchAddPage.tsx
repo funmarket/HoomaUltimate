@@ -19,7 +19,6 @@ import { pitchContactPhoneSchema, type PitchPlaceSuggestionResult } from "@hooma
 import { useHoomaFrontend } from "../context";
 import { PlaceLocationFields, type PlaceLocationDraft } from "../places/PlaceLocationFields";
 import { createPlacesApi } from "../places/api";
-import { approvedPitchHref } from "../places/place-detail-navigation";
 import { createPitchApi } from "./api";
 import { usePitchText } from "./use-pitch-text";
 import { detectedVenueLocation } from "../places/venue-timezone";
@@ -50,7 +49,6 @@ function duplicatePitchResult(
 ) {
   const placeId = result.place.id;
   const activeApproved = result.status === "APPROVED" && !result.archivedAt;
-  const existingHref = approvedPitchHref(result.place) ?? `/places/${encodeURIComponent(placeId)}`;
 
   return (
     <div className="hooma-lane--content">
@@ -66,7 +64,7 @@ function duplicatePitchResult(
           ) : null}
           <div className="place-detail-actions">
             {activeApproved ? (
-              <a className="place-primary-link" href={existingHref}>
+              <a className="place-primary-link" href={`/places/${placeId}`}>
                 {t("viewExistingPlace")}
               </a>
             ) : null}
@@ -76,7 +74,7 @@ function duplicatePitchResult(
               </a>
             ) : null}
             {activeApproved && origin === "OWNER" ? (
-              <a href={`${existingHref}?claim=1`}>{t("claimPlace")}</a>
+              <a href={`/places/${placeId}?claim=1`}>{t("claimPlace")}</a>
             ) : null}
             <Link to="/pitch">{t("back")}</Link>
           </div>

@@ -83,31 +83,21 @@ test("Pitch listing editor updates metadata without changing the Places-owned me
   const React = await import("react");
   Object.defineProperty(globalThis, "React", { value: React, configurable: true, writable: true });
   const { act, cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
-  const { MemoryRouter } = await import("react-router-dom");
   const { HoomaFrontendProvider } = await import("../packages/frontend/src/context.tsx");
   const { PitchListingEditPage } =
     await import("../packages/frontend/src/pitch/PitchListingEditPage.tsx");
   const view = render(
     React.createElement(
-      MemoryRouter,
-      null,
-      React.createElement(
-        HoomaFrontendProvider,
-        { transport: { baseUrl: "http://localhost" } },
-        React.createElement(PitchListingEditPage),
-      ),
+      HoomaFrontendProvider,
+      { transport: { baseUrl: "http://localhost" } },
+      React.createElement(PitchListingEditPage),
     ),
   );
 
   try {
     await view.findByRole("heading", { name: "Edit Pitch" });
-    assert.equal(
-      view.getByRole("link", { name: "Back to Pitch" }).getAttribute("href"),
-      "/pitch/place-a",
-    );
     assert.equal(view.container.querySelector(".place-photo-editor"), null);
     assert.equal(view.container.querySelector(".place-photo-manager"), null);
-    fireEvent.click(view.getByRole("button", { name: /Public listing/ }));
     const description = view.getByLabelText("About") as HTMLTextAreaElement;
     fireEvent.change(description, { target: { value: "Updated public listing" } });
     await act(async () => {
@@ -115,26 +105,13 @@ test("Pitch listing editor updates metadata without changing the Places-owned me
       await Promise.resolve();
     });
     await waitFor(() => assert.ok(view.getByText("Pitch listing saved.")));
-    fireEvent.click(view.getByRole("button", { name: /^1\s*Pitch overview$/ }));
-    const summary = view.getByLabelText("Short public description") as HTMLTextAreaElement;
+    const summary = view.getByLabelText("Pitch overview") as HTMLTextAreaElement;
     fireEvent.change(summary, { target: { value: "Updated pitch overview" } });
-    for (const name of ["Outdoor", "Artificial turf", "7 v 7", "Lighting"]) {
-      const option = view.getByRole("button", { name });
-      fireEvent.click(option);
-      assert.equal(option.getAttribute("aria-pressed"), "true");
-    }
     await act(async () => {
       fireEvent.click(view.getByRole("button", { name: "Save Pitch overview" }));
       await Promise.resolve();
     });
     await waitFor(() => assert.ok(view.getByText("Pitch overview saved.")));
-    const written = requests.find((request) => request.pathname.endsWith("/listing-summary"));
-    assert.deepEqual((written?.body as { listingDetails?: unknown })?.listingDetails, {
-      environment: "OUTDOOR",
-      surfaceType: "ARTIFICIAL_TURF",
-      formats: ["SEVEN_V_SEVEN"],
-      facilities: ["LIGHTING"],
-    });
     const update = requests.find((request) => request.method === "PATCH")!;
     assert.equal(
       update.body && typeof update.body === "object" && "description" in update.body,

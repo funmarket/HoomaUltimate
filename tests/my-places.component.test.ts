@@ -61,6 +61,15 @@ test("My Places opens existing controls without granting a contributor the owner
       verifiedOwner: true,
       canManagePlace: true,
     },
+    {
+      ...base,
+      id: "venue",
+      name: "Owned Venue",
+      pitchStatus: null,
+      verifiedOwner: true,
+      canManagePlace: true,
+      venueRegistration: true,
+    },
   ];
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
@@ -101,19 +110,15 @@ test("My Places opens existing controls without granting a contributor the owner
       assert.ok(view.getByRole("heading", { name: "Places & Listings" }));
       assert.ok(within(view.getByRole("region", { name: "My Places" })).getByText("Owner pitch"));
       assert.ok(within(view.getByRole("region", { name: "My Places" })).getByText("Fan pitch"));
-      assert.equal(view.queryByRole("region", { name: "My Listings" }), null);
-      fireEvent.click(view.getByRole("button", { name: "My Listings" }));
-      assert.equal(view.queryByRole("region", { name: "My Places" }), null);
-      assert.ok(
-        within(view.getByRole("region", { name: "My Listings" })).getByText(
-          /when Venues & Classes is available/,
-        ),
+      assert.equal(view.queryByRole("region", { name: "My Venue Listings" }), null);
+      assert.equal(
+        view.getByRole("link", { name: "My Venue Listings" }).getAttribute("href"),
+        "/athletes/venues/mine",
       );
       assert.equal(
-        within(view.getByRole("region", { name: "My Listings" })).queryByRole("link"),
-        null,
+        view.getByRole("link", { name: "My Places" }).getAttribute("aria-current"),
+        "page",
       );
-      fireEvent.click(view.getByRole("button", { name: "My Places" }));
       assert.ok(view.getByText("Owner pitch"));
       const row = (name: string) => within(view.getByText(name).closest("li")!);
       assert.equal(row("Fan pitch").getByRole("link").getAttribute("href"), "/pitch/fan");
@@ -127,6 +132,10 @@ test("My Places opens existing controls without granting a contributor the owner
       );
       assert.equal(row("Owned spot").getByRole("link").getAttribute("href"), "/places/spot/edit");
       assert.equal(row("Pending pitch").queryByRole("link"), null);
+      assert.equal(
+        row("Owned Venue").getByRole("link").getAttribute("href"),
+        "/athletes/venues/places/venue/edit",
+      );
       assert.equal(view.getAllByText("Owner pitch").length, 1);
       fireEvent.click(view.getByRole("button", { name: "Load more" }));
       await waitFor(() => assert.ok(view.getByText("Next pitch")));

@@ -271,6 +271,9 @@ const common: CommonCatalog = {
     publicHelp: "Visível na lista pública de pedidos de Ride.",
   },
   nowBoard: {
+    kindVenue: "Partida aberta",
+    sourceVenues: "Espaços e aulas",
+    openVenue: "Abrir partida",
     shareLink: "Copiar link",
     linkCopied: "Link copiado",
     copyError: "Não foi possível copiar o link.",

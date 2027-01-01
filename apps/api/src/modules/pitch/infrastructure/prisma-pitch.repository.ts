@@ -235,19 +235,7 @@ export class PrismaPitchRepository implements PitchRepository {
         input.venueLocation ?? null,
         false, // Shared contact details do not establish physical Pitch identity.
       );
-      if (result.outcome === "EXISTING") {
-        const approvedPitch =
-          result.status === "APPROVED" && !result.archivedAt
-            ? await tx.placeCapability.findFirst({
-                where: { placeId: result.place.id, kind: "PITCH", status: "APPROVED" },
-                select: { id: true },
-              })
-            : null;
-        return {
-          ...result,
-          place: { ...result.place, hasApprovedPitch: approvedPitch !== null },
-        };
-      }
+      if (result.outcome === "EXISTING") return result;
 
       await tx.placeCapability.create({
         data: {

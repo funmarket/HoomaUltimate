@@ -1,6 +1,6 @@
 import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";
 import {
@@ -27,7 +27,6 @@ import { CulturalEventCard } from "../watch/CulturalEventCard";
 import { WatchTicket } from "../watch/WatchTicket";
 import { createPlacesApi } from "./api";
 import { PlaceGallery } from "./PlaceGallery";
-import { legacyPitchRedirect } from "./place-detail-navigation";
 import { PlaceLocationMap } from "./PlaceLocationMap";
 import { hasMapCoordinates, openStreetMapHref } from "./place-map-location";
 import { PlaceVenueDirections } from "./PlaceVenueDirections";
@@ -113,9 +112,7 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const eventsApi = useMemo(() => createEventApi(transport), [transport]);
-  const { search } = useLocation();
-  const navigate = useNavigate();
-  const query = new URLSearchParams(search);
+  const query = new URLSearchParams(window.location.search);
   const [place, setPlace] = useState<PublicPlaceSummary | null>(null);
   const [placeError, setPlaceError] = useState("");
   const [events, setEvents] = useState<PublicEvent[]>([]);
@@ -200,37 +197,21 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
     setSelectedEvent(null);
     setCanManage(false);
 
-    let active = true;
     void placesApi
       .get(placeId)
-      .then((row) => {
-        if (!active) return;
-        // Legacy shared Place URLs must open the actual approved Pitch, except in Watch context.
-        const pitchHref = legacyPitchRedirect(row, search);
-        if (pitchHref) {
-          navigate(pitchHref, { replace: true });
-          return;
-        }
-        setPlace(row);
-        void loadPlaceEvents();
-        if (selectedEventId) void loadSelectedEvent(selectedEventId);
-        void placesApi
-          .manage(placeId)
-          .then(() => {
-            if (active) setCanManage(true);
-          })
-          .catch((reason) => {
-            if (reason instanceof HoomaApiError && [401, 403].includes(reason.status)) return;
-          });
-      })
+      .then((row) => setPlace(row))
+      .catch((reason) =>
+        setPlaceError(reason instanceof Error ? reason.message : "Unable to load Place"),
+      );
+    void loadPlaceEvents();
+    if (selectedEventId) void loadSelectedEvent(selectedEventId);
+    void placesApi
+      .manage(placeId)
+      .then(() => setCanManage(true))
       .catch((reason) => {
-        if (active)
-          setPlaceError(reason instanceof Error ? reason.message : "Unable to load Place");
+        if (reason instanceof HoomaApiError && [401, 403].includes(reason.status)) return;
       });
-    return () => {
-      active = false;
-    };
-  }, [eventsApi, placesApi, placeId, selectedEventId, navigate, search]);
+  }, [eventsApi, placesApi, placeId, selectedEventId]);
 
   useEffect(() => {
     if (selectedEventId) void loadParticipation(selectedEventId);
@@ -360,7 +341,7 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
             Watch
           </Link>
           {canManage ? (
-            <a className="place-owner-edit" href={`/places/${place.id}/edit?surface=watch`}>
+            <a className="place-owner-edit" href={`/places/${place.id}/edit`}>
               <EditIcon size={17} />
               {t("editPlace")}
             </a>
@@ -649,7 +630,7 @@ export function PlaceDetailPage({ placeId }: { readonly placeId: string }) {
           <details className="place-owner-tools">
             <summary>{t("management")}</summary>
             <div>
-              <a href={`/places/${place.id}/edit?surface=watch`}>
+              <a href={`/places/${place.id}/edit`}>
                 <EditIcon size={16} /> {t("editPlace")}
               </a>
               <a

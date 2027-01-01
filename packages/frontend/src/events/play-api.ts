@@ -46,7 +46,6 @@ export type ManagedPlayEvent = {
 };
 
 export type OpenPlayMatchQuery = {
-  placeId?: string;
   availableOnly?: boolean;
   cursor?: string;
   limit?: number;
@@ -64,7 +63,6 @@ function openMatchesQuery(query: OpenPlayMatchQuery): string {
   if (query.cursor) params.set("cursor", query.cursor);
   if (query.format) params.set("format", query.format);
   if (query.community) params.set("community", query.community);
-  if (query.placeId) params.set("placeId", query.placeId);
   if (query.from) params.set("from", query.from);
   if (query.to) params.set("to", query.to);
   if (query.organiser) params.set("organiser", "1");

@@ -77,6 +77,8 @@ const places = {
   nextPhoto: "Foto successiva",
   choosePhoto: "Scegli una foto del luogo",
   showPhoto: "Mostra foto {{number}}",
+  mineClose: "Chiudi",
+  mineVenueListings: "I miei annunci",
   mineTitle: "Places e annunci",
   mineIntro: "Gestisci i luoghi che hai aggiunto o possiedi e i tuoi annunci personali.",
   minePlaces: "I miei luoghi",

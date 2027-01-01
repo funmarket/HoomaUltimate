@@ -23,14 +23,14 @@ test("Pitch discovery keeps navigation outside the page body and exposes only Ad
   assert.doesNotMatch(page, /className="pitch-actions"/);
 });
 
-test("Pitch detail puts venue media first and retains contact and About", () => {
+test("Pitch detail keeps the unified contact card above media and About below it", () => {
   const detail = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
 
   assert.match(detail, /<PlaceGallery place=\{place\} \/>/);
   const contact = detail.indexOf('className="pitch-contact-card"');
   const gallery = detail.indexOf("<PlaceGallery");
   const about = detail.indexOf('className="pitch-detail-about"');
-  assert.ok(gallery >= 0 && gallery < contact && contact < about);
+  assert.ok(contact >= 0 && contact < gallery && gallery < about);
   assert.match(
     detail,
     /<h2 id="pitch-address-heading">\s*<PinIcon[^>]*\/>\s*\{t\("address"\)\}\s*<\/h2>/,
@@ -58,8 +58,7 @@ test("Pitch detail puts venue media first and retains contact and About", () => 
 test("Pitch detail keeps Pitch-only navigation and ownership actions", () => {
   const detail = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
 
-  assert.match(detail, /className="pitch-detail-toolbar"/);
-  assert.match(detail, /<PitchUpcomingGames key=\{place.id\} placeId=\{place.id\}/);
+  assert.match(detail, /<nav className="pitch-actions" aria-label=\{t\("sections"\)\}>/);
   assert.equal(pitchEnglish.sections, "Pitch sections");
   assert.match(detail, /Own this pitch\?/);
   assert.match(detail, /CLAIM THIS PITCH/);
@@ -67,7 +66,7 @@ test("Pitch detail keeps Pitch-only navigation and ownership actions", () => {
   assert.doesNotMatch(detail, /Back to Watch|Upcoming Watch events|WatchTicket|CulturalEventCard/);
 });
 
-test("Pitch detail uses prefilled match creation and theme-aware booking actions", async () => {
+test("Pitch detail uses Add a Pitch wording and dark outlined primary actions", async () => {
   const detail = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
   const [pitchCss, detailCss] = await Promise.all([
     readPitchCss(new URL("../packages/frontend/src/pitch/pitch.css", import.meta.url)),
@@ -75,16 +74,9 @@ test("Pitch detail uses prefilled match creation and theme-aware booking actions
   ]);
   const css = `${pitchCss}\n${detailCss}`;
 
-  assert.match(detail, /new URLSearchParams\(\{ type: "PLAY", placeId: place.id \}\)/);
-  assert.match(detail, /document.getElementById\("pitch-book"\)\?\.scrollIntoView/);
+  assert.match(detail, /href="\/pitch\/new"[^>]*>\s*\{t\("addPitch"\)\}/);
   assert.equal(pitchEnglish.addPitch, "Add a Pitch");
   assert.doesNotMatch(detail, />\s*Suggest a Pitch\s*</);
-  assert.match(
-    css,
-    /\.pitch-detail-action--primary\s*\{[^}]*background:\s*var\(--hooma-palette-accent\)/,
-  );
-  assert.match(
-    css,
-    /\.pitch-contact-card__phone\s*\{[^}]*border:\s*1px solid var\(--hooma-palette-outline\)/,
-  );
+  assert.match(css, /\.pitch-action--primary[\s\S]*?background:\s*#0b0c0a/);
+  assert.match(css, /\.pitch-contact-card__phone[\s\S]*?border:\s*2px solid var\(--app-positive\)/);
 });

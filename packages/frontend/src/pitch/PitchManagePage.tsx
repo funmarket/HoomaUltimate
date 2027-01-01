@@ -1,5 +1,3 @@
-import { PencilLine } from "lucide-react";
-import { usePitchText } from "./use-pitch-text";
 import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PitchManagementState } from "@hooma/contracts/pitch";
@@ -25,7 +23,6 @@ import { PitchBookingManagement } from "./PitchBookingManagement";
 import { usePitchOwnerOperations } from "./usePitchOwnerOperations";
 
 export function PitchManagePage() {
-  const { t } = usePitchText();
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const placeId = new URLSearchParams(window.location.search).get("placeId");
@@ -106,41 +103,23 @@ export function PitchManagePage() {
 
   return (
     <div className="hooma-lane--content">
-      <section className="pitch-owner-page pitch-manage-page">
-        <header className="pitch-owner-header">
-          {visibleSection ? (
-            <a
-              className="pitch-owner-header__back"
-              href={pitchManageHref(management!.place.id)}
-              aria-label={t("managePitchTitle")}
-              onClick={(event) => {
-                event.preventDefault();
-                openSection(null);
-              }}
-            >
-              <HoomaBackIcon /> {t("managePitchShort")}
-            </a>
-          ) : (
-            <a
-              className="pitch-owner-header__back"
-              href={placeId ? `/pitch/${encodeURIComponent(placeId)}` : "/pitch"}
-            >
-              <HoomaBackIcon /> {t("pitches")}
-            </a>
-          )}
-          <h1>{t("managePitchTitle")}</h1>
-          {!visibleSection && approved && owner && management ? (
-            <a
-              className="pitch-owner-header__icon"
-              href={`/pitch/edit?placeId=${encodeURIComponent(management.place.id)}`}
-              aria-label={t("editPitchTitle")}
-            >
-              <PencilLine size={20} />
-            </a>
-          ) : (
-            <span className="pitch-owner-header__spacer" aria-hidden="true" />
-          )}
-        </header>
+      <section className="pitch-manage-page">
+        {visibleSection ? (
+          <a
+            className="hooma-back-link"
+            href={pitchManageHref(management!.place.id)}
+            onClick={(event) => {
+              event.preventDefault();
+              openSection(null);
+            }}
+          >
+            <HoomaBackIcon /> Manage Pitch
+          </a>
+        ) : (
+          <a className="hooma-back-link" href={placeId ? `/pitch/${placeId}` : "/pitch"}>
+            <HoomaBackIcon /> Manage Pitch
+          </a>
+        )}
         {error ? <p className="error">{error}</p> : null}
         {management ? (
           <>

@@ -8,7 +8,6 @@ import { PlacePhotoManager } from "./PlacePhotoManager";
 
 export function PlaceEditPage({ placeId }: { readonly placeId: string }) {
   const { transport, protectedError } = useHoomaFrontend();
-  const watchContext = new URLSearchParams(window.location.search).get("surface") === "watch";
   const api = useMemo(() => createPlacesApi(transport), [transport]);
   const [place, setPlace] = useState<ManagedPlaceSummary | null>(null);
   const [mediaImageLimit, setMediaImageLimit] = useState<number | null>(null);
@@ -77,11 +76,7 @@ export function PlaceEditPage({ placeId }: { readonly placeId: string }) {
       <section className="place-page place-form-page">
         <a
           className="hooma-back-link"
-          href={
-            place.moderationStatus === "APPROVED"
-              ? `/places/${place.id}${watchContext ? "?surface=watch" : ""}`
-              : "/watch"
-          }
+          href={place.moderationStatus === "APPROVED" ? `/places/${place.id}` : "/watch"}
         >
           <HoomaBackIcon />
           {place.moderationStatus === "APPROVED" ? place.name : "Watch"}

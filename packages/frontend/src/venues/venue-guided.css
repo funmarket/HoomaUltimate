@@ -1,0 +1,75 @@
+.venues-page,
+.venues-flow,
+.venues-detail-sheet,
+.places-listings-sheet {
+  --venues-action: #bd1426;
+  --venues-action-ink: #fff;
+  --venues-action-glow: color-mix(in srgb, var(--venues-action) 14%, var(--hooma-palette-surface));
+  overflow-wrap: anywhere;
+}
+:root[data-theme="dark"]
+  :is(.venues-page, .venues-flow, .venues-detail-sheet, .places-listings-sheet) {
+  --venues-action: #d81b2b;
+}
+.venues-flow .hooma-touch-field :is(input, select, textarea) {
+  min-block-size: 46px;
+  font-size: 16px;
+}
+.venue-prototype-fields {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+}
+.venue-prototype-field {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+  color: var(--hooma-palette-text);
+  font-size: 15px;
+  font-weight: 650;
+}
+.venue-prototype-field :is(input, select, textarea),
+.venue-prototype-file {
+  display: block;
+  inline-size: 100%;
+  box-sizing: border-box;
+  min-block-size: 46px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--hooma-palette-text);
+  font: 400 16px var(--font-ui, "Source Sans 3", system-ui, sans-serif);
+  padding: 10px 11px;
+}
+.venue-prototype-field :is(input, textarea)::placeholder {
+  color: var(--hooma-palette-muted);
+}
+.venue-prototype-note {
+  color: var(--hooma-palette-muted);
+  font-size: 15px;
+  line-height: 1.45;
+  margin: 0;
+}
+.venue-prototype-outline {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  inline-size: 100%;
+  min-block-size: 44px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 10px;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  padding: 7px;
+}
+.venue-prototype-outline svg {
+  color: var(--hooma-palette-accent);
+  flex: none;
+}
+.venue-prototype-outline:disabled {
+  opacity: 0.45;
+}

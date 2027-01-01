@@ -1,3 +1,4 @@
+import { PLACE_VENUE_OWNER_IMAGE_LIMIT } from "@hooma/contracts/places";
 import { randomUUID } from "node:crypto";
 import type {
   PlaceDuplicateMatch,
@@ -259,8 +260,8 @@ function canonicalImageUrls(input: Pick<PlaceCreateInput, "imageUrl" | "imageUrl
   return input.imageUrl ? [input.imageUrl] : [];
 }
 
-export function canonicalPlaceImageCreate(imageUrls: readonly string[]) {
-  return imageUrls.slice(0, 4).map((imageUrl, sortOrder) => ({
+export function canonicalPlaceImageCreate(imageUrls: readonly string[], maximum = 4) {
+  return imageUrls.slice(0, maximum).map((imageUrl, sortOrder) => ({
     imageUrl: normalizeExternalPlaceImageUrl(imageUrl),
     sortOrder,
   }));
@@ -318,6 +319,7 @@ export async function suggestCanonicalPlace(
       category: input.category ?? null,
       email: input.email ?? null,
       submissionOrigin,
+      venueRegistration: input.intent === "VENUES",
       suggestedByUserId: userId,
       // Only a genuinely new Place takes these; a matched EXISTING Place returned above is untouched.
       ...(venueLocation && { timezone: venueLocation.timezone }),
@@ -345,7 +347,10 @@ export async function suggestCanonicalPlace(
   }
   if (imageUrls.length) {
     await tx.placeImage.createMany({
-      data: canonicalPlaceImageCreate(imageUrls).map((image) => ({ ...image, placeId: place.id })),
+      data: canonicalPlaceImageCreate(
+        imageUrls,
+        input.intent === "VENUES" ? PLACE_VENUE_OWNER_IMAGE_LIMIT : 4,
+      ).map((image) => ({ ...image, placeId: place.id })),
     });
   }
   const images = await tx.placeImage.findMany({

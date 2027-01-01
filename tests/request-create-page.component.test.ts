@@ -108,11 +108,6 @@ const multiSportTaxonomy = {
   community: requestsTaxonomy.community,
 };
 
-const athletesTaxonomy = {
-  sports: requestsTaxonomy.sports,
-  community: { label: "Community" as const, subcategories: [] },
-};
-
 function installApiStub(options: {
   readonly me?: unknown;
   readonly taxonomy?: unknown;
@@ -216,7 +211,7 @@ test("a guest is sent through the current HOOMA auth flow with returnTo preserve
   }
 });
 
-test("guest authentication resolves legacy Play links to Requests and preserves the Athletes destination", async () => {
+test("guest authentication resolves legacy Play links to Requests and resolves retired Athletes links to Requests", async () => {
   const cases = [
     {
       url: "http://localhost/requests/new?surface=PLAY",
@@ -224,7 +219,7 @@ test("guest authentication resolves legacy Play links to Requests and preserves 
     },
     {
       url: "http://localhost/requests/new?surface=ATHLETES",
-      returnTo: "/requests/new?surface=ATHLETES",
+      returnTo: "/requests/new",
     },
   ];
 
@@ -399,13 +394,13 @@ test("legacy Play create uses the general taxonomy and returns to Requests", asy
 test("ATHLETES create submits SPORT with a taxonomy-supplied non-Football sport", async () => {
   const page = await renderCreatePage({
     me: meResponse,
-    taxonomy: athletesTaxonomy,
+    taxonomy: requestsTaxonomy,
     url: "http://localhost/requests/new?surface=ATHLETES",
   });
   try {
-    await page.waitFor(() => assert.ok(page.view.getByText("Athletes Sport Request")));
-    assert.ok(page.view.getByText("Create a sport Request with the Athletes taxonomy."));
-    assert.equal(page.view.queryByRole("button", { name: "Community" }), null);
+    const sport = await page.view.findByRole("button", { name: "Sport" });
+    assert.ok(page.view.getByRole("button", { name: "Community" }));
+    page.fireEvent.click(sport);
     assert.equal(page.view.queryByRole("option", { name: "Football" }), null);
     assert.ok(page.view.getByRole("option", { name: "Running" }));
 
@@ -426,14 +421,14 @@ test("ATHLETES create submits SPORT with a taxonomy-supplied non-Football sport"
     });
     page.fireEvent.submit(page.view.getByRole("button", { name: /Publish Request/i }));
 
-    await page.waitFor(() => assert.ok(page.view.getByRole("link", { name: "Back to Athletes" })));
+    await page.waitFor(() => assert.ok(page.view.getByRole("link", { name: "Back to Requests" })));
     const post = page.calls.find((call) => call.method === "POST");
     assert.ok(post);
     assert.equal((post.body as { requestType?: string }).requestType, "SPORT");
     assert.equal((post.body as { sport?: string }).sport, "RUNNING");
     assert.equal(
-      page.view.getByRole("link", { name: "Back to Athletes" }).getAttribute("href"),
-      "/athletes?tab=requests",
+      page.view.getByRole("link", { name: "Back to Requests" }).getAttribute("href"),
+      "/requests",
     );
   } finally {
     page.close();

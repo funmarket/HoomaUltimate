@@ -469,7 +469,7 @@ try {
       }
     }
     const eagerProductPath =
-      /(?:^|\/)packages\/frontend\/src\/(?:communities|teams|officiating|tournaments|rides|pitch|places|gear-up|requests|donations|fundraising|events|arena|athletes|watch|whistle|platform-admin)\//;
+      /(?:^|\/)packages\/frontend\/src\/(?:communities|teams|officiating|tournaments|rides|pitch|places|venues|gear-up|requests|donations|fundraising|events|arena|athletes|watch|whistle|platform-admin)\//;
     const eagerProducts = [
       ...new Set(sourceNames.filter((source) => eagerProductPath.test(source))),
     ];
@@ -512,6 +512,7 @@ try {
       ".play-page{",
       ".arena-page{",
       ".athletes-page{",
+      ".venues-page{",
       ".watch-page{",
       ".panel.hooma-whistle-board{",
     ];
@@ -534,13 +535,108 @@ try {
       "requests",
       "places",
       "athletes",
+      "venues",
       "whistle",
       "gear-up",
       "events",
       "arena",
     ];
+    // Follow Vite's manifest graph, including static import edges that the emitted
+    // JavaScript scanner cannot see (for example side-effect-only imports).
+    // The distinctly named product facade cannot collide with the seven venues
+    // locale chunks or the shared contracts module.
+    const startupManifestKeys = new Set();
+    const manifestKeyByFile = new Map(
+      Object.entries(manifest).map(([key, chunk]) => [chunk.file, key]),
+    );
+    const visitManifest = (key) => {
+      if (!key || startupManifestKeys.has(key) || !manifest[key]) return;
+      startupManifestKeys.add(key);
+      for (const imported of manifest[key].imports ?? []) visitManifest(imported);
+    };
+    visitManifest(manifestKeyByFile.get(entry.file));
+    const deferredRoots = [
+      ...new Set([...startupManifestKeys].flatMap((key) => manifest[key].dynamicImports ?? [])),
+    ];
+    const venuesScreens = [
+      "VenuesDirectoryPage",
+      "VenueDetailPage",
+      "VenueListingPage",
+      "VenueBookingPage",
+      "VenueOwnerPage",
+    ];
+    let venuesRoot;
+    for (const source of deferredRoots) {
+      if (
+        !manifest[source] ||
+        startupManifestKeys.has(source) ||
+        staticAssets.has(manifest[source].file)
+      )
+        continue;
+      // Vite can name its facade by source or by emitted chunk. Require a real
+      // dynamic edge and verify the owning screens in the deferred static closure.
+      const chunk = manifest[source];
+      if (
+        !source.endsWith("/entries/venues-classes.js") &&
+        !source.endsWith("/entries/venues-classes.ts") &&
+        !/(?:^|\/)venues-classes-[^/]+\.js$/.test(chunk.file)
+      )
+        continue;
+      const pending = [source];
+      const visited = new Set();
+      const owners = new Set();
+      while (pending.length) {
+        const key = pending.pop();
+        if (!key || visited.has(key) || startupManifestKeys.has(key)) continue;
+        visited.add(key);
+        const node = manifest[key];
+        if (!node || staticAssets.has(node.file)) continue;
+        pending.push(...(node.imports ?? []));
+        if (!node.file.endsWith(".js")) continue;
+        try {
+          const map = JSON.parse(await readFile(path.join(webDist, node.file + ".map"), "utf8"));
+          for (const name of venuesScreens) {
+            if (
+              (map.sources ?? []).some(
+                (sourcePath) =>
+                  sourcePath.endsWith("/venues/" + name + ".tsx") ||
+                  sourcePath.endsWith("/venues/" + name + ".js"),
+              )
+            )
+              owners.add(name);
+          }
+        } catch {
+          // Missing source attribution cannot establish deferred ownership.
+        }
+      }
+      if (venuesScreens.every((name) => owners.has(name))) {
+        venuesRoot = source;
+        break;
+      }
+    }
+    if (!venuesRoot) {
+      const relevant = Object.entries(manifest).filter(([key, chunk]) =>
+        /venues-classes|\/entries\/venues/.test(key + " " + chunk.file),
+      );
+      console.error(
+        "Venues deferred entry diagnostics:",
+        JSON.stringify({
+          entries: relevant.map(([key, chunk]) => ({
+            key,
+            file: chunk.file,
+            dynamic: deferredRoots.includes(key),
+            startup: startupManifestKeys.has(key),
+            css: chunk.css ?? [],
+          })),
+        }),
+      );
+    }
+    const deferredRoute = (world) =>
+      world === "venues"
+        ? venuesRoot
+        : (entry.dynamicImports ?? []).find((source) => source.endsWith(`/entries/${world}.js`));
     for (const world of requiredDeferredEntries) {
-      if (!(entry.dynamicImports ?? []).some((source) => source.endsWith(`/entries/${world}.js`))) {
+      if (!deferredRoute(world)) {
         violations.push(
           `apps/web/dist/.vite/manifest.json: ${world} product entry is not a deferred production entry`,
         );
@@ -552,7 +648,8 @@ try {
     const requiredRouteCss = {
       communities: [".hooma-community-row", ".hooma-discovery-card", ".whistle-room-shell"],
       teams: [".team-discovery-grid", ".team-discovery-card-pro", ".whistle-room-shell"],
-      athletes: [".whistle-room-shell", ...requestFeedCss],
+      athletes: [".whistle-room-shell"],
+      venues: [".venues-page", ".athletes-view-tabs"],
       events: [".whistle-room-shell", ...requestFeedCss],
       requests: requestFeedCss,
       arena: [".whistle-room-shell"],
@@ -561,7 +658,7 @@ try {
     };
     const emittedCss = new Map();
     for (const [world, selectors] of Object.entries(requiredRouteCss)) {
-      const route = entry.dynamicImports?.find((source) => source.endsWith(`/entries/${world}.js`));
+      const route = deferredRoute(world);
       const pending = [route];
       const visited = new Set();
       const styles = new Set();

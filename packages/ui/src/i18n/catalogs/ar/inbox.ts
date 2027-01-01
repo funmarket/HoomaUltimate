@@ -98,6 +98,8 @@ const inbox = {
   titleTeamOfferReceived: "دعوة فريق جديدة",
   titleTeamOfferAccepted: "قُبلت دعوة الفريق",
   titleTeamOfferDeclined: "رُفضت دعوة الفريق",
+  titleVenueBookingRequested: "طلب حجز منشأة جديد",
+  titleVenueBookingUpdated: "تم تحديث حجز المنشأة",
   titlePitchBookingCreated: "حجز Pitch جديد",
   titlePitchBookingCancelled: "أُلغي حجز Pitch",
   titlePitchBookingPaymentConfirmed: "تأكّد دفع Pitch",

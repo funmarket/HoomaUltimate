@@ -27,12 +27,12 @@
 }
 :root[data-theme="light"]
   :is(.pitch-page, .pitch-detail-page, .game-location)
-  button:where(:not(.primary, .hooma-outline-control, .hooma-badge, .pitch-detail-action)) {
+  button:where(:not(.primary, .hooma-outline-control, .hooma-badge)) {
   border-color: var(--app-outline);
   background: var(--app-subtle);
   color: var(--app-text-strong);
 }
-:root[data-theme="light"] .pitch-action--primary {
+:root[data-theme="light"] :is(.pitch-action--primary, .pitch-detail-action--secondary) {
   border-color: var(--app-people-blue);
   background: var(--hooma-palette-surface);
   color: var(--app-people-blue);

@@ -330,8 +330,7 @@ test("Light converted secondary panels do not retain pale Dark-only foregrounds"
   assertLightRole(tools, ".play-match-action", "color", "var(--hooma-palette-text)");
   assertLightRole(tools, ".play-match-action small", "color", "var(--hooma-palette-muted)");
   assertLightRole(tools, ".play-match-action .play-icon", "color", "var(--hooma-palette-accent)");
-  assert.match(light, /\.request-create-context strong\s*\{[^}]*color:\s*#0b0f1a/);
-  assert.match(light, /\.request-create-context span\s*\{[^}]*color:\s*#505b66/);
+  assert.doesNotMatch(light, /\.request-create-context\b/);
   assert.match(light, /\.place-owner-tools button\s*\{[^}]*color:\s*#c62828/);
 });
 

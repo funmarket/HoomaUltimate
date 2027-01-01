@@ -12,8 +12,21 @@ import { createDeviceLocation } from "./device/create-device-location";
 import { createDeviceLocationSession } from "./device/device-location-session";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 
+export type VenueDirectionsLabels = {
+  readonly loadError: string;
+  readonly denied: string;
+  readonly locateError: string;
+  readonly noRoute: string;
+  readonly unavailable: string;
+  readonly loading: string;
+  readonly mapUnavailable: string;
+  readonly openExternal: string;
+  readonly calculating: string;
+  readonly calculate: string;
+};
 type VenueDirectionsProps = {
   readonly summary: ReactNode;
+  readonly labels?: VenueDirectionsLabels | undefined;
   readonly summaryClassName?: string | undefined;
   readonly load: (signal: AbortSignal) => Promise<DirectionsVenue | null>;
   readonly routeFrom: (
@@ -54,6 +67,7 @@ function VenueDirectionsPanel({
   previewShown,
   onAccessLost,
   onRoute,
+  labels,
 }: VenueDirectionsProps) {
   const { protectedError } = useHoomaFrontend();
   const [venue, setVenue] = useState<DirectionsVenue | null>();
@@ -108,7 +122,7 @@ function VenueDirectionsPanel({
         if (lifetime.signal.aborted) return;
         publish(null);
         if (isAccessLost(reason)) accessLost.current?.();
-        setError(protectedError(reason, "Unable to load this venue map."));
+        setError(protectedError(reason, labels?.loadError ?? "Unable to load this venue map."));
       } finally {
         loading = false;
       }
@@ -161,8 +175,9 @@ function VenueDirectionsPanel({
       if (!position.ok) {
         setError(
           position.reason === "PERMISSION_DENIED"
-            ? "Location access is denied. You can still view the venue."
-            : "Unable to read your location for directions. You can still view the venue.",
+            ? (labels?.denied ?? "Location access is denied. You can still view the venue.")
+            : (labels?.locateError ??
+                "Unable to read your location for directions. You can still view the venue."),
         );
         return;
       }
@@ -173,8 +188,8 @@ function VenueDirectionsPanel({
       else {
         setError(
           result.reason === "NO_ROUTE"
-            ? "No driving route found."
-            : "Driving directions are unavailable.",
+            ? (labels?.noRoute ?? "No driving route found.")
+            : (labels?.unavailable ?? "Driving directions are unavailable."),
         );
       }
     } catch (reason) {
@@ -183,7 +198,9 @@ function VenueDirectionsPanel({
           setVenue(null);
           accessLost.current?.();
         }
-        setError(protectedError(reason, "Driving directions are unavailable."));
+        setError(
+          protectedError(reason, labels?.unavailable ?? "Driving directions are unavailable."),
+        );
       }
     } finally {
       device.dispose();
@@ -194,8 +211,13 @@ function VenueDirectionsPanel({
     }
   }
 
-  if (venue === undefined) return <p role="status">Loading venue map…</p>;
-  if (!venue) return <p role={error ? "alert" : undefined}>{error || "Venue map unavailable."}</p>;
+  if (venue === undefined) return <p role="status">{labels?.loading ?? "Loading venue map…"}</p>;
+  if (!venue)
+    return (
+      <p role={error ? "alert" : undefined}>
+        {error || labels?.mapUnavailable || "Venue map unavailable."}
+      </p>
+    );
 
   return (
     <div className="osm-event-directions__body">
@@ -207,7 +229,7 @@ function VenueDirectionsPanel({
           target="_blank"
           rel="noreferrer"
         >
-          Open venue in OpenStreetMap
+          {labels?.openExternal ?? "Open venue in OpenStreetMap"}
         </a>
       ) : null}
       {route ? (
@@ -226,7 +248,9 @@ function VenueDirectionsPanel({
           markerSrc={markerSrc}
           failureFallback={
             externalHref ? undefined : (
-              <p className="osm-map-message">Meeting-point map unavailable.</p>
+              <p className="osm-map-message">
+                {labels?.mapUnavailable ?? "Meeting-point map unavailable."}
+              </p>
             )
           }
         />
@@ -238,10 +262,12 @@ function VenueDirectionsPanel({
           disabled={pending}
           onClick={() => void calculate()}
         >
-          {pending ? "Calculating directions…" : "Use my location for driving directions"}
+          {pending
+            ? (labels?.calculating ?? "Calculating directions…")
+            : (labels?.calculate ?? "Use my location for driving directions")}
         </button>
       ) : (
-        <p>Driving directions are currently unavailable.</p>
+        <p>{labels?.unavailable ?? "Driving directions are currently unavailable."}</p>
       )}
       {error ? <p role="alert">{error}</p> : null}
     </div>
