@@ -56,7 +56,7 @@ export function VenueDiscoveryMap({ listings }: { readonly listings: readonly Ve
           <button
             key={key}
             type="button"
-            className="hooma-outline-control"
+            className="hooma-touch-action"
             aria-pressed={selected === key}
             onClick={() => setSelected(key)}
           >

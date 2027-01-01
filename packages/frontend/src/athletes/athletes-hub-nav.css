@@ -44,8 +44,8 @@
 
 /* It is a <nav>, and the app styles bare <nav> for a five-column bar: this states its own box. */
 .athletes-view-tabs {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
+  gap: 0;
   padding: 0;
   inline-size: 100%;
   overflow: hidden;
@@ -56,19 +56,25 @@
 
 .athletes-view-tab {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   justify-content: center;
-  min-inline-size: 0;
+  min-inline-size: min-content;
   min-block-size: 48px;
   padding: 4px;
   border-inline-start: 1px solid rgb(255 255 255 / 12%);
   color: #fff;
-  font-size: clamp(13px, 3.8vw, 15px);
+  font-size: clamp(11px, 3.45vw, 14px);
   font-weight: 700;
   text-align: center;
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow-wrap: normal;
   text-decoration: none;
+}
+
+.athletes-view-tab__stack > span {
+  display: block;
 }
 
 .athletes-view-tab:first-child {

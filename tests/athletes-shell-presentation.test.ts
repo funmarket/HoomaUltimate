@@ -135,7 +135,9 @@ test("Athletes managed image uses shared full-frame geometry, with independent C
     [...athletesTabs.matchAll(/\bto="([^"]+)"/g)].map((match) => match[1]),
     ["/athletes", "/athletes/venues", "/athletes?tab=communities", "/athletes/gear-up"],
   );
-  assert.match(navCss, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
+  assert.match(navCss, /\.athletes-view-tabs\s*\{[^}]*display: flex/);
+  assert.match(navCss, /\.athletes-view-tab\s*\{[^}]*white-space: nowrap/);
+  assert.match(navCss, /\.athletes-view-tab__stack > span\s*\{[^}]*display: block/);
   assert.match(navCss, /\.athletes-view-tab\s*\{[^}]*min-block-size: 48px/);
   assert.match(navCss, /\.athletes-view-tab\.is-active\s*\{[^}]*background: #d81b2b/);
 });

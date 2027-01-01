@@ -55,11 +55,11 @@ function OwnerListingCard({
         {listingActivity(listing, catalogue)} · {listing.place?.name ?? t("independent")}
       </p>
       <div className="venues-row">
-        <Link to={venueEditPath(listing.id)} className="hooma-outline-control hooma-action">
+        <Link to={venueEditPath(listing.id)} className="hooma-touch-action">
           {t("edit")}
         </Link>
         <button
-          className="hooma-outline-control hooma-action"
+          className="hooma-touch-action"
           type="button"
           disabled={pending}
           onClick={() => void toggle()}
@@ -67,7 +67,7 @@ function OwnerListingCard({
           {t(listing.published ? "unlist" : "publish")}
         </button>
         {listing.published ? (
-          <Link to={venueDetailPath(listing.id)} className="hooma-outline-control hooma-action">
+          <Link to={venueDetailPath(listing.id)} className="hooma-touch-action">
             {t("viewListing")}
           </Link>
         ) : null}
@@ -125,7 +125,7 @@ function OwnerListings() {
       {nextCursor ? (
         <button
           type="button"
-          className="hooma-outline-control"
+          className="hooma-touch-action"
           disabled={pending}
           onClick={() => void more()}
         >
@@ -204,7 +204,7 @@ function BookingRow({
     return (
       <button
         type="button"
-        className="hooma-outline-control hooma-action"
+        className="hooma-touch-action"
         disabled={pending}
         onClick={() => setConfirm(next)}
       >
@@ -245,7 +245,7 @@ function BookingRow({
           {!owner && booking.status === "CONFIRMED" ? (
             <button
               type="button"
-              className="hooma-outline-control"
+              className="hooma-touch-action"
               disabled={pending}
               onClick={() => {
                 setConfirm(null);
@@ -258,7 +258,7 @@ function BookingRow({
           {!owner ? (
             <button
               type="button"
-              className="hooma-outline-control"
+              className="hooma-touch-action"
               disabled={pending}
               onClick={() => {
                 setConfirm(null);
@@ -275,7 +275,7 @@ function BookingRow({
           <strong>{t("confirmChange", { status: t(confirm) })}</strong>
           <button
             type="button"
-            className="hooma-outline-control hooma-action"
+            className="hooma-touch-action"
             disabled={pending}
             onClick={() =>
               void execute(() =>
@@ -287,7 +287,7 @@ function BookingRow({
           </button>
           <button
             type="button"
-            className="hooma-outline-control hooma-action"
+            className="hooma-touch-action"
             disabled={pending}
             onClick={() => setConfirm(null)}
           >
@@ -298,7 +298,7 @@ function BookingRow({
       {request ? (
         <form className="venues-fields" onSubmit={(event) => void submitRequest(event)}>
           {request === "EXTENSION" ? (
-            <label className="venues-field">
+            <label className="hooma-touch-field">
               {t("extraUnits")}
               <input
                 type="number"
@@ -310,7 +310,7 @@ function BookingRow({
               />
             </label>
           ) : (
-            <label className="venues-field">
+            <label className="hooma-touch-field">
               {t("customRequest")}
               <textarea
                 value={message}
@@ -326,7 +326,7 @@ function BookingRow({
             </button>
             <button
               type="button"
-              className="hooma-outline-control"
+              className="hooma-touch-action"
               disabled={pending}
               onClick={() => setRequest(null)}
             >
@@ -357,7 +357,7 @@ function BookingRow({
                   <button
                     key={next}
                     type="button"
-                    className="hooma-outline-control"
+                    className="hooma-touch-action"
                     disabled={pending}
                     onClick={() =>
                       void execute(() =>
@@ -442,7 +442,7 @@ function BookingList({
       {after ? (
         <button
           type="button"
-          className="hooma-outline-control"
+          className="hooma-touch-action"
           disabled={pending}
           onClick={() => void more()}
         >
@@ -486,7 +486,7 @@ export function VenueOwnerPage() {
   return (
     <VenueFrame title={t("workspace")} backTo={venuesPath}>
       <div className="venues-actions">
-        <Link to="/places/mine" className="hooma-outline-control hooma-action">
+        <Link to="/places/mine" className="hooma-touch-action">
           {t("myPlaces")}
         </Link>
         <Link to={venueNewPath} className="hooma-solid-action">
@@ -505,7 +505,7 @@ export function VenueOwnerPage() {
           <button
             key={key}
             type="button"
-            className="hooma-outline-control hooma-action"
+            className="hooma-touch-action"
             aria-pressed={current === key}
             onClick={() => setParams({ view: key })}
           >

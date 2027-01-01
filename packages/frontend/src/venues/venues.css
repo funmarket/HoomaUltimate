@@ -16,6 +16,16 @@
 }
 
 .venues-title h1,
+.venues-results h2,
+.venues-card h3,
+.venues-section h2,
+.venues-section h3,
+.venues-resource__header h2 {
+  font-family: var(--hooma-sport-title-font, var(--font-ui));
+  font-weight: 700;
+}
+
+.venues-title h1,
 .venues-title h2,
 .venues-card h2,
 .venues-card h3,
@@ -76,27 +86,19 @@
   gap: 4px;
 }
 
-.venues-segments .hooma-outline-control {
-  min-block-size: 44px;
+.venues-segments .hooma-touch-action {
+  gap: 5px;
   padding-inline: 4px;
 }
 
-.venues-segments .hooma-outline-control[aria-pressed="true"],
+.venues-segments .hooma-touch-action[aria-pressed="true"],
 .venues-flow .play-option:has(input[name="venue-kind"]:checked) {
   background: #d8172b;
   border-color: transparent;
   color: #fff;
+  text-decoration: none;
 }
 
-.venues-field {
-  display: grid;
-  gap: 6px;
-  min-inline-size: 0;
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
-.venues-field :is(input, select, textarea),
 .venues-search__input input {
   inline-size: 100%;
   max-inline-size: 100%;
@@ -111,7 +113,6 @@
   font: inherit;
 }
 
-.venues-field :is(input, select, textarea):focus-visible,
 .venues-search__input input:focus-visible {
   outline: 2px solid var(--hooma-palette-focus);
   outline-offset: 2px;
@@ -282,6 +283,10 @@
   color: var(--hooma-palette-muted);
 }
 
+.venues-results .hooma-touch-action {
+  gap: 6px;
+}
+
 .venues-results h2 {
   margin-block: 0;
   margin-inline-end: auto;
@@ -330,4 +335,170 @@
   display: grid;
   gap: 8px;
   padding-block-start: 10px;
+}
+
+/* Rev47 portrait resource controls and the approved booking review composition. */
+.venues-resources,
+.venues-resource,
+.venues-review {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.venues-resource {
+  padding-block: 4px 16px;
+  border-block-end: 1px solid var(--hooma-palette-outline);
+}
+
+.venues-resource__header,
+.venues-resource__fact,
+.venues-resource__add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.venues-resource__header > div {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.venues-resource__header small,
+.venues-review__row small {
+  color: var(--hooma-palette-muted);
+}
+
+.venues-resource__header h2 {
+  margin: 2px 0 0;
+  font-size: 20px;
+}
+
+.venues-resource__fact {
+  min-block-size: 48px;
+  justify-content: space-between;
+}
+
+.venues-resource__add {
+  justify-self: start;
+  color: var(--hooma-palette-accent);
+}
+
+.venues-quantity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-block-size: 48px;
+}
+
+.venues-quantity > label {
+  flex: 1;
+  min-inline-size: 0;
+  font-weight: 600;
+}
+
+.venues-quantity__controls {
+  display: grid;
+  grid-template-columns: 48px minmax(54px, 70px) 48px;
+  align-items: center;
+  gap: 1px;
+  border-radius: 12px;
+  background: var(--hooma-palette-raised);
+}
+
+.venues-quantity__controls input {
+  text-align: center;
+  appearance: textfield;
+}
+
+.venues-quantity__controls input::-webkit-inner-spin-button,
+.venues-quantity__controls input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.venues-review__summary {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: var(--hooma-ui-radius-card);
+  background: var(--hooma-palette-surface);
+}
+
+.venues-review__title {
+  font-size: 22px;
+  font-family: var(--hooma-sport-title-font, var(--font-ui));
+}
+
+.venues-review__summary p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--hooma-palette-muted);
+}
+
+.venues-review__summary svg {
+  flex: none;
+  color: var(--hooma-palette-accent);
+}
+
+.venues-review__prices,
+.venues-review__rows {
+  display: grid;
+  margin: 0;
+}
+
+.venues-review__prices > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-block: 10px;
+  border-block-start: 1px solid var(--hooma-palette-outline);
+}
+
+.venues-review__prices dt {
+  min-inline-size: 0;
+}
+
+.venues-review__prices dd {
+  margin: 0;
+  flex: none;
+  font-weight: 700;
+}
+
+.venues-review__total {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--hooma-palette-text-strong);
+}
+
+.venues-review__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-block-size: 56px;
+  text-align: start;
+  padding: 10px 0;
+  background: transparent;
+  border: 0;
+  border-block-end: 1px solid var(--hooma-palette-outline);
+  color: var(--hooma-palette-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.venues-review__row > span {
+  display: grid;
+  min-inline-size: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.venues-review__row svg {
+  flex: none;
+  color: var(--hooma-palette-accent);
 }

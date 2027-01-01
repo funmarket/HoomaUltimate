@@ -34,7 +34,7 @@ export function VenueFrame({
       <div className="hooma-lane--content">
         <header className="venues-title">
           {backTo ? (
-            <Link to={backTo} className="venues-back hooma-outline-control" aria-label={t("back")}>
+            <Link to={backTo} className="venues-back hooma-touch-action" aria-label={t("back")}>
               <ChevronLeft aria-hidden="true" size={20} />
             </Link>
           ) : null}
@@ -67,7 +67,7 @@ export function VenueFeedback({
     <div className="venues-feedback">
       <p role="alert">{error}</p>
       {retry ? (
-        <button type="button" className="hooma-outline-control hooma-action" onClick={retry}>
+        <button type="button" className="hooma-touch-action" onClick={retry}>
           {t("retry")}
         </button>
       ) : null}

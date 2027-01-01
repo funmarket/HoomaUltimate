@@ -40,6 +40,7 @@ const INVALID_FIELDS = "input:invalid, select:invalid, textarea:invalid";
 export function PlayStepFlow({
   children,
   errorStep,
+  requestedStep,
   publish,
   onStepChange,
   onExit,
@@ -52,6 +53,8 @@ export function PlayStepFlow({
   readonly children: ReactNode;
   /** The step holding the current error, if any. */
   readonly errorStep?: string | undefined;
+  /** An explicit edit action from a review screen can open an existing step. */
+  readonly requestedStep?: string | undefined;
   /** The submit button of the last screen. */
   readonly publish: {
     readonly label: string;
@@ -119,6 +122,9 @@ export function PlayStepFlow({
   useEffect(() => {
     if (errorStep) go(errorStep);
   }, [errorStep]);
+  useEffect(() => {
+    if (requestedStep && steps.some(({ id }) => id === requestedStep)) go(requestedStep);
+  }, [requestedStep]);
 
   function onEnter(event: KeyboardEvent<HTMLDivElement>) {
     // Enter moves to the next step instead of publishing a half-reviewed game.

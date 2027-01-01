@@ -64,7 +64,7 @@ function CapabilityField({
   }
   if (field.type === "select") {
     return (
-      <label className="venues-field">
+      <label className="hooma-touch-field">
         {label}
         <select
           required={field.required}
@@ -82,7 +82,7 @@ function CapabilityField({
     );
   }
   return (
-    <label className="venues-field">
+    <label className="hooma-touch-field">
       {label}
       <input
         type={field.format ?? field.type}
@@ -128,7 +128,7 @@ export function ListingCapabilities({
       {draft.kind === "GYM" ? (
         <fieldset>
           <legend>{t("programs")}</legend>
-          <label className="venues-field">
+          <label className="hooma-touch-field">
             {t("findActivity")}
             <input
               type="search"
@@ -159,7 +159,7 @@ export function ListingCapabilities({
               {catalogue(label)}
             </label>
           ))}
-          <label className="venues-field">
+          <label className="hooma-touch-field">
             {t("customGymProgram")}
             <input
               maxLength={160}

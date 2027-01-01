@@ -1,6 +1,9 @@
 import type { VenueListingInput, VenueResource } from "@hooma/contracts/venues";
 import type { ListingChange } from "./ListingCapabilities";
-import { newResource, newSchedule, NumberField } from "./ListingOfferEditor";
+import { newResource, newSchedule } from "./ListingOfferEditor";
+import { Plus, Lock, Trash2 } from "lucide-react";
+import { PlaySwitch } from "../events/PlaySwitch";
+import { VenueQuantityControl } from "./VenueQuantityControl";
 import { useVenuesText } from "./use-venues-text";
 import { useCallback } from "react";
 import { useVenueRead } from "./use-venue-read";
@@ -59,87 +62,99 @@ export function ListingResources({
     });
   }
   return (
-    <div className="venues-editor">
-      {resources.map((resource, index) => (
-        <fieldset key={resource.id}>
-          <legend>
-            {t("resource")} {index + 1}
-          </legend>
-          {pool.error ? (
-            <button type="button" className="hooma-outline-control" onClick={pool.retry}>
-              {t("retry")}
-            </button>
-          ) : null}
-          {pool.value?.length ? (
-            <label className="venues-field">
-              {t("reuseResource")}
-              <select
-                value={pool.value.some((item) => item.id === resource.id) ? resource.id : ""}
-                onChange={(event) => {
-                  const choice = pool.value?.find((item) => item.id === event.currentTarget.value);
-                  reuse(index, choice ?? newResource(draft.kind));
-                }}
-              >
-                <option value="">{t("addResource")}</option>
-                {pool.value
-                  .filter(
-                    (item) =>
-                      item.id === resource.id || !resources.some((row) => row.id === item.id),
-                  )
-                  .map((item) => (
+    <div className="venues-resources">
+      {pool.error ? (
+        <button type="button" className="hooma-touch-action" onClick={pool.retry}>
+          {t("retry")}
+        </button>
+      ) : null}
+      {resources.map((resource, index) => {
+        const shared = Boolean(pool.value?.some((item) => item.id === resource.id));
+        const locked = shared || pool.loading || Boolean(pool.error);
+        const reusable = (pool.value ?? []).filter(
+          (item) => item.id === resource.id || !resources.some((row) => row.id === item.id),
+        );
+        return (
+          <section
+            className="venues-resource"
+            key={resource.id}
+            aria-label={t("resource") + " " + (index + 1)}
+          >
+            <header className="venues-resource__header">
+              <div>
+                <small>
+                  {t("resource")} {index + 1}
+                </small>
+                <h2 dir="auto">{resource.name || t("addResource")}</h2>
+              </div>
+              {shared ? <Lock size={20} aria-hidden="true" /> : null}
+              {resources.length > 1 ? (
+                <button
+                  type="button"
+                  className="hooma-touch-action hooma-touch-action--danger"
+                  aria-label={t("remove") + " " + (resource.name || index + 1)}
+                  onClick={() => remove(resource.id)}
+                >
+                  <Trash2 size={18} aria-hidden="true" />
+                </button>
+              ) : null}
+            </header>
+            {reusable.length ? (
+              <label className="hooma-touch-field">
+                {t("reuseResource")}
+                <select
+                  value={shared ? resource.id : ""}
+                  onChange={(event) => {
+                    const choice = reusable.find((item) => item.id === event.currentTarget.value);
+                    reuse(index, choice ?? newResource(draft.kind));
+                  }}
+                >
+                  <option value="">{t("addResource")}</option>
+                  {reusable.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
                     </option>
                   ))}
-              </select>
+                </select>
+              </label>
+            ) : null}
+            <label className="hooma-touch-field">
+              {t("name")}
+              <input
+                value={resource.name}
+                readOnly={locked}
+                required
+                maxLength={160}
+                onChange={(event) => change(index, { name: event.currentTarget.value })}
+              />
             </label>
-          ) : null}
-          <label className="venues-field">
-            {t("name")}
-            <input
-              value={resource.name}
-              readOnly={pool.value?.some((item) => item.id === resource.id)}
-              required
-              maxLength={160}
-              onChange={(event) => change(index, { name: event.currentTarget.value })}
-            />
-          </label>
-          {pool.value?.some((item) => item.id === resource.id) ? (
-            <p>
-              {t("capacity")} · {resource.capacity}
-            </p>
-          ) : (
-            <NumberField
-              label={t("capacity")}
-              value={resource.capacity}
-              min={1}
-              max={500}
-              onChange={(capacity) => change(index, { capacity })}
-            />
-          )}
-          <label className="venues-check">
-            <input
-              type="checkbox"
+            {locked ? (
+              <div className="venues-resource__fact">
+                <span>{t("capacity")}</span>
+                <strong>{resource.capacity}</strong>
+              </div>
+            ) : (
+              <VenueQuantityControl
+                label={t("capacity")}
+                value={resource.capacity}
+                min={1}
+                max={500}
+                onChange={(capacity) => change(index, { capacity })}
+              />
+            )}
+            <PlaySwitch
+              name={"exclusive-" + resource.id}
+              label={t("exclusive")}
               checked={resource.exclusive}
-              disabled={pool.value?.some((item) => item.id === resource.id)}
-              onChange={(event) => change(index, { exclusive: event.currentTarget.checked })}
+              disabled={locked}
+              onChange={(exclusive) => change(index, { exclusive })}
             />
-            {t("exclusive")}
-          </label>
-          {resources.length > 1 ? (
-            <button
-              type="button"
-              className="hooma-outline-control"
-              onClick={() => remove(resource.id)}
-            >
-              {t("remove")}
-            </button>
-          ) : null}
-        </fieldset>
-      ))}
+          </section>
+        );
+      })}
       <button
         type="button"
-        className="hooma-outline-control hooma-action"
+        className="hooma-touch-action venues-resource__add"
         disabled={resources.length >= 24}
         onClick={() => {
           const resource = newResource(draft.kind);
@@ -149,6 +164,7 @@ export function ListingResources({
           });
         }}
       >
+        <Plus size={20} aria-hidden="true" />
         {t("addResource")}
       </button>
     </div>

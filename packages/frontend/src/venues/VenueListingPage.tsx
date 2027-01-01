@@ -263,7 +263,7 @@ function ListingFlow({
               legend={t("whatListing")}
               hideLegend
               name="venue-kind"
-              layout="joined"
+              layout="cards"
               value={draft.kind}
               required
               onChange={(value) => chooseKind(value as VenueKind)}
@@ -279,7 +279,7 @@ function ListingFlow({
           </PlayStep>
           <PlayStep id="activity" title={t("whichActivity")}>
             <div className="venues-fields">
-              <label className="venues-field">
+              <label className="hooma-touch-field">
                 {t("category")}
                 <select
                   required
@@ -305,7 +305,7 @@ function ListingFlow({
                   ))}
                 </select>
               </label>
-              <label className="venues-field">
+              <label className="hooma-touch-field">
                 {t("findActivity")}
                 <input
                   type="search"
@@ -313,7 +313,7 @@ function ListingFlow({
                   onChange={(event) => setSearch(event.currentTarget.value)}
                 />
               </label>
-              <label className="venues-field">
+              <label className="hooma-touch-field">
                 {t("activity")}
                 <select
                   required
@@ -338,7 +338,7 @@ function ListingFlow({
               </label>
               {draft.activityId === "custom" ? (
                 <>
-                  <label className="venues-field">
+                  <label className="hooma-touch-field">
                     {t("name")}
                     <input
                       value={draft.customActivity ?? ""}
@@ -347,7 +347,7 @@ function ListingFlow({
                       onChange={(event) => update({ customActivity: event.currentTarget.value })}
                     />
                   </label>
-                  <label className="venues-field">
+                  <label className="hooma-touch-field">
                     {t("description")}
                     <input
                       required
@@ -390,7 +390,7 @@ function ListingFlow({
               />
             ) : (
               <div className="venues-fields">
-                <label className="venues-field">
+                <label className="hooma-touch-field">
                   {t("delivery")}
                   <select
                     required
@@ -411,7 +411,7 @@ function ListingFlow({
                     <option value="ARRANGED">{t("deliveryArranged")}</option>
                   </select>
                 </label>
-                <label className="venues-field">
+                <label className="hooma-touch-field">
                   {t("city")}
                   <input
                     value={standalone.city ?? ""}
@@ -428,7 +428,7 @@ function ListingFlow({
                 </label>
                 <VenueCountryField
                   value={standalone.countryCode ?? ""}
-                  className="venues-field"
+                  className="hooma-touch-field"
                   onChange={(value) =>
                     update({
                       standaloneLocation: {
@@ -438,7 +438,7 @@ function ListingFlow({
                     })
                   }
                 />
-                <label className="venues-field">
+                <label className="hooma-touch-field">
                   {t("timeZone")}
                   <input
                     required
@@ -451,11 +451,7 @@ function ListingFlow({
                     }
                   />
                 </label>
-                <button
-                  type="button"
-                  className="hooma-outline-control hooma-action"
-                  onClick={fillTimezone}
-                >
+                <button type="button" className="hooma-touch-action" onClick={fillTimezone}>
                   {t("deviceZone")}
                 </button>
               </div>
@@ -469,7 +465,7 @@ function ListingFlow({
           </PlayStep>
           <PlayStep id="offers" title={t("offerTitle")}>
             {classFormat ? (
-              <label className="venues-field">
+              <label className="hooma-touch-field">
                 {catalogue(classFormat.label)}
                 <select
                   value={String(draft.attributes["class-format"] ?? "")}
@@ -500,7 +496,7 @@ function ListingFlow({
           </PlayStep>
           <PlayStep id="description" title={t("listingCopy")}>
             <div className="venues-fields">
-              <label className="venues-field">
+              <label className="hooma-touch-field">
                 {t("listingName")}
                 <input
                   required
@@ -509,7 +505,7 @@ function ListingFlow({
                   onChange={(event) => update({ title: event.currentTarget.value })}
                 />
               </label>
-              <label className="venues-field">
+              <label className="hooma-touch-field">
                 {t("description")}
                 <textarea
                   rows={4}

@@ -68,7 +68,7 @@ function VenuesDirectory({ query }: { readonly query: VenueBrowseQuery }) {
             {listings.length ? (
               <button
                 type="button"
-                className="hooma-outline-control hooma-action"
+                className="hooma-touch-action"
                 aria-pressed={showMap}
                 onClick={() => setShowMap(!showMap)}
               >
@@ -99,7 +99,7 @@ function VenuesDirectory({ query }: { readonly query: VenueBrowseQuery }) {
       {moreError ? <VenueFeedback error={venueError(moreError, t, "readError")} /> : null}
       {cursor ? (
         <button
-          className="hooma-outline-control hooma-action"
+          className="hooma-touch-action"
           type="button"
           onClick={() => void more()}
           disabled={morePending}
@@ -163,7 +163,7 @@ export function VenuesDirectoryPage() {
   return (
     <VenueFrame title={t("title")} hub>
       <div className="venues-actions">
-        <Link to={venueOwnerPath} className="hooma-outline-control hooma-action">
+        <Link to={`${venueOwnerPath}?view=bookings`} className="hooma-touch-action">
           {t("myBookings")}
         </Link>
         <Link to={venueNewPath} className="hooma-solid-action">
@@ -180,7 +180,7 @@ export function VenuesDirectoryPage() {
                 type="button"
                 key={type}
                 aria-pressed={kind === type}
-                className="hooma-outline-control hooma-action"
+                className="hooma-touch-action"
                 onClick={() => changes({ kind: type, category: undefined, activityId: undefined })}
               >
                 <Icon aria-hidden="true" size={16} />
@@ -201,16 +201,12 @@ export function VenuesDirectoryPage() {
               if (!event.currentTarget.value && query) changes({ q: undefined }, true);
             }}
           />
-          <button
-            type="submit"
-            className="hooma-outline-control hooma-action"
-            aria-label={t("applySearch")}
-          >
+          <button type="submit" className="hooma-touch-action" aria-label={t("applySearch")}>
             <Search size={18} aria-hidden="true" />
           </button>
         </div>
         <div className="venues-filters">
-          <label className="venues-field">
+          <label className="hooma-touch-field">
             {t("category")}
             <select
               value={group ?? ""}
@@ -229,7 +225,7 @@ export function VenuesDirectoryPage() {
             </select>
           </label>
           {group ? (
-            <label className="venues-field">
+            <label className="hooma-touch-field">
               {t("activity")}
               <select
                 value={activity?.id ?? ""}

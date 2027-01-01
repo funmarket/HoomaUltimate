@@ -183,11 +183,11 @@ export function PlaceForm(props: PlaceFormProps) {
   const identity = (
     <>
       <div className="hooma-form__grid">
-        <label className="hooma-field">
+        <label className={guided ? "hooma-touch-field" : "hooma-field"}>
           <span>{guided ? t("name") : "Place name *"}</span>
           <input name="name" defaultValue={initialPlace?.name ?? ""} required minLength={2} />
         </label>
-        <label className="hooma-field">
+        <label className={guided ? "hooma-touch-field" : "hooma-field"}>
           <span>{guided ? t("category") : "Type"}</span>
           <input
             name="category"
@@ -217,7 +217,7 @@ export function PlaceForm(props: PlaceFormProps) {
           </div>
           {imageUrls.map((imageUrl, index) => (
             <div className="place-photo-editor__row" key={index}>
-              <label className="hooma-field">
+              <label className={guided ? "hooma-touch-field" : "hooma-field"}>
                 <span>
                   {guided ? t("placePhotoLink", { number: index + 1 }) : `Photo ${index + 1} URL`}
                 </span>
@@ -256,7 +256,7 @@ export function PlaceForm(props: PlaceFormProps) {
             </div>
           ))}
           {allowUploads ? (
-            <label className="hooma-field">
+            <label className={guided ? "hooma-touch-field" : "hooma-field"}>
               <span>{guided ? t("placePhotoUpload") : "Upload photos"}</span>
               <input
                 type="file"
@@ -308,7 +308,7 @@ export function PlaceForm(props: PlaceFormProps) {
   const contact = (
     <>
       <div className="hooma-form__grid">
-        <label className="hooma-field">
+        <label className={guided ? "hooma-touch-field" : "hooma-field"}>
           <span>{guided ? t("contactPhone") : "Phone"}</span>
           <input
             name="phone"
@@ -318,12 +318,12 @@ export function PlaceForm(props: PlaceFormProps) {
             defaultValue={initialPlace?.phone ?? ""}
           />
         </label>
-        <label className="hooma-field">
+        <label className={guided ? "hooma-touch-field" : "hooma-field"}>
           <span>{guided ? t("placeEmail") : "Email"}</span>
           <input name="email" type="email" defaultValue={initialPlace?.email ?? ""} />
         </label>
       </div>
-      <label className="hooma-field">
+      <label className={guided ? "hooma-touch-field" : "hooma-field"}>
         <span>{guided ? t("placeWebsite") : "Website"}</span>
         <input
           name="websiteUrl"
@@ -337,7 +337,7 @@ export function PlaceForm(props: PlaceFormProps) {
   );
   const descriptionField = (
     <>
-      <label className="hooma-field">
+      <label className={guided ? "hooma-touch-field" : "hooma-field"}>
         <span>{guided ? t("description") : "About"}</span>
         <textarea
           name="description"

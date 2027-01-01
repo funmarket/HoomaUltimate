@@ -20,7 +20,7 @@ function ClockField({
   readonly end?: boolean;
 }) {
   return (
-    <label className="venues-field">
+    <label className="hooma-touch-field">
       {label}
       <input
         required
@@ -68,7 +68,7 @@ export function ListingSchedules({
             t={t}
             onChange={(resourceId) => change(index, { resourceId })}
           />
-          <label className="venues-field">
+          <label className="hooma-touch-field">
             {t("weekday")}
             <select
               value={schedule.weekday}
@@ -100,7 +100,7 @@ export function ListingSchedules({
             required={false}
             onChange={(minutes) => change(index, { cadenceMinutes: minutes || undefined })}
           />
-          <label className="venues-field">
+          <label className="hooma-touch-field">
             {t("fromDate")}
             <input
               type="date"
@@ -110,7 +110,7 @@ export function ListingSchedules({
               }
             />
           </label>
-          <label className="venues-field">
+          <label className="hooma-touch-field">
             {t("throughDate")}
             <input
               type="date"
@@ -123,7 +123,7 @@ export function ListingSchedules({
           {draft.schedules.length > 1 ? (
             <button
               type="button"
-              className="hooma-outline-control"
+              className="hooma-touch-action"
               onClick={() =>
                 update({ schedules: draft.schedules.filter((_, position) => position !== index) })
               }
@@ -135,7 +135,7 @@ export function ListingSchedules({
       ))}
       <button
         type="button"
-        className="hooma-outline-control hooma-action"
+        className="hooma-touch-action"
         disabled={!resource || draft.schedules.length >= 120}
         onClick={() => {
           if (resource) update({ schedules: [...draft.schedules, newSchedule(resource.id)] });
@@ -147,7 +147,7 @@ export function ListingSchedules({
         <legend>{t("closures")}</legend>
         {draft.blackoutDates.map((day, index) => (
           <div key={index} className="venues-row">
-            <label className="venues-field">
+            <label className="hooma-touch-field">
               {t("date")}
               <input
                 type="date"
@@ -164,7 +164,7 @@ export function ListingSchedules({
             </label>
             <button
               type="button"
-              className="hooma-outline-control"
+              className="hooma-touch-action"
               onClick={() =>
                 update({
                   blackoutDates: draft.blackoutDates.filter((_, position) => position !== index),
@@ -177,7 +177,7 @@ export function ListingSchedules({
         ))}
         <button
           type="button"
-          className="hooma-outline-control"
+          className="hooma-touch-action"
           disabled={draft.blackoutDates.length >= 120}
           onClick={() => update({ blackoutDates: [...draft.blackoutDates, ""] })}
         >

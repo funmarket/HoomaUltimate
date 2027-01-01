@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 import React from "react";
-import { PlaceForm } from "../packages/frontend/src/places/PlaceForm.js";
+import { registerHooks } from "node:module";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", {
   url: "http://localhost/places/test/edit",
@@ -17,6 +17,16 @@ Object.assign(globalThis, {
 });
 Object.defineProperty(globalThis, "navigator", { configurable: true, value: dom.window.navigator });
 const { render, fireEvent, cleanup } = await import("@testing-library/react");
+const formStyles = registerHooks({
+  load(url, context, nextLoad) {
+    return ["/events/play-form.css", "/events/play-steps.css"].some((path) => url.endsWith(path))
+      ? { format: "module", source: "export {};", shortCircuit: true }
+      : nextLoad(url, context);
+  },
+});
+const { PlaceForm } = await import("../packages/frontend/src/places/PlaceForm.js").finally(() =>
+  formStyles.deregister(),
+);
 const place = {
   id: "test-place",
   slug: "test-place",

@@ -71,7 +71,7 @@ export function NumberField({
   readonly required?: boolean;
 }) {
   return (
-    <label className="venues-field">
+    <label className="hooma-touch-field">
       {label}
       <input
         type="number"
@@ -101,7 +101,7 @@ function CashField({
     : 2;
   const scale = 10 ** exponent;
   return (
-    <label className="venues-field">
+    <label className="hooma-touch-field">
       {t("price")} {currency}
       <input
         type="number"
@@ -130,7 +130,7 @@ export function ResourceSelect({
   readonly t: VenuesText;
 }) {
   return (
-    <label className="venues-field">
+    <label className="hooma-touch-field">
       {t("resource")}
       <select required value={selected} onChange={(event) => onChange(event.currentTarget.value)}>
         <option value="">{t("choose")}</option>
@@ -166,7 +166,7 @@ export function ListingPrices({
   }
   return (
     <div className="venues-editor">
-      <label className="venues-field">
+      <label className="hooma-touch-field">
         {t("currency")}
         <select
           required
@@ -191,7 +191,7 @@ export function ListingPrices({
             <legend>
               {t("offer")} {index + 1}
             </legend>
-            <label className="venues-field">
+            <label className="hooma-touch-field">
               {t("name")}
               <input
                 required
@@ -206,7 +206,7 @@ export function ListingPrices({
               t={t}
               onChange={(resourceId) => change(index, { resourceId })}
             />
-            <label className="venues-field">
+            <label className="hooma-touch-field">
               {t("unit")}
               <select
                 required
@@ -269,7 +269,7 @@ export function ListingPrices({
               value={option.priceMinor}
               onChange={(priceMinor) => change(index, { priceMinor })}
             />
-            <label className="venues-field">
+            <label className="hooma-touch-field">
               {t("priceBasis")}
               <select
                 value={option.rateBasis}
@@ -286,7 +286,7 @@ export function ListingPrices({
             {draft.options.length > 1 ? (
               <button
                 type="button"
-                className="hooma-outline-control"
+                className="hooma-touch-action"
                 onClick={() =>
                   update({ options: draft.options.filter((_, position) => position !== index) })
                 }
@@ -299,7 +299,7 @@ export function ListingPrices({
       })}
       <button
         type="button"
-        className="hooma-outline-control hooma-action"
+        className="hooma-touch-action"
         disabled={!resource || draft.options.length >= 48}
         onClick={() => {
           if (resource)
@@ -360,7 +360,7 @@ export function ListingExtras({
             <button
               key={name}
               type="button"
-              className="hooma-outline-control"
+              className="hooma-touch-action"
               disabled={
                 draft.extras.some((item) => item.name === name) || draft.extras.length >= 30
               }
@@ -374,7 +374,7 @@ export function ListingExtras({
       {draft.extras.map((extra) => (
         <fieldset key={extra.id}>
           <legend>{t("extra")}</legend>
-          <label className="venues-field">
+          <label className="hooma-touch-field">
             {t("name")}
             <input
               required
@@ -388,7 +388,7 @@ export function ListingExtras({
             value={extra.priceMinor}
             onChange={(priceMinor) => change(extra.id, { priceMinor })}
           />
-          <label className="venues-field">
+          <label className="hooma-touch-field">
             {t("priceBasis")}
             <select
               value={extra.rateBasis}
@@ -407,7 +407,7 @@ export function ListingExtras({
           </label>
           <button
             type="button"
-            className="hooma-outline-control"
+            className="hooma-touch-action"
             onClick={() => update({ extras: draft.extras.filter(({ id }) => id !== extra.id) })}
           >
             {t("remove")}
@@ -416,13 +416,13 @@ export function ListingExtras({
       ))}
       <button
         type="button"
-        className="hooma-outline-control hooma-action"
+        className="hooma-touch-action"
         disabled={draft.extras.length >= 30}
         onClick={() => add()}
       >
         {t("addExtra")}
       </button>
-      <label className="venues-field">
+      <label className="hooma-touch-field">
         {t("instructions")}
         <textarea
           maxLength={2000}

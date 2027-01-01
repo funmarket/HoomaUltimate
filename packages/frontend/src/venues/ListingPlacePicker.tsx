@@ -60,7 +60,7 @@ export function ListingPlacePicker({
 
   return (
     <div className="venues-fields">
-      <label className="venues-field">
+      <label className="hooma-touch-field">
         {t("searchPlace")}
         <input
           type="search"
@@ -110,7 +110,7 @@ export function ListingPlacePicker({
       </fieldset>
       {after ? (
         <button
-          className="hooma-outline-control hooma-action"
+          className="hooma-touch-action"
           type="button"
           disabled={morePending}
           onClick={() => void more()}
@@ -119,10 +119,10 @@ export function ListingPlacePicker({
         </button>
       ) : null}
       <div className="venues-row">
-        <Link className="hooma-outline-control hooma-action" to="/places/new" state={returnState}>
+        <Link className="hooma-touch-action" to="/places/new" state={returnState}>
           {t("createPlace")}
         </Link>
-        <Link className="hooma-outline-control hooma-action" to="/places/mine">
+        <Link className="hooma-touch-action" to="/places/mine">
           {t("myPlaces")}
         </Link>
       </div>

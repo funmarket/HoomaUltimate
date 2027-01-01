@@ -89,7 +89,7 @@ export function VenueDetailPage() {
             {point && place ? (
               <div className="venues-row">
                 <button
-                  className="hooma-outline-control hooma-action"
+                  className="hooma-touch-action"
                   type="button"
                   aria-expanded={mapOpen}
                   aria-controls="venue-detail-map"

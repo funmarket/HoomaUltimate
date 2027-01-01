@@ -9,6 +9,8 @@ function destinationClass(active: boolean): string {
 
 export function AthletesHubTabs({ active }: { readonly active: AthletesHubDestination }) {
   const { t } = useAthletesText();
+  const venuesLabel = t("venuesAndClasses");
+  const lastSpace = venuesLabel.lastIndexOf(" ");
   return (
     <nav className="athletes-view-tabs" aria-label={t("sections")}>
       <Link
@@ -23,7 +25,13 @@ export function AthletesHubTabs({ active }: { readonly active: AthletesHubDestin
         to="/athletes/venues"
         aria-current={active === "venues" ? "page" : undefined}
       >
-        {t("venuesAndClasses")}
+        {lastSpace < 0 ? (
+          venuesLabel
+        ) : (
+          <span className="athletes-view-tab__stack">
+            {venuesLabel.slice(0, lastSpace)} <span>{venuesLabel.slice(lastSpace + 1)}</span>
+          </span>
+        )}
       </Link>
       <Link
         className={destinationClass(active === "communities")}
