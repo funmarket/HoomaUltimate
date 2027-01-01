@@ -43,12 +43,15 @@ test("Athletes owns Gear Up presentation navigation while Watch remains Events a
     source("packages/ui/src/i18n/catalogs/en/athletes.ts"),
     /communities: "Communities"/,
   );
-  for (const label of ["Gear Up", "Requests"]) {
-    assert.match(athletesTabs, new RegExp(`>\\s*${label}\\s*<`));
-  }
+  const athletesEnglish = source("packages/ui/src/i18n/catalogs/en/athletes.ts");
+  assert.match(athletesTabs, /t\("gearUp"\)/);
+  assert.match(athletesEnglish, /gearUp: "Gear Up"/);
+  assert.match(athletesTabs, /t\("venuesAndClasses"\)/);
+  assert.match(athletesEnglish, /venuesAndClasses: "Venues & Classes"/);
   assert.match(athletesTabs, /to="\/athletes"/);
   assert.match(athletesTabs, /to="\/athletes\/gear-up"/);
-  assert.match(athletesTabs, /to="\/athletes\?tab=requests"/);
+  assert.match(athletesTabs, /to="\/athletes\/venues"/);
+  assert.doesNotMatch(athletesTabs, /tab=requests/);
   assert.match(athletes, /<AthletesHubTabs active=\{activeView\} \/>/);
   assert.match(gearUp, /<AthletesHubTabs active="gear-up" \/>/);
 
