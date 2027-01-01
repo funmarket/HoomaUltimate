@@ -34,6 +34,7 @@ import type {
   VenueOpenMatchJoin,
   VenueOpenMatchUpdate,
   VenueOpenMatchShare,
+  VenueOpenMatchInviteResult,
   VenueOpenMatchGroupQuery,
   VenueCreditReserveInput,
   VenueGymVisitInput,
@@ -132,6 +133,12 @@ export function createVenuesApi(transport: HoomaTransport) {
       read<{ targets: VenueOpenMatchGroupQuery[] }>(
         `${memberRoute}/bookings/${idSegment(id)}/open-match/shares`,
         signal,
+      ),
+    inviteToOpenMatch: (id: string, username: string) =>
+      write<VenueOpenMatchInviteResult>(
+        `${memberRoute}/bookings/${idSegment(id)}/open-match/invites`,
+        "POST",
+        { username },
       ),
     shareOpenMatch: (id: string, input: VenueOpenMatchShare) =>
       write<{ shared: boolean }>(

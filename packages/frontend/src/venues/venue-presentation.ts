@@ -7,6 +7,10 @@ const errorTexts = {
   VENUE_REQUEST_LIMIT: "errorRequestLimit",
   VENUE_HOST_APPROVAL_REQUIRED: "errorHostApproval",
   VENUE_OPEN_MATCH_CLOSED: "errorMatchClosed",
+  VENUE_MEMBER_NOT_FOUND: "errorMemberNotFound",
+  VENUE_ALREADY_JOINED: "errorAlreadyJoined",
+  VENUE_ALREADY_INVITED: "errorAlreadyInvited",
+  VENUE_INVITE_LIMIT: "errorInviteLimit",
 } as const;
 
 export function venueError(reason: unknown, t: VenuesText, fallback: Parameters<VenuesText>[0]) {

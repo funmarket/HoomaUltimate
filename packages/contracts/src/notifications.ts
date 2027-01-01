@@ -314,6 +314,7 @@ export const venueBookingNotificationTypes = [
   "VENUE_OPEN_MATCH_UPDATED",
   "VENUE_HOST_REQUESTED",
   "VENUE_HOST_DECIDED",
+  "VENUE_OPEN_MATCH_INVITED",
 ] as const;
 
 const notificationTypesByView = [
@@ -437,6 +438,7 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "VENUE_BOOKING_REQUESTED":
     case "VENUE_BOOKING_UPDATED":
       return [{ context: "VENUE_BOOKING", prefix: "/athletes/venues/mine?booking=" }];
+    case "VENUE_OPEN_MATCH_INVITED":
     case "VENUE_OPEN_MATCH_UPDATED":
       // A joined player is not a party to the private booking; they open their own match card.
       return [{ context: "VENUE_BOOKING", prefix: "/athletes/venues/mine?match=" }];

@@ -23,6 +23,8 @@ export type VenuePlaceAnswers = {
   readonly email: string;
   readonly website: string;
   readonly links: readonly { readonly id: string; readonly url: string }[];
+  /** How many photos came from the device: only the number survives a reload. */
+  readonly files?: number;
 };
 
 /** The same location/contact/gallery questions support a standalone Place or one continuous listing. */
@@ -56,6 +58,9 @@ export function useVenuePlaceQuestions(
     () => restored?.links.map((link) => ({ ...link, kind: "link" as const })) ?? [],
   );
   const section = t("sectionPlace");
+  const chosenFiles = photos.filter((photo) => photo.kind === "file").length;
+  const lostFiles = restored?.files ?? 0;
+  const reselectPhotos = chosenFiles < lostFiles;
   function submission() {
     const valid = contactPhoneSchema.safeParse(phone);
     if (!valid.success) {
@@ -206,6 +211,7 @@ export function useVenuePlaceQuestions(
     links: photos.flatMap((photo) =>
       photo.kind === "link" ? [{ id: photo.id, url: photo.url }] : [],
     ),
+    files: reselectPhotos ? lostFiles : chosenFiles,
   };
-  return { questions, submission, rows, name, answers };
+  return { questions, submission, rows, name, answers, reselectPhotos };
 }

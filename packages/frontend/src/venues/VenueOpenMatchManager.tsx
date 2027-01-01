@@ -94,6 +94,56 @@ function GroupShare({ bookingId }: { readonly bookingId: string }) {
   );
 }
 
+/** Invites one HOOMA member, who gets a notification that opens this match. */
+function MemberInvite({ bookingId }: { readonly bookingId: string }) {
+  const api = useVenuesApi();
+  const { t } = useVenuesText();
+  const [username, setUsername] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [invited, setInvited] = useState("");
+  async function invite() {
+    const name = username.trim().replace(/^@/, "");
+    if (!name || pending) return;
+    setPending(true);
+    setError("");
+    setInvited("");
+    try {
+      const result = await api.inviteToOpenMatch(bookingId, name);
+      setInvited(result.invited.displayName);
+      setUsername("");
+    } catch (reason) {
+      setError(venueError(reason, t, "saveError"));
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <div className="venues-fields">
+      <label className="venue-prototype-field">
+        {t("inviteUsername")}
+        <input
+          value={username}
+          maxLength={65}
+          autoCapitalize="none"
+          autoComplete="off"
+          onChange={(event) => setUsername(event.currentTarget.value)}
+        />
+      </label>
+      <button
+        type="button"
+        className="hooma-touch-action"
+        disabled={pending || !username.trim()}
+        onClick={() => void invite()}
+      >
+        {t("sendInvite")}
+      </button>
+      <VenueFeedback error={error} />
+      {invited ? <p role="status">{t("inviteSent", { name: invited })}</p> : null}
+    </div>
+  );
+}
+
 export function VenueOpenMatchManager({
   booking,
   onChanged,
@@ -173,6 +223,9 @@ export function VenueOpenMatchManager({
           {booking.openMatch.joined} / {booking.openMatch.spotLimit} · {booking.openMatch.remaining}{" "}
           {t("openSpots")}
         </p>
+      ) : null}
+      {booking.openMatch?.open && booking.openMatch.remaining > 0 ? (
+        <MemberInvite bookingId={booking.id} />
       ) : null}
       <VenueFeedback error={error} />
       {message ? <p role="status">{message}</p> : null}

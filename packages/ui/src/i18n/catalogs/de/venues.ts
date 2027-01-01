@@ -15,6 +15,15 @@ export default {
     "Warte auf Antwort zu deinen früheren Anfragen oder storniere eine, bevor du eine neue sendest.",
   errorHostApproval: "Der Ortsinhaber hat diesem Kurs noch nicht zugestimmt.",
   errorMatchClosed: "Dieses offene Spiel ist geschlossen.",
+  inviteUsername: "Benutzername",
+  sendInvite: "Einladung senden",
+  inviteSent: "Einladung an {{name}} gesendet.",
+  errorMemberNotFound: "Kein Mitglied hat diesen Benutzernamen.",
+  errorAlreadyJoined: "Diese Person spielt bereits mit.",
+  errorAlreadyInvited: "Diese Person ist bereits eingeladen.",
+  errorInviteLimit: "Für dieses Spiel wurden alle Einladungen verschickt.",
+  photosReselect:
+    "Die von deinem Gerät ausgewählten Fotos blieben nach dem Neuladen nicht erhalten. Wähle sie erneut aus.",
   openMatchWho: "Wer kann teilnehmen?",
   keepPrivate: "Privat halten",
   openMatchOrganizerPays:

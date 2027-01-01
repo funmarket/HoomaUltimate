@@ -102,6 +102,7 @@ const inbox = {
   titleVenueBookingRequested: "Nouvelle demande de réservation",
   titleVenueBookingUpdated: "Réservation mise à jour",
   titleVenueOpenMatchUpdated: "Match ouvert mis à jour",
+  titleVenueOpenMatchInvited: "Invitation à un match ouvert",
   titleVenueHostRequested: "Demande de cours dans votre lieu",
   titleVenueHostDecided: "Votre demande de cours",
   titlePitchBookingCreated: "Nouvelle réservation Pitch",

@@ -20,6 +20,7 @@ import {
   venueOpenMatchUpdateSchema,
   venueOpenMatchJoinSchema,
   venueOpenMatchShareSchema,
+  venueOpenMatchInviteSchema,
   venueOpenMatchGroupQuerySchema,
   venueCreditDateSchema,
   venueCreditReserveSchema,
@@ -247,6 +248,19 @@ export function createVenuesMemberRouter(service: VenuesService): Router {
         ),
       ),
     ),
+  );
+  router.post(
+    "/bookings/:bookingId/open-match/invites",
+    venueHandler(async (request, response) => {
+      const { username } = venueOpenMatchInviteSchema.parse(request.body);
+      response.json(
+        await service.inviteToOpenMatch(
+          getAuth(request).userId,
+          String(request.params.bookingId),
+          username,
+        ),
+      );
+    }),
   );
   router.get(
     "/bookings",

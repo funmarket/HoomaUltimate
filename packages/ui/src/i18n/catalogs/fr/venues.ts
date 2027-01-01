@@ -15,6 +15,15 @@ export default {
     "Attendez la réponse à vos demandes précédentes, ou annulez-en une, avant d’en envoyer une autre.",
   errorHostApproval: "Le propriétaire du lieu n’a pas encore approuvé ce cours.",
   errorMatchClosed: "Ce match ouvert est fermé.",
+  inviteUsername: "Nom d’utilisateur",
+  sendInvite: "Envoyer l’invitation",
+  inviteSent: "Invitation envoyée à {{name}}.",
+  errorMemberNotFound: "Aucun membre n’a ce nom d’utilisateur.",
+  errorAlreadyJoined: "Ce joueur participe déjà au match.",
+  errorAlreadyInvited: "Ce joueur est déjà invité.",
+  errorInviteLimit: "Ce match a envoyé toutes ses invitations.",
+  photosReselect:
+    "Les photos choisies sur votre appareil n’ont pas été conservées après le rechargement. Sélectionnez-les à nouveau.",
   openMatchWho: "Qui peut rejoindre ?",
   keepPrivate: "Garder privé",
   openMatchOrganizerPays:

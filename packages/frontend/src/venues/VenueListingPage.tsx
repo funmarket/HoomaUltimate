@@ -370,7 +370,7 @@ function ListingFlow({
             navigate(listing ? venueOwnerPath : venuesPath);
           }}
           errorStep={validationStep}
-          alert={error}
+          alert={error || (newPlace.reselectPhotos ? t("photosReselect") : "")}
         >
           {placeQuestions}
           {activityQuestions}

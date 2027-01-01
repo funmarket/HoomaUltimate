@@ -274,6 +274,40 @@ export async function leaveVenueOpenMatch(
   });
   return { left: true };
 }
+/** The organizer asks one member to the match. An invitation holds no spot and changes no payment. */
+export async function inviteToVenueOpenMatch(
+  tx: Prisma.TransactionClient,
+  places: VenuePlacesReader,
+  notify: VenueBookingNotificationWriter,
+  userId: string,
+  id: string,
+  invitedUserId: string,
+  now: Date,
+) {
+  const row = await lockedBooking(tx, places, id);
+  if (row.userId !== userId)
+    throw new VenueError(403, "VENUE_FORBIDDEN", "Only the organizer can invite players");
+  requireLive(row, now);
+  await getVenueListing(tx, places, row.listingId);
+  if (!row.openMatch?.open || row.openMatch._count.participants >= row.openMatch.spotLimit)
+    throw new VenueError(409, "VENUE_OPEN_MATCH_CLOSED", "No open spots to share");
+  const joined = await tx.venueOpenMatchParticipant.count({
+    where: { bookingId: id, userId: invitedUserId, leftAt: null },
+  });
+  if (joined || invitedUserId === userId)
+    throw new VenueError(409, "VENUE_ALREADY_JOINED", "This player is already in the match");
+  const refused = await notify(tx, {
+    recipientUserId: invitedUserId,
+    actorUserId: userId,
+    bookingId: id,
+    revision: 0,
+    type: "VENUE_OPEN_MATCH_INVITED",
+  });
+  if (refused === "DUPLICATE")
+    throw new VenueError(409, "VENUE_ALREADY_INVITED", "This player is already invited");
+  if (refused === "LIMIT")
+    throw new VenueError(429, "VENUE_INVITE_LIMIT", "This match has sent all its invitations");
+}
 export async function shareVenueOpenMatch(
   tx: Prisma.TransactionClient,
   places: VenuePlacesReader,

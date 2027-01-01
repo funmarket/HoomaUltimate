@@ -99,6 +99,7 @@ const inbox = {
   titleVenueBookingRequested: "New venue booking request",
   titleVenueBookingUpdated: "Venue booking updated",
   titleVenueOpenMatchUpdated: "Open match updated",
+  titleVenueOpenMatchInvited: "Open match invitation",
   titleVenueHostRequested: "Class request at your place",
   titleVenueHostDecided: "Your class request",
   titlePitchBookingCreated: "New Pitch booking",

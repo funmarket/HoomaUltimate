@@ -282,12 +282,21 @@ test("a booking keeps its terms while the owner edits, resizes the same court", 
 
 test("everyone in an open match hears about it, and a shared link opens only that match", () =>
   fixture(async ({ service, owner, customer, player, notices, listing, book }) => {
+    const username = "player" + crypto.randomUUID().slice(0, 8);
+    await db.userPresentation.create({
+      data: { userId: player, displayName: "Fixture player", username },
+    });
     const court = await service.create(owner, listing("RENTAL"));
     const request = await book(customer, court, 0, 2);
     const confirmed = await service.updateBooking(owner, request.id, {
       revision: request.revision,
       status: "CONFIRMED",
     });
+    await assert.rejects(service.inviteToOpenMatch(player, request.id, username), /organizer/);
+    await assert.rejects(service.inviteToOpenMatch(customer, request.id, "nobody"), /username/);
+    await service.inviteToOpenMatch(customer, request.id, "@" + username);
+    await assert.rejects(service.inviteToOpenMatch(customer, request.id, username), /already/);
+    assert.equal(await notices(player, "VENUE_OPEN_MATCH_INVITED"), 1);
     const shared = await service.openMatch(player, request.id);
     assert.equal(shared.joined, false);
     const answers = Object.fromEntries(

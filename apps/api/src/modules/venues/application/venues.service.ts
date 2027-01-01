@@ -70,6 +70,7 @@ import {
   listJoinedVenueMatches,
   updateVenueOpenMatch,
   joinVenueOpenMatch,
+  inviteToVenueOpenMatch,
   leaveVenueOpenMatch,
   shareVenueOpenMatch,
   listVenueOpenMatchShares,
@@ -326,6 +327,17 @@ export class VenuesService {
       (tx) => getVenueOpenMatch(tx, this.places, userId, id, this.now()),
       readSnapshot,
     );
+  }
+  async inviteToOpenMatch(userId: string, id: string, username: string) {
+    const person = await this.people?.findByUsername(username.replace(/^@/, ""));
+    if (!person) throw new VenueError(404, "VENUE_MEMBER_NOT_FOUND", "No member has this username");
+    await this.db.$transaction(
+      (tx) =>
+        inviteToVenueOpenMatch(tx, this.places, this.notify, userId, id, person.userId, this.now()),
+      readCommitted,
+    );
+    const { displayName, username: name, photoUrl } = person;
+    return { invited: { displayName, username: name, photoUrl } };
   }
   joinOpenMatch(userId: string, id: string, input: VenueOpenMatchJoin) {
     return this.db.$transaction(

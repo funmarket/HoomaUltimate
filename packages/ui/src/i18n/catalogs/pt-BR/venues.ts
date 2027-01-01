@@ -14,6 +14,15 @@ export default {
     "Aguarde resposta aos pedidos anteriores, ou cancele um, antes de fazer outro.",
   errorHostApproval: "O dono do local ainda não aprovou esta aula.",
   errorMatchClosed: "Esta partida aberta está fechada.",
+  inviteUsername: "Nome de usuário",
+  sendInvite: "Enviar convite",
+  inviteSent: "Convite enviado para {{name}}.",
+  errorMemberNotFound: "Nenhum membro tem esse nome de usuário.",
+  errorAlreadyJoined: "Este jogador já está na partida.",
+  errorAlreadyInvited: "Este jogador já foi convidado.",
+  errorInviteLimit: "Esta partida já enviou todos os convites.",
+  photosReselect:
+    "As fotos escolhidas no seu aparelho não foram mantidas após recarregar a página. Selecione-as novamente.",
   openMatchWho: "Quem pode participar?",
   keepPrivate: "Manter privado",
   openMatchOrganizerPays:

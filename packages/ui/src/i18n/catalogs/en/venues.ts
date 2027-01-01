@@ -14,6 +14,15 @@ export default {
     "Wait for an answer to your earlier requests, or cancel one, before requesting another.",
   errorHostApproval: "The place owner has not approved this class yet.",
   errorMatchClosed: "This open match is closed.",
+  inviteUsername: "Username",
+  sendInvite: "Send invitation",
+  inviteSent: "Invitation sent to {{name}}.",
+  errorMemberNotFound: "No member has this username.",
+  errorAlreadyJoined: "This player is already in the match.",
+  errorAlreadyInvited: "This player is already invited.",
+  errorInviteLimit: "This match has sent all its invitations.",
+  photosReselect:
+    "Photos chosen from your device were not kept after the page reloaded. Select them again.",
   openMatchWho: "Who can join?",
   keepPrivate: "Keep it private",
   openMatchOrganizerPays:

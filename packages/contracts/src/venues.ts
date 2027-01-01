@@ -494,6 +494,12 @@ export const venueOpenMatchJoinSchema = z
   })
   .strict();
 export type VenueOpenMatchJoin = z.infer<typeof venueOpenMatchJoinSchema>;
+export const venueOpenMatchInviteSchema = z
+  .object({ username: z.string().trim().min(1).max(65) })
+  .strict();
+export interface VenueOpenMatchInviteResult {
+  invited: { displayName: string; username: string; photoUrl: string | null };
+}
 export interface VenueOpenMatchResult {
   match: VenueOpenMatchCard;
   joined: boolean;

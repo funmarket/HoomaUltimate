@@ -101,6 +101,7 @@ const inbox = {
   titleVenueBookingRequested: "طلب حجز منشأة جديد",
   titleVenueBookingUpdated: "تم تحديث حجز المنشأة",
   titleVenueOpenMatchUpdated: "تحديث المباراة المفتوحة",
+  titleVenueOpenMatchInvited: "دعوة إلى مباراة مفتوحة",
   titleVenueHostRequested: "طلب حصة في مكانك",
   titleVenueHostDecided: "طلب الحصة الخاص بك",
   titlePitchBookingCreated: "حجز Pitch جديد",
