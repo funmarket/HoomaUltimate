@@ -81,10 +81,15 @@ export function createVenuesApi(transport: HoomaTransport) {
       );
       return { ...result, places: result.places.map((place) => normalizePlace(transport, place)) };
     },
-    placeResources: (placeId: string, kind: VenueKind, signal: AbortSignal) =>
+    placeResources: (
+      placeId: string,
+      kind: VenueKind,
+      signal: AbortSignal,
+      editingListingId?: string,
+    ) =>
       request<{ resources: VenueResource[] }>(
         transport,
-        `${memberRoute}/places/${encodeURIComponent(placeId)}/resources${queryString({ kind })}`,
+        `${memberRoute}/places/${encodeURIComponent(placeId)}/resources${queryString({ kind, editingListingId })}`,
         { signal },
       ),
     mine: async (after?: string, signal?: AbortSignal) =>

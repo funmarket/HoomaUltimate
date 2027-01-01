@@ -73,6 +73,7 @@ export async function listPlaceResources(
   userId: string,
   placeId: string,
   kind: VenueKind,
+  editingListingId?: string,
 ) {
   const eligible = await places.list(tx, {
     id: placeId,
@@ -84,7 +85,14 @@ export async function listPlaceResources(
       "VENUE_PLACE_NOT_ELIGIBLE",
       "This Place is unavailable for the selected listing type",
     );
-  return { resources: await readPlaceResources(tx, placeId) };
+  // Only an authorized edit may exclude its own listing from the shared-resource pool.
+  if (editingListingId) {
+    const managed = await tx.venueListing.count({
+      where: { id: editingListingId, kind, AND: [managedVenueWhere(places, userId)] },
+    });
+    if (!managed) throw new VenueError(404, "VENUE_NOT_FOUND", "Venue listing not found");
+  }
+  return { resources: await readPlaceResources(tx, placeId, editingListingId) };
 }
 
 async function ensurePublication(

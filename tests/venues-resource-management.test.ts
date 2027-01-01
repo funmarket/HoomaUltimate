@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { Prisma } from "@hooma/database";
+import type { VenuePlace, VenueResource } from "@hooma/contracts/venues";
+import type { VenuePlacesReader } from "../apps/api/src/modules/places/boundary/venue-places.reader.js";
+import { listPlaceResources } from "../apps/api/src/modules/venues/infrastructure/venue-management.persistence.js";
+
+const own: VenueResource = { id: "court-one", name: "Court one", capacity: 4, exclusive: true };
+const shared: VenueResource = { id: "court-two", name: "Court two", capacity: 6, exclusive: false };
+
+function fixture(user: string) {
+  const rows = [
+    { id: "listing-one", placeId: "place-one", details: { resources: [own, shared] } },
+    { id: "listing-two", placeId: "place-one", details: { resources: [shared] } },
+    { id: "listing-three", placeId: "other-place", details: { resources: [own] } },
+  ];
+  const ownerWhere = { id: "place-one" };
+  const places = {
+    eligibleWhere: (owner?: string | true) => (owner === "owner" ? ownerWhere : {}),
+    list: async () => [{ id: "place-one" } as VenuePlace],
+  } as unknown as VenuePlacesReader;
+  const tx = {
+    venueListing: {
+      count: async ({ where }: { where: Prisma.VenueListingWhereInput }) => {
+        assert.deepEqual(where, {
+          id: "listing-one",
+          kind: "CLASS",
+          AND: [
+            {
+              OR: [
+                { kind: "CLASS", publisherUserId: user },
+                { kind: { in: ["RENTAL", "GYM"] }, place: { is: places.eligibleWhere(user) } },
+              ],
+            },
+          ],
+        });
+        return user === "owner" ? 1 : 0;
+      },
+      findMany: async ({ where }: { where: { placeId: string; id?: { not: string } } }) =>
+        rows.filter((row) => row.placeId === where.placeId && row.id !== where.id?.not),
+    },
+  } as unknown as Prisma.TransactionClient;
+  return { tx, places };
+}
+
+test("resource reuse excludes only the authorized edited listing, retaining shared resources", async () => {
+  const { tx, places } = fixture("owner");
+  assert.deepEqual(
+    (await listPlaceResources(tx, places, "owner", "place-one", "CLASS")).resources,
+    [own, shared],
+  );
+  assert.deepEqual(
+    (await listPlaceResources(tx, places, "owner", "place-one", "CLASS", "listing-one")).resources,
+    [shared],
+  );
+});
+
+test("another publisher cannot hide a listing from the resource lookup", async () => {
+  const { tx, places } = fixture("other");
+  await assert.rejects(
+    () => listPlaceResources(tx, places, "other", "place-one", "CLASS", "listing-one"),
+    /Venue listing not found/,
+  );
+});

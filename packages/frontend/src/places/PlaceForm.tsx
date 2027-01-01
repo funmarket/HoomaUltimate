@@ -357,7 +357,7 @@ export function PlaceForm(props: PlaceFormProps) {
           onExit={guided.exit}
           alert={guided.error || imageError || locationError}
         >
-          <PlayStep id="identity" title={t("addPlace")}>
+          <PlayStep id="identity" title={t("createPlace")}>
             <div className="hooma-form__grid">
               {identity}
               {descriptionField}

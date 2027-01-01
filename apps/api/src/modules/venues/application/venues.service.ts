@@ -111,9 +111,9 @@ export class VenuesService {
     return { places, nextCursor: matches.length > venuePageSize ? places.at(-1)!.id : null };
   }
 
-  placeResources(userId: string, placeId: string, kind: VenueKind) {
+  placeResources(userId: string, placeId: string, kind: VenueKind, editingListingId?: string) {
     return this.db.$transaction(
-      (tx) => listPlaceResources(tx, this.places, userId, placeId, kind),
+      (tx) => listPlaceResources(tx, this.places, userId, placeId, kind, editingListingId),
       readSnapshot,
     );
   }

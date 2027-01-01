@@ -462,7 +462,7 @@ function ListingFlow({
             )}
           </PlayStep>
           <PlayStep id="resources" title={t("resourcesTitle")}>
-            <ListingResources draft={draft} update={update} />
+            <ListingResources draft={draft} update={update} editingListingId={listing?.id} />
           </PlayStep>
           <PlayStep id="schedule" title={t("scheduleTitle")}>
             <ListingSchedules draft={draft} update={update} />

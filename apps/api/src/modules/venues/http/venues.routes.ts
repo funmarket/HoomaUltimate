@@ -11,6 +11,7 @@ import {
   venueListingInputSchema,
   venueListingUpdateSchema,
   venueManagementQuerySchema,
+  venuePlaceResourcesQuerySchema,
   venueKindSchema,
   venueQuoteInputSchema,
 } from "@hooma/contracts/venues";
@@ -85,9 +86,14 @@ export function createVenuesMemberRouter(service: VenuesService): Router {
   router.get(
     "/places/:placeId/resources",
     venueHandler(async (request, response) => {
-      const kind = venueKindSchema.parse(request.query.kind);
+      const { kind, editingListingId } = venuePlaceResourcesQuerySchema.parse(request.query);
       response.json(
-        await service.placeResources(getAuth(request).userId, String(request.params.placeId), kind),
+        await service.placeResources(
+          getAuth(request).userId,
+          String(request.params.placeId),
+          kind,
+          editingListingId,
+        ),
       );
     }),
   );

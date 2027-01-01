@@ -146,6 +146,9 @@ export const venueBrowseQuerySchema = z
   .strict();
 
 export const venueManagementQuerySchema = z.object({ after: id.optional() }).strict();
+export const venuePlaceResourcesQuerySchema = z
+  .object({ kind: venueKindSchema, editingListingId: id.optional() })
+  .strict();
 export const venueBookingQuerySchema = venueManagementQuerySchema.extend({
   scope: z.enum(["customer", "owner"]).default("customer"),
 });

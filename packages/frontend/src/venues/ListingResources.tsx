@@ -8,8 +8,10 @@ import { useVenuesApi } from "./api";
 export function ListingResources({
   draft,
   update,
+  editingListingId,
 }: {
   readonly draft: VenueListingInput;
+  readonly editingListingId?: string | undefined;
   readonly update: ListingChange;
 }) {
   const { t } = useVenuesText();
@@ -17,8 +19,10 @@ export function ListingResources({
   const api = useVenuesApi();
   const read = useCallback(
     async (signal: AbortSignal) =>
-      draft.placeId ? (await api.placeResources(draft.placeId, draft.kind, signal)).resources : [],
-    [api, draft.placeId, draft.kind],
+      draft.placeId
+        ? (await api.placeResources(draft.placeId, draft.kind, signal, editingListingId)).resources
+        : [],
+    [api, draft.placeId, draft.kind, editingListingId],
   );
   const pool = useVenueRead(draft.placeId ? read : null);
   function reuse(index: number, resource: VenueResource) {
