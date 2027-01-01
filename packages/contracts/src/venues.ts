@@ -1,5 +1,7 @@
 import { VENUE_SALE_UNITS, type VenueSaleUnit as SaleUnit } from "./venues-catalog.js";
 import { z } from "zod";
+import { contactPhoneSchema } from "./contact-phone.js";
+export { contactPhoneSchema } from "./contact-phone.js";
 import { countryCodeSchema } from "./countries.js";
 import type { PublicPlaceSummary } from "./places.js";
 import { supportedCashCurrencies } from "./money.js";
@@ -211,13 +213,7 @@ export const venueBookingInputSchema = z
       .record(id, z.union([z.string().trim().min(1).max(160), z.number().finite()]))
       .refine((value) => Object.keys(value).length <= 20)
       .optional(),
-    contactPhone: z
-      .string()
-      .trim()
-      .max(40)
-      .transform((value) => value.replace(/[ .()-]/g, ""))
-      .pipe(z.string().regex(/^\+?\d{7,15}$/))
-      .optional(),
+    contactPhone: contactPhoneSchema.optional(),
   })
   .strict();
 
@@ -255,7 +251,7 @@ export type VenuePlace = Pick<
   | "longitude"
   | "imageUrl"
   | "images"
->;
+> & { phone?: PublicPlaceSummary["phone"] };
 
 export interface VenueListing extends VenueListingInput {
   id: string;

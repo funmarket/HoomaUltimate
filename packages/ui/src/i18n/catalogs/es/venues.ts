@@ -260,6 +260,7 @@ export default {
   expired: "Acceso caducado",
   packVisits: "{{count}} visitas",
   validDays: "Validez de {{count}} días",
+  callVenue: "Llamar al centro",
   catalogue: {
     "1 vs 1": "1 contra 1",
     "2 vs 2": "2 contra 2",

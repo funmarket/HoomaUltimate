@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { venueClassPack, venueCreditSummary, venueGymAccess } from "@hooma/contracts/venues";
+import {
+  contactPhoneSchema,
+  venueClassPack,
+  venueCreditSummary,
+  venueGymAccess,
+} from "@hooma/contracts/venues";
 
 test("prototype class packs apply only to compatible one-session products", () => {
   const listing = {
@@ -36,4 +41,10 @@ test("credits derive from actual reservations and visits, never estimated or neg
   assert.equal(venueCreditSummary({ kind: "GYM_ACCESS", limit: null }, 40).remaining, null);
   assert.ok(venueGymAccess("MEMBERSHIP"));
   assert.ok(!venueGymAccess("SESSION"));
+});
+
+test("both callback and business contact inputs require a real-looking number, not blank text", () => {
+  for (const input of ["", "  ", "not a phone", "12"])
+    assert.equal(contactPhoneSchema.safeParse(input).success, false);
+  assert.equal(contactPhoneSchema.parse("+216 12 345 678"), "+21612345678");
 });

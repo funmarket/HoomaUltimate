@@ -261,6 +261,7 @@ export default {
   expired: "انتهت صلاحية الدخول",
   packVisits: "{{count}} زيارات",
   validDays: "الصلاحية {{count}} أيام",
+  callVenue: "اتصل بالمنشأة",
   catalogue: {
     ...venueLabels,
     "1 vs 1": "1 ضد 1",

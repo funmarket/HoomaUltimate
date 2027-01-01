@@ -261,6 +261,7 @@ export default {
   expired: "Access expired",
   packVisits: "{{count}} visits",
   validDays: "{{count}} days validity",
+  callVenue: "Call venue",
   catalogue: {
     "1 vs 1": "1 vs 1",
     "2 vs 2": "2 vs 2",

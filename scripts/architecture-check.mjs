@@ -541,15 +541,22 @@ try {
       "events",
       "arena",
     ];
-    // Rollup can use a different facade for a re-exported product entry. Resolve Venues from the
-    // actual deferred JavaScript ownership, not its output filename (the contracts and locale
-    // modules are also named venues.js). A route must still be reachable from startup only by
-    // a dynamic edge, carry every owning screen, and satisfy the same deferred CSS check.
-    const startupManifestKeys = Object.entries(manifest)
-      .filter(([, chunk]) => staticAssets.has(chunk.file))
-      .map(([key]) => key);
+    // Follow Vite's manifest graph, including static import edges that the emitted
+    // JavaScript scanner cannot see (for example side-effect-only imports).
+    // The distinctly named product facade cannot collide with the seven venues
+    // locale chunks or the shared contracts module.
+    const startupManifestKeys = new Set();
+    const manifestKeyByFile = new Map(
+      Object.entries(manifest).map(([key, chunk]) => [chunk.file, key]),
+    );
+    const visitManifest = (key) => {
+      if (!key || startupManifestKeys.has(key) || !manifest[key]) return;
+      startupManifestKeys.add(key);
+      for (const imported of manifest[key].imports ?? []) visitManifest(imported);
+    };
+    visitManifest(manifestKeyByFile.get(entry.file));
     const deferredRoots = [
-      ...new Set(startupManifestKeys.flatMap((key) => manifest[key].dynamicImports ?? [])),
+      ...new Set([...startupManifestKeys].flatMap((key) => manifest[key].dynamicImports ?? [])),
     ];
     const venuesScreens = [
       "VenuesDirectoryPage",
@@ -558,38 +565,71 @@ try {
       "VenueBookingPage",
       "VenueOwnerPage",
     ];
-    let venuesRoot = (entry.dynamicImports ?? []).find((source) =>
-      source.endsWith("/entries/venues.js"),
-    );
-    if (!venuesRoot) {
-      for (const source of deferredRoots) {
-        if (!manifest[source] || staticAssets.has(manifest[source].file)) continue;
-        const pending = [source];
-        const visited = new Set();
-        const owners = new Set();
-        while (pending.length) {
-          const key = pending.pop();
-          if (!key || visited.has(key)) continue;
-          visited.add(key);
-          const chunk = manifest[key];
-          if (!chunk || staticAssets.has(chunk.file)) continue;
-          pending.push(...(chunk.imports ?? []));
-          if (!chunk.file.endsWith(".js")) continue;
-          try {
-            const map = JSON.parse(await readFile(path.join(webDist, chunk.file + ".map"), "utf8"));
-            for (const name of venuesScreens) {
-              if ((map.sources ?? []).some((path) => path.endsWith("/venues/" + name + ".tsx")))
-                owners.add(name);
-            }
-          } catch {
-            // An absent source map cannot establish deferred product ownership.
+    let venuesRoot;
+    for (const source of deferredRoots) {
+      if (
+        !manifest[source] ||
+        startupManifestKeys.has(source) ||
+        staticAssets.has(manifest[source].file)
+      )
+        continue;
+      // Vite can name its facade by source or by emitted chunk. Require a real
+      // dynamic edge and verify the owning screens in the deferred static closure.
+      const chunk = manifest[source];
+      if (
+        !source.endsWith("/entries/venues-classes.js") &&
+        !source.endsWith("/entries/venues-classes.ts") &&
+        !/(?:^|\/)venues-classes-[^/]+\.js$/.test(chunk.file)
+      )
+        continue;
+      const pending = [source];
+      const visited = new Set();
+      const owners = new Set();
+      while (pending.length) {
+        const key = pending.pop();
+        if (!key || visited.has(key) || startupManifestKeys.has(key)) continue;
+        visited.add(key);
+        const node = manifest[key];
+        if (!node || staticAssets.has(node.file)) continue;
+        pending.push(...(node.imports ?? []));
+        if (!node.file.endsWith(".js")) continue;
+        try {
+          const map = JSON.parse(await readFile(path.join(webDist, node.file + ".map"), "utf8"));
+          for (const name of venuesScreens) {
+            if (
+              (map.sources ?? []).some(
+                (sourcePath) =>
+                  sourcePath.endsWith("/venues/" + name + ".tsx") ||
+                  sourcePath.endsWith("/venues/" + name + ".js"),
+              )
+            )
+              owners.add(name);
           }
-        }
-        if (venuesScreens.every((name) => owners.has(name))) {
-          venuesRoot = source;
-          break;
+        } catch {
+          // Missing source attribution cannot establish deferred ownership.
         }
       }
+      if (venuesScreens.every((name) => owners.has(name))) {
+        venuesRoot = source;
+        break;
+      }
+    }
+    if (!venuesRoot) {
+      const relevant = Object.entries(manifest).filter(([key, chunk]) =>
+        /venues-classes|\/entries\/venues/.test(key + " " + chunk.file),
+      );
+      console.error(
+        "Venues deferred entry diagnostics:",
+        JSON.stringify({
+          entries: relevant.map(([key, chunk]) => ({
+            key,
+            file: chunk.file,
+            dynamic: deferredRoots.includes(key),
+            startup: startupManifestKeys.has(key),
+            css: chunk.css ?? [],
+          })),
+        }),
+      );
     }
     const deferredRoute = (world) =>
       world === "venues"

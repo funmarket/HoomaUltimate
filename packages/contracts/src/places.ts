@@ -1,4 +1,5 @@
 import { z } from "zod";
+export { contactPhoneSchema } from "./contact-phone.js";
 import { countryCodeSchema } from "./countries.js";
 import { isIanaTimeZone } from "./time/iana-time-zone.js";
 

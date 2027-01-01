@@ -2,8 +2,9 @@ import {
   VENUE_ACTIVITY_CATALOG,
   venueActivityFields,
   VENUE_SAFETY_FLAGS,
+  contactPhoneSchema,
 } from "@hooma/contracts/venues";
-import { MapPin, X } from "lucide-react";
+import { MapPin, Phone, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { DeferredOsmRasterMap } from "../maps/DeferredOsmRasterMap";
@@ -28,6 +29,7 @@ export function VenueDetailContent({ listingId }: { readonly listingId?: string 
   );
   const { value: listing, loading, error, retry } = useVenueRead(listingId ? read : null);
   const place = listing?.place;
+  const publicPhone = contactPhoneSchema.safeParse(place?.phone);
   const activity = VENUE_ACTIVITY_CATALOG.find(({ id }) => id === listing?.activityId);
   const fields = listing
     ? venueActivityFields(listing, activity).filter(
@@ -66,12 +68,15 @@ export function VenueDetailContent({ listingId }: { readonly listingId?: string 
             {listing.description ? <p dir="auto">{listing.description}</p> : null}
             {place ? (
               <>
-                <Link to={`/places/${encodeURIComponent(place.id)}`} dir="auto">
-                  {place.name}
-                </Link>
+                <strong dir="auto">{place.name}</strong>
                 <address className="venues-address" dir="auto">
                   <MapPin aria-hidden="true" size={16} /> {place.address}
                 </address>
+                {publicPhone.success ? (
+                  <a className="hooma-touch-action" href={`tel:${publicPhone.data}`}>
+                    <Phone size={17} aria-hidden="true" /> {t("callVenue")}
+                  </a>
+                ) : null}
               </>
             ) : (
               <p dir="auto">

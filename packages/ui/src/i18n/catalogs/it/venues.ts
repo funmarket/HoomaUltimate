@@ -260,6 +260,7 @@ export default {
   expired: "Accesso scaduto",
   packVisits: "{{count}} visite",
   validDays: "Validità {{count}} giorni",
+  callVenue: "Chiama la struttura",
   catalogue: {
     "1 vs 1": "1 contro 1",
     "2 vs 2": "2 contro 2",

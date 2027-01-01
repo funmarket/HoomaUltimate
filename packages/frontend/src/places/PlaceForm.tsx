@@ -5,6 +5,7 @@ import { useVenuesText } from "../venues/use-venues-text";
 import { countryCodeSchema } from "@hooma/contracts/countries";
 import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useState, type FormEvent, type ReactNode, type ReactElement } from "react";
+import { contactPhoneSchema } from "@hooma/contracts/places";
 import type {
   PlaceSuggestionInput,
   PlaceUpdateInput,
@@ -317,6 +318,16 @@ export function PlaceForm(props: PlaceFormProps) {
             type="tel"
             inputMode="tel"
             defaultValue={initialPlace?.phone ?? ""}
+            onInput={(event) => {
+              const field = event.currentTarget;
+              field.setCustomValidity(
+                props.autoFillGeography &&
+                  field.value.length > 0 &&
+                  !contactPhoneSchema.safeParse(field.value).success
+                  ? t("invalid")
+                  : "",
+              );
+            }}
           />
         </label>
         <label className={guided ? "hooma-touch-field" : "hooma-field"}>

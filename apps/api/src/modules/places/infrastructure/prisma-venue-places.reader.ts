@@ -15,9 +15,32 @@ const venuePlaceSelect = {
 } satisfies Prisma.PlaceSelect;
 
 function venuePlace(row: Prisma.PlaceGetPayload<{ select: typeof venuePlaceSelect }>): VenuePlace {
-  const { id, name, address, city, countryCode, timezone, latitude, longitude, imageUrl, images } =
-    canonicalPlaceSummary(row, row.images);
-  return { id, name, address, city, countryCode, timezone, latitude, longitude, imageUrl, images };
+  const {
+    id,
+    name,
+    address,
+    city,
+    countryCode,
+    timezone,
+    latitude,
+    longitude,
+    imageUrl,
+    images,
+    phone,
+  } = canonicalPlaceSummary(row, row.images);
+  return {
+    id,
+    name,
+    address,
+    city,
+    countryCode,
+    timezone,
+    latitude,
+    longitude,
+    imageUrl,
+    images,
+    phone,
+  };
 }
 
 export class PrismaVenuePlacesReader implements VenuePlacesReader {

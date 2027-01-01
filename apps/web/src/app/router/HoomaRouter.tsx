@@ -271,27 +271,27 @@ const PlaceEditPage = lazyWithReload(() =>
   })),
 );
 const VenuesDirectoryPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/venues").then((m) => ({
+  import("@hooma/frontend/entries/venues-classes").then((m) => ({
     default: m.VenuesDirectoryPage,
   })),
 );
 const VenueDetailPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/venues").then((m) => ({
+  import("@hooma/frontend/entries/venues-classes").then((m) => ({
     default: m.VenueDetailPage,
   })),
 );
 const VenueListingPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/venues").then((m) => ({
+  import("@hooma/frontend/entries/venues-classes").then((m) => ({
     default: m.VenueListingPage,
   })),
 );
 const VenueBookingPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/venues").then((m) => ({
+  import("@hooma/frontend/entries/venues-classes").then((m) => ({
     default: m.VenueBookingPage,
   })),
 );
 const VenueOwnerPage = lazyWithReload(() =>
-  import("@hooma/frontend/entries/venues").then((m) => ({
+  import("@hooma/frontend/entries/venues-classes").then((m) => ({
     default: m.VenueOwnerPage,
   })),
 );

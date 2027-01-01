@@ -262,6 +262,7 @@ export default {
   expired: "Zugang abgelaufen",
   packVisits: "{{count}} Besuche",
   validDays: "{{count}} Tage gültig",
+  callVenue: "Sportstätte anrufen",
   catalogue: {
     "1 vs 1": "1 gegen 1",
     "2 vs 2": "2 gegen 2",

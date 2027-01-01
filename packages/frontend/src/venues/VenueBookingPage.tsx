@@ -3,6 +3,7 @@ import {
   venueGuestAnswerSnapshot,
   canOpenVenueMatch,
   venueClassPack,
+  contactPhoneSchema,
 } from "@hooma/contracts/venues";
 import type {
   VenueBooking,
@@ -621,7 +622,15 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
                 autoComplete="tel"
                 maxLength={40}
                 defaultValue={phone}
-                onInput={(event) => setPhone(event.currentTarget.value)}
+                onInput={(event) => {
+                  const field = event.currentTarget;
+                  field.setCustomValidity(
+                    field.value.length > 0 && !contactPhoneSchema.safeParse(field.value).success
+                      ? t("invalid")
+                      : "",
+                  );
+                  setPhone(field.value);
+                }}
               />
             </label>
           </PlayStep>
