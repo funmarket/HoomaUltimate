@@ -21,6 +21,7 @@ const contextSchema = z.enum([
   "RIDE_PARTICIPATION",
   "RIDE_REQUEST_RESPONSE",
   "ULTRAS",
+  "VENUE_BOOKING",
 ]);
 function draft(input: z.infer<typeof whistleSendSchema>): WhistleDraft {
   return input.hoomaG ? { hoomaG: input.hoomaG } : input.body;

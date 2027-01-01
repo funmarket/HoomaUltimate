@@ -822,6 +822,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     createRideEligibility(database),
     requestDeviceTimeZone,
     createTeamRoomWhistleAccess(teamDisciplineService),
+    venuesService,
   );
   const teamGameMatchWhistleService = new TeamGameMatchWhistleService(
     new PrismaTeamGameMatchWhistleRepository(database),

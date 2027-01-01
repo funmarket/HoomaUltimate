@@ -8,7 +8,8 @@ export type WhistleContextType =
   | "RIDE_PARTICIPATION"
   | "RIDE_REQUEST_RESPONSE"
   | "ULTRAS"
-  | "USER_DIRECT";
+  | "USER_DIRECT"
+  | "VENUE_BOOKING";
 
 export type WhistleAuthorPresentation = {
   displayName: string;

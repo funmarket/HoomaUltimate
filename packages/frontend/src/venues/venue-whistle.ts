@@ -1,5 +1,10 @@
-import { createContext } from "react";
-import type { WhistleWindow } from "../arena/arena-context";
+import { createContext, type ComponentType } from "react";
 
-/** The app's own Whistle conversation with one person, supplied by the app shell. */
-export const VenueWhistle = createContext<WhistleWindow | undefined>(undefined);
+/** The Whistle sheet of one booking, supplied by the app shell. */
+export type BookingWhistleWindow = ComponentType<{
+  readonly bookingId: string;
+  readonly title: string;
+  readonly onClose: () => void;
+}>;
+
+export const VenueWhistle = createContext<BookingWhistleWindow | undefined>(undefined);

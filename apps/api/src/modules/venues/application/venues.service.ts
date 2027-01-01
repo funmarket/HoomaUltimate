@@ -1,7 +1,6 @@
 import type {
   VenueAvailabilityQuery,
   VenueAvailabilityDaysQuery,
-  VenueBooking,
   VenueBookingInput,
   VenueBookingQuery,
   VenueBookingUpdate,
@@ -284,47 +283,28 @@ export class VenuesService {
     );
   }
 
-  async booking(userId: string, id: string) {
-    const { booking, counterpartUserId, viewerRole } = await this.db.$transaction(
+  booking(userId: string, id: string) {
+    return this.db.$transaction(
       (tx) => getVenueBooking(tx, this.places, userId, id, this.now()),
       readSnapshot,
     );
-    const [read] = await this.withCounterparts([{ booking, counterpartUserId }]);
-    return { booking: read!, viewerRole };
   }
 
-  async bookings(userId: string, query: VenueBookingQuery) {
-    const { page, nextCursor } = await this.db.$transaction(
+  /** The booker or a manager reads the booking's Whistle; posting ends with the booking. */
+  async requireBookingWhistle(userId: string, id: string, action: "read" | "post") {
+    const { booking } = await this.booking(userId, id);
+    const live =
+      (booking.status === "PENDING" || booking.status === "CONFIRMED") &&
+      new Date(booking.endsAt) > this.now();
+    if (action === "post" && !live)
+      throw new VenueError(409, "VENUE_BOOKING_CLOSED", "This booking is closed");
+  }
+
+  bookings(userId: string, query: VenueBookingQuery) {
+    return this.db.$transaction(
       (tx) => listVenueBookings(tx, this.places, userId, query, this.now()),
       readSnapshot,
     );
-    return { bookings: await this.withCounterparts(page), nextCursor };
-  }
-
-  private async withCounterparts(
-    rows: { booking: VenueBooking; counterpartUserId: string | null }[],
-  ): Promise<VenueBooking[]> {
-    const ids = [
-      ...new Set(rows.flatMap(({ counterpartUserId: id }) => (id === null ? [] : [id]))),
-    ];
-    const people = new Map(
-      (ids.length ? ((await this.people?.findByUserIds(ids)) ?? []) : []).map((person) => [
-        person.userId,
-        person,
-      ]),
-    );
-    return rows.map(({ booking, counterpartUserId }) => {
-      const person = counterpartUserId === null ? undefined : people.get(counterpartUserId);
-      return {
-        ...booking,
-        counterpart: person?.username
-          ? {
-              username: person.username,
-              displayName: person.displayName ?? person.username,
-            }
-          : null,
-      };
-    });
   }
 
   book(userId: string, id: string, input: VenueBookingInput) {

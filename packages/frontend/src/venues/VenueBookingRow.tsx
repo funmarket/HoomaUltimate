@@ -38,7 +38,6 @@ export function VenueBookingRow({
     "EXTENSION" | "CUSTOM" | "SPOTS" | "SHARE" | "WHISTLE" | null
   >(null);
   const Whistle = useContext(VenueWhistle);
-  const { counterpart } = booking;
   const active =
     (booking.status === "PENDING" || booking.status === "CONFIRMED") &&
     new Date(booking.endsAt).getTime() > Date.now();
@@ -163,7 +162,7 @@ export function VenueBookingRow({
             ? action("SPOTS", match?.open ? "manageOpenSpots" : "flipOpenMatch")
             : null}
           {shareable ? action("SHARE", "shareLink") : null}
-          {Whistle && counterpart ? (
+          {Whistle ? (
             <button
               type="button"
               className="venue-booking-action venue-booking-whistle"
@@ -205,10 +204,10 @@ export function VenueBookingRow({
           </button>
         </div>
       ) : null}
-      {request === "WHISTLE" && Whistle && counterpart ? (
+      {request === "WHISTLE" && Whistle ? (
         <Whistle
-          username={counterpart.username}
-          displayName={counterpart.displayName}
+          bookingId={booking.id}
+          title={booking.listingTitle}
           onClose={() => setRequest(null)}
         />
       ) : null}

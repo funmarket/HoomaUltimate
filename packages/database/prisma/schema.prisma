@@ -249,6 +249,7 @@ enum WhistleContextType {
   GAMER_DIRECT
   USER_DIRECT
   TEAM_GAME
+  VENUE_BOOKING
 }
 
 enum UserNotificationContextType {

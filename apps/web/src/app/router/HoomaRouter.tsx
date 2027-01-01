@@ -386,6 +386,9 @@ const WatchPage = lazyWithReload(() =>
     default: m.WatchPage,
   })),
 );
+const BookingWhistleSheet = lazyWithReload(() =>
+  import("../../whistle/BookingWhistleSheet").then((m) => ({ default: m.BookingWhistleSheet })),
+);
 const UserWhistleSheet = lazyWithReload(() =>
   import("../../profile/UserWhistleSheet").then((m) => ({ default: m.UserWhistleSheet })),
 );
@@ -893,7 +896,7 @@ function HoomaRoutes() {
                 <Route path="/athletes/venues/:listingId/book" element={<VenueBookingPage />} />
                 <Route
                   path="/athletes/venues/mine"
-                  element={<VenueOwnerPage Whistle={UserWhistleSheet} />}
+                  element={<VenueOwnerPage Whistle={BookingWhistleSheet} />}
                 />
               </Route>
               <Route path="/pitch/manage" element={<PitchManagePage />} />

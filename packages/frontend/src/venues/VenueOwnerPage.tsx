@@ -8,10 +8,9 @@ import { VenueHostRequests } from "./VenueHostRequests";
 import { PlacesListingsSheet } from "../places/PlacesListingsSheet";
 import { VenueSheet } from "./VenueSheet";
 import { VenuesDirectoryPage } from "./VenuesDirectoryPage";
-import { VenueWhistle } from "./venue-whistle";
-import type { WhistleWindow } from "../arena/arena-context";
+import { VenueWhistle, type BookingWhistleWindow } from "./venue-whistle";
 
-export function VenueOwnerPage({ Whistle }: { readonly Whistle?: WhistleWindow }) {
+export function VenueOwnerPage({ Whistle }: { readonly Whistle?: BookingWhistleWindow }) {
   return (
     <VenueWhistle.Provider value={Whistle}>
       <VenueOwnerScreens />

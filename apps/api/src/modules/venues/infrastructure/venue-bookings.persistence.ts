@@ -142,26 +142,6 @@ export function bookingSummary(row: BookingWithRequests, now: Date): VenueBookin
   };
 }
 
-/** The customer writes to whoever listed it; a manager writes to the customer. */
-function withCounterpart(
-  row: BookingWithRequests & { listing: { publisherUserId: string } },
-  userId: string,
-  now: Date,
-) {
-  const other = row.userId === userId ? row.listing.publisherUserId : row.userId;
-  return {
-    booking: bookingSummary(row, now),
-    counterpartUserId: other === userId ? null : other,
-  };
-}
-
-function bookingReadInclude(now: Date) {
-  return {
-    ...bookingRequestsInclude(now),
-    listing: { select: { publisherUserId: true as const } },
-  } satisfies Prisma.VenueBookingInclude;
-}
-
 function scopeForBooking(
   places: VenuePlacesReader,
   userId: string,
@@ -179,11 +159,11 @@ export async function getVenueBooking(
 ) {
   const row = await tx.venueBooking.findFirst({
     where: { id, OR: [{ userId }, { listing: managedVenueWhere(places, userId) }] },
-    include: bookingReadInclude(now),
+    include: bookingRequestsInclude(now),
   });
   if (!row) throw new VenueError(404, "VENUE_BOOKING_NOT_FOUND", "Booking not found");
   return {
-    ...withCounterpart(row, userId, now),
+    booking: bookingSummary(row, now),
     viewerRole: row.userId === userId ? ("CUSTOMER" as const) : ("OWNER" as const),
   };
 }
@@ -201,10 +181,10 @@ export async function listVenueBookings(
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     ...(query.after ? { cursor: { id: query.after }, skip: 1 } : {}),
     take: venuePageSize + 1,
-    include: bookingReadInclude(now),
+    include: bookingRequestsInclude(now),
   });
-  const page = rows.slice(0, venuePageSize).map((row) => withCounterpart(row, userId, now));
-  return { page, nextCursor: rows.length > venuePageSize ? page.at(-1)!.booking.id : null };
+  const bookings = rows.slice(0, venuePageSize).map((row) => bookingSummary(row, now));
+  return { bookings, nextCursor: rows.length > venuePageSize ? bookings.at(-1)!.id : null };
 }
 
 export async function notifyManagers(

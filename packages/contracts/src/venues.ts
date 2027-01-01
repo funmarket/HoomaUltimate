@@ -344,8 +344,6 @@ export interface VenueBooking {
   instructions: string;
   notes: string;
   contactPhone: string | null;
-  /** Who this viewer can Whistle about the booking; present on booking reads only. */
-  counterpart?: { username: string; displayName: string } | null;
   guestAnswers?: VenueGuestAnswer[];
   openMatch?: { spotLimit: number; joined: number; open: boolean; remaining: number } | null;
   canOpenMatch?: boolean;

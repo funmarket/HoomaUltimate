@@ -27,6 +27,7 @@ import type {
 } from "./whistle.repository.js";
 import type { WhistleBoardService } from "./whistle-board.service.js";
 import type { WhistleTransientStore } from "./whistle.store.js";
+import type { VenueBookingWhistleAuthorizer } from "./venue-booking-whistle.authorizer.js";
 
 const DAILY_LIMIT = 11;
 const LIST_PAGE_SIZE = 100;
@@ -101,6 +102,7 @@ export class WhistleService {
     private readonly rideNotifications?: RideNotificationEligibility,
     private readonly deviceTimeZone: () => string | undefined = () => undefined,
     private readonly teamRooms?: TeamRoomWhistleAuthorizer,
+    private readonly venueBookings?: VenueBookingWhistleAuthorizer,
   ) {}
 
   listBoard(userId: string, query: WhistleBoardQuery) {
@@ -222,6 +224,10 @@ export class WhistleService {
           "Ride conversation unavailable",
         );
       return { notificationRecipientUserId: selection.counterpartUserId };
+    }
+    if (contextType === "VENUE_BOOKING" && this.venueBookings) {
+      await this.venueBookings.requireBookingWhistle(userId, contextId, action);
+      return {};
     }
     throw new AppError(
       409,
