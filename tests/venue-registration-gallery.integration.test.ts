@@ -56,7 +56,7 @@ test("new Place listing remains a private editable draft until approval and veri
     db.user.create({ data: {} }),
   ]);
   const reader = new PrismaVenuePlacesReader();
-  const { createVenueListing, editVenueListing } =
+  const { createVenueListing, editVenueListing, listPlaceResources } =
     await import("../apps/api/src/modules/venues/infrastructure/venue-management.persistence.js");
   const { getVenueListing } =
     await import("../apps/api/src/modules/venues/infrastructure/venue-listings.persistence.js");
@@ -144,6 +144,11 @@ test("new Place listing remains a private editable draft until approval and veri
       ),
     );
     await db.place.update({ where: { id: place.id }, data: { moderationStatus: "APPROVED" } });
+    assert.deepEqual(
+      (await db.$transaction((tx) => listPlaceResources(tx, reader, other.id, place.id, "CLASS")))
+        .resources,
+      [],
+    );
     await assert.rejects(
       db.$transaction((tx) =>
         editVenueListing(tx, reader, owner.id, listing.id, edited.revision, {
@@ -164,6 +169,11 @@ test("new Place listing remains a private editable draft until approval and veri
     assert.equal(
       (await db.$transaction((tx) => getVenueListing(tx, reader, listing.id))).id,
       published.id,
+    );
+    assert.deepEqual(
+      (await db.$transaction((tx) => listPlaceResources(tx, reader, other.id, place.id, "CLASS")))
+        .resources,
+      draft.resources,
     );
   } finally {
     await db.venueListing.deleteMany({ where: { placeId: place.id } });

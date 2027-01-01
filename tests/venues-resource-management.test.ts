@@ -7,12 +7,47 @@ import { listPlaceResources } from "../apps/api/src/modules/venues/infrastructur
 
 const own: VenueResource = { id: "court-one", name: "Court one", capacity: 4, exclusive: true };
 const shared: VenueResource = { id: "court-two", name: "Court two", capacity: 6, exclusive: false };
+const draft: VenueResource = {
+  id: "draft-court",
+  name: "Draft court",
+  capacity: 4,
+  exclusive: true,
+};
 
 function fixture(user: string) {
   const rows = [
-    { id: "listing-one", placeId: "place-one", details: { resources: [own, shared] } },
-    { id: "listing-two", placeId: "place-one", details: { resources: [shared] } },
-    { id: "listing-three", placeId: "other-place", details: { resources: [own] } },
+    {
+      id: "listing-one",
+      placeId: "place-one",
+      published: true,
+      publisherUserId: "owner",
+      hasBookings: false,
+      details: { resources: [own, shared] },
+    },
+    {
+      id: "listing-two",
+      placeId: "place-one",
+      published: false,
+      publisherUserId: "owner",
+      hasBookings: true,
+      details: { resources: [shared] },
+    },
+    {
+      id: "listing-three",
+      placeId: "other-place",
+      published: true,
+      publisherUserId: "other",
+      hasBookings: false,
+      details: { resources: [own] },
+    },
+    {
+      id: "private-draft",
+      placeId: "place-one",
+      published: false,
+      publisherUserId: "other",
+      hasBookings: false,
+      details: { resources: [draft] },
+    },
   ];
   const ownerWhere = { id: "place-one" };
   const places = {
@@ -41,8 +76,23 @@ function fixture(user: string) {
         });
         return user === "owner" ? 1 : 0;
       },
-      findMany: async ({ where }: { where: { placeId: string; id?: { not: string } } }) =>
-        rows.filter((row) => row.placeId === where.placeId && row.id !== where.id?.not),
+      findMany: async ({
+        where,
+      }: {
+        where: { placeId: string; id?: { not: string }; OR: unknown[] };
+      }) => {
+        assert.deepEqual(where.OR, [
+          { published: true },
+          { publisherUserId: user },
+          { bookings: { some: {} } },
+        ]);
+        return rows.filter(
+          (row) =>
+            row.placeId === where.placeId &&
+            row.id !== where.id?.not &&
+            (row.published || row.publisherUserId === user || row.hasBookings),
+        );
+      },
     },
   } as unknown as Prisma.TransactionClient;
   return { tx, places };
@@ -65,5 +115,18 @@ test("another publisher cannot hide a listing from the resource lookup", async (
   await assert.rejects(
     () => listPlaceResources(tx, places, "other", "place-one", "CLASS", "listing-one"),
     /Venue listing not found/,
+  );
+});
+
+test("unpublished drafts remain private, while booked and published resources remain reusable", async () => {
+  const owner = fixture("owner");
+  const other = fixture("other");
+  assert.deepEqual(
+    (await listPlaceResources(owner.tx, owner.places, "owner", "place-one", "CLASS")).resources,
+    [own, shared],
+  );
+  assert.deepEqual(
+    (await listPlaceResources(other.tx, other.places, "other", "place-one", "CLASS")).resources,
+    [own, shared, draft],
   );
 });

@@ -50,11 +50,18 @@ export function eligibleVenuePlace(places: VenuePlacesReader, userId: string, ki
 
 async function readPlaceResources(
   tx: PrismaTypes.TransactionClient,
+  userId: string,
   placeId: string,
   excludeListing?: string,
 ) {
   const rows = await tx.venueListing.findMany({
-    where: { placeId, ...(excludeListing ? { id: { not: excludeListing } } : {}) },
+    where: {
+      placeId,
+      ...(excludeListing ? { id: { not: excludeListing } } : {}),
+      // An unsubmitted/private draft is not a shared physical resource. Keep published
+      // resources, the current publisher's drafts, and resources with booking history.
+      OR: [{ published: true }, { publisherUserId: userId }, { bookings: { some: {} } }],
+    },
     select: { details: true },
     orderBy: { id: "asc" },
   });
@@ -96,7 +103,7 @@ export async function listPlaceResources(
     });
     if (!managed) throw new VenueError(404, "VENUE_NOT_FOUND", "Venue listing not found");
   }
-  return { resources: await readPlaceResources(tx, placeId, editingListingId) };
+  return { resources: await readPlaceResources(tx, userId, placeId, editingListingId) };
 }
 
 async function ensurePublication(
@@ -130,7 +137,7 @@ async function ensurePublication(
     );
   }
   // The Place lock serializes allocation and reuse across listings.
-  const resources = await readPlaceResources(tx, input.placeId, editing);
+  const resources = await readPlaceResources(tx, userId, input.placeId, editing);
   for (const item of input.resources) {
     for (const existing of resources) {
       if (existing.id === item.id) {
