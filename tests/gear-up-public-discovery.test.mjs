@@ -46,7 +46,7 @@ test("Athletes owns Gear Up presentation navigation while Watch remains Events a
   for (const label of ["Gear Up"]) {
     assert.match(athletesTabs, new RegExp(`>\\s*${label}\\s*<`));
   }
-  assert.match(athletesTabs, /to="\/athletes"/);
+  assert.match(athletesTabs, /to="\/athletes\?tab=athletes"/);
   assert.match(athletesTabs, /to="\/athletes\/gear-up"/);
   assert.match(athletesTabs, /to="\/athletes\/venues"/);
   assert.match(athletesTabs, /t\("venuesAndClasses"\)/);

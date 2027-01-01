@@ -28,7 +28,7 @@ function headingAnchors(markdown) {
         .trim()
         .toLowerCase()
         .replace(/[^\p{L}\p{N}\s_-]/gu, "")
-        .replace(/\s+/g, "-"),
+        .replace(/\s/g, "-"),
     ),
   );
 }
@@ -36,6 +36,14 @@ function headingAnchors(markdown) {
 const domain = section(readme, "Domain navigation");
 const shared = section(readme, "Shared cross-domain navigation");
 const targets = links(domain + "\n" + shared).filter((link) => !/^[a-z]+:\/\//i.test(link));
+
+test("Markdown heading anchors preserve adjacent spaces around removed punctuation", () => {
+  assert.ok(
+    headingAnchors("## 3.0 Global UX Remodeling — governing design standard (Rev47)").has(
+      "30-global-ux-remodeling--governing-design-standard-rev47",
+    ),
+  );
+});
 
 test("README domain navigation maps every installed API module", () => {
   const modulesPath = "apps/api/src/modules";
