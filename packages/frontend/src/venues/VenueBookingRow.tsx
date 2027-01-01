@@ -6,7 +6,7 @@ import { VenueWhistle } from "./venue-whistle";
 import { ShareIcon } from "../ui/HoomaIcons";
 import { useHighlight } from "./use-highlight";
 import { useVenuesApi } from "./api";
-import { venueDateTime, venueError, venueMoney } from "./venue-presentation";
+import { venueDateTime, venueError, venueMoney, venueTimeRange } from "./venue-presentation";
 import { useVenuesText } from "./use-venues-text";
 import {
   VenueOpenSpotsSheet,
@@ -110,16 +110,47 @@ export function VenueBookingRow({
       ref={row}
       tabIndex={-1}
     >
-      <strong dir="auto">{booking.listingTitle}</strong>
-      <small>
-        {venueDateTime(booking.startsAt, language)} – {venueDateTime(booking.endsAt, language)}
-      </small>
+      <div className="venue-booking-head">
+        <div className="venue-booking-title">
+          <strong dir="auto">{booking.listingTitle}</strong>
+          <span className="venue-booking-status">{t(booking.status)}</span>
+        </div>
+        {active && Whistle ? (
+          <button
+            type="button"
+            className="venue-booking-action venue-booking-whistle"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setConfirm(null);
+              setRequest("WHISTLE");
+            }}
+          >
+            <AccountMenuWhistleIcon />
+            Whistle
+          </button>
+        ) : null}
+        {active && shareable ? (
+          <button
+            type="button"
+            className="venue-booking-share"
+            aria-label={t("shareLink")}
+            aria-haspopup="dialog"
+            disabled={pending}
+            onClick={() => {
+              setConfirm(null);
+              setRequest("SHARE");
+            }}
+          >
+            <ShareIcon size={20} />
+          </button>
+        ) : null}
+      </div>
+      <small>{venueTimeRange(booking.startsAt, booking.endsAt, language)}</small>
       <small dir="auto">
         {[
           booking.optionName,
           venueMoney(booking.totalMinor, booking.currency, language),
           booking.creditSourceId ? null : t(booking.paymentMethod),
-          t(booking.status),
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -162,35 +193,6 @@ export function VenueBookingRow({
           {upcoming && (booking.canOpenMatch || match)
             ? action("SPOTS", match?.open ? "manageOpenSpots" : "flipOpenMatch")
             : null}
-          {Whistle ? (
-            <button
-              type="button"
-              className="venue-booking-action venue-booking-whistle"
-              aria-haspopup="dialog"
-              onClick={() => {
-                setConfirm(null);
-                setRequest("WHISTLE");
-              }}
-            >
-              <AccountMenuWhistleIcon />
-              Whistle
-            </button>
-          ) : null}
-          {shareable ? (
-            <button
-              type="button"
-              className="venue-booking-share"
-              aria-label={t("shareLink")}
-              aria-haspopup="dialog"
-              disabled={pending}
-              onClick={() => {
-                setConfirm(null);
-                setRequest("SHARE");
-              }}
-            >
-              <ShareIcon size={20} />
-            </button>
-          ) : null}
           {cancellable ? status("CANCELLED", "cancelShort", "venue-booking-cancel") : null}
         </div>
       ) : null}

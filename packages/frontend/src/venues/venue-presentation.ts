@@ -37,6 +37,17 @@ export function venueDateTime(value: string, language: string) {
   );
 }
 
+/** A booking's day and hours in device time, naming the day once when it starts and ends on it. */
+export function venueTimeRange(start: string, end: string, language: string) {
+  return new Intl.DateTimeFormat(language, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).formatRange(new Date(start), new Date(end));
+}
+
 export function venueLocalDate(timezone: string) {
   const parts = new Intl.DateTimeFormat("en", {
     timeZone: timezone,
