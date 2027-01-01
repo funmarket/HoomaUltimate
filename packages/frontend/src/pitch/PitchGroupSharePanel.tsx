@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { MeResponse } from "@hooma/contracts";
 import type { PitchShareTarget } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
+import { useHoomaTranslation } from "@hooma/ui/i18n";
 import { createPitchApi } from "./api";
 
 interface Group extends PitchShareTarget {
@@ -27,9 +28,9 @@ function groupsOf(me: MeResponse): Group[] {
 }
 
 const KIND: Record<PitchShareTarget["targetType"], string> = {
-  COMMUNITY: "HOOMA",
-  TEAM: "Team",
-  ATHLETES: "Athletes",
+  COMMUNITY: "groupSharing.hooma",
+  TEAM: "groupSharing.team",
+  ATHLETES: "groupSharing.squad",
 };
 
 const keyOf = (target: PitchShareTarget) => `${target.targetType}:${target.targetId}`;
@@ -37,6 +38,7 @@ const keyOf = (target: PitchShareTarget) => `${target.targetType}:${target.targe
 /** Lets the booker share a live reservation with the groups they belong to. */
 export function PitchGroupSharePanel({ bookingId }: { readonly bookingId: string }) {
   const { api: hoomaApi, transport, protectedError } = useHoomaFrontend();
+  const { t } = useHoomaTranslation();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [shared, setShared] = useState<ReadonlySet<string>>(new Set());
@@ -78,13 +80,13 @@ export function PitchGroupSharePanel({ bookingId }: { readonly bookingId: string
 
   return (
     <fieldset className="pitch-group-share" disabled={busy !== ""}>
-      <legend>Share with my groups</legend>
+      <legend>{t("groupSharing.shareWithMyGroups")}</legend>
       {groups.map((group) => {
         const on = shared.has(keyOf(group));
         return (
           <label key={keyOf(group)}>
             <input type="checkbox" checked={on} onChange={() => void toggle(group)} />
-            {group.name} · {KIND[group.targetType]}
+            {group.name} · {t(KIND[group.targetType])}
           </label>
         );
       })}

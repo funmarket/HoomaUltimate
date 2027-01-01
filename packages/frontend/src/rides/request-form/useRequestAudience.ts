@@ -56,9 +56,8 @@ export function useRequestAudience({
     if (loadingMemberships) return t("rideSharing.loading");
     if (audienceChoice === "SELECTED")
       return t(selectedChoiceAvailable ? "rideSharing.required" : "rideSharing.join");
-    if (!hasCommunityMemberships) return t("rideSharing.join");
-    if (audienceChoice === "ONE") return t("rideSharing.required");
-    return t("rideSharing.required");
+    if (!hasCommunityMemberships) return t("rideSharing.joinHooma");
+    return t("rideSharing.requiredHooma");
   }
 
   const audienceHelp = communityAudienceInvalid
@@ -67,11 +66,13 @@ export function useRequestAudience({
       ? t("rideSharing.loadedFailed")
       : audienceChoice === "GLOBAL"
         ? t("rideSharing.publicHelp")
-        : audienceChoice === "ONE" || audienceChoice === "SELECTED"
-          ? t("rideSharing.selectedHelp")
-          : audienceChoice === "ALL_CURRENT"
-            ? t("rideSharing.allHelp")
-            : "";
+        : audienceChoice === "ONE"
+          ? t("rideSharing.selectedHoomaHelp")
+          : audienceChoice === "SELECTED"
+            ? t("rideSharing.selectedHelp")
+            : audienceChoice === "ALL_CURRENT"
+              ? t("rideSharing.allHelp")
+              : "";
 
   useEffect(() => {
     let active = true;

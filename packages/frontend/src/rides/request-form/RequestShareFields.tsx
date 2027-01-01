@@ -70,7 +70,7 @@ export function RequestShareFields({
             disabled={!audience.communityChoiceAvailable}
             required
           >
-            <option value="">{t("rideSharing.choose")}</option>
+            <option value="">{t("rideSharing.chooseHooma")}</option>
             {audience.memberships.map((community) => (
               <option key={community.id} value={community.id}>
                 {community.name}

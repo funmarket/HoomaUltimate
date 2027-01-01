@@ -159,6 +159,9 @@ test("keeps empty and populated boards distinct and pairs only an exact returned
     f.show("member", { ...community, targetId: "empty" });
     await f.view.findByText("No community activities to show.");
     assert.equal(f.view.queryByRole("list", { name: "Community activities" }), null);
+    f.show("member", { ...athletes, targetId: "squad-empty" });
+    await f.view.findByText("No Squad activities to show.");
+    assert.equal(f.view.queryByText("No community activities to show."), null);
     f.show("member", community);
     await f.view.findByRole("link", { name: "Open Ride" });
     assert.equal(f.view.getByLabelText("Visible activity").textContent, "1 / 2");

@@ -73,7 +73,12 @@ export function readPlayRequest(
   const shareGroup = shareKind === "HOOMA" || shareKind === "ATHLETES" ? shareKind : null;
   const targetId = text("shareTargetId");
   if (visibility === "OPEN" && shareGroup && !targetId)
-    return { problem: { step: "who", key: "playShareChooseTarget" } };
+    return {
+      problem: {
+        step: "who",
+        key: shareGroup === "ATHLETES" ? "playShareChooseSquad" : "playShareChooseTarget",
+      },
+    };
 
   const pitchSurface = playPitchSurfaceSchema.safeParse(data.get("pitchSurface"));
   if (!pitchSurface.success) return { problem: { step: "match" } };

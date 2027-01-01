@@ -25,6 +25,7 @@ function CommunityNowBoardContent({ group, isMember, onCalendarPromoted }: Board
     useCommunityNowSources(group, isMember);
   const { joins, join, retry: retryPlay } = useCommunityNowJoin(revalidatePlay);
   const { language, t } = useHoomaTranslation();
+  const squad = group.kind === "ATHLETES";
   const copy = {
     shareLink: t("nowBoard.shareLink"),
     linkCopied: t("nowBoard.linkCopied"),
@@ -63,12 +64,12 @@ function CommunityNowBoardContent({ group, isMember, onCalendarPromoted }: Board
     sourcePitch: t("nowBoard.sourcePitch"),
     sourceRide: t("nowBoard.sourceRide"),
     boardDenied: t("nowBoard.boardDenied"),
-    boardLoading: t("nowBoard.boardLoading"),
-    boardEmpty: t("nowBoard.boardEmpty"),
+    boardLoading: t(squad ? "nowBoard.boardSquadLoading" : "nowBoard.boardLoading"),
+    boardEmpty: t(squad ? "nowBoard.boardSquadEmpty" : "nowBoard.boardEmpty"),
     boardFailed: t("nowBoard.boardFailed"),
     boardStale: t("nowBoard.boardStale"),
     boardRetry: t("nowBoard.boardRetry"),
-    boardActivities: t("nowBoard.boardActivities"),
+    boardActivities: t(squad ? "nowBoard.boardSquadActivities" : "nowBoard.boardActivities"),
     boardPrevious: t("nowBoard.boardPrevious"),
     boardNext: t("nowBoard.boardNext"),
     boardVisible: t("nowBoard.boardVisible"),

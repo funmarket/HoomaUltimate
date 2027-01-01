@@ -20,7 +20,7 @@ const community = {
   moreHooma: "Más en HOOMA",
   moreHoomaUpper: "MÁS EN HOOMA",
   teamsDescription: "Equipos de fútbol en HOOMA.",
-  athletesDescription: "Comunidades de ciclismo, running, natación y más.",
+  athletesDescription: "Grupos de entrenamiento para ciclismo, running, natación y más.",
   discover: "DESCUBRE",
   neighborhoods: "Las HOOMAS del barrio",
   loadingHoomas: "Cargando HOOMAS…",

@@ -56,7 +56,7 @@ export function RideCommunityChoices({
                 />
                 <span>
                   <bdi>{community.name}</bdi> ·{" "}
-                  {t(community.kind === "ATHLETES" ? "rideSharing.athletes" : "rideSharing.hooma")}
+                  {t(community.kind === "ATHLETES" ? "groupSharing.squad" : "groupSharing.hooma")}
                 </span>
               </label>
             );

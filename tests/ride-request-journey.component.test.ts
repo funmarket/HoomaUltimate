@@ -1362,7 +1362,7 @@ test("Share with sends exactly the Everyone, one HOOMA and all-HOOMAs payloads",
       assert.equal(picker.value, "", "no HOOMA is substituted for the owner");
       submitForm(view);
       assert.equal(calls.length, 0, "an empty HOOMA choice blocks the write");
-      assert.match(errorText(view), /Choose at least one community before saving/);
+      assert.match(errorText(view), /Choose a HOOMA before saving/);
       rtl.fireEvent.change(picker, { target: { value: hoomaB.id } });
       submitForm(view);
       await waitForRequest(calls);
@@ -1397,7 +1397,7 @@ test("a failed HOOMA lookup blocks a community audience with no public write and
     async (view, calls) => {
       await fillDestination(view);
       await rtl.waitFor(() => {
-        if (!/Unable to load communities/.test(errorNote(view)))
+        if (!/Unable to load sharing groups/.test(errorNote(view)))
           throw new Error("lookup failure not shown");
       });
       assert.equal(
@@ -1409,7 +1409,7 @@ test("a failed HOOMA lookup blocks a community audience with no public write and
       chooseShareWith(view, "ALL_CURRENT");
       submitForm(view);
       assert.equal(calls.length, 0, "no request may be sent while the community lookup has failed");
-      assert.match(errorText(view), /Unable to load communities/);
+      assert.match(errorText(view), /Unable to load sharing groups/);
       chooseShareWith(view, "GLOBAL");
       submitForm(view);
       await waitForRequest(calls);

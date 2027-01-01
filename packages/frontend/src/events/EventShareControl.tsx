@@ -163,7 +163,7 @@ function HomeNowShare({ eventId }: { readonly eventId: string }) {
   );
 }
 
-/** Places the game in one HOOMA or Athletes community the user belongs to; the server enforces eligibility. */
+/** Places the game in a HOOMA Community or Squad the user belongs to; the server enforces eligibility. */
 function CommunityShare({ eventId }: { readonly eventId: string }) {
   const { t } = useHoomaTranslation("play");
   const eventApi = useEventApi();

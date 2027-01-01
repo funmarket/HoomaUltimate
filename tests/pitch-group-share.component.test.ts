@@ -53,7 +53,7 @@ const me = {
   transports: ["web"],
   platformRoles: [],
   communities: [{ id: "c1", name: "North HOOMA", slug: "north", role: "MEMBER" }],
-  athletesCommunities: [],
+  athletesCommunities: [{ id: "a1", name: "Runners", slug: "runners", role: "MEMBER" }],
   teams: [
     {
       id: "t1",
@@ -102,7 +102,8 @@ test("booker toggles sharing with their groups; only real memberships are offere
   );
   try {
     const community = await view.findByLabelText(/North HOOMA/);
-    assert.ok(view.getByLabelText(/Eagles/), "a team the user plays in is offered");
+    assert.ok(view.getByLabelText(/Eagles · Team/), "a team the user plays in is offered");
+    const squad = view.getByLabelText(/Runners · Squad/);
     assert.equal(view.queryByLabelText(/Ghosts/), null, "a team without membership is not offered");
     fireEvent.click(community);
     await waitFor(() => assert.equal((community as HTMLInputElement).checked, true));
@@ -112,6 +113,9 @@ test("booker toggles sharing with their groups; only real memberships are offere
       methods.filter((m) => m !== "GET"),
       ["POST", "DELETE"],
     );
+    fireEvent.click(squad);
+    await waitFor(() => assert.equal((squad as HTMLInputElement).checked, true));
+    assert.deepEqual(targets, [{ targetType: "ATHLETES", targetId: "a1" }]);
   } finally {
     cleanup();
     globalThis.fetch = originalFetch;

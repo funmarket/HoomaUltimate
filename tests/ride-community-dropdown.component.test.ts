@@ -45,10 +45,17 @@ test("the communities sit in a closed dropdown that names the chosen ones", asyn
     assert.equal(dropdown.open, false);
     assert.doesNotMatch(summary.textContent!, /Raiders|Cycling/);
     assert.equal(dropdown.querySelectorAll('input[type="checkbox"]').length, 2);
+    assert.equal(summary.textContent, "Choose groups");
+    assert.deepEqual(
+      [...dropdown.querySelectorAll("label")].map((label) => label.textContent?.trim()),
+      ["Raiders · HOOMA", "Cycling · Squad"],
+    );
     testing.fireEvent.click(view.getAllByRole("checkbox")[0]!);
     assert.deepEqual(chosen, ["hooma:a"]);
     view.rerender(tree());
     assert.equal(summary.textContent, "Raiders");
+    testing.fireEvent.click(view.getAllByRole("checkbox")[1]!);
+    assert.deepEqual(chosen, ["hooma:a", "athletes:b"]);
     testing.cleanup();
   } finally {
     for (const [key, descriptor] of previous) {
