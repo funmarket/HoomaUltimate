@@ -10,11 +10,19 @@ test("UI governance gives approved feature references precedence over the Create
   const agents = text("AGENTS.md");
   const requirements = text("requirements.md");
   const plan = text("docs/LIVING_BUILD_PLAN.md");
+  const navigation = text("README.md");
   assert.match(agents, /\*\*Design authority first\.\*\*/);
   assert.match(agents, /Reuse visual components only if they match that reference/);
   assert.match(agents, /Global default when there is no specific approved design/);
   assert.match(requirements, /Default for new controls without a specific approved design/);
   assert.match(plan, /default phone-first standard only when no feature-specific design exists/);
+  assert.match(navigation, /exact owner-approved feature reference first/);
+  assert.match(navigation, /Where no feature-specific reference exists, Play/);
+  assert.match(
+    navigation,
+    /\[CreatePlayGame\]\(packages\/frontend\/src\/events\/CreatePlayGame\.tsx\)/,
+  );
+  assert.match(navigation, /each distinct affected screen and transition/);
   for (const path of [
     "packages/frontend/src/events/CreateEventPage.tsx",
     "packages/frontend/src/events/CreatePlayGame.tsx",
