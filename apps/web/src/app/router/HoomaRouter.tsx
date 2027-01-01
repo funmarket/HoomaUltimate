@@ -490,6 +490,8 @@ function AthletesHubRoute() {
   if (searchParams.get("tab") === "requests") {
     return <Navigate to="/requests" replace />;
   }
+  // The hub opens on Venues & Classes; the Athletes tab names itself.
+  if (!searchParams.get("tab")) return <Navigate to="/athletes/venues" replace />;
 
   return (
     <AthletesPage

@@ -133,11 +133,25 @@ test("Athletes managed image uses shared full-frame geometry, with independent C
   assert.equal(athletesEnglish.communities, "Communities");
   assert.deepEqual(
     [...athletesTabs.matchAll(/\bto="([^"]+)"/g)].map((match) => match[1]),
-    ["/athletes", "/athletes/venues", "/athletes?tab=communities", "/athletes/gear-up"],
+    [
+      "/athletes?tab=athletes",
+      "/athletes/venues",
+      "/athletes?tab=communities",
+      "/athletes/gear-up",
+    ],
   );
   assert.match(navCss, /\.athletes-view-tabs\s*\{[^}]*display: flex/);
   assert.match(navCss, /\.athletes-view-tab\s*\{[^}]*white-space: nowrap/);
   assert.match(navCss, /\.athletes-view-tab__stack > span\s*\{[^}]*display: block/);
   assert.match(navCss, /\.athletes-view-tab\s*\{[^}]*min-block-size: 48px/);
   assert.match(navCss, /\.athletes-view-tab\.is-active\s*\{[^}]*background: #d81b2b/);
+});
+
+test("the Athletes hub without a tab opens Venues & Classes, after legacy Requests", () => {
+  const router = readFileSync("apps/web/src/app/router/HoomaRouter.tsx", "utf8");
+  const requests = router.indexOf('return <Navigate to="/requests" replace />');
+  const venues = router.indexOf(
+    'if (!searchParams.get("tab")) return <Navigate to="/athletes/venues" replace />',
+  );
+  assert.ok(requests > 0 && venues > requests);
 });

@@ -15,7 +15,7 @@ export function AthletesHubTabs({ active }: { readonly active: AthletesHubDestin
     <nav className="athletes-view-tabs" aria-label={t("sections")}>
       <Link
         className={destinationClass(active === "athletes")}
-        to="/athletes"
+        to="/athletes?tab=athletes"
         aria-current={active === "athletes" ? "page" : undefined}
       >
         Athletes

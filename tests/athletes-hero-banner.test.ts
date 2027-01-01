@@ -122,6 +122,11 @@ test("Athletes section navigation uses the four approved links", () => {
   assert.equal(athletesEnglish.venuesAndClasses, "Venues & Classes");
   assert.deepEqual(
     [...athletesTabs.matchAll(/\bto="([^"]+)"/g)].map((match) => match[1]),
-    ["/athletes", "/athletes/venues", "/athletes?tab=communities", "/athletes/gear-up"],
+    [
+      "/athletes?tab=athletes",
+      "/athletes/venues",
+      "/athletes?tab=communities",
+      "/athletes/gear-up",
+    ],
   );
 });
