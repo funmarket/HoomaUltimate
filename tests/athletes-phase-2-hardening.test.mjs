@@ -557,13 +557,13 @@ test("Switching between Squad and HOOMA uses their labels and clears old selecti
   assert.equal(calls.filter(({ path }) => path === endpoint).length, 1);
 });
 
-test("legacy missing Squad and name conflict errors are localized without hiding actionable errors", async () => {
+test("missing Squad and link conflict errors are localized without hiding actionable errors", async () => {
   const { squadErrorText } =
     await import("../packages/frontend/dist/athletes/use-athletes-text.js");
   const { HoomaApiError } = await import("../packages/frontend/dist/http.js");
-  const missing = new HoomaApiError("Athletes community not found", 404, "ATHLETES_NOT_FOUND");
+  const missing = new HoomaApiError("Squad not found", 404, "ATHLETES_NOT_FOUND");
   const conflictingName = new HoomaApiError(
-    "Athletes community slug is already taken",
+    "Squad link is already taken",
     409,
     "ATHLETES_CONFLICT",
   );
@@ -576,7 +576,7 @@ test("legacy missing Squad and name conflict errors are localized without hiding
   assert.equal(squadErrorText(missing, "Unable to load Squad", resolve), "Squad unavailable.");
   assert.equal(
     squadErrorText(conflictingName, "Unable to save Squad", resolve),
-    "A Squad with this name already exists. Choose a different name.",
+    "Could not create a unique Squad link. Try again.",
   );
   assert.equal(squadErrorText(invalidPhoto, "Unable to save Squad", resolve), invalidPhoto.message);
   assert.equal(resolved, 3);

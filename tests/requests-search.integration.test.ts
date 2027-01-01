@@ -107,7 +107,7 @@ test("Request search composes visibility, surfaces and pagination without privat
       id: athletesCommunityNeedId,
       subcategoryId: communitySubcategoryId,
       slug: `athletes-community-${suffix}`,
-      label: "Athletes community search guard",
+      label: "Squad search guard",
       kind: "COMMUNITY_SUPPORT",
       sortOrder: 50,
       surfaces: { create: [{ surface: "ATHLETES" }] },

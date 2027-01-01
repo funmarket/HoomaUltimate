@@ -233,7 +233,7 @@ test("AthletesService allows Founder content for an active Founder in the same c
   assert.equal(checkedCommunityId, "ath-1");
 });
 
-test("AthletesService denies non-Founders and a Founder from another Athletes community", async () => {
+test("AthletesService denies non-Founders and a Founder from another Squad", async () => {
   const rolesByCommunity: Record<string, AthletesRole> = {
     "ath-1:moderator": "MODERATOR",
     "ath-1:member": "MEMBER",
@@ -247,12 +247,14 @@ test("AthletesService denies non-Founders and a Founder from another Athletes co
     await assert.rejects(
       () => service.requireFounderContent(userId, "ath-1"),
       (error: unknown) =>
-        error instanceof AthletesError && error.code === "ATHLETES_FOUNDER_REQUIRED",
+        error instanceof AthletesError &&
+        error.code === "ATHLETES_FOUNDER_REQUIRED" &&
+        error.message === "Squad Founder access required",
     );
   }
 });
 
-test("AthletesService denies Founder content when the Athletes community is archived", async () => {
+test("AthletesService denies Founder content when the Squad is archived", async () => {
   const repo = repositoryStub({ founder: "FOUNDER" });
   let roleChecked = false;
   repo.lifecycle = async () => ({ ...community(), status: "ARCHIVED" });
@@ -264,7 +266,10 @@ test("AthletesService denies Founder content when the Athletes community is arch
 
   await assert.rejects(
     () => service.requireFounderContent("founder", "ath-1"),
-    (error: unknown) => error instanceof AthletesError && error.code === "ATHLETES_NOT_FOUND",
+    (error: unknown) =>
+      error instanceof AthletesError &&
+      error.code === "ATHLETES_NOT_FOUND" &&
+      error.message === "Squad not found",
   );
   assert.equal(roleChecked, false);
 });

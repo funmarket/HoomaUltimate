@@ -478,7 +478,7 @@ export class FundraisingService {
       if (role !== "FOUNDER" && role !== "COACH") {
         throw new FundraisingError(
           "FUNDRAISER_PUBLISHER_FORBIDDEN",
-          "You cannot publish for this Community",
+          "You cannot publish for this HOOMA Community",
         );
       }
     }
@@ -499,7 +499,7 @@ export class FundraisingService {
       if (role !== "FOUNDER" && role !== "MODERATOR") {
         throw new FundraisingError(
           "FUNDRAISER_PUBLISHER_FORBIDDEN",
-          "You cannot publish for this Athletes community",
+          "You cannot publish for this Squad",
         );
       }
     }

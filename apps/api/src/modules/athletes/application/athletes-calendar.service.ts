@@ -131,7 +131,7 @@ async function resolveNewMedia(
   if (!media) {
     throw new AthletesError(
       "ATHLETES_CALENDAR_MEDIA_NOT_FOUND",
-      "Athletes Calendar event photo upload was not found or has expired",
+      "Squad Calendar event photo upload was not found or has expired",
     );
   }
   return media;
@@ -222,25 +222,25 @@ export class AthletesCalendarService {
     if (!parsedContentType.success) {
       throw new AthletesError(
         "ATHLETES_CALENDAR_MEDIA_TYPE_INVALID",
-        "Athletes Calendar event photo must be JPEG, PNG, or WebP",
+        "Squad Calendar event photo must be JPEG, PNG, or WebP",
       );
     }
     if (!input.body.byteLength) {
       throw new AthletesError(
         "ATHLETES_CALENDAR_MEDIA_REQUIRED",
-        "Athletes Calendar event photo bytes are required",
+        "Squad Calendar event photo bytes are required",
       );
     }
     if (input.body.byteLength > ATHLETES_PHOTO_MAX_BYTES) {
       throw new AthletesError(
         "ATHLETES_CALENDAR_MEDIA_TOO_LARGE",
-        "Athletes Calendar event photo must be 5 MiB or smaller",
+        "Squad Calendar event photo must be 5 MiB or smaller",
       );
     }
     if (!this.storage || !this.mediaStorageScope) {
       throw new AthletesError(
         "ATHLETES_CALENDAR_MEDIA_STORAGE_NOT_CONFIGURED",
-        "Athletes Calendar event photo storage is not configured",
+        "Squad Calendar event photo storage is not configured",
       );
     }
 
@@ -254,7 +254,7 @@ export class AthletesCalendarService {
     ) {
       throw new AthletesError(
         "ATHLETES_CALENDAR_MEDIA_UPLOAD_FAILED",
-        "Athletes Calendar event photo upload failed",
+        "Squad Calendar event photo upload failed",
       );
     }
     const mediaId = randomUUID();
@@ -272,7 +272,7 @@ export class AthletesCalendarService {
     if (!plannedMaster) {
       throw new AthletesError(
         "ATHLETES_CALENDAR_MEDIA_UPLOAD_FAILED",
-        "Athletes Calendar event photo upload failed",
+        "Squad Calendar event photo upload failed",
       );
     }
     const requestedObjectKey = plannedMaster.objectKey;
@@ -293,7 +293,7 @@ export class AthletesCalendarService {
       ) {
         throw new AthletesError(
           "ATHLETES_CALENDAR_MEDIA_UPLOAD_FAILED",
-          "Athletes Calendar event photo upload failed",
+          "Squad Calendar event photo upload failed",
         );
       }
       await this.repository.completeMediaUpload({
@@ -309,7 +309,7 @@ export class AthletesCalendarService {
       if (error instanceof AthletesError) throw error;
       throw new AthletesError(
         "ATHLETES_CALENDAR_MEDIA_UPLOAD_FAILED",
-        "Athletes Calendar event photo upload failed",
+        "Squad Calendar event photo upload failed",
       );
     }
   }
@@ -333,13 +333,13 @@ export class AthletesCalendarService {
     if (!entry?.photoMediaId || !entry.photoObjectKey) {
       throw new AthletesError(
         "ATHLETES_CALENDAR_MEDIA_NOT_FOUND",
-        "Athletes Calendar event photo not found",
+        "Squad Calendar event photo not found",
       );
     }
     if (!this.storage || !supportsReadUrlSigning(this.storage)) {
       throw new AthletesError(
         "ATHLETES_CALENDAR_MEDIA_STORAGE_NOT_CONFIGURED",
-        "Athletes Calendar event photo storage is not configured",
+        "Squad Calendar event photo storage is not configured",
       );
     }
 
@@ -357,7 +357,7 @@ export class AthletesCalendarService {
     } catch {
       throw new AthletesError(
         "ATHLETES_CALENDAR_MEDIA_UNAVAILABLE",
-        "Athletes Calendar event photo is unavailable",
+        "Squad Calendar event photo is unavailable",
       );
     }
   }
@@ -409,13 +409,13 @@ export class AthletesCalendarService {
       if (!current) {
         throw new AthletesError(
           "ATHLETES_CALENDAR_ENTRY_NOT_FOUND",
-          "Athletes Calendar entry not found",
+          "Squad Calendar entry not found",
         );
       }
       if (current.cancelledAt) {
         throw new AthletesError(
           "ATHLETES_CALENDAR_ENTRY_CANCELLED",
-          "Cancelled Athletes Calendar entries cannot be edited",
+          "Cancelled Squad Calendar entries cannot be edited",
         );
       }
       const movesReservation =
@@ -455,7 +455,7 @@ export class AthletesCalendarService {
       if (!updated) {
         throw new AthletesError(
           "ATHLETES_CALENDAR_ENTRY_NOT_FOUND",
-          "Athletes Calendar entry not found",
+          "Squad Calendar entry not found",
         );
       }
 
@@ -481,7 +481,7 @@ export class AthletesCalendarService {
       if (!current) {
         throw new AthletesError(
           "ATHLETES_CALENDAR_ENTRY_NOT_FOUND",
-          "Athletes Calendar entry not found",
+          "Squad Calendar entry not found",
         );
       }
       if (current.cancelledAt) return serialize(current);
@@ -489,7 +489,7 @@ export class AthletesCalendarService {
       if (!cancelled) {
         throw new AthletesError(
           "ATHLETES_CALENDAR_ENTRY_NOT_FOUND",
-          "Athletes Calendar entry not found",
+          "Squad Calendar entry not found",
         );
       }
       return serialize(cancelled);
@@ -511,13 +511,13 @@ export class AthletesCalendarService {
       if (!current) {
         throw new AthletesError(
           "ATHLETES_CALENDAR_ENTRY_NOT_FOUND",
-          "Athletes Calendar entry not found",
+          "Squad Calendar entry not found",
         );
       }
       if (current.cancelledAt) {
         throw new AthletesError(
           "ATHLETES_CALENDAR_ENTRY_CANCELLED",
-          "Cancelled Athletes Calendar entries cannot accept RSVP changes",
+          "Cancelled Squad Calendar entries cannot accept RSVP changes",
         );
       }
       await scope.calendar.upsertRsvp({

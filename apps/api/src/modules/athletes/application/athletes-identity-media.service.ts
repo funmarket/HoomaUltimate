@@ -49,7 +49,7 @@ export class AthletesIdentityMediaService {
       throw new AthletesIdentityMediaError(
         404,
         "ATHLETES_IDENTITY_MEDIA_NOT_FOUND",
-        "Athletes image not found",
+        "Squad image not found",
       );
     }
     let exactKey: string;
@@ -64,14 +64,14 @@ export class AthletesIdentityMediaService {
       throw new AthletesIdentityMediaError(
         404,
         "ATHLETES_IDENTITY_MEDIA_NOT_FOUND",
-        "Athletes image not found",
+        "Squad image not found",
       );
     }
     if (media.objectKey !== exactKey || media.contentType !== "image/webp") {
       throw new AthletesIdentityMediaError(
         404,
         "ATHLETES_IDENTITY_MEDIA_NOT_FOUND",
-        "Athletes image not found",
+        "Squad image not found",
       );
     }
     try {
@@ -88,7 +88,7 @@ export class AthletesIdentityMediaService {
       throw new AthletesIdentityMediaError(
         503,
         "ATHLETES_IDENTITY_MEDIA_UNAVAILABLE",
-        "Athletes image is unavailable",
+        "Squad image is unavailable",
       );
     }
   }
@@ -189,7 +189,7 @@ export class AthletesIdentityMediaService {
         throw new AthletesIdentityMediaError(
           503,
           "ATHLETES_IDENTITY_MEDIA_UPLOAD_FAILED",
-          "Athletes image upload failed",
+          "Squad image upload failed",
         );
       }
       throw error;

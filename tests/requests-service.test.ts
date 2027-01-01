@@ -477,3 +477,27 @@ test("Request response mutations preserve responder presentation", async () => {
     });
   }
 });
+
+test("Squad Request refusals retain authorization codes and use Squad wording", async () => {
+  const service = new RequestService(repository(), visibility());
+  await assert.rejects(
+    service.create("user-1", {
+      ...personalInput,
+      publisher: { publisherAthletesCommunityId: "squad-1" },
+    }),
+    (error: unknown) =>
+      error instanceof RequestError &&
+      error.code === "REQUEST_ATHLETES_PUBLISHER_FORBIDDEN" &&
+      error.message === "Squad Founder or Moderator access required",
+  );
+  await assert.rejects(
+    service.create("user-1", {
+      ...personalInput,
+      audience: { scope: "ATHLETES_COMMUNITY", athletesCommunityId: "squad-1" },
+    }),
+    (error: unknown) =>
+      error instanceof RequestError &&
+      error.code === "REQUEST_AUDIENCE_MEMBERSHIP_REQUIRED" &&
+      error.message === "Squad membership required",
+  );
+});

@@ -394,7 +394,7 @@ export class RequestService {
       if (role !== "FOUNDER" && role !== "MODERATOR") {
         throw new RequestError(
           "REQUEST_ATHLETES_PUBLISHER_FORBIDDEN",
-          "Athletes Founder or Moderator access required",
+          "Squad Founder or Moderator access required",
         );
       }
     }
@@ -412,10 +412,7 @@ export class RequestService {
       input.audience.scope === "ATHLETES_COMMUNITY" &&
       !(await this.visibility.isAthletesMember(input.audience.athletesCommunityId, userId))
     ) {
-      throw new RequestError(
-        "REQUEST_AUDIENCE_MEMBERSHIP_REQUIRED",
-        "Athletes membership required",
-      );
+      throw new RequestError("REQUEST_AUDIENCE_MEMBERSHIP_REQUIRED", "Squad membership required");
     }
   }
 }

@@ -14,7 +14,7 @@ const athletes = {
   squadSportIntro: "Scegli lo sport che il tuo gruppo praticherà.",
   squadPublicDescription: "Altre persone possono trovare questo gruppo.",
   saveSquadError: "Impossibile salvare il gruppo.",
-  squadNameConflict: "Esiste già un gruppo con questo nome. Scegli un altro nome.",
+  squadLinkConflict: "Impossibile creare un link univoco per il gruppo. Riprova.",
   savingSquad: "Salvataggio…",
   saveSquadChanges: "Salva modifiche",
   squadPhotoBoardDescription: "Foto del gruppo selezionate dal fondatore.",

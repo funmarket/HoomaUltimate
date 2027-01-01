@@ -12,7 +12,7 @@ export function useAthletesText() {
   return { language, t: translate };
 }
 
-/** Preserve actionable errors and authentication handling; translate known legacy Squad messages. */
+/** Preserve actionable errors and authentication handling; translate known Squad messages. */
 export function squadErrorText(
   reason: unknown,
   fallback: string,
@@ -29,12 +29,9 @@ export function squadErrorText(
         defaultValue: english.communityUnavailable,
       });
     }
-    if (
-      reason.code === "ATHLETES_CONFLICT" &&
-      reason.message === "Athletes community slug is already taken"
-    ) {
-      return translate("athletes", "squadNameConflict", {
-        defaultValue: english.squadNameConflict,
+    if (reason.code === "ATHLETES_CONFLICT" && reason.message === "Squad link is already taken") {
+      return translate("athletes", "squadLinkConflict", {
+        defaultValue: english.squadLinkConflict,
       });
     }
   }

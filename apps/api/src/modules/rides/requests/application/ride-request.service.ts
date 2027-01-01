@@ -342,7 +342,7 @@ export class RideRequestService {
       if (communities.length === 0) {
         throw new RideError(
           "RIDE_REQUEST_COMMUNITY_AUDIENCE_EMPTY",
-          "Join or create a HOOMA to share this Ride request with a community",
+          "Join or create a HOOMA before sharing this Ride request with your HOOMAs",
         );
       }
       return;
@@ -364,7 +364,7 @@ export class RideRequestService {
     ) {
       throw new RideError(
         "RIDE_REQUEST_COMMUNITY_TARGET_FORBIDDEN",
-        "Community target is not available for this Ride request",
+        "Sharing group is not available for this Ride request",
       );
     }
   }

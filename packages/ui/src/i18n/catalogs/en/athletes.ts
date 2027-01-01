@@ -12,7 +12,7 @@ const athletes = {
   squadSportIntro: "Choose the sport your squad will train in.",
   squadPublicDescription: "People can discover this squad.",
   saveSquadError: "Unable to save Squad.",
-  squadNameConflict: "A Squad with this name already exists. Choose a different name.",
+  squadLinkConflict: "Could not create a unique Squad link. Try again.",
   savingSquad: "Saving…",
   saveSquadChanges: "Save changes",
   squadPhotoBoardDescription: "Founder-curated photos for this squad.",

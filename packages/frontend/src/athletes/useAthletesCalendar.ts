@@ -30,7 +30,7 @@ export function useAthletesCalendar(athletesCommunityId: string, monthKey: strin
           setEntries([]);
           setNextCursor(null);
         }
-        setError(squadErrorText(reason, "Unable to load Athletes Calendar", protectedError));
+        setError(squadErrorText(reason, "Unable to load Squad Calendar", protectedError));
       }
     } finally {
       if (version === generation.current) setLoading(false);
@@ -56,7 +56,7 @@ export function useAthletesCalendar(athletesCommunityId: string, monthKey: strin
     } catch (reason) {
       if (version === generation.current) {
         setError(
-          squadErrorText(reason, "Unable to load more Athletes Calendar entries", protectedError),
+          squadErrorText(reason, "Unable to load more Squad Calendar entries", protectedError),
         );
       }
     } finally {

@@ -59,7 +59,7 @@ export function planAthletesIdentityMasterKey(
   if (planned.length !== 1 || planned[0]?.variant !== "master") {
     throw new MediaProcessingError(
       "VARIANT_SET_MISMATCH",
-      "Athletes identity media must have exactly the master variant",
+      "Squad identity media must have exactly the master variant",
     );
   }
   return planned[0].objectKey;

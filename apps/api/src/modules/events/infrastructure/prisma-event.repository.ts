@@ -177,7 +177,11 @@ async function requirePlayShareMembership(
       ? await db.community.findFirst({ where, select: { id: true } })
       : await db.athletesCommunity.findFirst({ where, select: { id: true } });
   if (!target)
-    throw new AppError(403, "PLAY_SHARE_MEMBER_REQUIRED", "Active community membership required");
+    throw new AppError(
+      403,
+      "PLAY_SHARE_MEMBER_REQUIRED",
+      "Active sharing-group membership required",
+    );
 }
 
 /** Recorded Play outcomes per user: ATTENDED and NO_SHOW rows on Play games only. */
@@ -398,7 +402,7 @@ export class PrismaEventRepository implements EventRepository {
         throw new AppError(
           409,
           "PLAY_SHARE_UNAVAILABLE",
-          "Only upcoming public matches can be shared to a community",
+          "Only upcoming public matches can be shared with a Squad or HOOMA Community",
         );
       await requirePlayShareMembership(tx, userId, group);
       // An existing placement is never overwritten; repeating the same placement is a safe retry.
@@ -412,7 +416,7 @@ export class PrismaEventRepository implements EventRepository {
         throw new AppError(
           409,
           "PLAY_SHARE_ALREADY_PLACED",
-          "This match is already shared to a community",
+          "This match is already shared with a group",
         );
       }
       await tx.playEventDetails.update({

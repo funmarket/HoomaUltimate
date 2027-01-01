@@ -80,7 +80,7 @@ export const athletesCommunityCreateSchema = z
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["joinPolicy"],
-        message: "Private Athletes communities require approval",
+        message: "Private Squads require approval",
       });
     }
   });
@@ -103,7 +103,7 @@ export const athletesCommunityUpdateSchema = z
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["joinPolicy"],
-        message: "Private Athletes communities require approval",
+        message: "Private Squads require approval",
       });
     }
   });

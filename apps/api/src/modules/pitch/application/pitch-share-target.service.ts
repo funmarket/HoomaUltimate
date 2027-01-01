@@ -128,7 +128,7 @@ export class PitchShareTargetService {
       throw new PitchBookingError(
         403,
         "PITCH_PROMOTE_NOT_ALLOWED",
-        "Only the Athletes Founder can add a game to the Calendar",
+        "Only the Squad Founder can add a game to the Calendar",
       );
     }
     const result = await this.repository.promoteProposal({

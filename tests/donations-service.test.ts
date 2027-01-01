@@ -269,3 +269,27 @@ test("accepted claim pickup address is private and only visible to owner or acce
     (error: unknown) => error instanceof DonationError && error.code === "DONATION_NOT_FOUND",
   );
 });
+
+test("Squad Donation refusals preserve publisher and audience authorization", async () => {
+  const instance = service({ visibility: { isAthletesMember: async () => false } });
+  await assert.rejects(
+    instance.create("donor-1", {
+      ...validCreate,
+      publisher: { publisherAthletesCommunityId: "squad-1" },
+    }),
+    (error: unknown) =>
+      error instanceof DonationError &&
+      error.code === "DONATION_PUBLISHER_FORBIDDEN" &&
+      error.message === "You cannot publish for this Squad",
+  );
+  await assert.rejects(
+    instance.create("donor-1", {
+      ...validCreate,
+      audience: { scope: "ATHLETES_COMMUNITY", athletesCommunityId: "squad-1" },
+    }),
+    (error: unknown) =>
+      error instanceof DonationError &&
+      error.code === "DONATION_AUDIENCE_FORBIDDEN" &&
+      error.message === "You must be a member of the selected Squad",
+  );
+});

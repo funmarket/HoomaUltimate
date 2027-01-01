@@ -42,7 +42,7 @@ export class PrismaAthletesIdentityMediaRepository implements AthletesIdentityMe
         SELECT "id" FROM "AthletesCommunity" WHERE "id" = ${input.athletesCommunityId} FOR UPDATE
       `;
       if (locked.length !== 1) {
-        throw new AthletesError("ATHLETES_NOT_FOUND", "Athletes community not found");
+        throw new AthletesError("ATHLETES_NOT_FOUND", "Squad not found");
       }
       const authorization = new AthletesContentAuthorization(new PrismaAthletesRepository(tx));
       await authorization.requireFounderContent(userId, input.athletesCommunityId);
@@ -57,7 +57,7 @@ export class PrismaAthletesIdentityMediaRepository implements AthletesIdentityMe
         intent.claimedAt !== null ||
         intent.availableAt <= now
       ) {
-        throw new Error("Athletes identity upload preparation is missing or expired");
+        throw new Error("Squad identity upload preparation is missing or expired");
       }
       const payload = athletesIdentityMediaCleanupPayloadSchema.parse(intent.payload);
       if (
@@ -66,7 +66,7 @@ export class PrismaAthletesIdentityMediaRepository implements AthletesIdentityMe
         payload.slot !== input.slot ||
         payload.objectKey !== input.objectKey
       ) {
-        throw new Error("Athletes identity upload prepared key does not match");
+        throw new Error("Squad identity upload prepared key does not match");
       }
       const current = await tx.athletesCommunity.findUniqueOrThrow({
         where: { id: input.athletesCommunityId },
@@ -87,7 +87,7 @@ export class PrismaAthletesIdentityMediaRepository implements AthletesIdentityMe
           availableAt: { gt: now },
         },
       });
-      if (consumed.count !== 1) throw new Error("Athletes identity upload was already claimed");
+      if (consumed.count !== 1) throw new Error("Squad identity upload was already claimed");
       const newMedia = {
         ...(input.slot === "logo"
           ? {
@@ -135,7 +135,7 @@ export class PrismaAthletesIdentityMediaRepository implements AthletesIdentityMe
         SELECT "id" FROM "AthletesCommunity" WHERE "id" = ${input.athletesCommunityId} FOR UPDATE
       `;
       if (locked.length !== 1) {
-        throw new AthletesError("ATHLETES_NOT_FOUND", "Athletes community not found");
+        throw new AthletesError("ATHLETES_NOT_FOUND", "Squad not found");
       }
       const authorization = new AthletesContentAuthorization(new PrismaAthletesRepository(tx));
       await authorization.requireFounderContent(userId, input.athletesCommunityId);
@@ -159,7 +159,7 @@ export class PrismaAthletesIdentityMediaRepository implements AthletesIdentityMe
       const sizeBytes = input.slot === "logo" ? current.logoSizeBytes : current.bannerSizeBytes;
       if (!mediaId && !objectKey && !contentType && sizeBytes === null) return false;
       if (!mediaId || !objectKey || contentType !== "image/webp" || !sizeBytes || sizeBytes <= 0) {
-        throw new AthletesError("ATHLETES_CONFLICT", "Athletes identity metadata is incomplete");
+        throw new AthletesError("ATHLETES_CONFLICT", "Squad identity metadata is incomplete");
       }
       const exactKey = planAthletesIdentityMasterKey(
         input.scope,
@@ -168,7 +168,7 @@ export class PrismaAthletesIdentityMediaRepository implements AthletesIdentityMe
         input.slot,
       );
       if (objectKey !== exactKey) {
-        throw new AthletesError("ATHLETES_CONFLICT", "Athletes identity key does not match");
+        throw new AthletesError("ATHLETES_CONFLICT", "Squad identity key does not match");
       }
       const now = new Date();
       await tx.outboxEvent.create({

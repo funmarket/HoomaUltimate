@@ -61,7 +61,7 @@ export class AthletesService {
 
   async getPublic(id: string, viewerUserId?: string) {
     const record = await this.repository.getPublic(id);
-    if (!record) throw new AthletesError("ATHLETES_NOT_FOUND", "Athletes community not found");
+    if (!record) throw new AthletesError("ATHLETES_NOT_FOUND", "Squad not found");
     if (!viewerUserId) return record;
     const [viewerRole, request] = await Promise.all([
       this.repository.activeRole(id, viewerUserId),
@@ -222,7 +222,7 @@ export class AthletesService {
       const actorRole = await scope.requireManager(userId, id);
       const targetRole = await scope.repository.activeRole(id, targetUserId);
       if (!targetRole) {
-        throw new AthletesError("ATHLETES_MEMBER_NOT_FOUND", "Athletes member not found");
+        throw new AthletesError("ATHLETES_MEMBER_NOT_FOUND", "Squad member not found");
       }
       if (targetRole === "FOUNDER") {
         throw new AthletesError("ATHLETES_FOUNDER_REMOVE_FORBIDDEN", "Founder cannot be removed");
@@ -240,7 +240,7 @@ export class AthletesService {
       await scope.requireFounder(userId, id);
       const targetRole = await scope.repository.activeRole(id, targetUserId);
       if (!targetRole) {
-        throw new AthletesError("ATHLETES_MEMBER_NOT_FOUND", "Athletes member not found");
+        throw new AthletesError("ATHLETES_MEMBER_NOT_FOUND", "Squad member not found");
       }
       if (targetRole === "FOUNDER") {
         throw new AthletesError(
@@ -273,7 +273,7 @@ export class AthletesService {
   private async requireActive(id: string) {
     const community = await this.repository.lifecycle(id);
     if (!community || community.status !== "ACTIVE") {
-      throw new AthletesError("ATHLETES_NOT_FOUND", "Athletes community not found");
+      throw new AthletesError("ATHLETES_NOT_FOUND", "Squad not found");
     }
     return community;
   }
@@ -288,7 +288,7 @@ export class AthletesService {
     if (role !== "FOUNDER" && role !== "MODERATOR") {
       throw new AthletesError(
         "ATHLETES_MANAGER_REQUIRED",
-        "Athletes Founder or Moderator access required",
+        "Squad Founder or Moderator access required",
       );
     }
     return role;

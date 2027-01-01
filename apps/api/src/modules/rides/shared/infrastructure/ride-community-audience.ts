@@ -59,7 +59,7 @@ export async function requireSelectedCommunities(
   ) {
     throw new RideError(
       "RIDE_REQUEST_COMMUNITY_TARGET_FORBIDDEN",
-      "Community target is not available for this Ride",
+      "Sharing group is not available for this Ride",
     );
   }
   return { communityIds, athletesCommunityIds };

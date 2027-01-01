@@ -47,22 +47,19 @@ export class AthletesPhotoService {
     if (!parsedContentType.success) {
       throw new AthletesError(
         "ATHLETES_PHOTO_TYPE_INVALID",
-        "Athletes photo must be JPEG, PNG, or WebP",
+        "Squad photo must be JPEG, PNG, or WebP",
       );
     }
     if (!input.body.byteLength) {
-      throw new AthletesError("ATHLETES_PHOTO_REQUIRED", "Athletes photo bytes are required");
+      throw new AthletesError("ATHLETES_PHOTO_REQUIRED", "Squad photo bytes are required");
     }
     if (input.body.byteLength > ATHLETES_PHOTO_MAX_BYTES) {
-      throw new AthletesError(
-        "ATHLETES_PHOTO_TOO_LARGE",
-        "Athletes photo must be 5 MiB or smaller",
-      );
+      throw new AthletesError("ATHLETES_PHOTO_TOO_LARGE", "Squad photo must be 5 MiB or smaller");
     }
     if (!this.storage || !this.mediaStorageScope) {
       throw new AthletesError(
         "ATHLETES_PHOTO_STORAGE_NOT_CONFIGURED",
-        "Athletes photo storage is not configured",
+        "Squad photo storage is not configured",
       );
     }
 
@@ -89,7 +86,7 @@ export class AthletesPhotoService {
       );
       uploadedObjectKey = requestedObjectKey;
       if (stored.key !== requestedObjectKey) {
-        throw new AthletesError("ATHLETES_PHOTO_UPLOAD_FAILED", "Athletes photo upload failed");
+        throw new AthletesError("ATHLETES_PHOTO_UPLOAD_FAILED", "Squad photo upload failed");
       }
       const storedContentType = athletesPhotoContentTypeSchema.parse(stored.contentType);
 
@@ -118,12 +115,12 @@ export class AthletesPhotoService {
         } catch (cleanupError) {
           throw new AggregateError(
             [error, cleanupError],
-            "Athletes photo metadata persistence failed and uploaded object cleanup also failed",
+            "Squad photo metadata persistence failed and uploaded object cleanup also failed",
           );
         }
         throw error;
       }
-      throw new AthletesError("ATHLETES_PHOTO_UPLOAD_FAILED", "Athletes photo upload failed");
+      throw new AthletesError("ATHLETES_PHOTO_UPLOAD_FAILED", "Squad photo upload failed");
     }
   }
 
@@ -144,12 +141,12 @@ export class AthletesPhotoService {
     await this.athletes.requireMemberContent(userId, athletesCommunityId);
     const metadata = await this.photos.getForCommunity(athletesCommunityId, photoId);
     if (!metadata) {
-      throw new AthletesError("ATHLETES_PHOTO_NOT_FOUND", "Athletes photo not found");
+      throw new AthletesError("ATHLETES_PHOTO_NOT_FOUND", "Squad photo not found");
     }
     if (!this.storage || !supportsReadUrlSigning(this.storage)) {
       throw new AthletesError(
         "ATHLETES_PHOTO_STORAGE_NOT_CONFIGURED",
-        "Athletes photo storage is not configured",
+        "Squad photo storage is not configured",
       );
     }
 
@@ -163,7 +160,7 @@ export class AthletesPhotoService {
         expiresAt: new Date(issuedAt + ATHLETES_PHOTO_READ_URL_TTL_SECONDS * 1000).toISOString(),
       };
     } catch {
-      throw new AthletesError("ATHLETES_PHOTO_UNAVAILABLE", "Athletes photo is unavailable");
+      throw new AthletesError("ATHLETES_PHOTO_UNAVAILABLE", "Squad photo is unavailable");
     }
   }
 
@@ -178,7 +175,7 @@ export class AthletesPhotoService {
       },
     );
     if (!deleted) {
-      throw new AthletesError("ATHLETES_PHOTO_NOT_FOUND", "Athletes photo not found");
+      throw new AthletesError("ATHLETES_PHOTO_NOT_FOUND", "Squad photo not found");
     }
   }
 }

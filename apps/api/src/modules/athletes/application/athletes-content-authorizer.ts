@@ -18,7 +18,7 @@ export class AthletesContentAuthorization implements AthletesContentAuthorizer {
   async requireMemberContent(userId: string, athletesCommunityId: string): Promise<void> {
     const role = await this.repository.activeRole(athletesCommunityId, userId);
     if (!role) {
-      throw new AthletesError("ATHLETES_MEMBER_REQUIRED", "Athletes membership required");
+      throw new AthletesError("ATHLETES_MEMBER_REQUIRED", "Squad membership required");
     }
   }
 
@@ -32,11 +32,11 @@ export class AthletesContentAuthorization implements AthletesContentAuthorizer {
   ): Promise<AthletesCommunityRecord> {
     const community = await this.repository.lifecycle(athletesCommunityId);
     if (!community || community.status !== "ACTIVE") {
-      throw new AthletesError("ATHLETES_NOT_FOUND", "Athletes community not found");
+      throw new AthletesError("ATHLETES_NOT_FOUND", "Squad not found");
     }
     const role = await this.repository.managerRole(athletesCommunityId, userId);
     if (role !== "FOUNDER") {
-      throw new AthletesError("ATHLETES_FOUNDER_REQUIRED", "Athletes Founder access required");
+      throw new AthletesError("ATHLETES_FOUNDER_REQUIRED", "Squad Founder access required");
     }
     return community;
   }

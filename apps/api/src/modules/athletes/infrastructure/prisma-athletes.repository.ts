@@ -197,7 +197,7 @@ export class PrismaAthletesRepository implements AthletesRepository {
         if (!isPrismaUniqueConflict(error)) throw error;
       }
     }
-    throw new AthletesError("ATHLETES_CONFLICT", "Athletes community slug is already taken");
+    throw new AthletesError("ATHLETES_CONFLICT", "Squad link is already taken");
   }
 
   update(id: string, input: AthletesCommunityUpdateInput) {

@@ -119,3 +119,23 @@ test("a personal Fundraiser creator can confirm, without changing contribution a
   assert.equal(result.status, "CONFIRMED");
   assert.deepEqual(transitions, ["contribution-1:organizer-1:CONFIRMED"]);
 });
+
+test("Squad FundMe official publishing retains authorization and uses Squad wording", async () => {
+  const { service } = buildService();
+  await assert.rejects(
+    service.create("outsider", {
+      publisher: { publisherAthletesCommunityId: "squad-1" },
+      audience: { scope: "PUBLIC" },
+      category: "OTHER",
+      title: "Support runners",
+      summary: "A community training project.",
+      description: "Support the local training group with this fundraising campaign.",
+      goalAmountMinor: 10000,
+      currency: "TND",
+    }),
+    (error: unknown) =>
+      error instanceof FundraisingError &&
+      error.code === "FUNDRAISER_PUBLISHER_FORBIDDEN" &&
+      error.message === "You cannot publish for this Squad",
+  );
+});

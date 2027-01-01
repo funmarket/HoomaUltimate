@@ -385,7 +385,7 @@ Rules:
 - public discovery/detail is privacy-safe and independent from authenticated membership actions;
 - AthletesPhoto belongs to one AthletesCommunity; PostgreSQL stores Photo Board metadata and shared object storage stores image bytes;
 - only an active same-community FOUNDER may upload or delete Photo Board images;
-- active same-community FOUNDER, MODERATOR, and MEMBER memberships may list/read Photo Board content; MODERATOR and MEMBER may not upload or delete; outsiders, cross-community memberships, and archived Athletes communities are denied active Photo Board access;
+- active same-community FOUNDER, MODERATOR, and MEMBER memberships may list/read Photo Board content; MODERATOR and MEMBER may not upload or delete; outsiders, cross-community memberships, and archived Squads are denied active Photo Board access;
 - accepted JPEG/PNG/WebP uploads up to 5 MiB are normalized server-side through the shared `PHOTO_STANDARD` profile to the WebP `master` variant with a maximum 2048px edge and no enlargement before object persistence, and AthletesPhoto metadata records that stored optimized descriptor;
 - Founder deletion removes the canonical AthletesPhoto metadata under the Athletes lifecycle lock and creates the existing Athletes object-reconciliation OutboxEvent so Worker cleanup owns eventual object removal;
 - Photo Board API metadata does not expose internal `objectKey` or `uploadedByUserId`;
@@ -395,7 +395,7 @@ Rules:
 - `AthletesCalendarEntry` and `AthletesCalendarRsvp` are private Athletes-owned schedule/attendance data and do not reuse Event, Play, Watch, Pitch, or Arena lifecycle state;
 - active same-community FOUNDER, MODERATOR, and MEMBER memberships may list Calendar entries; only the active same-community FOUNDER may create, edit, or cancel them;
 - Calendar reads use ordinary active-member authorization and bounded interval-overlap queries without acquiring the Athletes lifecycle row lock;
-- Founder Calendar create/edit/cancel mutations reuse the existing Athletes community exclusive `FOR UPDATE` lifecycle lock and recheck active Founder authority inside the same transaction;
+- Founder Calendar create/edit/cancel mutations reuse the existing Squad exclusive `FOR UPDATE` lifecycle lock and recheck active Founder authority inside the same transaction;
 - Athletes Calendar meeting latitude, longitude and label are stored together or all absent. The existing address stays independent. Omitted updates preserve the point and explicit null clears it inside the existing Founder transaction. Member-only directions check the current entry and membership before calculating and again before returning a route; no private point is sent as a URL parameter;
 - only an active same-community Athletes member may create or change an RSVP; RSVP writes take a shared `FOR SHARE` lifecycle guard, recheck active membership and same-community/non-cancelled Calendar scope in that transaction, then upsert the one canonical row;
 - independent RSVP shared guards may coexist, while archive, member removal, Calendar cancellation, and other exclusive lifecycle writers conflict with them;

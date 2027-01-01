@@ -84,6 +84,31 @@ test("Athletes contracts reject invalid sport, role, status and generic fields",
   );
 });
 
+test("private Squad approval validation keeps the same contract and correct message", () => {
+  const create = athletesCommunityCreateSchema.safeParse({
+    name: "Carthage Runners",
+    sport: "RUNNING",
+    visibility: "PRIVATE",
+    joinPolicy: "OPEN",
+  });
+  const update = athletesCommunityUpdateSchema.safeParse({
+    visibility: "PRIVATE",
+    joinPolicy: "OPEN",
+  });
+  for (const result of [create, update]) {
+    assert.equal(result.success, false);
+    if (!result.success) {
+      assert.ok(
+        result.error.issues.some(
+          (issue) =>
+            issue.path.join(".") === "joinPolicy" &&
+            issue.message === "Private Squads require approval",
+        ),
+      );
+    }
+  }
+});
+
 test("Athletes Calendar list contracts enforce bounded cursor pages", () => {
   assert.deepEqual(
     athletesCalendarListQuerySchema.parse({

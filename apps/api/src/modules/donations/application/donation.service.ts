@@ -319,7 +319,7 @@ export class DonationService {
       if (role !== "FOUNDER" && role !== "COACH")
         throw new DonationError(
           "DONATION_PUBLISHER_FORBIDDEN",
-          "You cannot publish for this community",
+          "You cannot publish for this HOOMA Community",
         );
     }
     if (
@@ -337,7 +337,7 @@ export class DonationService {
       if (role !== "FOUNDER" && role !== "MODERATOR")
         throw new DonationError(
           "DONATION_PUBLISHER_FORBIDDEN",
-          "You cannot publish for this Athletes community",
+          "You cannot publish for this Squad",
         );
     }
   }
@@ -348,7 +348,7 @@ export class DonationService {
     ) {
       throw new DonationError(
         "DONATION_AUDIENCE_FORBIDDEN",
-        "You must be a member of the selected community",
+        "You must be a member of the selected HOOMA Community",
       );
     }
     if (
@@ -357,7 +357,7 @@ export class DonationService {
     ) {
       throw new DonationError(
         "DONATION_AUDIENCE_FORBIDDEN",
-        "You must be a member of the selected Athletes community",
+        "You must be a member of the selected Squad",
       );
     }
   }

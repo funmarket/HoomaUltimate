@@ -39,7 +39,7 @@ function authorizer(memberIds: string[]): AthletesContentAuthorizer {
   return {
     async requireMemberContent(userId) {
       if (!memberIds.includes(userId)) {
-        throw new AthletesError("ATHLETES_MEMBER_REQUIRED", "Athletes membership required");
+        throw new AthletesError("ATHLETES_MEMBER_REQUIRED", "Squad membership required");
       }
     },
     async requireFounderContent() {},

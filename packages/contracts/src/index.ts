@@ -395,7 +395,7 @@ export const eventCreateSchema = z
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["play", "audience"],
-        message: "A private match cannot be shared to a community",
+        message: "A private match cannot be shared with a Squad or HOOMA Community",
       });
     }
     if (input.repeatWeeks > 0 && (input.type !== "PLAY" || input.pitchBookingId)) {
@@ -428,7 +428,7 @@ export const eventCreateSchema = z
         context.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["play", "audience"],
-          message: "Private matches cannot be shared to a community",
+          message: "Private matches cannot be shared with a Squad or HOOMA Community",
         });
       }
       if (input.play && !input.play.pitchType && !input.play.pitchSurface) {
