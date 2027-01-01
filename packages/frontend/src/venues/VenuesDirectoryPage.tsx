@@ -6,7 +6,7 @@ import {
 } from "@hooma/contracts/venues";
 import { lazyWithReload } from "@hooma/ui/lazy";
 import { CalendarDays, Dumbbell, Map, Plus, Search, Ticket } from "lucide-react";
-import { Suspense, useCallback, useMemo, useState, type FormEvent } from "react";
+import { Suspense, useCallback, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useVenuesApi } from "./api";
 import { kindTitle, venueKinds } from "./venue-catalogue";
@@ -125,6 +125,9 @@ export function VenuesDirectoryPage() {
   const activity = activities.find((entry) => entry.id === params.get("activityId"));
   const query = params.get("q")?.trim().slice(0, 160) || undefined;
   const [search, setSearch] = useState(query ?? "");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterToggle = useRef<HTMLButtonElement>(null);
+  const hasFilters = Boolean(group || activity || query);
   const browse = useMemo<VenueBrowseQuery>(
     () => ({
       kind,
@@ -158,6 +161,8 @@ export function VenuesDirectoryPage() {
   function searchFor(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     changes({ q: search.trim() });
+    filterToggle.current?.focus({ preventScroll: true });
+    setFiltersOpen(false);
   }
 
   return (
@@ -172,76 +177,96 @@ export function VenuesDirectoryPage() {
         </Link>
       </div>
       <form className="venues-search" onSubmit={searchFor}>
-        <div className="venues-segments" aria-label={t("listingType")}>
-          {venueKinds.map((type) => {
-            const Icon = Icons[type];
-            return (
-              <button
-                type="button"
-                key={type}
-                aria-pressed={kind === type}
-                className="hooma-touch-action"
-                onClick={() => changes({ kind: type, category: undefined, activityId: undefined })}
-              >
-                <Icon aria-hidden="true" size={16} />
-                {kindTitle(type, t)}
-              </button>
-            );
-          })}
-        </div>
-        <div className="venues-search__input">
-          <input
-            type="search"
-            aria-label={t("search")}
-            placeholder={t("search")}
-            maxLength={160}
-            value={search}
-            onChange={(event) => {
-              setSearch(event.currentTarget.value);
-              if (!event.currentTarget.value && query) changes({ q: undefined }, true);
-            }}
-          />
-          <button type="submit" className="hooma-touch-action" aria-label={t("applySearch")}>
-            <Search size={18} aria-hidden="true" />
+        <div className="venues-search__bar">
+          <div className="venues-segments" aria-label={t("listingType")}>
+            {venueKinds.map((type) => {
+              const Icon = Icons[type];
+              return (
+                <button
+                  type="button"
+                  key={type}
+                  aria-pressed={kind === type}
+                  className="hooma-touch-action"
+                  onClick={() =>
+                    changes({ kind: type, category: undefined, activityId: undefined })
+                  }
+                >
+                  <Icon aria-hidden="true" size={16} />
+                  {kindTitle(type, t)}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            ref={filterToggle}
+            type="button"
+            className="hooma-touch-action venues-search__toggle"
+            aria-label={t("applySearch")}
+            aria-expanded={filtersOpen}
+            aria-controls="venues-discovery-filters"
+            data-filtered={hasFilters}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            <Search size={20} aria-hidden="true" />
           </button>
         </div>
-        <div className="venues-filters">
-          <label className="hooma-touch-field">
-            {t("category")}
-            <select
-              value={group ?? ""}
-              onChange={(event) =>
-                changes({ category: event.currentTarget.value, activityId: undefined })
-              }
-            >
-              <option value="">{t("allCategories")}</option>
-              {Object.entries(VENUE_ACTIVITY_CATEGORIES)
-                .filter(([id]) => activities.some(({ category }) => id === category))
-                .map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {catalogue(label)}
-                  </option>
-                ))}
-            </select>
-          </label>
-          {group ? (
+        <div id="venues-discovery-filters" className="venues-search__panel" hidden={!filtersOpen}>
+          <div className="venues-search__input">
+            <div className="hooma-touch-field venues-search__field">
+              <input
+                type="search"
+                aria-label={t("search")}
+                placeholder={t("search")}
+                maxLength={160}
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.currentTarget.value);
+                  if (!event.currentTarget.value && query) changes({ q: undefined }, true);
+                }}
+              />
+            </div>
+            <button type="submit" className="hooma-touch-action hooma-touch-action--primary">
+              {t("applySearch")}
+            </button>
+          </div>
+          <div className="venues-filters">
             <label className="hooma-touch-field">
-              {t("activity")}
+              {t("category")}
               <select
-                value={activity?.id ?? ""}
-                onChange={(event) => changes({ activityId: event.currentTarget.value })}
+                value={group ?? ""}
+                onChange={(event) =>
+                  changes({ category: event.currentTarget.value, activityId: undefined })
+                }
               >
-                <option value="">{t("allActivities")}</option>
-                {activities
-                  .filter(({ category }) => category === group)
-                  .map(({ id, label }) => (
+                <option value="">{t("allCategories")}</option>
+                {Object.entries(VENUE_ACTIVITY_CATEGORIES)
+                  .filter(([id]) => activities.some(({ category }) => id === category))
+                  .map(([id, label]) => (
                     <option key={id} value={id}>
                       {catalogue(label)}
                     </option>
                   ))}
               </select>
             </label>
-          ) : null}
+            {group ? (
+              <label className="hooma-touch-field">
+                {t("activity")}
+                <select
+                  value={activity?.id ?? ""}
+                  onChange={(event) => changes({ activityId: event.currentTarget.value })}
+                >
+                  <option value="">{t("allActivities")}</option>
+                  {activities
+                    .filter(({ category }) => category === group)
+                    .map(({ id, label }) => (
+                      <option key={id} value={id}>
+                        {catalogue(label)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            ) : null}
+          </div>
         </div>
       </form>
       <VenuesDirectory key={JSON.stringify(browse)} query={browse} />

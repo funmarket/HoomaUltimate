@@ -72,7 +72,39 @@
 .venues-search {
   display: grid;
   gap: 10px;
-  padding: 10px;
+  padding: 6px;
+}
+
+.venues-search__bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 4px;
+}
+
+.venues-search__toggle {
+  padding: 0;
+}
+
+.venues-search__toggle:is([aria-expanded="true"], [data-filtered="true"]) {
+  color: var(--hooma-palette-accent);
+}
+
+.venues-search__toggle[data-filtered="true"]::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 9px;
+  inset-inline-end: 9px;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.venues-search__panel:not([hidden]) {
+  display: grid;
+  gap: 10px;
+  padding: 4px;
 }
 
 .venues-filters {
@@ -99,34 +131,20 @@
   text-decoration: none;
 }
 
-.venues-search__input input {
-  inline-size: 100%;
-  max-inline-size: 100%;
-  min-inline-size: 0;
-  min-block-size: 48px;
-  box-sizing: border-box;
-  padding: 8px 10px;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: var(--hooma-ui-radius-control);
-  background: var(--hooma-palette-surface);
-  color: var(--hooma-palette-text);
-  font: inherit;
-}
-
-.venues-search__input input:focus-visible {
-  outline: 2px solid var(--hooma-palette-focus);
-  outline-offset: 2px;
-}
-
 .venues-search__input {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.venues-search__input svg {
-  flex: none;
-  color: var(--hooma-palette-muted);
+.venues-search__field {
+  flex: 1;
+}
+
+@media (max-width: 380px) {
+  .venues-search__bar .venues-segments svg {
+    display: none;
+  }
 }
 
 .venues-grid {
