@@ -3,6 +3,7 @@ import {
   WHISTLE_NOTIFICATION_REQUESTED_TOPIC,
   whistleNotificationRequestedSchema,
 } from "@hooma/contracts/whistle";
+import { readVenueBookingWhistleParties } from "@hooma/api/venue-booking-whistle";
 import {
   utcTimestamp,
   Prisma,
@@ -18,7 +19,12 @@ export function createWhistleNotificationHandler(database: PrismaClient): Outbox
     const parsed = whistleNotificationRequestedSchema.safeParse(event.payload);
     if (!parsed.success) throw new Error("Invalid Whistle notification intent");
     const payload = parsed.data;
-    const type = payload.contextType === "USER_DIRECT" ? "DIRECT_USER_WHISTLE" : "RIDE_WHISTLE";
+    const type =
+      payload.contextType === "USER_DIRECT"
+        ? "DIRECT_USER_WHISTLE"
+        : payload.contextType === "VENUE_BOOKING"
+          ? "VENUE_BOOKING_WHISTLE"
+          : "RIDE_WHISTLE";
     await database.$transaction(async (tx) => {
       // Serialize with cleanup, binding the audience cutoff to original metadata.
       const [active] = await tx.$queryRaw<Array<{ expiresAt: Date }>>(Prisma.sql`
@@ -63,6 +69,19 @@ export function createWhistleNotificationHandler(database: PrismaClient): Outbox
         // Never redirect an old intent to a replacement selection or changed counterpart.
         if (!selection || selection.counterpartUserId !== payload.recipientUserId) return;
         recipients = [selection.counterpartUserId];
+      } else if (payload.contextType === "VENUE_BOOKING") {
+        // Venues answers again at delivery: a closed booking or a revoked manager hears nothing.
+        const parties = await readVenueBookingWhistleParties(tx, payload.contextId);
+        const recipient = payload.recipientUserId;
+        if (!parties?.live || !recipient) return;
+        const booker = parties.bookerId;
+        const managers = parties.managerIds;
+        const allowed =
+          payload.actorUserId === booker
+            ? managers.includes(recipient)
+            : recipient === booker && managers.includes(payload.actorUserId);
+        if (!allowed) return;
+        recipients = [recipient];
       } else if (payload.recipientUserId) {
         if ([payload.actorUserId, payload.recipientUserId].sort().join(":") !== payload.contextId)
           return;

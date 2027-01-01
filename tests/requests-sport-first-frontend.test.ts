@@ -20,6 +20,12 @@ test("standalone Requests truthfully defaults to all canonical Request roots", a
   assert.match(page, /RequestFeed/);
 
   assert.match(create, /request-create-root-switch/);
+  assert.match(create, /requestsApi\.taxonomy\("REQUESTS"\)/);
+  assert.match(create, /\[requestType, setRequestType\] = useState\(""\)/);
+  assert.match(create, /const createHref = "\/requests\/new"/);
+  assert.match(create, /const returnHref = "\/requests"/);
+  assert.doesNotMatch(create, /taxonomySurface|location\.search|surface=ATHLETES/);
+  assert.doesNotMatch(styles, /\.request-create-context/);
   assert.match(create, /selectRequestType\("SPORT"\)/);
   assert.match(create, /selectRequestType\("COMMUNITY"\)/);
   assert.match(create, /SPORT/);

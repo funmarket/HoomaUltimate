@@ -1,6 +1,6 @@
 # HOOMA — AGENT RULES
 
-**Mandatory repository instructions.** Repository: `funmarket/HoomaUltimate`. Product: **HOOMA**, never “HOOMA ULTIMATE” in product branding. Be honest, complete the authorized task and stop at its boundary. Use the [Domain navigation map](README.md#domain-navigation) to load only the relevant source and tests. The latest owner decision controls scope.
+**Mandatory repository instructions.** Repository: `funmarket/HoomaUltimate`. Product: **HOOMA**, never “HOOMA ULTIMATE” in product branding. Be honest, complete the authorized task and stop at its boundary. Use the [Domain navigation map](README.md#domain-navigation) and [Shared cross-domain navigation](README.md#shared-cross-domain-navigation) to load only the relevant source and tests. The latest owner decision controls scope.
 
 ## 0. Product-owner locked build, promotion and media authority
 

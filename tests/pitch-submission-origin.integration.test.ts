@@ -351,7 +351,7 @@ test("distinct Pitch venues sharing contact stay separate and remain editable; e
     assert.equal(await places.canContributePendingPitchMedia(b.place.id, fan.id), true);
     assert.equal(await places.canContributePendingPitchMedia(b.place.id, other.id), false);
     assert.equal(await places.canContributePendingPitchMedia(a.place.id, fan.id), false);
-    assert.equal(await places.canManageOwnerMedia(b.place.id, fan.id), false);
+    assert.equal(await places.ownerMediaImageLimit(b.place.id, fan.id), null);
     assert.equal(await places.hasVerifiedOwnership(b.place.id, fan.id), false);
     assert.equal(await pitches.getApprovedByPlace(b.place.id), null);
     await places.prepareImageUpload(b.place.id, photoId, "fixture/" + photoId);

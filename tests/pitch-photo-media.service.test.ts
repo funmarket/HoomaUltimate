@@ -28,7 +28,7 @@ function dependencies({
   const places = {
     getApproved: async () => ({ id: "place-1" }),
     hasVerifiedOwnership: async () => owner,
-    canManageOwnerMedia: async () => owner,
+    ownerMediaImageLimit: async () => (owner ? 3 : null),
     canContributePendingPitchMedia: async () => fan,
     getImage: async (_placeId: string, imageId: string) =>
       images.find((image) => image.id === imageId) ?? null,

@@ -15,7 +15,6 @@ import { AthletesWhistleBoard } from "../whistle/HoomaWhistleBoard";
 import { AthletesCalendar } from "./AthletesCalendar";
 import { AthletesPhotoBoard } from "./AthletesPhotoBoard";
 import { ActiveAthletesList } from "./ActiveAthletesList";
-import { AthletesRequestsPane } from "./AthletesRequestsPane";
 import { AthletesHubTabs, type AthletesHubDestination } from "./AthletesHubTabs";
 import { AthletesHubTitle } from "./AthletesHubTitle";
 import { AthleteDirectory } from "./directory/AthleteDirectory";
@@ -45,8 +44,7 @@ export function AthletesPage({
   const [items, setItems] = useState<PublicAthletesSummary[]>([]);
   const [searchParams] = useSearchParams();
   const tab = searchParams.get("tab");
-  const activeView: AthletesHubDestination =
-    tab === "communities" || tab === "requests" ? tab : "athletes";
+  const activeView: AthletesHubDestination = tab === "communities" ? "communities" : "athletes";
   const [sport, setSport] = useState<AthletesSport | "ALL">("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -250,12 +248,6 @@ export function AthletesPage({
           >
             {loadingMore ? t("loading") : t("loadCommunities")}
           </button>
-        </div>
-      ) : null}
-
-      {activeView === "requests" ? (
-        <div className="hooma-lane--content">
-          <AthletesRequestsPane />
         </div>
       ) : null}
     </div>

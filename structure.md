@@ -320,46 +320,48 @@ This rule exists for scalability and user experience as well as code cleanliness
 
 ## 6. Canonical domain ownership
 
-| Concept                                                 | Canonical owner                             |
-| ------------------------------------------------------- | ------------------------------------------- |
-| Login identity/session                                  | Identity/Auth                               |
-| Web-session activity (`WebSession.lastSeenAt`)          | Identity                                    |
-| User presentation/profile                               | Identity                                    |
-| Profile avatar reference, upload and cleanup intent     | Identity                                    |
-| Global App Admin authority                              | Platform Admin                              |
-| Sensitive-operation history                             | Audit                                       |
-| HOOMA neighborhood community + membership               | Communities                                 |
-| Football Team, roster, responsibilities/capabilities    | Teams                                       |
-| Team badge/banner metadata and managed objects          | Teams                                       |
-| Athletes community, membership, join requests, Calendar | Athletes                                    |
-| Team lineup                                             | Teams                                       |
-| Team challenge + accepted TeamGame coordination         | Teams                                       |
-| TeamGame officiating agreement and official result      | Teams                                       |
-| Referee Board operations                                | Officiating                                 |
-| Tournament results and standings                        | Tournaments                                 |
-| Event lifecycle, RSVP/waitlist, formation, check-in     | Events                                      |
-| Play Open Matches, player listings, match visibility    | Play over Events                            |
-| Shared transient Whistle engine                         | Whistle                                     |
-| Physical venue                                          | Places                                      |
-| Canonical venue country and IANA time zone              | Places                                      |
-| Place ownership/claim lifecycle                         | Places                                      |
-| Pitch capability/application/pricing                    | Pitch over canonical Place                  |
-| Pitch booking lifecycle and receipt status              | Pitch over canonical Place                  |
-| Watch activity/event use of venue                       | Watch/Events using canonical Place directly |
-| Watch Cultural Event poster metadata and cleanup        | Events / `WatchCulturalEventDetails`        |
-| FanHub discovery classification                         | Places/Watch projection, never a role       |
-| ULTRAS supporter community                              | ULTRAS                                      |
-| Athlete enrollment, Passport and sporting challenge     | Arena                                       |
-| Help/request + private responses                        | Requests                                    |
-| Physical donation offers/claims                         | Donations                                   |
-| Ride coordination/location privacy                      | Rides                                       |
-| Fundraiser/contribution                                 | Fundraising                                 |
-| Payment rails/intents/settlement                        | Payments                                    |
-| Domain-owned managed media metadata                     | Owning domain; generic Media unshipped      |
-| Media bytes                                             | Object storage                              |
-| Async work                                              | Outbox + Worker                             |
-| Post-activity Replay                                    | Replay                                      |
-| Aggregated Home/Now views                               | Discovery/read models only                  |
+| Concept                                                                                                                                 | Canonical owner                             |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Login identity/session                                                                                                                  | Identity/Auth                               |
+| Web-session activity (`WebSession.lastSeenAt`)                                                                                          | Identity                                    |
+| User presentation/profile                                                                                                               | Identity                                    |
+| Profile avatar reference, upload and cleanup intent                                                                                     | Identity                                    |
+| Global App Admin authority                                                                                                              | Platform Admin                              |
+| Sensitive-operation history                                                                                                             | Audit                                       |
+| HOOMA neighborhood community + membership                                                                                               | Communities                                 |
+| Football Team, roster, responsibilities/capabilities                                                                                    | Teams                                       |
+| Team badge/banner metadata and managed objects                                                                                          | Teams                                       |
+| Athletes community, membership, join requests, Calendar                                                                                 | Athletes                                    |
+| Team lineup                                                                                                                             | Teams                                       |
+| Team challenge + accepted TeamGame coordination                                                                                         | Teams                                       |
+| TeamGame officiating agreement and official result                                                                                      | Teams                                       |
+| Referee Board operations                                                                                                                | Officiating                                 |
+| Tournament results and standings                                                                                                        | Tournaments                                 |
+| Event lifecycle, RSVP/waitlist, formation, check-in                                                                                     | Events                                      |
+| Play Open Matches, player listings, match visibility                                                                                    | Play over Events                            |
+| Shared transient Whistle engine                                                                                                         | Whistle                                     |
+| Physical venue                                                                                                                          | Places                                      |
+| Canonical venue country and IANA time zone                                                                                              | Places                                      |
+| Place ownership/claim lifecycle                                                                                                         | Places                                      |
+| Pitch capability/application/pricing                                                                                                    | Pitch over canonical Place                  |
+| Pitch booking lifecycle and receipt status                                                                                              | Pitch over canonical Place                  |
+| Venues & Classes listings, resources, availability, booking terms, reservations, class credits, gym visits and Open Match participation | Venues over canonical Places and Identity   |
+| Dedicated Venue physical registration, verified ownership, geography, and gallery eligibility                                           | Places                                      |
+| Watch activity/event use of venue                                                                                                       | Watch/Events using canonical Place directly |
+| Watch Cultural Event poster metadata and cleanup                                                                                        | Events / `WatchCulturalEventDetails`        |
+| FanHub discovery classification                                                                                                         | Places/Watch projection, never a role       |
+| ULTRAS supporter community                                                                                                              | ULTRAS                                      |
+| Athlete enrollment, Passport and sporting challenge                                                                                     | Arena                                       |
+| Help/request + private responses                                                                                                        | Requests                                    |
+| Physical donation offers/claims                                                                                                         | Donations                                   |
+| Ride coordination/location privacy                                                                                                      | Rides                                       |
+| Fundraiser/contribution                                                                                                                 | Fundraising                                 |
+| Payment rails/intents/settlement                                                                                                        | Payments                                    |
+| Domain-owned managed media metadata                                                                                                     | Owning domain; generic Media unshipped      |
+| Media bytes                                                                                                                             | Object storage                              |
+| Async work                                                                                                                              | Outbox + Worker                             |
+| Post-activity Replay                                                                                                                    | Replay                                      |
+| Aggregated Home/Now views                                                                                                               | Discovery/read models only                  |
 
 Physical `Place` is the venue source of truth. Pitch extends Place through Pitch-owned capability/application behavior. Watch references canonical Place; it does not require a duplicate Watch venue entity or a generic capability model merely for symmetry.
 
@@ -408,6 +410,10 @@ ADR-057 keeps the private Athletes Calendar inside the Athletes domain. `Athlete
 ADR-058 adds Athletes-owned `AthletesCalendarRsvp` state with `GOING | MAYBE | NOT_GOING`, one row per User/Calendar entry, active-member write authority, and no reuse of generic Event RSVP. ADR-059 narrows RSVP locking to a shared Athletes lifecycle guard (`FOR SHARE`) so independent RSVP writers may proceed concurrently while still conflicting with exclusive archive/member-removal/Calendar-cancellation mutations. Retained RSVP rows from former members remain durable history but are excluded from current Calendar aggregate counts.
 
 ---
+
+### Venues & Classes ownership and UI
+
+Venues is one independently loaded feature entry (`venues-classes`) in the existing modular monolith. Its application, domain, HTTP and persistence modules own all offers, time windows, classes, credits, reservations and public Open Match state. A canonical Places reader supplies physical venues, verified ownership and gallery eligibility. Places owns the reusable location/contact/gallery questions, submission writer and uploads. New-place listing creation composes those questions within the single Venues guide and writes only at final review. Venues owns the resulting private unpublished listing; Places authorizes draft access only for the originating Venue submitter, distinct from verified publication authority. The draft is absent from public discovery and cannot be booked. The actual shared map address control resolves selections for both Play and Venues; its owning stylesheet has palette defaults outside Play. No Watch discovery is produced by Venue registration. Venue-specific galleries support six photos, with three required for newly registered Venue publication; unrelated Place and Pitch limits are unchanged. Notifications and group membership use their existing domain boundaries; the notification writer refuses a repeated or excess match invitation. Venues owns the Place owner’s approval of an instructor’s class and the expiry of undecided requests, and counts only approved listings and unexpired requests toward publication and capacity. Shared calendar, phone, map and appearance primitives do not own Venue business state. The approved feature HTML governs exact owner and customer question flows, with typed source components instead of demo storage or generic legacy forms.
 
 ## 7. Persistence architecture
 

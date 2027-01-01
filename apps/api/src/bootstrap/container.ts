@@ -1,3 +1,4 @@
+import { venueBookingWhistleAccess } from "../modules/venues/http/venue-booking-whistle.js";
 import { createArenaPersonTable } from "../modules/arena/application/arena-person-table.js";
 import { createTeamSeasonStatistics } from "../modules/teams/application/team-season-statistics.js";
 import {
@@ -50,6 +51,9 @@ import { PrismaPageBannerRepository } from "../modules/page-banner/infrastructur
 import { PlaceMediaService } from "../modules/places/application/place-media.service.js";
 import { PlaceService } from "../modules/places/application/place.service.js";
 import { HttpExternalPlaceImageResolver } from "../modules/places/infrastructure/http-external-place-image-resolver.js";
+import { VenuesService } from "../modules/venues/application/venues.service.js";
+import { PrismaVenuePlacesReader } from "../modules/places/infrastructure/prisma-venue-places.reader.js";
+import { venuesPlaceReservationGuard } from "../modules/venues/infrastructure/venues-place-reservation-guard.js";
 import { pitchPlaceReservationGuard } from "../modules/pitch/infrastructure/pitch-place-reservation-guard.persistence.js";
 import { PrismaPlaceRepository } from "../modules/places/infrastructure/prisma-place.repository.js";
 import { MediaProcessingPlaceImageProcessor } from "../modules/places/infrastructure/media-processing-place-image-processor.js";
@@ -129,6 +133,7 @@ import { PrismaPitchBookingPlayRepository } from "../modules/pitch/infrastructur
 import { PitchShareTargetService } from "../modules/pitch/application/pitch-share-target.service.js";
 import { PrismaPitchShareTargetRepository } from "../modules/pitch/infrastructure/prisma-pitch-share-target.repository.js";
 import { createPitchAthletesCalendar } from "./pitch-athletes-calendar.js";
+import { createGroupShareMembership } from "./group-share-membership.js";
 import { createPitchShareTargetMembership } from "./pitch-share-target-membership.js";
 import { EventShareService } from "../modules/events/application/event-share.service.js";
 import { PrismaEventShareRepository } from "../modules/events/infrastructure/prisma-event-share.repository.js";
@@ -194,6 +199,7 @@ import { WhistleService } from "../modules/whistle/application/whistle.service.j
 import { WhistleBoardService } from "../modules/whistle/application/whistle-board.service.js";
 import { PrismaWhistleBoardRepository } from "../modules/whistle/infrastructure/prisma-whistle-board.repository.js";
 import { createWhistleBoardCursor } from "../modules/whistle/infrastructure/whistle-board-cursor.js";
+import { writeVenueBookingNotification } from "../modules/notifications/infrastructure/venue-booking-notification.writer.js";
 import { PrismaNotificationDeliveryRepository } from "../modules/notifications/infrastructure/prisma-notification-delivery.repository.js";
 import { PrismaWhistleRepository } from "../modules/whistle/infrastructure/prisma-whistle.repository.js";
 import { RedisWhistleStore } from "../modules/whistle/infrastructure/redis-whistle-store.js";
@@ -348,11 +354,14 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
   );
 
-  const placeRepository = new PrismaPlaceRepository(
-    database,
-    new PrismaAuditWriter(database),
-    pitchPlaceReservationGuard,
-  );
+  const placeRepository = new PrismaPlaceRepository(database, new PrismaAuditWriter(database), {
+    async lockAndHasUnendedReservations(tx, placeId) {
+      return (
+        (await pitchPlaceReservationGuard.lockAndHasUnendedReservations(tx, placeId)) ||
+        (await venuesPlaceReservationGuard.lockAndHasUnendedReservations(tx, placeId))
+      );
+    },
+  });
   const placeImageResolver = new HttpExternalPlaceImageResolver();
   const placeService = new PlaceService(placeRepository, platformAdminService, placeImageResolver);
   const placeMediaService = new PlaceMediaService(
@@ -526,6 +535,18 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
       canViewTeam: (userId, teamId) => teamService.canViewTeam(userId, teamId),
       requireCoach: (userId, teamId) => teamService.requireDirectCoach(userId, teamId),
     },
+  );
+  const venuesService = new VenuesService(
+    database,
+    new PrismaVenuePlacesReader(),
+    writeVenueBookingNotification,
+    undefined,
+    createGroupShareMembership({
+      communities: communityService,
+      athletes: athletesService,
+      teams: teamService,
+    }),
+    userPresentationReader,
   );
   const pitchShareTargetService = new PitchShareTargetService(
     pitchShareTargetRepository,
@@ -802,6 +823,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     createRideEligibility(database),
     requestDeviceTimeZone,
     createTeamRoomWhistleAccess(teamDisciplineService),
+    venueBookingWhistleAccess(venuesService),
   );
   const teamGameMatchWhistleService = new TeamGameMatchWhistleService(
     new PrismaTeamGameMatchWhistleRepository(database),
@@ -875,6 +897,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
     pageBannerService,
     placeService,
+    venuesService,
     placeMediaService,
     approvedPitchReader,
     pitchSuggestionService,

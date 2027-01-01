@@ -218,7 +218,7 @@ export function PlaceLocationFields({
             children: details,
           }}
           onConfirm={(draft, selected) => {
-            onGeographyChange?.(geographyFromCandidate(selected ?? null));
+            if (selected) onGeographyChange?.(geographyFromCandidate(selected));
             edit(draft);
           }}
           onCancel={() => edit({ ...value, latitude: "", longitude: "", pinUnnamed: false })}
@@ -332,7 +332,7 @@ export function PlaceLocationFields({
   );
 }
 
-function PlaceMapPicker({
+export function PlaceMapPicker({
   presentation,
   value,
   autoFillGeography,

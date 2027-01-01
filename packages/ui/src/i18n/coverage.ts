@@ -12,6 +12,7 @@ export const TRANSLATED_SURFACES = [
   { id: "teams-discovery", description: "Teams: discovery, public profile and join requests" },
   { id: "pitch-public", description: "Pitch: discovery, public venue details and availability" },
   { id: "ride-discovery", description: "Ride: gateway, public offers and public requests" },
+  { id: "venues", description: "Venues & Classes: discovery, listing management and bookings" },
   { id: "places", description: "Places: directory, place details and their public actions" },
   {
     id: "community-requests",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+export { contactPhoneSchema } from "./contact-phone.js";
 import { countryCodeSchema } from "./countries.js";
 import { isIanaTimeZone } from "./time/iana-time-zone.js";
 
@@ -34,6 +35,7 @@ export function placeImageObjectKey(placeId: string, imageId: string): string {
 }
 
 export const PLACE_OWNER_IMAGE_LIMIT = 3;
+export const PLACE_VENUE_OWNER_IMAGE_LIMIT = 6;
 export const PLACE_FAN_PITCH_SUBMISSION_IMAGE_LIMIT = 4;
 export const PLACE_APP_ADMIN_IMAGE_LIMIT = 6;
 export const PLACE_IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
@@ -91,10 +93,6 @@ const placeSuggestionBaseSchema = z.object({
   menuItems: z.array(placeMenuItemSchema).max(20).optional().default([]),
 });
 
-export const placeSuggestionSchema = placeSuggestionBaseSchema.extend({
-  submissionOrigin: placeSubmissionOriginSchema.default("FANHUB"),
-});
-
 export const placeUpdateSchema = placeSuggestionBaseSchema
   .omit({ imageUrl: true, imageUrls: true, menuItems: true })
   .partial()
@@ -112,6 +110,20 @@ const venueTimezoneSchema = z.string().min(1).max(100).refine(isIanaTimeZone);
 export const placeVenueLocationPairSchema = z
   .object({ countryCode: venueCountryCodeSchema, timezone: venueTimezoneSchema })
   .strict();
+
+export const placeSuggestionSchema = placeSuggestionBaseSchema.extend({
+  venueLocation: placeVenueLocationPairSchema.optional(),
+  intent: z.undefined().optional(),
+  submissionOrigin: placeSubmissionOriginSchema.default("FANHUB"),
+});
+
+/** Only the Places submission route accepts the Venue registration capability.
+ * Pitch and other existing writers keep the original Place contract and four-link limit. */
+export const venuePlaceSuggestionSchema = placeSuggestionSchema.extend({
+  intent: z.literal("VENUES"),
+  imageUrls: z.array(placeImageUrlSchema).max(PLACE_VENUE_OWNER_IMAGE_LIMIT).optional().default([]),
+});
+export const placeSubmissionSchema = z.union([venuePlaceSuggestionSchema, placeSuggestionSchema]);
 
 export const placeVenueLocationUpdateSchema = z
   .object({
@@ -141,7 +153,7 @@ export type PlaceExternalImageInput = z.infer<typeof placeExternalImageInputSche
 export type PlaceImageOrderInput = z.infer<typeof placeImageOrderSchema>;
 export type PlaceImageContentType = z.infer<typeof placeImageContentTypeSchema>;
 export type PlaceMenuItemInput = z.infer<typeof placeMenuItemSchema>;
-export type PlaceSuggestionInput = z.infer<typeof placeSuggestionSchema>;
+export type PlaceSuggestionInput = z.infer<typeof placeSubmissionSchema>;
 export type PlaceUpdateInput = z.infer<typeof placeUpdateSchema>;
 export type PlaceVenueLocationUpdateInput = z.infer<typeof placeVenueLocationUpdateSchema>;
 export type PlaceVenueLocation = {
@@ -158,6 +170,7 @@ export const myPlacesQuerySchema = z
   .object({ after: z.string().trim().min(1).max(120).optional() })
   .strict();
 export interface MyPlaceItem {
+  readonly venueRegistration?: boolean;
   readonly id: string;
   readonly name: string;
   readonly city: string | null;
@@ -223,6 +236,7 @@ export interface PlaceSuggestionResult {
 }
 
 export interface ManagedPlaceSummary extends PublicPlaceSummary {
+  readonly venueRegistration?: boolean;
   readonly moderationStatus: PlaceModerationStatus;
   readonly archivedAt: string | null;
 }

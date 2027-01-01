@@ -1,0 +1,1 @@
+ALTER TABLE "Place" ADD COLUMN "venueRegistration" BOOLEAN NOT NULL DEFAULT false;

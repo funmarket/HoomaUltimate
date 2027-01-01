@@ -1,6 +1,7 @@
 import { WhistleSendExpiredError } from "../domain/whistle-send-error.js";
 import type { RideNotificationEligibility } from "./ride-notification-eligibility.js";
 import { nextLocalMidnight } from "@hooma/domain/time";
+import type { Prisma } from "@hooma/database";
 import { MATCH_WHISTLE_MAX_GRAPHEMES } from "@hooma/domain/matchday";
 import { randomUUID } from "node:crypto";
 import {
@@ -27,6 +28,7 @@ import type {
 } from "./whistle.repository.js";
 import type { WhistleBoardService } from "./whistle-board.service.js";
 import type { WhistleTransientStore } from "./whistle.store.js";
+import type { VenueBookingWhistleAuthorizer } from "./venue-booking-whistle.authorizer.js";
 
 const DAILY_LIMIT = 11;
 const LIST_PAGE_SIZE = 100;
@@ -64,7 +66,10 @@ function decodeListCursor(value: string | undefined): WhistleListCursor | undefi
   }
 }
 
+type RecipientResolver = (tx: Prisma.TransactionClient) => Promise<readonly string[]>;
+
 type ContextAuthorization = {
+  readonly resolveRecipients?: RecipientResolver;
   readonly notificationRecipientUserId?: string;
   readonly notifyPublicParticipants?: boolean;
   readonly publicOwnerUserId?: string;
@@ -101,6 +106,7 @@ export class WhistleService {
     private readonly rideNotifications?: RideNotificationEligibility,
     private readonly deviceTimeZone: () => string | undefined = () => undefined,
     private readonly teamRooms?: TeamRoomWhistleAuthorizer,
+    private readonly venueBookings?: VenueBookingWhistleAuthorizer,
   ) {}
 
   listBoard(userId: string, query: WhistleBoardQuery) {
@@ -223,6 +229,16 @@ export class WhistleService {
         );
       return { notificationRecipientUserId: selection.counterpartUserId };
     }
+    const venueBookings = this.venueBookings;
+    if (contextType === "VENUE_BOOKING" && venueBookings) {
+      await venueBookings.requireBookingWhistle(userId, contextId, action);
+      return action === "post"
+        ? {
+            resolveRecipients: (tx) =>
+              venueBookings.bookingWhistleRecipients(tx, userId, contextId),
+          }
+        : {};
+    }
     throw new AppError(
       409,
       "WHISTLE_CONTEXT_NOT_ENABLED",
@@ -258,11 +274,13 @@ export class WhistleService {
       contextType,
       contextId,
       rawBody,
-      authorization.notifyPublicParticipants
-        ? { publicParticipants: true }
-        : authorization.notificationRecipientUserId
-          ? { recipientUserId: authorization.notificationRecipientUserId }
-          : {},
+      authorization.resolveRecipients
+        ? { resolveRecipients: authorization.resolveRecipients }
+        : authorization.notifyPublicParticipants
+          ? { publicParticipants: true }
+          : authorization.notificationRecipientUserId
+            ? { recipientUserId: authorization.notificationRecipientUserId }
+            : {},
     );
   }
 
@@ -515,7 +533,11 @@ export class WhistleService {
     contextType: WhistleContextType,
     contextId: string,
     rawBody: WhistleDraft,
-    notification: { readonly recipientUserId?: string; readonly publicParticipants?: boolean } = {},
+    notification: {
+      readonly recipientUserId?: string;
+      readonly resolveRecipients?: RecipientResolver;
+      readonly publicParticipants?: boolean;
+    } = {},
   ) {
     const hoomaG =
       typeof rawBody === "string" ? undefined : hoomaGPresetSchema.parse(rawBody.hoomaG);
@@ -553,6 +575,9 @@ export class WhistleService {
             contextType === "RIDE_REQUEST_RESPONSE")
             ? { notificationRecipientUserId: notification.recipientUserId }
             : {}),
+          ...(notification.resolveRecipients
+            ? { resolveRecipients: notification.resolveRecipients }
+            : {}),
           ...(notification.publicParticipants && contextType === "RIDE"
             ? { notifyPublicParticipants: true }
             : {}),
@@ -581,6 +606,11 @@ export class WhistleService {
     try {
       metadata = await commit();
     } catch (error) {
+      // A refusal from the context's own check also means nothing was committed.
+      if (error instanceof AppError) {
+        await this.transientStore.deleteBody(id).catch(() => undefined);
+        throw error;
+      }
       if (!(error instanceof WhistleSendExpiredError)) throw error;
       // This typed refusal guarantees no metadata/quota/intent committed.
       await this.transientStore.deleteBody(id).catch(() => undefined);

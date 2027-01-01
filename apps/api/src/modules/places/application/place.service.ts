@@ -4,6 +4,7 @@ import {
   type GeographicNearbyQuery,
 } from "@hooma/contracts/geolocation/nearby";
 import {
+  contactPhoneSchema,
   placePitchListingUpdateSchema,
   placeUpdateSchema,
   placeVenueLocationUpdateSchema,
@@ -65,7 +66,29 @@ export class PlaceService {
   }
 
   async suggest(userId: string, input: PlaceSuggestionInput) {
-    const resolvedInput = await resolvePlaceImageFields(input, this.imageResolver);
+    if (input.intent !== "VENUES" && input.imageUrls.length > 4) {
+      throw new AppError(
+        400,
+        "PLACE_IMAGE_LIMIT_REACHED",
+        "A regular Place submission accepts at most four image links",
+      );
+    }
+    const businessPhone =
+      input.intent === "VENUES" ? contactPhoneSchema.safeParse(input.phone) : null;
+    if (
+      input.intent === "VENUES" &&
+      (input.submissionOrigin !== "OWNER" || !businessPhone?.success)
+    ) {
+      throw new AppError(
+        400,
+        "PLACE_VENUE_CONTACT_REQUIRED",
+        "A venue submission requires a business phone and an ownership claim",
+      );
+    }
+    const resolvedInput = await resolvePlaceImageFields(
+      businessPhone?.success ? { ...input, phone: businessPhone.data } : input,
+      this.imageResolver,
+    );
     return this.repository.suggest(userId, resolvedInput);
   }
 

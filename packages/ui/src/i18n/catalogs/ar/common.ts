@@ -266,6 +266,9 @@ const common: CommonCatalog = {
     publicHelp: "يظهر في قائمة طلبات Ride العامة.",
   },
   nowBoard: {
+    kindVenue: "مباراة مفتوحة",
+    sourceVenues: "الملاعب والحصص",
+    openVenue: "افتح المباراة",
     shareLink: "انسخ الرابط",
     linkCopied: "تم نسخ الرابط",
     copyError: "تعذّر نسخ الرابط.",

@@ -46,7 +46,7 @@ test("Athletes opens on published athletes, without reading communities", async 
   assert.match(row.textContent!, /Open to opportunities/);
   assert.deepEqual(
     [...view.getByRole("navigation").querySelectorAll("a")].map((one) => one.textContent),
-    ["Athletes", "Communities", "Gear Up", "Requests"],
+    ["Athletes", "Venues & Classes", "Communities", "Gear Up"],
   );
   assert.equal(
     view.getByRole("link", { name: "My Passport ›" }).getAttribute("href"),

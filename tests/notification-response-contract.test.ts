@@ -82,7 +82,7 @@ test("every Team notification type is visible in the inbox through one Team-cont
 });
 
 test("Ride lifecycle notices use the new inbox view and authorized Ride destinations", () => {
-  assert.equal(notificationInboxClientView, "19");
+  assert.equal(notificationInboxClientView, "20");
   assert.deepEqual(
     notificationTypesForView("13").filter((type) => type.startsWith("RIDE_")),
     ["RIDE_WHISTLE"],
@@ -172,5 +172,34 @@ test("a challenge looking for an opponent stays hidden in older inbox clients", 
   for (const type of ["ARENA_OPEN_TAKEN", "ARENA_OPEN_CHOSEN"] as const) {
     assert.ok(!notificationTypesForView("18").includes(type));
     assert.ok(notificationTypesForView("19").includes(type));
+  }
+});
+
+test("Venue booking notices preserve older inbox views and use the authorized booking workspace", () => {
+  for (const type of [
+    "VENUE_BOOKING_REQUESTED",
+    "VENUE_BOOKING_UPDATED",
+    "VENUE_BOOKING_WHISTLE",
+  ] as const) {
+    assert.equal(notificationTypesForView("19").includes(type), false);
+    assert.equal(notificationTypesForView(notificationInboxClientView).includes(type), true);
+    assert.equal(
+      notificationActionHref(type, "VENUE_BOOKING", "booking-1"),
+      "/athletes/venues/mine?booking=booking-1",
+    );
+    assert.equal(notificationActionHref(type, "PITCH_BOOKING", "booking-1"), null);
+    assert.equal(notificationActionHref(type, "VENUE_BOOKING", "booking?other=1"), null);
+  }
+});
+
+test("a joined player, an invited player, a Place owner and an instructor each get their own venue link", () => {
+  for (const [type, context, href] of [
+    ["VENUE_OPEN_MATCH_INVITED", "VENUE_BOOKING", "/athletes/venues/mine?match=row-1"],
+    ["VENUE_OPEN_MATCH_UPDATED", "VENUE_BOOKING", "/athletes/venues/mine?match=row-1"],
+    ["VENUE_HOST_REQUESTED", "VENUE_LISTING", "/athletes/venues/mine?hosting=row-1"],
+    ["VENUE_HOST_DECIDED", "VENUE_LISTING", "/athletes/venues/mine?listing=row-1"],
+  ] as const) {
+    assert.equal(notificationTypesForView("19").includes(type), false);
+    assert.equal(notificationActionHref(type, context, "row-1"), href);
   }
 });

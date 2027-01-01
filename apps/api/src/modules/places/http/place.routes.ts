@@ -7,7 +7,7 @@ import {
   placeImageOrderSchema,
   placeOwnershipClaimSchema,
   placePitchListingUpdateSchema,
-  placeSuggestionSchema,
+  placeSubmissionSchema,
   placeUpdateSchema,
   placeVenueLocationUpdateSchema,
 } from "@hooma/contracts/places";
@@ -157,7 +157,7 @@ export function createPlacesMemberRouter(service: PlaceService, media: PlaceMedi
     asyncHandler(async (request, response) => {
       const result = await service.suggest(
         getAuth(request).userId,
-        placeSuggestionSchema.parse(request.body),
+        placeSubmissionSchema.parse(request.body),
       );
       response.status(result.outcome === "CREATED" ? 201 : 200).json(result);
     }),

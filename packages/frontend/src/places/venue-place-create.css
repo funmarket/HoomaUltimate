@@ -1,0 +1,32 @@
+/* The approved Place question layout, with the six shared appearance palettes. */
+.venue-prototype-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  align-items: start;
+}
+.venue-prototype-map-actions .venue-prototype-outline {
+  font-size: 16px;
+  min-block-size: 44px;
+}
+.venue-prototype-assets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.venue-prototype-assets figure {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  min-inline-size: 0;
+}
+.venue-prototype-assets img {
+  inline-size: 100%;
+  aspect-ratio: 4/3;
+  block-size: auto;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.venue-prototype-file {
+  padding: 9px;
+}

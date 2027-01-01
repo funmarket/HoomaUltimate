@@ -7,6 +7,7 @@ export const INTERFACE_NAMESPACES = [
   "pitch",
   "ride",
   "places",
+  "venues",
   "community",
   "athletes",
   "profile",

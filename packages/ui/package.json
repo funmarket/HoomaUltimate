@@ -83,6 +83,10 @@
       "types": "./src/i18n/catalogs/en/watch.ts",
       "default": "./dist/i18n/catalogs/en/watch.js"
     },
+    "./venues-english": {
+      "types": "./src/i18n/catalogs/en/venues.ts",
+      "default": "./dist/i18n/catalogs/en/venues.js"
+    },
     "./places-english": {
       "types": "./src/i18n/catalogs/en/places.ts",
       "default": "./dist/i18n/catalogs/en/places.js"

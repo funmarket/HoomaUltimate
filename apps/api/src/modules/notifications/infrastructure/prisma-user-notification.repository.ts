@@ -1,5 +1,6 @@
 import {
   arenaContextNotificationTypes,
+  venueBookingNotificationTypes,
   notificationTypesForView,
   teamContextNotificationTypes,
   tournamentInvitationNotificationTypes,
@@ -26,6 +27,8 @@ function parseNotificationContextType(value: string): UserNotificationContextTyp
     "ULTRAS",
     "USER_DIRECT",
     "PITCH_BOOKING",
+    "VENUE_BOOKING",
+    "VENUE_LISTING",
     "PITCH_AVAILABILITY",
     "PITCH_APPLICATION",
     "ARENA",
@@ -57,6 +60,8 @@ function recipientNotificationWhere(
                 "RIDE",
                 "RIDE_REQUEST_RESPONSE",
                 "PITCH_BOOKING",
+                "VENUE_BOOKING",
+                "VENUE_LISTING",
                 "PITCH_AVAILABILITY",
                 "PITCH_APPLICATION",
                 "ARENA",
@@ -71,7 +76,16 @@ function recipientNotificationWhere(
       },
       {
         OR: [
-          { type: { notIn: ["PASSWORD_RECOVERY", "DIRECT_USER_WHISTLE", "RIDE_WHISTLE"] } },
+          {
+            type: {
+              notIn: [
+                "PASSWORD_RECOVERY",
+                "DIRECT_USER_WHISTLE",
+                "RIDE_WHISTLE",
+                "VENUE_BOOKING_WHISTLE",
+              ],
+            },
+          },
           { expiresAt: { gt: now } },
         ],
       },
@@ -108,6 +122,7 @@ export const categoryTypes = {
     "RIDE_TRIP_REQUESTED",
   ],
   bookings: [
+    ...venueBookingNotificationTypes,
     "PITCH_BOOKING_CREATED",
     "PITCH_BOOKING_CANCELLED",
     "PITCH_BOOKING_PAYMENT_CONFIRMED",

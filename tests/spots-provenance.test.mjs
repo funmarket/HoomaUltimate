@@ -6,6 +6,10 @@ const placesPage = await readFile(
   new URL("../packages/frontend/src/places/PlacesPages.tsx", import.meta.url),
   "utf8",
 );
+const venuePlaceWriter = await readFile(
+  new URL("../packages/frontend/src/places/use-venue-place-writer.ts", import.meta.url),
+  "utf8",
+);
 const placeDetailPage = await readFile(
   new URL("../packages/frontend/src/places/PlaceDetailPage.tsx", import.meta.url),
   "utf8",
@@ -90,9 +94,11 @@ test("Spots place one interactive badge in the category heading, not inside the 
 
 test("Add Place defaults to FanHub and sends explicit source intent", () => {
   assert.ok(contracts.includes('placeSubmissionOriginSchema.default("FANHUB")'));
-  assert.ok(placesPage.includes('useState<PlaceSubmissionOrigin>("FANHUB")'));
+  assert.match(placesPage, /useState<PlaceSubmissionOrigin>\("FANHUB"\)/);
   assert.ok(!placesPage.includes("isPitchSuggestion"));
-  assert.ok(placesPage.includes("placesApi.suggest({ ...placeInput, submissionOrigin })"));
+  assert.match(placesPage, /placesApi\.suggest\(\{\s*\.\.\.placeInput,\s*submissionOrigin\s*\}\)/);
+  assert.doesNotMatch(placesPage, /intent: "VENUES"/);
+  assert.match(venuePlaceWriter, /submissionOrigin: "OWNER",\s*intent: "VENUES"/);
   assert.ok(!placesPage.includes("pitchApi.suggestPlace"));
   assert.ok(placesPage.includes("WHO IS ADDING THIS SPOT?"));
   assert.ok(placesPage.includes("Suggesting it does not make you its owner."));
@@ -134,11 +140,7 @@ test("Owner submission persists provenance and creates its pending ownership cla
   assert.ok(suggest.includes("ownershipClaims"));
   assert.ok(suggest.includes("OWNER_SUBMISSION_CLAIM_EVIDENCE"));
   assert.ok(placeRepository.includes("return this.db.$transaction"));
-  assert.ok(
-    placeRepository.includes(
-      'suggestCanonicalPlace(tx, userId, input, input.submissionOrigin, "WATCH_SPOT")',
-    ),
-  );
+  assert.ok(placeRepository.includes('input.intent === "VENUES" ? null : "WATCH_SPOT"'));
 
   const reviewPlace = section(placeRepository, "async reviewPlace(", "async reviewOwnershipClaim(");
   assert.ok(!reviewPlace.includes("placeOwnershipClaim.update"));

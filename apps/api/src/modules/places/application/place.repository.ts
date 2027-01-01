@@ -45,7 +45,7 @@ export interface PlaceRepository {
   ): Promise<PlaceVenueLocation | null>;
   archive(placeId: string): Promise<void>;
   hasVerifiedOwnership(placeId: string, userId: string): Promise<boolean>;
-  canManageOwnerMedia(placeId: string, userId: string): Promise<boolean>;
+  ownerMediaImageLimit(placeId: string, userId: string): Promise<number | null>;
   canContributePendingPitchMedia(placeId: string, userId: string): Promise<boolean>;
   getImage(placeId: string, imageId: string): Promise<PlaceImageRecord | null>;
   addImage(

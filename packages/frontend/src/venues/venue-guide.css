@@ -1,0 +1,287 @@
+/* The Venues HTML full-screen question sheet. Shared appearance supplies colors;
+   no Play form structure or theme overrides. */
+.venue-guide {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: 100dvh;
+  max-block-size: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--hooma-palette-canvas);
+  color: var(--hooma-palette-text);
+  font: 15px/1.46 var(--font-ui, "Source Sans 3", system-ui, sans-serif);
+}
+.venue-guide::backdrop {
+  background: var(--hooma-palette-canvas);
+}
+.venue-guide__sheet {
+  display: flex;
+  flex-direction: column;
+  max-inline-size: 520px;
+  block-size: 100%;
+  margin-inline: auto;
+}
+.venue-guide__head {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 9px;
+  padding: max(10px, env(safe-area-inset-top)) 12px 8px;
+}
+.venue-guide__head strong {
+  flex: 1;
+  text-align: center;
+  font-size: 17px;
+}
+.venue-guide__round {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border-radius: 99px;
+  border: 1px solid var(--hooma-palette-outline);
+  background: transparent;
+  color: inherit;
+}
+.venue-guide__head > .venue-guide__round:last-child {
+  margin-inline-start: auto;
+}
+.venue-guide__track {
+  display: flex;
+  flex: 1;
+  max-inline-size: 226px;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.venue-guide__track button {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.venue-guide__track button span {
+  display: block;
+  border-radius: 8px;
+  overflow: hidden;
+  block-size: 4px;
+  background: var(--hooma-palette-outline);
+}
+.venue-guide__track button i {
+  display: block;
+  block-size: 4px;
+  background: var(--venues-action);
+}
+.venue-guide__track [aria-current] i {
+  min-inline-size: 8px;
+}
+.venue-guide__body {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 17px 32px;
+}
+.venue-guide__question:not([hidden]) {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  min-inline-size: 0;
+}
+.venue-guide__question[hidden] {
+  display: none;
+}
+.venue-guide__top {
+  display: grid;
+  gap: 9px;
+}
+.venue-guide__top small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--hooma-palette-muted);
+  font: 700 15px var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+}
+.venue-guide__top small svg {
+  flex: none;
+  color: var(--hooma-palette-accent);
+}
+.venue-guide__top h2:focus {
+  outline: none;
+}
+.venue-guide__top h2 {
+  font: 700 clamp(25px, 6vw, 29px)/1.14 var(--font-ui, "Source Sans 3", system-ui, sans-serif);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.venue-guide__foot {
+  display: grid;
+  gap: 10px;
+  padding: 12px 13px max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--hooma-palette-outline);
+  background: var(--hooma-palette-canvas);
+}
+.venue-guide__action {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-block-size: 48px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: var(--venues-action);
+  color: #fff;
+  font: inherit;
+  font-weight: 750;
+}
+.venue-guide__action:disabled {
+  opacity: 0.55;
+}
+.venue-guide__skip {
+  min-block-size: 44px;
+  background: none;
+  border: 0;
+  color: var(--hooma-palette-muted);
+}
+.venue-guide__error {
+  color: var(--hooma-palette-danger);
+  margin: 0;
+}
+@media (max-height: 720px) {
+  .venue-guide__question:has(.venue-prototype-map-actions):not([hidden]) {
+    gap: 10px;
+  }
+  .venue-guide__body:has(.venue-guide__question:not([hidden]) .venue-prototype-map-actions) {
+    padding-block: 8px;
+  }
+}
+.venue-guide-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+.venue-guide-choices .venues-answer {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+}
+
+.venue-guide__review h3 {
+  margin-block: 18px 0;
+  color: var(--hooma-palette-accent);
+  font: 700 17px var(--font-ui, system-ui);
+}
+.venue-guide__review-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: start;
+  gap: 12px;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 12px 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--hooma-palette-outline);
+  color: inherit;
+  font: inherit;
+}
+.venue-guide__review-line span {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.venue-guide__review-line small {
+  color: var(--hooma-palette-muted);
+  font-size: 14px;
+}
+.venue-activity-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.venue-activity-search svg {
+  position: absolute;
+  inset-inline-start: 14px;
+  color: var(--hooma-palette-muted);
+}
+.venue-activity-search input {
+  inline-size: 100%;
+  min-block-size: 50px;
+  padding: 9px 10px 9px 45px;
+  background: var(--hooma-palette-surface);
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 9px;
+  font: inherit;
+  color: inherit;
+}
+.venue-activity-shortlist,
+.venue-activity-categories,
+.venue-activity-categories section {
+  display: grid;
+  gap: 8px;
+}
+.venue-activity-shortlist .venues-answer,
+.venue-activity-categories .venues-answer {
+  min-block-size: 52px;
+  padding: 10px 15px;
+}
+.venue-activity-categories h3 {
+  margin: 10px 0 2px;
+  color: var(--hooma-palette-muted);
+  font: 700 15px var(--font-ui, system-ui);
+}
+.venue-activity-all {
+  justify-content: flex-start;
+}
+.venue-activity-all svg:last-child:not(:first-child) {
+  margin-inline-start: auto;
+}
+.venue-resource-answer {
+  display: flex;
+  align-items: end;
+  gap: 9px;
+  min-inline-size: 0;
+}
+.venue-resource-answer > label,
+.venue-resource-answer > p {
+  flex: 1;
+  min-inline-size: 0;
+}
+.venue-resource-answer > p {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.venue-question-input input,
+.venue-question-input textarea {
+  padding: 14px;
+  min-block-size: 57px;
+  border-radius: 14px;
+  font-size: 18px;
+}
+
+.venue-guide-counter .venues-quantity__controls {
+  grid-template-columns: 54px minmax(0, 1fr) 54px;
+  gap: 12px;
+  background: transparent;
+}
+.venue-guide-counter input {
+  font: 700 23px var(--hooma-sport-title-font, "Saira Semi Condensed", sans-serif);
+  min-block-size: 54px;
+}

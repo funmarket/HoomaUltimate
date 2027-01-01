@@ -209,3 +209,23 @@ test("active identity survives insertion and falls to the nearest surviving slid
   assert.equal(selectCommunityNowSlide(active, old, remaining), old[2]?.id);
   assert.equal(selectCommunityNowSlide(active, old, []), null);
 });
+
+test("Open Match cards preserve the canonical venue link and reject exhausted capacity", () => {
+  const match = {
+    kind: "VENUE_OPEN_MATCH" as const,
+    id: "open-1",
+    listingId: "padel/1",
+    title: "Padel",
+    placeName: "Padel club",
+    coverUrl: null,
+    scheduledAt: kickoff,
+    endsAt: new Date(Date.parse(kickoff) + 3_600_000).toISOString(),
+    timeZone: "Africa/Tunis",
+    remaining: 2,
+  };
+  const values = normalizeCommunityNowCards([match, { ...match, id: "closed", remaining: 0 }]);
+  assert.equal(values.length, 1);
+  const open = values[0]!;
+  assert.ok(open.kind === "VENUE_OPEN_MATCH");
+  assert.equal(open.viewVenueHref, "/athletes/venues/padel%2F1?match=open-1");
+});

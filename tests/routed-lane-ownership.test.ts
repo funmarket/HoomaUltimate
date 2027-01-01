@@ -161,6 +161,34 @@ function inspectExpression(node: ts.Node): void {
       }
       return;
     }
+    // React context providers do not render a DOM wrapper. Recognize the actual React
+    // Context.Provider declaration and trace its children rather than skipping them.
+    if (ts.isPropertyAccessExpression(open.tagName) && open.tagName.name.text === "Provider") {
+      const declaration = resolveDeclaration(open.tagName);
+      if (
+        declaration &&
+        ts.isPropertySignature(declaration) &&
+        ts.isInterfaceDeclaration(declaration.parent) &&
+        declaration.parent.name.text === "Context" &&
+        declaration.getSourceFile().isDeclarationFile &&
+        /\/node_modules\/@types\/react\//.test(declaration.getSourceFile().fileName)
+      ) {
+        assert.ok(ts.isJsxElement(node), "A context provider must contain traced children");
+        for (const child of node.children) {
+          if (!ts.isJsxText(child) || child.text.trim()) inspectExpression(child);
+        }
+        return;
+      }
+    }
+    // A native modal owns its top-layer geometry, not the background page's lane.
+    // Require a real dialog ref and showModal call; still reject nested global lanes.
+    if (tag === "dialog" && attribute(open, "ref")) {
+      const owner = node.getSourceFile();
+      assert.match(owner.text, /\.showModal\(/, "A routed dialog must open as a native modal");
+      assert.ok(ts.isJsxElement(node), "A modal must contain presentation");
+      for (const child of node.children) assertNoNestedLane(child);
+      return;
+    }
     // A page with its own nested addresses: a layout Route owns the lanes and its Outlet is where the
     // Routes inside it appear, so those must not bring a lane of their own.
     if (tag === "Outlet") return;

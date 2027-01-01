@@ -26,7 +26,7 @@ export async function cleanupExpiredWhistles(
     ),
     old_notices AS MATERIALIZED (
       SELECT n."id" FROM "UserNotification" n
-      WHERE n."type" IN ('RIDE_WHISTLE', 'DIRECT_USER_WHISTLE')
+      WHERE n."type" IN ('RIDE_WHISTLE', 'DIRECT_USER_WHISTLE', 'VENUE_BOOKING_WHISTLE')
         AND NOT EXISTS (
           SELECT 1 FROM "WhistleMetadata" w WHERE w."id" = n."whistleId"
         )
@@ -42,7 +42,7 @@ export async function cleanupExpiredWhistles(
     ),
     removed_notices AS (
       DELETE FROM "UserNotification" n
-      WHERE n."type" IN ('RIDE_WHISTLE', 'DIRECT_USER_WHISTLE')
+      WHERE n."type" IN ('RIDE_WHISTLE', 'DIRECT_USER_WHISTLE', 'VENUE_BOOKING_WHISTLE')
         AND (n."whistleId" IN (SELECT "id" FROM expired) OR n."id" IN (SELECT "id" FROM old_notices))
     ),
     removed_intents AS (

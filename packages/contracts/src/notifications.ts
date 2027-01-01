@@ -308,6 +308,16 @@ export type TournamentInvitationNotification = z.infer<
   typeof tournamentInvitationNotificationSchema
 >;
 
+export const venueBookingNotificationTypes = [
+  "VENUE_BOOKING_REQUESTED",
+  "VENUE_BOOKING_UPDATED",
+  "VENUE_BOOKING_WHISTLE",
+  "VENUE_OPEN_MATCH_UPDATED",
+  "VENUE_HOST_REQUESTED",
+  "VENUE_HOST_DECIDED",
+  "VENUE_OPEN_MATCH_INVITED",
+] as const;
+
 const notificationTypesByView = [
   [
     "DIRECT_USER_WHISTLE",
@@ -348,6 +358,7 @@ const notificationTypesByView = [
   arenaLiveNotificationTypes,
   arenaOutcomeNotificationTypes,
   arenaOpenNotificationTypes,
+  venueBookingNotificationTypes,
 ] as const;
 
 /**
@@ -391,6 +402,8 @@ export const userNotificationContextSchema = z.enum([
   "ULTRAS",
   "USER_DIRECT",
   "PITCH_BOOKING",
+  "VENUE_BOOKING",
+  "VENUE_LISTING",
   "PITCH_AVAILABILITY",
   "PITCH_APPLICATION",
   "ARENA",
@@ -423,6 +436,18 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "PITCH_BOOKING_CONFIRMED":
     case "PITCH_BOOKING_NO_SHOW":
       return [{ context: "PITCH_BOOKING", prefix: "/pitch/bookings/" }];
+    case "VENUE_BOOKING_REQUESTED":
+    case "VENUE_BOOKING_UPDATED":
+    case "VENUE_BOOKING_WHISTLE":
+      return [{ context: "VENUE_BOOKING", prefix: "/athletes/venues/mine?booking=" }];
+    case "VENUE_OPEN_MATCH_INVITED":
+    case "VENUE_OPEN_MATCH_UPDATED":
+      // A joined player is not a party to the private booking; they open their own match card.
+      return [{ context: "VENUE_BOOKING", prefix: "/athletes/venues/mine?match=" }];
+    case "VENUE_HOST_REQUESTED":
+      return [{ context: "VENUE_LISTING", prefix: "/athletes/venues/mine?hosting=" }];
+    case "VENUE_HOST_DECIDED":
+      return [{ context: "VENUE_LISTING", prefix: "/athletes/venues/mine?listing=" }];
     case "PITCH_SLOT_AVAILABLE":
       return [{ context: "PITCH_AVAILABILITY", prefix: "/pitch/" }];
     case "PITCH_APPLICATION_APPROVED":

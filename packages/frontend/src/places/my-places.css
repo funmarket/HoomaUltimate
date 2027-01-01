@@ -1,44 +1,13 @@
 /* My Places is an ordinary account workspace, not a form or a second shell. */
-.my-places {
-  display: grid;
-  gap: var(--hooma-ui-section-gap);
-  max-inline-size: 520px;
-  margin-inline: auto;
-  padding-block: 20px 32px;
-  min-inline-size: 0;
-  color: var(--hooma-palette-text);
-  font-family: var(--font-ui, system-ui, sans-serif);
-}
-.my-places :is(h1, h2, h3, p) {
+.my-places__groups :is(h2, h3, p),
+.my-places__state p {
   margin: 0;
   font-family: inherit;
 }
-.my-places__header {
-  display: grid;
-  gap: 5px;
-}
-.my-places__header h1 {
-  font-size: var(--hooma-ui-page-title);
-  font-weight: 600;
-  line-height: 1.25;
-  color: var(--hooma-palette-text-strong);
-}
-.my-places__header p,
 .my-places__state p {
   color: var(--hooma-palette-muted);
   font-size: var(--hooma-ui-body);
   line-height: 1.4;
-}
-.my-places__views {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-block-end: 1px solid var(--hooma-palette-outline);
-}
-.my-places__views .hooma-touch-action {
-  font-family: inherit;
-  font-size: var(--hooma-ui-body-large);
-  font-weight: 600;
-  min-inline-size: 0;
 }
 .my-places__groups {
   display: grid;
@@ -48,7 +17,7 @@
   display: grid;
   gap: 8px;
 }
-.my-places :is(.my-places__group, .my-places__state) h2 {
+:is(.my-places__group, .my-places__state) h2 {
   color: var(--hooma-palette-text-strong);
   font-size: var(--hooma-ui-section-title);
   font-weight: 600;
@@ -65,8 +34,8 @@
 }
 .my-places-row__target {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 22px;
-  align-items: center;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: start;
   gap: 12px;
   min-block-size: 80px;
   padding-block: 14px;
@@ -81,9 +50,6 @@ a.my-places-row__target:focus-visible {
 }
 a.my-places-row__target:active {
   background: var(--hooma-palette-raised);
-}
-.my-places-row__target:not(a) {
-  grid-template-columns: 44px minmax(0, 1fr);
 }
 .my-places-row__icon {
   display: grid;
@@ -148,12 +114,14 @@ a.my-places-row__target:active {
   flex: none;
 }
 .my-places-row__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  min-block-size: 48px;
   color: var(--hooma-palette-accent);
-  font-size: var(--hooma-ui-body);
+  font-size: var(--hooma-ui-body-large);
   font-weight: 600;
-}
-.my-places-row__chevron {
-  color: var(--hooma-palette-muted);
 }
 .my-places__state {
   display: grid;

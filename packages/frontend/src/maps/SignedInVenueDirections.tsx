@@ -1,9 +1,9 @@
-import { useCallback } from "react";
+import { useCallback, type ReactNode } from "react";
 import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import { useHoomaFrontend } from "../context";
 import { offerRoutingToSignedIn, routeOrUnavailableWhenSignedOut } from "./guest-safe-directions";
-import { VenueDirections } from "./VenueDirections";
+import { VenueDirections, type VenueDirectionsLabels } from "./VenueDirections";
 
 /** A domain's two directions reads for its own public venue (public venue read, member route). */
 export interface VenueDirectionsSource {
@@ -26,11 +26,19 @@ export function SignedInVenueDirections({
   source,
   externalHref,
   markerSrc,
+  summary,
+  summaryClassName,
+  labels,
+  previewShown,
 }: {
   readonly venueId: string;
   readonly source: VenueDirectionsSource;
   readonly externalHref: (venue: DirectionsVenue) => string;
   readonly markerSrc?: string;
+  readonly summary?: ReactNode;
+  readonly summaryClassName?: string;
+  readonly labels?: VenueDirectionsLabels;
+  readonly previewShown?: boolean;
 }) {
   const { api: hoomaApi } = useHoomaFrontend();
   const load = useCallback(
@@ -53,7 +61,10 @@ export function SignedInVenueDirections({
   return (
     <VenueDirections
       key={venueId}
-      summary="Venue map and directions"
+      summary={summary ?? "Venue map and directions"}
+      summaryClassName={summaryClassName}
+      labels={labels}
+      {...(previewShown === undefined ? {} : { previewShown })}
       load={load}
       routeFrom={routeFrom}
       externalHref={externalHref}

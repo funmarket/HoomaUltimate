@@ -249,9 +249,12 @@ enum WhistleContextType {
   GAMER_DIRECT
   USER_DIRECT
   TEAM_GAME
+  VENUE_BOOKING
 }
 
 enum UserNotificationContextType {
+  VENUE_BOOKING
+  VENUE_LISTING
   COMMUNITY
   EVENT
   ATHLETES
@@ -358,6 +361,13 @@ enum RideCompensationBasis {
 }
 
 enum UserNotificationType {
+  VENUE_BOOKING_REQUESTED
+  VENUE_BOOKING_UPDATED
+  VENUE_BOOKING_WHISTLE
+  VENUE_OPEN_MATCH_UPDATED
+  VENUE_HOST_REQUESTED
+  VENUE_HOST_DECIDED
+  VENUE_OPEN_MATCH_INVITED
   DIRECT_USER_WHISTLE
   RIDE_WHISTLE
   RIDE_RESPONSE_RECEIVED
@@ -470,6 +480,10 @@ enum UserSanctionType {
 }
 
 model User {
+  venueListings                 VenueListing[]                @relation("VenuePublisher")
+  venueHostDecisions            VenueListing[]                @relation("VenueHostDecider")
+  venueBookings                 VenueBooking[]                @relation("VenueCustomer")
+  venueOpenMatchParticipants     VenueOpenMatchParticipant[]
   id                            String                         @id @default(cuid())
   organizedTournaments          Tournament[]                   @relation("TournamentOrganizer")
   tournamentResultRevisions     TournamentMatchResultRevision[] @relation("TournamentResultRecorder")
@@ -759,6 +773,8 @@ model AppManagerGrant {
 }
 
 model Place {
+  venueListings       VenueListing[]
+  venueRegistration   Boolean                      @default(false)
   id                  String                       @id @default(cuid())
   slug                String                       @unique
   name                String
@@ -2136,4 +2152,203 @@ model UserActiveDay {
   user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, day])
+}
+
+enum VenueListingKind {
+  RENTAL
+  GYM
+  CLASS
+}
+
+enum VenueBookingState {
+  PENDING
+  CONFIRMED
+  DECLINED
+  CANCELLED
+}
+
+enum VenuePaymentMethod {
+  CASH
+  PAY_BY_PHONE
+  PAY_ON_SITE
+}
+
+/// The verified Place owner's answer to a class held at their Place.
+enum VenueHostApproval {
+  PENDING
+  APPROVED
+  REFUSED
+}
+
+model VenueListing {
+  id              String           @id @default(cuid())
+  publisherUserId String
+  placeId         String?
+  kind            VenueListingKind
+  title           String
+  activityId      String
+  published       Boolean          @default(false)
+  revision        Int              @default(1)
+  details         Json
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  place           Place?           @relation(fields: [placeId], references: [id], onDelete: Restrict)
+  publisher       User             @relation("VenuePublisher", fields: [publisherUserId], references: [id], onDelete: Restrict)
+  hostApproval        VenueHostApproval?
+  hostDecidedByUserId String?
+  hostDecidedAt       DateTime?
+  hostDecidedBy       User?              @relation("VenueHostDecider", fields: [hostDecidedByUserId], references: [id], onDelete: Restrict)
+  creationKey         String?
+  quotes          VenueQuote[]
+  bookings        VenueBooking[]
+
+  @@unique([publisherUserId, creationKey])
+  @@index([published, kind, id])
+  @@index([activityId, id])
+  @@index([placeId, id])
+  @@index([publisherUserId, id])
+}
+
+model VenueQuote {
+  id              String       @id @default(cuid())
+  listingId       String
+  listingRevision Int
+  expiresAt       DateTime
+  selection       Json
+  estimate        Json
+  listing         VenueListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+}
+
+model VenueBooking {
+  id              String             @id @default(cuid())
+  listingId       String
+  userId          String
+  quoteId         String             @unique
+  idempotencyKey  String
+  resourceKey     String
+  startsAt        DateTime
+  endsAt          DateTime
+  quantity        Int
+  status          VenueBookingState  @default(PENDING)
+  paymentMethod   VenuePaymentMethod
+  /// A PENDING request stops holding capacity, and can no longer be decided, at this time.
+  expiresAt       DateTime
+  revision        Int                @default(1)
+  details         Json
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  listing         VenueListing       @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  customer        User               @relation("VenueCustomer", fields: [userId], references: [id], onDelete: Restrict)
+  changes         VenueBookingChange[]
+  requests        VenueChangeRequest[]
+  openMatch       VenueOpenMatch?
+  creditSourceId  String?
+  creditSource    VenueBooking? @relation("VenueClassCredits", fields: [creditSourceId], references: [id], onDelete: Restrict)
+  creditBookings  VenueBooking[] @relation("VenueClassCredits")
+  gymVisits       VenueGymVisit[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([resourceKey, status, startsAt, endsAt])
+  @@index([listingId, status, endsAt])
+  @@index([listingId, id])
+  @@index([userId, id])
+  @@index([listingId, createdAt, id])
+  @@index([userId, createdAt, id])
+  @@index([creditSourceId, status])
+}
+
+model VenueGymVisit {
+  bookingId String
+  idempotencyKey String
+  actorUserId String
+  checkedInAt DateTime @default(now())
+  booking VenueBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@id([bookingId, idempotencyKey])
+}
+
+model VenueBookingChange {
+  id           String            @id @default(cuid())
+  bookingId    String
+  actorUserId  String
+  revision     Int
+  fromStatus   VenueBookingState
+  toStatus     VenueBookingState
+  createdAt    DateTime           @default(now())
+  booking      VenueBooking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@unique([bookingId, revision])
+}
+
+enum VenueChangeRequestKind {
+  EXTENSION
+  CUSTOM
+}
+
+enum VenueChangeRequestStatus {
+  PENDING
+  APPROVED
+  REFUSED
+  FOLLOW_UP
+  CANCELLED
+}
+
+model VenueChangeRequest {
+  id               String                   @id @default(cuid())
+  bookingId        String
+  kind             VenueChangeRequestKind
+  status           VenueChangeRequestStatus @default(PENDING)
+  message          String?
+  additionalUnits  Int?
+  proposedEndsAt   DateTime?
+  addedMinor       BigInt?
+  totalMinor       BigInt?
+  createdAt        DateTime                 @default(now())
+  resolvedAt       DateTime?
+  resolvedByUserId String?
+  booking          VenueBooking             @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, createdAt])
+}
+
+
+enum VenueOpenMatchShareTarget {
+  COMMUNITY
+  ATHLETES
+}
+
+model VenueOpenMatch {
+  bookingId            String @id
+  spotLimit            Int
+  open                 Boolean @default(true)
+  participantQuestions Json
+  booking              VenueBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  participants         VenueOpenMatchParticipant[]
+  shares               VenueOpenMatchShare[]
+  @@index([open])
+}
+
+model VenueOpenMatchParticipant {
+  bookingId String
+  userId    String
+  joinedAt  DateTime @default(now())
+  leftAt    DateTime?
+  answers   Json
+  match     VenueOpenMatch @relation(fields: [bookingId], references: [bookingId], onDelete: Restrict)
+  user      User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  @@id([bookingId, userId])
+  @@index([userId, leftAt])
+  @@index([bookingId, leftAt])
+}
+
+model VenueOpenMatchShare {
+  bookingId  String
+  targetType VenueOpenMatchShareTarget
+  targetId   String
+  createdAt  DateTime @default(now())
+  match      VenueOpenMatch @relation(fields: [bookingId], references: [bookingId], onDelete: Restrict)
+  @@id([bookingId, targetType, targetId])
+  @@index([targetType, targetId])
 }

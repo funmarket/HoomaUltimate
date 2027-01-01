@@ -36,6 +36,7 @@ export function interfaceProductForRoute(pathname: string, search: string) {
       !["/requests/new", "/requests/fundme", "/requests/donations"].includes(pathname))
   )
     return "community";
+  if (/^\/athletes\/venues(?:\/|$)/.test(pathname)) return "venues";
   if (
     pathname === "/athletes" ||
     (/^\/athletes\/[^/]+$/.test(pathname) && pathname !== "/athletes/new") ||

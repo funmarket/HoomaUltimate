@@ -290,6 +290,8 @@ test("route activation respects the translated reader surfaces and excludes unto
     "/requests": "community",
     "/requests/request-id": "community",
     "/athletes": "athletes",
+    "/athletes/venues": "venues",
+    "/athletes/venues/mine": "venues",
     "/athletes/community-id": "athletes",
     "/athletes/gear-up": "athletes",
     "/athletes/gear-up/shops/place-id": "athletes",
@@ -324,7 +326,14 @@ test("route activation respects the translated reader surfaces and excludes unto
   }
 });
 
-for (const namespace of ["places", "community", "athletes", "profile", "inbox"] as const) {
+for (const namespace of [
+  "places",
+  "community",
+  "athletes",
+  "venues",
+  "profile",
+  "inbox",
+] as const) {
   test(`${namespace} has seven catalogs and preserves typed interpolation without loading Home`, async () => {
     const base = await catalog("en", namespace);
     assert.ok(base.size > 0);
