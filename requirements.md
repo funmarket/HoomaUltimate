@@ -186,7 +186,7 @@ The Founder may add, change, or clear an optional Calendar meeting point by expl
 
 Active Athletes remains the existing active Athletes member list; WebSession activity does not filter membership. Each member row may show the canonical User avatar, display name, `@username`, Athletes role, and a text last-seen value derived only from Identity-owned `WebSession.lastSeenAt`. Identity returns the most recent `lastSeenAt` across that User's active, unrevoked, unexpired WebSessions. If no such session exists, the member remains visible with nullable activity rendered as `No recent web activity`. This feature does not create online/offline status, green/red dots, Redis presence, Telegram activity fallback, a second presence table, or a duplicate profile/card model. Clicking the member identity continues to use the canonical `/profile/:username` route.
 
-The Athletes page shows, under its banner, the title "Athletes" with "My Passport" and four tabs (owner decision, 27 December 2026): **Athletes** (`/athletes`, the default), **Communities** (`?tab=communities`, where "Create community" is), **Gear Up** (its own page and header) and **Requests**. The Athletes tab lists the published Athlete Passports, newest first, with a search by name, club or city, a sport and a country chooser and an "Open to opportunities" filter; a row opens the Passport.
+The Athletes hub keeps its shared banner and displays **Athletes** (`/athletes`, the default), **Venues & Classes** (`/athletes/venues`), **Communities** (`/athletes?tab=communities`) and **Gear Up** (`/athletes/gear-up`). Venues & Classes owns offers, availability and bookings, and references canonical Places for physical venues. The Athletes directory lists published Athlete Passports with search and sport, country and opportunity filters.
 
 Athletes is a permanent navigation destination at `/athletes`. It must not appear inside the HOOMA Community create section.
 
@@ -1210,7 +1210,7 @@ Approved requirements include:
 - Request coordination uses one private `HelpRequestResponse` per responder with `PENDING | ACCEPTED | DECLINED | WITHDRAWN`; it is not a public comment/chat thread;
 - accepting a canonical response moves an OPEN Request into `IN_PROGRESS`; managers may accept/decline responses and later fulfill/cancel according to service policy;
 - requester/responder identity presentation comes from canonical Identity readers rather than copied profile fields;
-- standalone Requests and the Athletes projection read canonical HelpRequest records. Athletes continues to use `surface=ATHLETES`. The existing `surface=PLAY` API contract remains available for compatibility; Play discovery now uses the standalone Requests hub;
+- standalone Requests (`/requests`) is the general request discovery and creation hub. Legacy `/athletes?tab=requests` redirects there. Both legacy `surface` creation links open the full standalone form. The legacy `surface=ATHLETES` and `surface=PLAY` API contracts remain available for compatibility;
 - server-side authorization and audience visibility remain authoritative for every Request read/write.
 
 Requests remains Requests-owned. Donations is implemented in its own API, persistence, media, claim lifecycle, Worker expiry/cleanup and frontend modules as specified in §19A. FundMe is implemented as an independent Fundraising domain with its own contracts, persistence, API, media lifecycle and frontend routes. Neither domain reuses Requests persistence. Release claims require each domain's migrations, application checks and integration suite to pass.

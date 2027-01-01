@@ -308,6 +308,11 @@ export type TournamentInvitationNotification = z.infer<
   typeof tournamentInvitationNotificationSchema
 >;
 
+export const venueBookingNotificationTypes = [
+  "VENUE_BOOKING_REQUESTED",
+  "VENUE_BOOKING_UPDATED",
+] as const;
+
 const notificationTypesByView = [
   [
     "DIRECT_USER_WHISTLE",
@@ -348,6 +353,7 @@ const notificationTypesByView = [
   arenaLiveNotificationTypes,
   arenaOutcomeNotificationTypes,
   arenaOpenNotificationTypes,
+  venueBookingNotificationTypes,
 ] as const;
 
 /**
@@ -391,6 +397,7 @@ export const userNotificationContextSchema = z.enum([
   "ULTRAS",
   "USER_DIRECT",
   "PITCH_BOOKING",
+  "VENUE_BOOKING",
   "PITCH_AVAILABILITY",
   "PITCH_APPLICATION",
   "ARENA",
@@ -423,6 +430,9 @@ function notificationDestinations(type: UserNotificationType): readonly Notifica
     case "PITCH_BOOKING_CONFIRMED":
     case "PITCH_BOOKING_NO_SHOW":
       return [{ context: "PITCH_BOOKING", prefix: "/pitch/bookings/" }];
+    case "VENUE_BOOKING_REQUESTED":
+    case "VENUE_BOOKING_UPDATED":
+      return [{ context: "VENUE_BOOKING", prefix: "/athletes/venues/mine?booking=" }];
     case "PITCH_SLOT_AVAILABLE":
       return [{ context: "PITCH_AVAILABILITY", prefix: "/pitch/" }];
     case "PITCH_APPLICATION_APPROVED":

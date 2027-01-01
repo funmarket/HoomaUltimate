@@ -65,6 +65,8 @@ Do not create duplicate architecture, status, roadmap, scoped-plan, or standalon
 
 ## Domain navigation
 
+Athletes and Gear Up share **Athletes**, **Venues & Classes**, **Communities**, and **Gear Up**. Venues & Classes owns offers, availability, and bookings under `/athletes/venues`. Places owns physical venues and verified ownership. General Requests use `/requests`.
+
 Start with the fact you are changing, not just the screen that displays it. Follow the owning source, contract and first relevant check. Read additional domains only across an actual dependency. These are navigation pointers, not a competing ownership policy or test execution evidence; [structure.md §6](structure.md#6-canonical-domain-ownership) governs ownership. Verify touched paths at the current HEAD.
 
 | User surface or responsibility             | Canonical ownership / boundary                                                                                                                           | Start in source                                                                                                                                                                                                                                                                                             | First relevant checks                                                                                                                                                                                                        |

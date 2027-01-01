@@ -1,0 +1,102 @@
+import type {
+  VenueAvailabilityQuery, VenueBookingInput, VenueBookingQuery, VenueBookingUpdate, VenueBookingRequestInput, VenueBookingRequestUpdate, VenueBrowseQuery,
+  VenueListingInput, VenueListingUpdate, VenueQuoteInput,
+} from "@hooma/contracts/venues";
+import { Prisma, type PrismaClient } from "@hooma/database";
+import type { VenuePlacesReader } from "../../places/boundary/venue-places.reader.js";
+import { candidateVenueSlots, toVenueSlot, venueOptionFacts, venueSlotAvailable } from "../domain/venue-availability.js";
+import { listVenueConflicts, saveVenueQuote } from "../infrastructure/venue-availability.persistence.js";
+import { requestVenueBookingChange, decideVenueBookingChange } from "../infrastructure/venue-booking-requests.persistence.js";
+import { bookVenue, changeVenueBooking, getVenueBooking, listVenueBookings } from "../infrastructure/venue-bookings.persistence.js";
+import { browseVenueListings, getVenueListing, venuePageSize } from "../infrastructure/venue-listings.persistence.js";
+import { createVenueListing, editVenueListing } from "../infrastructure/venue-management.persistence.js";
+
+const readSnapshot = { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead };
+const readCommitted = { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted };
+
+export class VenuesService {
+  constructor(
+    private readonly db: PrismaClient,
+    private readonly places: VenuePlacesReader,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  browse(query: VenueBrowseQuery) {
+    return this.db.$transaction((tx) => browseVenueListings(tx, this.places, query), readSnapshot);
+  }
+
+  detail(id: string, ownerId?: string) {
+    return this.db.$transaction((tx) => getVenueListing(tx, this.places, id, ownerId), readSnapshot);
+  }
+
+  availability(id: string, query: VenueAvailabilityQuery) {
+    return this.db.$transaction(async (tx) => {
+      const listing = await getVenueListing(tx, this.places, id);
+      const facts = venueOptionFacts(listing, query.optionId);
+      const candidates = candidateVenueSlots(listing, facts, query, this.now());
+      const conflicts = await listVenueConflicts(tx, facts.resourceKey, candidates);
+      return candidates.map((slot) => toVenueSlot(slot, venueSlotAvailable(slot, facts, query.quantity, conflicts)));
+    }, readSnapshot);
+  }
+
+  quote(id: string, input: VenueQuoteInput) {
+    return this.db.$transaction(async (tx) => {
+      const listing = await getVenueListing(tx, this.places, id);
+      return saveVenueQuote(tx, listing, input, this.now());
+    }, readCommitted);
+  }
+
+  async listPlaces(userId: string, after?: string) {
+    const matches = await this.places.list(this.db, this.places.eligibleWhere(userId), after);
+    const places = matches.slice(0, venuePageSize);
+    return { places, nextCursor: matches.length > venuePageSize ? places.at(-1)!.id : null };
+  }
+
+  mine(userId: string, after?: string) {
+    return this.db.$transaction((tx) => browseVenueListings(tx, this.places, { after }, userId), readSnapshot);
+  }
+
+  create(userId: string, input: VenueListingInput) {
+    return this.db.$transaction((tx) => createVenueListing(tx, this.places, userId, input), readCommitted);
+  }
+
+  update(userId: string, id: string, input: VenueListingUpdate) {
+    return this.db.$transaction(
+      (tx) => editVenueListing(tx, this.places, userId, id, input.revision, input.listing),
+      readCommitted,
+    );
+  }
+
+  booking(userId: string, id: string) {
+    return this.db.$transaction((tx) => getVenueBooking(tx, this.places, userId, id), readSnapshot);
+  }
+
+  bookings(userId: string, query: VenueBookingQuery) {
+    return this.db.$transaction((tx) => listVenueBookings(tx, this.places, userId, query), readSnapshot);
+  }
+
+  book(userId: string, id: string, input: VenueBookingInput) {
+    return this.db.$transaction((tx) => bookVenue(tx, this.places, userId, id, input, this.now), readCommitted);
+  }
+
+  requestBookingChange(userId: string, id: string, input: VenueBookingRequestInput) {
+    return this.db.$transaction(
+      (tx) => requestVenueBookingChange(tx, this.places, id, userId, input, this.now),
+      readCommitted,
+    );
+  }
+
+  decideBookingChange(userId: string, id: string, requestId: string, input: VenueBookingRequestUpdate) {
+    return this.db.$transaction(
+      (tx) => decideVenueBookingChange(tx, this.places, id, requestId, userId, input, this.now),
+      readCommitted,
+    );
+  }
+
+  updateBooking(userId: string, bookingId: string, input: VenueBookingUpdate) {
+    return this.db.$transaction(
+      (tx) => changeVenueBooking(tx, this.places, userId, bookingId, input, this.now),
+      readCommitted,
+    );
+  }
+}

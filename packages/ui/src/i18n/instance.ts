@@ -42,6 +42,7 @@ const ENGLISH_PRODUCT_LOADERS = {
   pitch: () => import("./catalogs/en/pitch.js"),
   ride: () => import("./catalogs/en/ride.js"),
   places: () => import("./catalogs/en/places.js"),
+  venues: () => import("./catalogs/en/venues.js"),
   community: () => import("./catalogs/en/community.js"),
   athletes: () => import("./catalogs/en/athletes.js"),
   profile: () => import("./catalogs/en/profile.js"),

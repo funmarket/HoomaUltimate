@@ -18,6 +18,7 @@ const presentationByPath: Readonly<Record<string, ShellPresentation>> = {
   "/watch": SHELL_PRESENTATION.MEDIA_FIRST,
   "/hooma": SHELL_PRESENTATION.MEDIA_FIRST,
   "/athletes": SHELL_PRESENTATION.MEDIA_FIRST,
+  "/athletes/venues": SHELL_PRESENTATION.MEDIA_FIRST,
   "/teams": SHELL_PRESENTATION.MEDIA_FIRST,
   "/pitch": SHELL_PRESENTATION.MEDIA_FIRST,
   "/places": SHELL_PRESENTATION.MEDIA_FIRST,

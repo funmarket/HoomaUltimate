@@ -50,6 +50,9 @@ import { PrismaPageBannerRepository } from "../modules/page-banner/infrastructur
 import { PlaceMediaService } from "../modules/places/application/place-media.service.js";
 import { PlaceService } from "../modules/places/application/place.service.js";
 import { HttpExternalPlaceImageResolver } from "../modules/places/infrastructure/http-external-place-image-resolver.js";
+import { VenuesService } from "../modules/venues/application/venues.service.js";
+import { PrismaVenuePlacesReader } from "../modules/places/infrastructure/prisma-venue-places.reader.js";
+import { venuesPlaceReservationGuard } from "../modules/venues/infrastructure/venues-place-reservation-guard.js";
 import { pitchPlaceReservationGuard } from "../modules/pitch/infrastructure/pitch-place-reservation-guard.persistence.js";
 import { PrismaPlaceRepository } from "../modules/places/infrastructure/prisma-place.repository.js";
 import { MediaProcessingPlaceImageProcessor } from "../modules/places/infrastructure/media-processing-place-image-processor.js";
@@ -348,12 +351,16 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
   );
 
-  const placeRepository = new PrismaPlaceRepository(
-    database,
-    new PrismaAuditWriter(database),
-    pitchPlaceReservationGuard,
-  );
+  const placeRepository = new PrismaPlaceRepository(database, new PrismaAuditWriter(database), {
+    async lockAndHasUnendedReservations(tx, placeId) {
+      return (
+        (await pitchPlaceReservationGuard.lockAndHasUnendedReservations(tx, placeId)) ||
+        (await venuesPlaceReservationGuard.lockAndHasUnendedReservations(tx, placeId))
+      );
+    },
+  });
   const placeImageResolver = new HttpExternalPlaceImageResolver();
+  const venuesService = new VenuesService(database, new PrismaVenuePlacesReader());
   const placeService = new PlaceService(placeRepository, platformAdminService, placeImageResolver);
   const placeMediaService = new PlaceMediaService(
     placeRepository,
@@ -875,6 +882,7 @@ export function createContainer(config: ApiConfig, overrides: ContainerOverrides
     platformAdminService,
     pageBannerService,
     placeService,
+    venuesService,
     placeMediaService,
     approvedPitchReader,
     pitchSuggestionService,

@@ -1,0 +1,308 @@
+.venues-page {
+  overflow-wrap: anywhere;
+}
+
+.venues-title,
+.venues-row,
+.venues-actions,
+.venues-card__bottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.venues-title {
+  margin-block: 12px;
+}
+
+.venues-title h1,
+.venues-title h2,
+.venues-card h2,
+.venues-card h3,
+.venues-card p,
+.venues-card address,
+.venues-content address {
+  margin: 0;
+}
+
+.venues-back {
+  padding: 0;
+  inline-size: 48px;
+  flex: 0 0 48px;
+}
+
+.venues-content {
+  display: grid;
+  gap: 14px;
+  padding-block: 14px;
+}
+
+.venues-actions,
+.venues-row {
+  flex-wrap: wrap;
+}
+
+.venues-actions > * {
+  flex: 1 1 auto;
+}
+
+.venues-card__bottom {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.venues-search,
+.venues-card,
+.venues-section {
+  background: var(--hooma-palette-surface);
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: var(--hooma-ui-radius-control);
+}
+
+.venues-search {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+}
+
+.venues-filters {
+  display: grid;
+  gap: 8px;
+}
+
+.venues-segments {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.venues-segments .hooma-outline-control {
+  padding-inline: 4px;
+}
+
+.venues-field {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.venues-field :is(input, select, textarea),
+.venues-search__input input {
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 48px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: var(--hooma-ui-radius-control);
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
+  font: inherit;
+}
+
+.venues-field :is(input, select, textarea):focus-visible,
+.venues-search__input input:focus-visible {
+  outline: 2px solid var(--hooma-palette-focus);
+  outline-offset: 2px;
+}
+
+.venues-search__input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.venues-search__input svg {
+  flex: none;
+  color: var(--hooma-palette-muted);
+}
+
+.venues-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.venues-card {
+  overflow: clip;
+}
+
+.venues-card__media {
+  aspect-ratio: 2;
+  position: relative;
+}
+
+.venues-card__media img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.venues-card__body,
+.venues-section {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+
+.venues-card__body h3 a {
+  color: inherit;
+}
+
+.venues-activity,
+.venues-address,
+.venues-muted {
+  color: var(--hooma-palette-muted);
+}
+
+.venues-address {
+  font-style: normal;
+}
+
+.venues-card__media .venues-activity {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-start: 10px;
+  max-inline-size: calc(100% - 20px);
+  padding: 5px 9px;
+  border-radius: var(--hooma-ui-radius-control);
+  color: var(--hooma-palette-text);
+  background: var(--hooma-palette-surface);
+}
+
+.venues-feedback {
+  color: var(--hooma-palette-danger);
+}
+
+.venues-flow {
+  min-inline-size: 0;
+}
+
+.venues-fields,
+.venues-editor,
+.venues-map,
+.venues-results {
+  display: grid;
+  gap: 10px;
+  min-inline-size: 0;
+}
+
+.venues-fields fieldset,
+.venues-editor fieldset {
+  min-inline-size: 0;
+}
+
+.venues-editor fieldset {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: var(--hooma-ui-radius-control);
+  padding: 10px;
+}
+
+.venues-check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-block-size: 48px;
+}
+
+.venues-check input {
+  inline-size: 20px;
+  block-size: 20px;
+  flex: 0 0 20px;
+  accent-color: var(--hooma-palette-accent);
+}
+
+.venues-quote {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.venues-quote > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+
+.venues-quote dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.venues-map__canvas {
+  min-block-size: min(55vh, 400px);
+}
+
+.venues-map__canvas .match-pins-stage,
+.venues-map__canvas .match-pins-map {
+  min-block-size: inherit;
+}
+
+@media (min-width: 640px) {
+  .venues-grid,
+  .venues-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.venues-rate {
+  display: block;
+  color: var(--hooma-palette-muted);
+}
+
+.venues-results h2 {
+  margin-block: 0;
+  margin-inline-end: auto;
+}
+
+.venues-page .hooma-solid-action {
+  gap: 6px;
+}
+
+.venues-photos {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+
+.venues-photos img,
+.venues-cover {
+  display: block;
+  inline-size: 100%;
+  max-block-size: 32vh;
+  aspect-ratio: 2;
+  object-fit: cover;
+  border-radius: var(--hooma-ui-radius-control);
+}
+
+.venues-photos img {
+  flex: 0 0 85%;
+  scroll-snap-align: start;
+}
+
+.venues-section :is(h2, p, ul) {
+  margin: 0;
+}
+
+.venues-validity {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.venues-change {
+  border-block-start: 1px solid var(--hooma-palette-outline);
+  display: grid;
+  gap: 8px;
+  padding-block-start: 10px;
+}
