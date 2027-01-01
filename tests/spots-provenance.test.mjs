@@ -96,7 +96,7 @@ test("Add Place defaults to FanHub and sends explicit source intent", () => {
   assert.ok(contracts.includes('placeSubmissionOriginSchema.default("FANHUB")'));
   assert.match(placesPage, /useState<PlaceSubmissionOrigin>\("FANHUB"\)/);
   assert.ok(!placesPage.includes("isPitchSuggestion"));
-  assert.match(placesPage, /placesApi\.suggest\(\{\s*\.\.\.placeInput,\s*submissionOrigin,/);
+  assert.match(placesPage, /placesApi\.suggest\(\{\s*\.\.\.placeInput,\s*submissionOrigin\s*\}\)/);
   assert.doesNotMatch(placesPage, /intent: "VENUES"/);
   assert.match(venuePlaceWriter, /submissionOrigin: "OWNER",\s*intent: "VENUES"/);
   assert.ok(!placesPage.includes("pitchApi.suggestPlace"));
