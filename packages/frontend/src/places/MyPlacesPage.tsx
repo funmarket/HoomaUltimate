@@ -60,10 +60,13 @@ function PlaceRow({ item }: { readonly item: MyPlaceItem }) {
             </span>
           ) : null}
         </div>
-        {item.verifiedOwner && item.submittedByMe ? <small>{t("mineSubmitted")}</small> : null}
-        {destination ? <span className="my-places-row__action">{destination.label}</span> : null}
+        {destination ? (
+          <span className="my-places-row__action">
+            {destination.label}
+            <ChevronRightIcon size={16} />
+          </span>
+        ) : null}
       </div>
-      {destination ? <ChevronRightIcon className="my-places-row__chevron" size={22} /> : null}
     </>
   );
   return (

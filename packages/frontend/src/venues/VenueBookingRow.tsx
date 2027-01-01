@@ -118,29 +118,25 @@ export function VenueBookingRow({
           .filter(Boolean)
           .join(" · ")}
       </small>
-      {booking.contactPhone ? (
-        <p>
-          <a className="venue-booking-phone" dir="ltr" href={`tel:${booking.contactPhone}`}>
-            {booking.contactPhone}
-          </a>
-        </p>
-      ) : null}
-      {booking.notes ? <p dir="auto">{booking.notes}</p> : null}
-      {booking.guestAnswers?.length ? (
-        <dl className="venues-quote">
-          {booking.guestAnswers.map((answer) => (
-            <div key={answer.id}>
-              <dt>{catalogue(answer.label)}</dt>
-              <dd dir="auto">
-                {typeof answer.value === "number"
-                  ? new Intl.NumberFormat(language).format(answer.value)
-                  : answer.kind === "choice"
-                    ? catalogue(answer.value)
-                    : answer.value}
-              </dd>
-            </div>
+      {booking.notes ? <small dir="auto">{booking.notes}</small> : null}
+      {owner ? (
+        <>
+          {booking.guestAnswers?.map((answer) => (
+            <small key={answer.id} dir="auto">
+              {catalogue(answer.label)}:{" "}
+              {typeof answer.value === "number"
+                ? new Intl.NumberFormat(language).format(answer.value)
+                : answer.kind === "choice"
+                  ? catalogue(answer.value)
+                  : answer.value}
+            </small>
           ))}
-        </dl>
+          {booking.contactPhone ? (
+            <a className="venue-booking-phone" dir="ltr" href={`tel:${booking.contactPhone}`}>
+              {booking.contactPhone}
+            </a>
+          ) : null}
+        </>
       ) : null}
       {booking.instructions ? <p dir="auto">{booking.instructions}</p> : null}
       {match?.open ? (

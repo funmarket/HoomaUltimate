@@ -91,7 +91,6 @@ const places = {
   minePending: "Prüfung ausstehend",
   mineRejected: "Abgelehnt",
   mineVerified: "Bestätigter Eigentümer",
-  mineSubmitted: "Auch von dir hinzugefügt",
   minePitch: "Sportplatz",
   minePlace: "Ort",
   mineManagePitch: "Sportplatz verwalten",

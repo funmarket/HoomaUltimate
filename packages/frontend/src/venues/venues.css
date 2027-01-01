@@ -636,7 +636,7 @@
   overflow-wrap: anywhere;
 }
 .venue-booking > strong {
-  font-size: 17px;
+  font-size: 15px;
 }
 .venue-booking-match {
   color: var(--hooma-palette-accent);
@@ -669,7 +669,7 @@
 .venue-booking-cancel {
   border-color: transparent;
   background: transparent;
-  color: var(--hooma-palette-accent);
+  color: var(--venues-action);
   text-decoration: underline;
 }
 .venue-booking-action:disabled,

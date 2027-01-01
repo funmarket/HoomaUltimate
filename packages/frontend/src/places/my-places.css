@@ -34,7 +34,7 @@
 }
 .my-places-row__target {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 22px;
+  grid-template-columns: 44px minmax(0, 1fr);
   align-items: start;
   gap: 12px;
   min-block-size: 80px;
@@ -50,9 +50,6 @@ a.my-places-row__target:focus-visible {
 }
 a.my-places-row__target:active {
   background: var(--hooma-palette-raised);
-}
-.my-places-row__target:not(a) {
-  grid-template-columns: 44px minmax(0, 1fr);
 }
 .my-places-row__icon {
   display: grid;
@@ -117,12 +114,14 @@ a.my-places-row__target:active {
   flex: none;
 }
 .my-places-row__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  min-block-size: 48px;
   color: var(--hooma-palette-accent);
-  font-size: var(--hooma-ui-body);
+  font-size: var(--hooma-ui-body-large);
   font-weight: 600;
-}
-.my-places-row__chevron {
-  color: var(--hooma-palette-muted);
 }
 .my-places__state {
   display: grid;

@@ -91,7 +91,6 @@ const places = {
   minePending: "Aguardando análise",
   mineRejected: "Rejeitado",
   mineVerified: "Proprietário verificado",
-  mineSubmitted: "Também adicionado por você",
   minePitch: "Campo",
   minePlace: "Local",
   mineManagePitch: "Gerenciar campo",

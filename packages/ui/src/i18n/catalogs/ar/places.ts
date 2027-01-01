@@ -90,7 +90,6 @@ const places = {
   minePending: "في انتظار المراجعة",
   mineRejected: "مرفوض",
   mineVerified: "مالك موثّق",
-  mineSubmitted: "أضفت المكان زادة",
   minePitch: "ملعب",
   minePlace: "مكان",
   mineManagePitch: "إدارة الملعب",
