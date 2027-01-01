@@ -95,7 +95,7 @@ test("Pitch style segments preserve their governed imports and reviewed cascade"
   assert.equal(cascade.length, 419);
   assert.equal(
     createHash("sha256").update(JSON.stringify(cascade)).digest("hex"),
-    "65528e723e917e2ab3d905d256baf1911d2ebe08b652a64dc4049517b3907d90",
+    "3ea7a8dd30906677402ef293be3580e77d18c1b258927f63fa081cb4e6f7a20a",
     "ordered selectors, declarations, media blocks and cascade retain the reviewed Pitch presentation",
   );
 });

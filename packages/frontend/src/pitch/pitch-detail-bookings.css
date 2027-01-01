@@ -80,8 +80,8 @@
   position: absolute;
   inset-inline-start: 12px;
   inset-block-end: 12px;
-  background: rgb(0 0 0 / 72%);
-  color: white;
+  background: var(--hooma-palette-surface);
+  color: var(--hooma-palette-text);
   padding: 6px 10px;
   border-radius: 8px;
   font-size: 12px;
