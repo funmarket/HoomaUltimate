@@ -3,6 +3,7 @@ import { canCancelVenueBooking } from "@hooma/contracts/venues";
 import { AccountMenuWhistleIcon } from "@hooma/ui/shell";
 import { useContext, useRef, useState } from "react";
 import { VenueWhistle } from "./venue-whistle";
+import { ShareIcon } from "../ui/HoomaIcons";
 import { useHighlight } from "./use-highlight";
 import { useVenuesApi } from "./api";
 import { venueDateTime, venueError, venueMoney } from "./venue-presentation";
@@ -161,7 +162,6 @@ export function VenueBookingRow({
           {upcoming && (booking.canOpenMatch || match)
             ? action("SPOTS", match?.open ? "manageOpenSpots" : "flipOpenMatch")
             : null}
-          {shareable ? action("SHARE", "shareLink") : null}
           {Whistle ? (
             <button
               type="button"
@@ -174,6 +174,21 @@ export function VenueBookingRow({
             >
               <AccountMenuWhistleIcon />
               Whistle
+            </button>
+          ) : null}
+          {shareable ? (
+            <button
+              type="button"
+              className="venue-booking-share"
+              aria-label={t("shareLink")}
+              aria-haspopup="dialog"
+              disabled={pending}
+              onClick={() => {
+                setConfirm(null);
+                setRequest("SHARE");
+              }}
+            >
+              <ShareIcon size={20} />
             </button>
           ) : null}
           {cancellable ? status("CANCELLED", "cancelShort", "venue-booking-cancel") : null}
