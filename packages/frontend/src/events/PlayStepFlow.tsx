@@ -10,6 +10,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { X, ChevronLeft } from "lucide-react";
 import { flushSync } from "react-dom";
 import { HoomaBackButton } from "@hooma/ui/shell";
 import { useDismissibleLayer } from "../navigation/dismissible-layers";
@@ -24,6 +25,9 @@ type StepProps = {
   readonly children: ReactNode;
   /** The whole screen can be left for later: its answers are cleared and the flow moves on. */
   readonly optional?: boolean;
+  /** Optional section label for a domain-approved guided presentation. */
+  readonly section?: string;
+  readonly immediate?: boolean;
   /** The screen was left for later: drop whatever it was prefilled with. */
   readonly onSkip?: () => void;
 };
@@ -49,8 +53,14 @@ export function PlayStepFlow({
   overlay,
   initialStep,
   summaryOnEveryStep = false,
+  presentation,
 }: {
   readonly children: ReactNode;
+  readonly presentation?: {
+    readonly title: string;
+    readonly closeLabel: string;
+    readonly sections?: readonly string[];
+  };
   /** The step holding the current error, if any. */
   readonly errorStep?: string | undefined;
   /** An explicit edit action from a review screen can open an existing step. */
@@ -90,6 +100,13 @@ export function PlayStepFlow({
   const root = useRef<HTMLDivElement>(null);
   const jumped = useRef(false);
   const last = index === steps.length - 1;
+  const active = steps[index]!;
+  const sections = presentation?.sections ?? [
+    ...new Set(steps.flatMap(({ section }) => (section ? [section] : []))),
+  ];
+  const sectionIndex = sections.indexOf(active.section ?? "");
+  const sectionSteps = steps.filter(({ section }) => section === active.section);
+  const positionInSection = sectionSteps.findIndex(({ id }) => id === current) + 1;
 
   function go(id: string) {
     setCurrent(id);
@@ -100,7 +117,7 @@ export function PlayStepFlow({
   const previous = () => (index ? go(steps[index - 1]!.id) : onExit?.());
   // The full-screen wizard owns its internal steps. Host Back pops a step first.
   useDismissibleLayer(previous, overlay ?? index > 0);
-  useFlowScreen(overlay ?? true);
+  useFlowScreen(overlay ?? true, Boolean(presentation));
 
   // Next waits for the required fields of the screen in view, including ones filled from the map.
   useEffect(() => {
@@ -128,16 +145,16 @@ export function PlayStepFlow({
 
   function onEnter(event: KeyboardEvent<HTMLDivElement>) {
     // Enter moves to the next step instead of publishing a half-reviewed game.
-    if (event.key !== "Enter" || event.defaultPrevented || last) return;
+    if (event.key !== "Enter" || event.defaultPrevented || last || active.immediate) return;
     if (!(event.target instanceof HTMLInputElement)) return;
     event.preventDefault();
-    next();
+    if (!presentation || !missing) next();
   }
 
   return (
     <div
       ref={root}
-      className="play-steps"
+      className={presentation ? "play-steps play-steps--sectioned" : "play-steps"}
       onKeyDown={onEnter}
       onInvalidCapture={(event) => {
         if (jumped.current) return;
@@ -149,21 +166,67 @@ export function PlayStepFlow({
         setTimeout(() => (jumped.current = false));
       }}
     >
-      <div className="play-steps__top">
-        <HoomaBackButton label={t("stepBack")} onClick={previous} />
-        <nav className="play-steps__progress">
-          {steps.map((step, position) => (
-            <button
-              key={step.id}
-              type="button"
-              aria-label={step.title}
-              aria-current={position === index ? "step" : undefined}
-              data-done={position <= index}
-              onClick={() => go(step.id)}
-            />
-          ))}
-        </nav>
-      </div>
+      {presentation ? (
+        <header className="play-steps__guided-header">
+          {index > 0 || active.section ? (
+            <button type="button" aria-label={t("stepBack")} onClick={previous}>
+              <ChevronLeft size={22} aria-hidden="true" />
+            </button>
+          ) : (
+            <span />
+          )}
+          <div>
+            {active.section ? (
+              <nav className="play-steps__guided-track">
+                {sections.map((section, i) => (
+                  <button
+                    type="button"
+                    key={section}
+                    aria-label={section}
+                    aria-current={sectionIndex === i ? "step" : undefined}
+                    disabled={i > sectionIndex || !steps.some((step) => step.section === section)}
+                    onClick={() => {
+                      const step = steps.find((item) => item.section === section);
+                      if (step) go(step.id);
+                    }}
+                  >
+                    <span
+                      style={{
+                        inlineSize:
+                          i < sectionIndex
+                            ? "100%"
+                            : i === sectionIndex
+                              ? `${(100 * positionInSection) / sectionSteps.length}%`
+                              : "0%",
+                      }}
+                    />
+                  </button>
+                ))}
+              </nav>
+            ) : null}
+            {!active.section ? <strong>{presentation.title}</strong> : null}
+          </div>
+          <button type="button" aria-label={presentation.closeLabel} onClick={onExit}>
+            <X size={20} aria-hidden="true" />
+          </button>
+        </header>
+      ) : (
+        <div className="play-steps__top">
+          <HoomaBackButton label={t("stepBack")} onClick={previous} />
+          <nav className="play-steps__progress">
+            {steps.map((step, position) => (
+              <button
+                key={step.id}
+                type="button"
+                aria-label={step.title}
+                aria-current={position === index ? "step" : undefined}
+                data-done={position <= index}
+                onClick={() => go(step.id)}
+              />
+            ))}
+          </nav>
+        </div>
+      )}
       <div className="play-steps__body">
         {steps.map((step, position) => (
           <section
@@ -173,59 +236,70 @@ export function PlayStepFlow({
             aria-label={step.title}
             hidden={position !== index}
           >
+            {presentation && step.section ? (
+              <small className="play-steps__section-caption">
+                {presentation.title} · {step.section} ·{" "}
+                {steps
+                  .filter((item) => item.section === step.section)
+                  .findIndex(({ id }) => id === step.id) + 1}{" "}
+                / {steps.filter((item) => item.section === step.section).length}
+              </small>
+            ) : null}
             <h1>{step.title}</h1>
             <Fragment key={skips[step.id]}>{step.children}</Fragment>
           </section>
         ))}
       </div>
-      <div className="play-steps__foot">
-        {alert ? (
-          <p role="alert" className="play-steps__notice error">
-            {alert}
-          </p>
-        ) : null}
-        {last || summaryOnEveryStep ? summary : null}
-        {missing ? (
-          <p className="play-steps__notice" role="status">
-            {t("stepMissing")}
-          </p>
-        ) : null}
-        {/* Distinct keys: reusing Next as the submit button would publish on the same tap. */}
-        {last ? (
-          <button
-            key="publish"
-            className="play-steps__action play-steps__publish"
-            type="submit"
-            disabled={publish.pending || publish.disabled}
-            aria-busy={publish.pending}
-          >
-            {publish.label}
-          </button>
-        ) : (
-          <button
-            key="next"
-            type="button"
-            className="play-steps__action play-steps__next"
-            disabled={missing}
-            onClick={next}
-          >
-            {t("stepNext")}
-          </button>
-        )}
-        {steps[index]!.optional ? (
-          <button
-            type="button"
-            className="play-steps__skip"
-            onClick={() => {
-              steps[index]!.onSkip?.();
-              setSkips((counts) => ({ ...counts, [current]: (counts[current] ?? 0) + 1 }));
-              next();
-            }}
-          >
-            {t("decideLater")}
-          </button>
-        ) : null}
-      </div>
+      {!active.immediate ? (
+        <div className="play-steps__foot">
+          {alert ? (
+            <p role="alert" className="play-steps__notice error">
+              {alert}
+            </p>
+          ) : null}
+          {last || summaryOnEveryStep ? summary : null}
+          {missing ? (
+            <p className="play-steps__notice" role="status">
+              {t("stepMissing")}
+            </p>
+          ) : null}
+          {/* Distinct keys: reusing Next as the submit button would publish on the same tap. */}
+          {last ? (
+            <button
+              key="publish"
+              className="play-steps__action play-steps__publish"
+              type="submit"
+              disabled={publish.pending || publish.disabled}
+              aria-busy={publish.pending}
+            >
+              {publish.label}
+            </button>
+          ) : (
+            <button
+              key="next"
+              type="button"
+              className="play-steps__action play-steps__next"
+              disabled={missing}
+              onClick={next}
+            >
+              {t("stepNext")}
+            </button>
+          )}
+          {steps[index]!.optional ? (
+            <button
+              type="button"
+              className="play-steps__skip"
+              onClick={() => {
+                steps[index]!.onSkip?.();
+                setSkips((counts) => ({ ...counts, [current]: (counts[current] ?? 0) + 1 }));
+                next();
+              }}
+            >
+              {t("decideLater")}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

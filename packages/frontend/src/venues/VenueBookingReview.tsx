@@ -53,17 +53,22 @@ export function VenueBookingReview({
     unitDisplay: "short",
   }).format(dayUnit ? minutes / 1440 : minutes);
   const rows = [
-    {
-      step: "option",
-      label: t("whichOffer"),
-      value: option ? optionTitle(option, t) : t("choose"),
-    },
+    ...(listing.options.length > 1
+      ? [
+          {
+            step: "option",
+            label: t("whichOffer"),
+            value: option ? optionTitle(option, t) : t("choose"),
+          },
+        ]
+      : []),
     { step: "date", label: t("date"), value: date },
-    {
-      step: "size",
-      label: t("sizeTitle"),
-      value: quantity + " " + t("participants") + " · " + units + " " + t("consecutive"),
-    },
+    ...(option && option.maxUnits > 1
+      ? [{ step: "units", label: t("consecutive"), value: String(units) }]
+      : []),
+    ...(option && option.maxQuantity > option.minQuantity
+      ? [{ step: "size", label: t("participants"), value: String(quantity) }]
+      : []),
     {
       step: "time",
       label: t("pickTime"),
@@ -83,7 +88,7 @@ export function VenueBookingReview({
         ]
       : []),
     { step: "payment", label: t("howPay"), value: payment ? t(payment) : t("choose") },
-    ...(notes ? [{ step: "payment", label: t("specialRequests"), value: notes }] : []),
+    ...(notes ? [{ step: "request", label: t("specialRequests"), value: notes }] : []),
   ];
   return (
     <div className="venues-review">

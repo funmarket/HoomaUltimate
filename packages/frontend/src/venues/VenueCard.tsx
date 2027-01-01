@@ -1,12 +1,19 @@
 import type { VenueListing } from "@hooma/contracts/venues";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, MapPin, Check } from "lucide-react";
 import { Link } from "react-router-dom";
+import type { MouseEvent } from "react";
 import { listingActivity } from "./venue-catalogue";
 import { venueBookingPath, venueDetailPath } from "./venue-paths";
 import { venueMoney } from "./venue-presentation";
 import { useVenuesText } from "./use-venues-text";
 
-export function VenueCard({ listing }: { readonly listing: VenueListing }) {
+export function VenueCard({
+  listing,
+  onOpen,
+}: {
+  readonly listing: VenueListing;
+  readonly onOpen: (id: string) => void;
+}) {
   const { t, catalogue, language } = useVenuesText();
   const activity = listingActivity(listing, catalogue);
   const option = listing.options.reduce<VenueListing["options"][number] | undefined>(
@@ -14,6 +21,12 @@ export function VenueCard({ listing }: { readonly listing: VenueListing }) {
     undefined,
   );
   const link = venueDetailPath(listing.id);
+  function open(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return;
+    event.preventDefault();
+    onOpen(listing.id);
+  }
   const image = listing.place?.imageUrl;
   const city = listing.place?.city ?? listing.standaloneLocation?.city;
   const address = listing.place?.address;
@@ -29,19 +42,29 @@ export function VenueCard({ listing }: { readonly listing: VenueListing }) {
       <div className="venues-card__body">
         {!image && activity ? <small className="venues-activity">{activity}</small> : null}
         <h3 dir="auto">
-          <Link to={link}>{listing.title}</Link>
+          <Link className="venues-card__link" to={link} onClick={open}>
+            <span>{listing.title}</span>
+            <ChevronRight size={18} aria-hidden="true" />
+          </Link>
         </h3>
         <address className="venues-address" dir="auto">
-          <Link to={link}>
-            {location}
-            {address ? ` · ${address}` : ""}
+          <Link className="venues-card__link" to={link} onClick={open}>
+            <MapPin size={17} aria-hidden="true" />
+            <span>
+              {location}
+              {address ? ` · ${address}` : ""}
+            </span>
+            <ChevronRight size={16} aria-hidden="true" />
           </Link>
         </address>
         {listing.description ? <p dir="auto">{listing.description}</p> : null}
         {listing.amenities.length ? (
           <ul className="venues-feature-badges">
             {listing.amenities.slice(0, 3).map((amenity) => (
-              <li key={amenity}>{catalogue(amenity)}</li>
+              <li key={amenity}>
+                <Check size={13} aria-hidden="true" />
+                {catalogue(amenity)}
+              </li>
             ))}
           </ul>
         ) : null}
@@ -55,7 +78,7 @@ export function VenueCard({ listing }: { readonly listing: VenueListing }) {
             </div>
           ) : null}
           <Link
-            className="hooma-solid-action"
+            className="venues-primary"
             to={venueBookingPath(listing.id)}
             aria-label={t(listing.kind === "GYM" ? "joinNamed" : "bookNamed", {
               title: listing.title,

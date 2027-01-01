@@ -42,7 +42,9 @@ function ClockField({
 export function ListingSchedules({
   draft,
   update,
+  part = "hours",
 }: {
+  readonly part?: "hours" | "closures";
   readonly draft: VenueListingInput;
   readonly update: ListingChange;
 }) {
@@ -55,6 +57,52 @@ export function ListingSchedules({
       ),
     });
   }
+  if (part === "closures")
+    return (
+      <div className="venues-editor">
+        <fieldset>
+          <legend>{t("closures")}</legend>
+          {draft.blackoutDates.map((day, index) => (
+            <div key={index} className="venues-row">
+              <label className="hooma-touch-field">
+                {t("date")}
+                <input
+                  type="date"
+                  required
+                  value={day}
+                  onChange={(event) =>
+                    update({
+                      blackoutDates: draft.blackoutDates.map((value, position) =>
+                        position === index ? event.currentTarget.value : value,
+                      ),
+                    })
+                  }
+                />
+              </label>
+              <button
+                type="button"
+                className="hooma-touch-action"
+                onClick={() =>
+                  update({
+                    blackoutDates: draft.blackoutDates.filter((_, position) => position !== index),
+                  })
+                }
+              >
+                {t("remove")}
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="hooma-touch-action"
+            disabled={draft.blackoutDates.length >= 120}
+            onClick={() => update({ blackoutDates: [...draft.blackoutDates, ""] })}
+          >
+            {t("addClosure")}
+          </button>
+        </fieldset>
+      </div>
+    );
   return (
     <div className="venues-editor">
       {draft.schedules.map((schedule, index) => (
@@ -143,47 +191,6 @@ export function ListingSchedules({
       >
         {t("addHours")}
       </button>
-      <fieldset>
-        <legend>{t("closures")}</legend>
-        {draft.blackoutDates.map((day, index) => (
-          <div key={index} className="venues-row">
-            <label className="hooma-touch-field">
-              {t("date")}
-              <input
-                type="date"
-                required
-                value={day}
-                onChange={(event) =>
-                  update({
-                    blackoutDates: draft.blackoutDates.map((value, position) =>
-                      position === index ? event.currentTarget.value : value,
-                    ),
-                  })
-                }
-              />
-            </label>
-            <button
-              type="button"
-              className="hooma-touch-action"
-              onClick={() =>
-                update({
-                  blackoutDates: draft.blackoutDates.filter((_, position) => position !== index),
-                })
-              }
-            >
-              {t("remove")}
-            </button>
-          </div>
-        ))}
-        <button
-          type="button"
-          className="hooma-touch-action"
-          disabled={draft.blackoutDates.length >= 120}
-          onClick={() => update({ blackoutDates: [...draft.blackoutDates, ""] })}
-        >
-          {t("addClosure")}
-        </button>
-      </fieldset>
     </div>
   );
 }

@@ -4,12 +4,18 @@ import {
   type VenueBookingUpdate,
   type VenueListing,
 } from "@hooma/contracts/venues";
-import { CalendarDays, Plus } from "lucide-react";
+import { CalendarDays, Plus, Ticket, Pencil, Eye, EyeOff, Dumbbell } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useVenuesApi } from "./api";
 import { listingActivity } from "./venue-catalogue";
-import { venueDetailPath, venueEditPath, venueNewPath, venuesPath } from "./venue-paths";
+import {
+  venueDetailPath,
+  venueEditPath,
+  venueNewPath,
+  venueOwnerPath,
+  venuesPath,
+} from "./venue-paths";
 import { venueDateTime, venueError, venueMoney } from "./venue-presentation";
 import { useVenueRead } from "./use-venue-read";
 import { useVenuesText } from "./use-venues-text";
@@ -23,7 +29,7 @@ function OwnerListingCard({
   readonly changed: (listing: VenueListing) => void;
 }) {
   const api = useVenuesApi();
-  const { t, catalogue } = useVenuesText();
+  const { t, catalogue, language } = useVenuesText();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -46,33 +52,59 @@ function OwnerListingCard({
   }
 
   return (
-    <article className="venues-section">
-      <div className="venues-row">
-        <h2 dir="auto">{listing.title}</h2>
-        <span className="venues-muted">{t(listing.published ? "published" : "unlisted")}</span>
-      </div>
-      <p dir="auto">
-        {listingActivity(listing, catalogue)} · {listing.place?.name ?? t("independent")}
-      </p>
-      <div className="venues-row">
-        <Link to={venueEditPath(listing.id)} className="hooma-touch-action">
-          {t("edit")}
-        </Link>
-        <button
-          className="hooma-touch-action"
-          type="button"
-          disabled={pending}
-          onClick={() => void toggle()}
-        >
-          {t(listing.published ? "unlist" : "publish")}
-        </button>
-        {listing.published ? (
-          <Link to={venueDetailPath(listing.id)} className="hooma-touch-action">
-            {t("viewListing")}
-          </Link>
+    <article className="venues-owner-row">
+      <span className="venues-owner-icon">
+        {listing.kind === "GYM" ? (
+          <Dumbbell size={23} aria-hidden="true" />
+        ) : listing.kind === "CLASS" ? (
+          <CalendarDays size={23} aria-hidden="true" />
+        ) : (
+          <Ticket size={23} aria-hidden="true" />
+        )}
+      </span>
+      <div className="venues-owner-body">
+        <h3 dir="auto">{listing.title}</h3>
+        <small>
+          {listingActivity(listing, catalogue)} · {t(listing.published ? "published" : "unlisted")}
+        </small>
+        <p dir="auto">
+          {[
+            listing.place?.name ?? t("independent"),
+            listing.place?.city ?? listing.standaloneLocation?.city,
+            listing.place?.address,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+        {listing.options[0] ? (
+          <strong className="venues-owner-price">
+            {venueMoney(listing.options[0].priceMinor, listing.currency, language)} ·{" "}
+            {t(listing.options[0].unit)}
+          </strong>
         ) : null}
+        <div className="venues-owner-actions">
+          <Link to={venueEditPath(listing.id)} className="venues-text-action">
+            <Pencil size={16} aria-hidden="true" />
+            {t("edit")}
+          </Link>
+          <button
+            className="venues-text-action"
+            type="button"
+            disabled={pending}
+            onClick={() => void toggle()}
+          >
+            <EyeOff size={16} aria-hidden="true" />
+            {t(listing.published ? "unlist" : "publish")}
+          </button>
+          {listing.published ? (
+            <Link to={venueDetailPath(listing.id)} className="venues-text-action">
+              <Eye size={16} aria-hidden="true" />
+              {t("viewListing")}
+            </Link>
+          ) : null}
+        </div>
+        <VenueFeedback error={error} />
       </div>
-      <VenueFeedback error={error} />
     </article>
   );
 }
@@ -214,7 +246,12 @@ function BookingRow({
   }
 
   return (
-    <article className="venues-section" id={`venue-booking-${booking.id}`} ref={row} tabIndex={-1}>
+    <article
+      className="venues-owner-booking"
+      id={`venue-booking-${booking.id}`}
+      ref={row}
+      tabIndex={-1}
+    >
       <div className="venues-row">
         <CalendarDays size={20} aria-hidden="true" />
         <h3 dir="auto">{booking.listingTitle}</h3>
@@ -321,7 +358,7 @@ function BookingRow({
             </label>
           )}
           <div className="venues-row">
-            <button type="submit" className="hooma-solid-action" disabled={pending}>
+            <button type="submit" className="venues-primary" disabled={pending}>
               {t("sendRequest")}
             </button>
             <button
@@ -485,34 +522,58 @@ export function VenueOwnerPage() {
   const current = view === "bookings" || view === "incoming" ? view : "listings";
   return (
     <VenueFrame title={t("workspace")} backTo={venuesPath}>
-      <div className="venues-actions">
+      <p className="venues-muted">{t("workspaceIntro")}</p>
+      <div className="venues-owner-tabs venues-owner-tabs--main">
         <Link to="/places/mine" className="hooma-touch-action">
           {t("myPlaces")}
         </Link>
-        <Link to={venueNewPath} className="hooma-solid-action">
-          <Plus size={20} aria-hidden="true" />
-          {t("add")}
+        <Link to={venueOwnerPath} className="hooma-touch-action" aria-current="page">
+          {t("venueListings")}
         </Link>
       </div>
-      <div className="venues-segments">
-        {(
-          [
-            ["listings", "myListings"],
-            ["bookings", "myBookings"],
-            ["incoming", "incoming"],
-          ] as const
-        ).map(([key, label]) => (
+      <div className="venues-owner-tabs">
+        <button
+          type="button"
+          className="hooma-touch-action"
+          aria-pressed={current === "listings"}
+          onClick={() => setParams({ view: "listings" })}
+        >
+          {t("listingsTab")}
+        </button>
+        <button
+          type="button"
+          className="hooma-touch-action"
+          aria-pressed={current !== "listings"}
+          onClick={() => setParams({ view: "bookings" })}
+        >
+          {t("bookingsTab")}
+        </button>
+      </div>
+      {current === "listings" ? (
+        <Link to={venueNewPath} className="venues-primary">
+          <Plus size={19} aria-hidden="true" />
+          {t("add")}
+        </Link>
+      ) : (
+        <div className="venues-owner-tabs">
           <button
-            key={key}
             type="button"
             className="hooma-touch-action"
-            aria-pressed={current === key}
-            onClick={() => setParams({ view: key })}
+            aria-pressed={current === "bookings"}
+            onClick={() => setParams({ view: "bookings" })}
           >
-            {t(label)}
+            {t("myBookings")}
           </button>
-        ))}
-      </div>
+          <button
+            type="button"
+            className="hooma-touch-action"
+            aria-pressed={current === "incoming"}
+            onClick={() => setParams({ view: "incoming" })}
+          >
+            {t("incoming")}
+          </button>
+        </div>
+      )}
       {booking ? (
         <DeepBooking key={booking} id={booking} />
       ) : current === "listings" ? (

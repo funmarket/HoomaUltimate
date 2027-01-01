@@ -1,3 +1,4 @@
+import "../venues/venue-guided.css";
 import { PlayStep, PlayStepFlow } from "../events/PlayStepFlow";
 import { usePlacesText } from "./use-places-text";
 import { useVenuesText } from "../venues/use-venues-text";
@@ -352,27 +353,28 @@ export function PlaceForm(props: PlaceFormProps) {
     return (
       <form className="venues-flow play-form" onSubmit={(event) => void submit(event)}>
         <PlayStepFlow
+          presentation={{ title: t("add"), closeLabel: t("closeFlow") }}
           publish={{ label: submitLabel, pending }}
           onStepChange={setStep}
           onExit={guided.exit}
           alert={guided.error || imageError || locationError}
         >
-          <PlayStep id="identity" title={t("createPlace")}>
+          <PlayStep id="identity" title={t("createPlace")} section={t("sectionPlace")}>
             <div className="hooma-form__grid">
               {identity}
               {descriptionField}
             </div>
           </PlayStep>
-          <PlayStep id="location" title={t("placeLocation")}>
+          <PlayStep id="location" title={t("placeLocation")} section={t("sectionPlace")}>
             {locationFields}
           </PlayStep>
-          <PlayStep id="contact" title={t("placeContact")}>
+          <PlayStep id="contact" title={t("placeContact")} section={t("sectionPlace")}>
             <div className="hooma-form__grid">{contact}</div>
           </PlayStep>
-          <PlayStep id="photos" title={t("placePhotos")}>
+          <PlayStep id="photos" title={t("placePhotos")} section={t("sectionPlace")}>
             {photos}
           </PlayStep>
-          <PlayStep id="review" title={t("placeReview")}>
+          <PlayStep id="review" title={t("placeReview")} section={t("sectionPlace")}>
             <p>{t("placeReviewNote")}</p>
             <label className="play-field">
               <input type="checkbox" required />

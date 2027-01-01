@@ -8,6 +8,7 @@ import {
   type VenueListingInput,
 } from "@hooma/contracts/venues";
 import { useState } from "react";
+import { VenueAnswer } from "./VenueAnswer";
 import { useVenuesText } from "./use-venues-text";
 
 export type ListingChange = (update: Partial<VenueListingInput>) => void;
@@ -24,7 +25,7 @@ function CapabilityField({
   readonly value: Attribute | undefined;
   readonly onChange: (value?: Attribute) => void;
 }) {
-  const { t, catalogue } = useVenuesText();
+  const { catalogue } = useVenuesText();
   const label = catalogue(field.label);
   if (field.type === "boolean") {
     return (
@@ -64,21 +65,25 @@ function CapabilityField({
   }
   if (field.type === "select") {
     return (
-      <label className="hooma-touch-field">
-        {label}
-        <select
+      <div className="venues-answer-list">
+        {field.options?.map((option) => (
+          <VenueAnswer
+            key={option}
+            selected={value === option}
+            onClick={() => onChange(value === option && !field.required ? undefined : option)}
+          >
+            {catalogue(option)}
+          </VenueAnswer>
+        ))}
+        <input
+          className="venues-validity"
+          aria-label={label}
           required={field.required}
+          tabIndex={-1}
           value={typeof value === "string" ? value : ""}
-          onChange={(event) => onChange(event.currentTarget.value || undefined)}
-        >
-          <option value="">{t("choose")}</option>
-          {field.options?.map((option) => (
-            <option key={option} value={option}>
-              {catalogue(option)}
-            </option>
-          ))}
-        </select>
-      </label>
+          onChange={() => undefined}
+        />
+      </div>
     );
   }
   return (
@@ -107,14 +112,16 @@ export function ListingCapabilities({
   draft,
   activity,
   update,
+  part,
 }: {
+  readonly part: string;
   readonly draft: VenueListingInput;
   readonly activity?: VenueActivityDefinition | undefined;
   readonly update: ListingChange;
 }) {
   const { t, catalogue } = useVenuesText();
   const [query, setQuery] = useState("");
-  const fields = listingCapabilities(draft, activity).filter(({ id }) => id !== "class-format");
+  const fields = listingCapabilities(draft, activity).filter(({ id }) => id === part);
   const programs = draft.attributes["gym-programs"];
   const chosen = Array.isArray(programs) ? programs : [];
   function setAttribute(id: string, value?: Attribute) {
@@ -125,7 +132,7 @@ export function ListingCapabilities({
   }
   return (
     <div className="venues-editor">
-      {draft.kind === "GYM" ? (
+      {part === "programs" && draft.kind === "GYM" ? (
         <fieldset>
           <legend>{t("programs")}</legend>
           <label className="hooma-touch-field">
@@ -179,25 +186,27 @@ export function ListingCapabilities({
           onChange={(value) => setAttribute(field.id, value)}
         />
       ))}
-      <fieldset>
-        <legend>{t("amenities")}</legend>
-        {VENUE_AMENITIES.map((amenity) => (
-          <label key={amenity} className="venues-check">
-            <input
-              type="checkbox"
-              checked={draft.amenities.includes(amenity)}
-              onChange={(event) =>
-                update({
-                  amenities: event.currentTarget.checked
-                    ? [...draft.amenities, amenity]
-                    : draft.amenities.filter((name) => name !== amenity),
-                })
-              }
-            />
-            {catalogue(amenity)}
-          </label>
-        ))}
-      </fieldset>
+      {part === "amenities" ? (
+        <fieldset>
+          <legend>{t("amenities")}</legend>
+          {VENUE_AMENITIES.map((amenity) => (
+            <label key={amenity} className="venues-check">
+              <input
+                type="checkbox"
+                checked={draft.amenities.includes(amenity)}
+                onChange={(event) =>
+                  update({
+                    amenities: event.currentTarget.checked
+                      ? [...draft.amenities, amenity]
+                      : draft.amenities.filter((name) => name !== amenity),
+                  })
+                }
+              />
+              {catalogue(amenity)}
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
     </div>
   );
 }

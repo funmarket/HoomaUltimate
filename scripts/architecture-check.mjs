@@ -541,8 +541,62 @@ try {
       "events",
       "arena",
     ];
+    // Rollup can use a different facade for a re-exported product entry. Resolve Venues from the
+    // actual deferred JavaScript ownership, not its output filename (the contracts and locale
+    // modules are also named venues.js). A route must still be reachable from startup only by
+    // a dynamic edge, carry every owning screen, and satisfy the same deferred CSS check.
+    const startupManifestKeys = Object.entries(manifest)
+      .filter(([, chunk]) => staticAssets.has(chunk.file))
+      .map(([key]) => key);
+    const deferredRoots = [
+      ...new Set(startupManifestKeys.flatMap((key) => manifest[key].dynamicImports ?? [])),
+    ];
+    const venuesScreens = [
+      "VenuesDirectoryPage",
+      "VenueDetailPage",
+      "VenueListingPage",
+      "VenueBookingPage",
+      "VenueOwnerPage",
+    ];
+    let venuesRoot = (entry.dynamicImports ?? []).find((source) =>
+      source.endsWith("/entries/venues.js"),
+    );
+    if (!venuesRoot) {
+      for (const source of deferredRoots) {
+        if (!manifest[source] || staticAssets.has(manifest[source].file)) continue;
+        const pending = [source];
+        const visited = new Set();
+        const owners = new Set();
+        while (pending.length) {
+          const key = pending.pop();
+          if (!key || visited.has(key)) continue;
+          visited.add(key);
+          const chunk = manifest[key];
+          if (!chunk || staticAssets.has(chunk.file)) continue;
+          pending.push(...(chunk.imports ?? []));
+          if (!chunk.file.endsWith(".js")) continue;
+          try {
+            const map = JSON.parse(await readFile(path.join(webDist, chunk.file + ".map"), "utf8"));
+            for (const name of venuesScreens) {
+              if ((map.sources ?? []).some((path) => path.endsWith("/venues/" + name + ".tsx")))
+                owners.add(name);
+            }
+          } catch {
+            // An absent source map cannot establish deferred product ownership.
+          }
+        }
+        if (venuesScreens.every((name) => owners.has(name))) {
+          venuesRoot = source;
+          break;
+        }
+      }
+    }
+    const deferredRoute = (world) =>
+      world === "venues"
+        ? venuesRoot
+        : (entry.dynamicImports ?? []).find((source) => source.endsWith(`/entries/${world}.js`));
     for (const world of requiredDeferredEntries) {
-      if (!(entry.dynamicImports ?? []).some((source) => source.endsWith(`/entries/${world}.js`))) {
+      if (!deferredRoute(world)) {
         violations.push(
           `apps/web/dist/.vite/manifest.json: ${world} product entry is not a deferred production entry`,
         );
@@ -564,7 +618,7 @@ try {
     };
     const emittedCss = new Map();
     for (const [world, selectors] of Object.entries(requiredRouteCss)) {
-      const route = entry.dynamicImports?.find((source) => source.endsWith(`/entries/${world}.js`));
+      const route = deferredRoute(world);
       const pending = [route];
       const visited = new Set();
       const styles = new Set();

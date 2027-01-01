@@ -19,7 +19,9 @@ Object.defineProperty(globalThis, "navigator", { configurable: true, value: dom.
 const { render, fireEvent, cleanup } = await import("@testing-library/react");
 const formStyles = registerHooks({
   load(url, context, nextLoad) {
-    return ["/events/play-form.css", "/events/play-steps.css"].some((path) => url.endsWith(path))
+    return ["/events/play-form.css", "/events/play-steps.css", "/venues/venue-guided.css"].some(
+      (path) => url.endsWith(path),
+    )
       ? { format: "module", source: "export {};", shortCircuit: true }
       : nextLoad(url, context);
   },

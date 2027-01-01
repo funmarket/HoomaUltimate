@@ -1,5 +1,6 @@
 import "../athletes/athletes-hub-nav.css";
 import "../forms/hooma-form.css";
+import "../venues/venue-guided.css";
 import "../venues/venues.css";
 
 export { VenuesDirectoryPage } from "../venues/VenuesDirectoryPage";

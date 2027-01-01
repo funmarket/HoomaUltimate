@@ -1,6 +1,6 @@
 import { VENUE_ACTIVITY_CATALOG, venueActivityFields } from "@hooma/contracts/venues";
-import { MapPin } from "lucide-react";
-import { useCallback, useState } from "react";
+import { MapPin, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { DeferredOsmRasterMap } from "../maps/DeferredOsmRasterMap";
 import { PlaceVenueDirections } from "../places/PlaceVenueDirections";
@@ -12,9 +12,8 @@ import { useVenueRead } from "./use-venue-read";
 import { useVenuesText } from "./use-venues-text";
 import { VenueFeedback, VenueFrame, useVenueSharedText } from "./VenueFrame";
 
-export function VenueDetailPage() {
+export function VenueDetailContent({ listingId }: { readonly listingId?: string | undefined }) {
   useVenueSharedText("places");
-  const { listingId } = useParams();
   const [mapOpen, setMapOpen] = useState(false);
   const api = useVenuesApi();
   const { t, catalogue, language } = useVenuesText();
@@ -40,7 +39,7 @@ export function VenueDetailPage() {
       ? { latitude: place.latitude, longitude: place.longitude }
       : null;
   return (
-    <VenueFrame title={listing?.title ?? t("details")} backTo={venuesPath}>
+    <div className="venues-detail-content">
       <VenueFeedback
         loading={loading}
         error={error ? venueError(error, t, "readError") : undefined}
@@ -57,7 +56,7 @@ export function VenueDetailPage() {
           ) : place?.imageUrl ? (
             <img className="venues-cover" src={place.imageUrl} alt={place.name} />
           ) : null}
-          <section className="venues-section" aria-label={t("details")}>
+          <section className="venues-detail-section" aria-label={t("details")}>
             <strong>{listingActivity(listing, catalogue)}</strong>
             {listing.description ? <p dir="auto">{listing.description}</p> : null}
             {place ? (
@@ -113,7 +112,7 @@ export function VenueDetailPage() {
             ) : null}
           </section>
           {fields.length ? (
-            <section className="venues-section">
+            <section className="venues-detail-section">
               <h2>{t("facilityTitle")}</h2>
               <dl className="venues-quote">
                 {fields.map((field) => {
@@ -138,7 +137,7 @@ export function VenueDetailPage() {
             </section>
           ) : null}
           {programs.length || typeof customProgram === "string" ? (
-            <section className="venues-section">
+            <section className="venues-detail-section">
               <h2>{t("programs")}</h2>
               <ul>
                 {programs.map(({ id, label }) => (
@@ -149,7 +148,7 @@ export function VenueDetailPage() {
             </section>
           ) : null}
           {listing.amenities.length ? (
-            <section className="venues-section">
+            <section className="venues-detail-section">
               <h2>{t("amenities")}</h2>
               <ul>
                 {listing.amenities.map((item) => (
@@ -158,7 +157,7 @@ export function VenueDetailPage() {
               </ul>
             </section>
           ) : null}
-          <section className="venues-section">
+          <section className="venues-detail-section">
             <h2>{t("offers")}</h2>
             <dl className="venues-quote">
               {listing.options.map((option) => (
@@ -172,11 +171,65 @@ export function VenueDetailPage() {
               ))}
             </dl>
           </section>
-          <Link to={venueBookingPath(listing.id)} className="hooma-solid-action">
+          <Link to={venueBookingPath(listing.id)} className="venues-primary">
             {t(listing.kind === "GYM" ? "join" : "book")}
           </Link>
         </>
       ) : null}
+    </div>
+  );
+}
+
+export function VenueDetailPage() {
+  const { listingId } = useParams();
+  const { t } = useVenuesText();
+  return (
+    <VenueFrame title={t("details")} backTo={venuesPath}>
+      <VenueDetailContent listingId={listingId} />
     </VenueFrame>
+  );
+}
+
+/** A real browser dialog over the current directory; no duplicate directory data or mock content. */
+export function VenueDetailSheet({
+  listingId,
+  onClose,
+}: {
+  readonly listingId: string;
+  readonly onClose: () => void;
+}) {
+  const { t } = useVenuesText();
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    element.showModal();
+    return () => {
+      if (element.open) element.close();
+    };
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className="venues-detail-sheet"
+      aria-labelledby="venue-detail-sheet-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <header>
+        <h2 id="venue-detail-sheet-title">{t("details")}</h2>
+        <button
+          type="button"
+          className="venues-sheet-close"
+          aria-label={t("closeFlow")}
+          onClick={onClose}
+        >
+          <X size={21} aria-hidden="true" />
+        </button>
+      </header>
+      <VenueDetailContent listingId={listingId} />
+    </dialog>
   );
 }

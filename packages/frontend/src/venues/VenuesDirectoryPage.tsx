@@ -14,6 +14,7 @@ import { venueNewPath, venueOwnerPath } from "./venue-paths";
 import { venueError } from "./venue-presentation";
 import { useVenueRead } from "./use-venue-read";
 import { useVenuesText } from "./use-venues-text";
+import { VenueDetailSheet } from "./VenueDetailPage";
 import { VenueCard } from "./VenueCard";
 import { VenueFeedback, VenueFrame, useVenueSharedText } from "./VenueFrame";
 
@@ -23,7 +24,13 @@ const VenueDiscoveryMap = lazyWithReload(() =>
 
 const Icons = { RENTAL: Ticket, GYM: Dumbbell, CLASS: CalendarDays };
 
-function VenuesDirectory({ query }: { readonly query: VenueBrowseQuery }) {
+function VenuesDirectory({
+  query,
+  onOpen,
+}: {
+  readonly query: VenueBrowseQuery;
+  readonly onOpen: (id: string) => void;
+}) {
   const { t, language } = useVenuesText();
   const api = useVenuesApi();
   const read = useCallback((signal: AbortSignal) => api.browse(query, signal), [api, query]);
@@ -92,7 +99,7 @@ function VenuesDirectory({ query }: { readonly query: VenueBrowseQuery }) {
       ) : (
         <div className="venues-grid">
           {listings.map((listing) => (
-            <VenueCard key={listing.id} listing={listing} />
+            <VenueCard key={listing.id} listing={listing} onOpen={onOpen} />
           ))}
         </div>
       )}
@@ -115,6 +122,7 @@ export function VenuesDirectoryPage() {
   useVenueSharedText("athletes");
   const { t, catalogue } = useVenuesText();
   const [params, setParams] = useSearchParams();
+  const detailId = params.get("detail");
   const kind = venueKinds.find((value) => value === params.get("kind")) ?? "RENTAL";
   const group = Object.keys(VENUE_ACTIVITY_CATEGORIES).find(
     (value) => value === params.get("category"),
@@ -168,10 +176,11 @@ export function VenuesDirectoryPage() {
   return (
     <VenueFrame title={t("title")} hub>
       <div className="venues-actions">
-        <Link to={`${venueOwnerPath}?view=bookings`} className="hooma-touch-action">
+        <Link to={`${venueOwnerPath}?view=bookings`} className="venues-secondary">
+          <CalendarDays size={18} aria-hidden="true" />
           {t("myBookings")}
         </Link>
-        <Link to={venueNewPath} className="hooma-solid-action">
+        <Link to={venueNewPath} className="venues-primary">
           <Plus size={20} aria-hidden="true" />
           {t("add")}
         </Link>
@@ -269,7 +278,18 @@ export function VenuesDirectoryPage() {
           </div>
         </div>
       </form>
-      <VenuesDirectory key={JSON.stringify(browse)} query={browse} />
+      <VenuesDirectory
+        key={JSON.stringify(browse)}
+        query={browse}
+        onOpen={(id) => changes({ detail: id })}
+      />
+      {detailId ? (
+        <VenueDetailSheet
+          key={detailId}
+          listingId={detailId}
+          onClose={() => changes({ detail: undefined }, true)}
+        />
+      ) : null}
     </VenueFrame>
   );
 }

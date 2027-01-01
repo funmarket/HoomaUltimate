@@ -7,9 +7,8 @@ import type {
   VenueSlot,
 } from "@hooma/contracts/venues";
 import { useCallback, useRef, useState, type FormEvent } from "react";
-import { Banknote, Ticket } from "lucide-react";
+import { Banknote, Ticket, CalendarDays, Clock, MapPin } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { PlayChoices } from "../events/PlayChoices";
 import { PlayStep, PlayStepFlow } from "../events/PlayStepFlow";
 import { HoomaApiError } from "../http";
 import { useVenuesApi } from "./api";
@@ -19,8 +18,32 @@ import { venueDateTime, venueError, venueLocalDate, venueMoney } from "./venue-p
 import { useVenueRead } from "./use-venue-read";
 import { useVenuesText } from "./use-venues-text";
 import { VenueFeedback, VenueFrame, useVenueSharedText } from "./VenueFrame";
+import { VenueAnswer } from "./VenueAnswer";
 import { VenueQuantityControl } from "./VenueQuantityControl";
 import { VenueBookingReview } from "./VenueBookingReview";
+
+function BookingOverview({ listing }: { readonly listing: VenueListing }) {
+  const { t, catalogue } = useVenuesText();
+  return (
+    <section className="venues-review__summary">
+      <strong dir="auto">{listing.title}</strong>
+      {listing.place ? (
+        <p>
+          <MapPin size={16} aria-hidden="true" />
+          {[listing.place.name, listing.place.address].filter(Boolean).join(" · ")}
+        </p>
+      ) : (
+        <p>{t("independent")}</p>
+      )}
+      {listing.description ? <p dir="auto">{listing.description}</p> : null}
+      <ul className="venues-feature-badges">
+        {listing.amenities.map((item) => (
+          <li key={item}>{catalogue(item)}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone: string } }) {
   const { t, language } = useVenuesText();
@@ -38,12 +61,14 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
   const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
   const [payment, setPayment] = useState<VenuePaymentMethod | "">(listing.paymentMethods[0] ?? "");
-  const [step, setStep] = useState("option");
+  const firstStep = listing.options.length > 1 ? "option" : "date";
+  const [step, setStep] = useState<string>(firstStep);
   const [requestedStep, setRequestedStep] = useState<string>();
   const [error, setError] = useState<unknown>();
   const [pending, setPending] = useState(false);
   const [receipt, setReceipt] = useState<VenueBooking>();
   const inFlight = useRef(false);
+  const quoteRevision = useRef(0);
   const idempotency = useRef<{ quoteId: string; key: string } | null>(null);
 
   const availability = useCallback(
@@ -62,6 +87,7 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
   const slots = useVenueRead(canReadSlots && step === "time" ? availability : null);
 
   function clearSelection() {
+    quoteRevision.current += 1;
     setSelectedSlot(undefined);
     setQuote(undefined);
     setError(undefined);
@@ -79,6 +105,7 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
     inFlight.current = true;
     setPending(true);
     setError(undefined);
+    const revision = quoteRevision.current;
     try {
       const result = await api.quote(listing.id, {
         optionId,
@@ -87,9 +114,9 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
         units,
         extraIds,
       });
-      setQuote(result.quote);
+      if (revision === quoteRevision.current) setQuote(result.quote);
     } catch (reason) {
-      setError(reason);
+      if (revision === quoteRevision.current) setError(reason);
     } finally {
       inFlight.current = false;
       setPending(false);
@@ -144,36 +171,86 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
     <div className="hooma-lane--content">
       <form className="venues-flow play-form" onSubmit={(event) => void book(event)}>
         <PlayStepFlow
+          initialStep={firstStep}
+          presentation={{
+            title: t(listing.kind === "GYM" ? "join" : "book"),
+            closeLabel: t("closeFlow"),
+            sections: [
+              t("sectionSession"),
+              t("sectionEquipment"),
+              t("sectionContact"),
+              t("sectionReview"),
+            ],
+          }}
           publish={{ label: t("requestBooking"), pending, disabled: !quote }}
+          summary={
+            quote || option ? (
+              <div className="venues-booking-total">
+                <span>{t(quote ? "total" : "price")}</span>
+                <strong>
+                  {quote
+                    ? venueMoney(quote.totalMinor, quote.currency, language)
+                    : option
+                      ? venueMoney(option.priceMinor, listing.currency, language)
+                      : null}
+                </strong>
+              </div>
+            ) : undefined
+          }
+          summaryOnEveryStep
           requestedStep={requestedStep}
           onStepChange={(id) => {
             setStep(id);
             setRequestedStep(undefined);
+            if (id === "review" && !quote && selectedSlot) void calculate();
           }}
           onExit={() => navigate(venueDetailPath(listing.id))}
           alert={error ? venueError(error, t, "bookError") : undefined}
         >
-          <PlayStep id="option" title={t("whichOffer")}>
-            <PlayChoices
-              legend={t("whichOffer")}
-              hideLegend
-              name="venue-option"
-              layout="cards"
-              required
-              value={optionId}
-              onChange={(id) => {
-                const next = listing.options.find((item) => item.id === id);
-                if (next) chooseOption(next);
-              }}
-              options={listing.options.map((item) => ({
-                value: item.id,
-                label: optionTitle(item, t),
-                note: venueMoney(item.priceMinor, listing.currency, language),
-                icon: <Ticket size={22} aria-hidden="true" />,
-              }))}
-            />
-          </PlayStep>
-          <PlayStep id="date" title={t("whichDay")}>
+          {listing.options.length > 1 ? (
+            <PlayStep id="option" title={t("whichOffer")} section={t("sectionSession")}>
+              <div className="venues-answer-list">
+                {listing.options.map((item) => (
+                  <VenueAnswer
+                    key={item.id}
+                    selected={item.id === optionId}
+                    icon={<Ticket size={22} aria-hidden="true" />}
+                    description={venueMoney(item.priceMinor, listing.currency, language)}
+                    onClick={() => chooseOption(item)}
+                  >
+                    {optionTitle(item, t)}
+                  </VenueAnswer>
+                ))}
+              </div>
+              <BookingOverview listing={listing} />
+            </PlayStep>
+          ) : null}
+          <PlayStep id="date" title={t("whichDay")} section={t("sectionSession")}>
+            <div className="venues-answer-list">
+              {Array.from({ length: 7 }, (_, offset) => {
+                const day = new Date(initialDate + "T12:00:00Z");
+                day.setUTCDate(day.getUTCDate() + offset);
+                const value = day.toISOString().slice(0, 10);
+                return (
+                  <VenueAnswer
+                    key={value}
+                    selected={date === value}
+                    icon={<CalendarDays size={22} aria-hidden="true" />}
+                    onClick={() => {
+                      setDate(value);
+                      clearSelection();
+                    }}
+                  >
+                    {new Intl.DateTimeFormat(language, {
+                      weekday: "long",
+                      month: "short",
+                      day: "numeric",
+                      timeZone: "UTC",
+                    }).format(day)}
+                  </VenueAnswer>
+                );
+              })}
+            </div>
             <label className="hooma-touch-field">
               {t("date")}
               <input
@@ -188,53 +265,73 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
               />
             </label>
             <p className="venues-muted">{t("scheduleZone", { timezone: listing.timezone })}</p>
+            <BookingOverview listing={listing} />
           </PlayStep>
-          <PlayStep id="size" title={t("sizeTitle")}>
-            <div className="venues-fields">
+          {option && option.maxUnits > 1 ? (
+            <PlayStep id="units" title={t("consecutive")} section={t("sectionSession")}>
+              <div className="venues-answer-list">
+                {Array.from({ length: option.maxUnits }, (_, index) => index + 1).map((value) => (
+                  <VenueAnswer
+                    key={value}
+                    selected={units === value}
+                    icon={<Clock size={22} aria-hidden="true" />}
+                    description={new Intl.NumberFormat(language, {
+                      style: "unit",
+                      unit: "minute",
+                      unitDisplay: "long",
+                    }).format(option.durationMinutes * value)}
+                    onClick={() => {
+                      setUnits(value);
+                      clearSelection();
+                    }}
+                  >
+                    {value} × {optionTitle(option, t)}
+                  </VenueAnswer>
+                ))}
+              </div>
+            </PlayStep>
+          ) : null}
+          {option && option.maxQuantity > option.minQuantity ? (
+            <PlayStep id="size" title={t("participants")} section={t("sectionSession")}>
               <VenueQuantityControl
                 label={t("participants")}
                 value={quantity}
-                min={option?.minQuantity ?? 1}
-                max={option?.maxQuantity ?? 1}
+                min={option.minQuantity}
+                max={option.maxQuantity}
                 onChange={(value) => {
                   setQuantity(value);
                   clearSelection();
                 }}
               />
-              <VenueQuantityControl
-                label={t("consecutive")}
-                value={units}
-                min={1}
-                max={option?.maxUnits ?? 1}
-                onChange={(value) => {
-                  setUnits(value);
-                  clearSelection();
-                }}
-              />
-            </div>
-          </PlayStep>
-          <PlayStep id="time" title={t("pickTime")}>
+            </PlayStep>
+          ) : null}
+          <PlayStep id="time" title={t("pickTime")} section={t("sectionSession")}>
             <VenueFeedback
               loading={slots.loading}
               error={slots.error ? venueError(slots.error, t, "readError") : undefined}
               retry={slots.retry}
             />
             {slots.value?.slots.length ? (
-              <div className="venues-row">
+              <div className="venues-slot-grid">
                 {slots.value.slots.map((slot) => (
                   <button
                     type="button"
-                    className="hooma-touch-action"
+                    className="venues-answer"
                     aria-pressed={selectedSlot?.startsAt === slot.startsAt}
                     disabled={!slot.available}
                     key={slot.startsAt}
                     onClick={() => {
+                      quoteRevision.current += 1;
                       setSelectedSlot(slot);
                       setQuote(undefined);
                       setError(undefined);
                     }}
                   >
-                    {venueDateTime(slot.startsAt, language)}
+                    {new Intl.DateTimeFormat(language, {
+                      hour: "numeric",
+                      minute: "2-digit",
+                      timeZone: listing.timezone,
+                    }).format(new Date(slot.startsAt))}
                     {!slot.available ? ` · ${t("unavailable")}` : ""}
                   </button>
                 ))}
@@ -259,7 +356,7 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
             />
           </PlayStep>
           {listing.extras.length ? (
-            <PlayStep id="extras" title={t("whichExtras")}>
+            <PlayStep id="extras" title={t("whichExtras")} section={t("sectionEquipment")}>
               {listing.extras.map((extra) => (
                 <label key={extra.id} className="venues-check">
                   <input
@@ -270,6 +367,7 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
                       setExtraIds((current) =>
                         checked ? [...current, extra.id] : current.filter((id) => id !== extra.id),
                       );
+                      quoteRevision.current += 1;
                       setQuote(undefined);
                     }}
                   />
@@ -279,25 +377,22 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
               ))}
             </PlayStep>
           ) : null}
-          <PlayStep id="payment" title={t("howPay")}>
-            <PlayChoices
-              legend={t("howPay")}
-              hideLegend
-              name="venue-payment"
-              layout="cards"
-              required
-              value={payment}
-              onChange={(value) => setPayment(value as VenuePaymentMethod)}
-              options={listing.paymentMethods.map((value) => ({
-                value,
-                label: t(value),
-                icon: <Banknote size={22} aria-hidden="true" />,
-              }))}
-            />
-            <p>{t("offlinePayment")}</p>
+          <PlayStep id="request" title={t("specialRequests")} section={t("sectionContact")}>
             <label className="hooma-touch-field">
-              {t("contactPhone")}
+              <textarea
+                aria-label={t("specialRequests")}
+                value={notes}
+                maxLength={2000}
+                rows={4}
+                onChange={(event) => setNotes(event.currentTarget.value)}
+              />
+            </label>
+            {listing.instructions ? <p dir="auto">{listing.instructions}</p> : null}
+          </PlayStep>
+          <PlayStep id="phone" title={t("contactPhone")} section={t("sectionContact")}>
+            <label className="hooma-touch-field">
               <input
+                aria-label={t("contactPhone")}
                 type="tel"
                 autoComplete="tel"
                 maxLength={30}
@@ -305,18 +400,31 @@ function BookingFlow({ listing }: { readonly listing: VenueListing & { timezone:
                 onChange={(event) => setPhone(event.currentTarget.value)}
               />
             </label>
-            <label className="hooma-touch-field">
-              {t("specialRequests")}
-              <textarea
-                value={notes}
-                maxLength={2000}
-                rows={3}
-                onChange={(event) => setNotes(event.currentTarget.value)}
-              />
-            </label>
-            {listing.instructions ? <p dir="auto">{listing.instructions}</p> : null}
           </PlayStep>
-          <PlayStep id="review" title={t("reviewBooking")}>
+          <PlayStep id="payment" title={t("howPay")} section={t("sectionContact")}>
+            <div className="venues-answer-list">
+              {listing.paymentMethods.map((value) => (
+                <VenueAnswer
+                  key={value}
+                  selected={payment === value}
+                  icon={<Banknote size={22} aria-hidden="true" />}
+                  onClick={() => setPayment(value)}
+                >
+                  {t(value)}
+                </VenueAnswer>
+              ))}
+            </div>
+            <p>{t("offlinePayment")}</p>
+            <input
+              className="venues-validity"
+              tabIndex={-1}
+              required
+              aria-label={t("howPay")}
+              value={payment}
+              onChange={() => undefined}
+            />
+          </PlayStep>
+          <PlayStep id="review" title={t("reviewBooking")} section={t("sectionReview")}>
             <VenueBookingReview
               listing={listing}
               option={option}

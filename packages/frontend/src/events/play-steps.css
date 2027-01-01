@@ -236,3 +236,71 @@
     font-size: 13px;
   }
 }
+
+/* Sectioned guided presentation: explicit opt-in, existing step orchestration. */
+.play-steps--sectioned {
+  inset: 0;
+  block-size: 100dvh;
+}
+.play-steps--sectioned .play-steps__guided-header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  padding: max(12px, env(safe-area-inset-top)) 16px 12px;
+  border-block-end: 1px solid var(--play-line);
+  background: var(--hooma-palette-surface);
+  color: var(--play-text);
+  text-align: center;
+}
+.play-steps__guided-header > button {
+  display: grid;
+  place-items: center;
+  min-block-size: 44px;
+  border: 1px solid var(--play-line);
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+.play-steps__guided-header > div {
+  min-inline-size: 0;
+}
+.play-steps__guided-track {
+  display: flex;
+  gap: 5px;
+  margin-block-end: 5px;
+}
+.play-steps__guided-track button {
+  display: block;
+  flex: 1;
+  block-size: 44px;
+  padding: 20px 0;
+  border: 0;
+  background: linear-gradient(var(--play-off), var(--play-off)) center / 100% 4px no-repeat;
+}
+.play-steps__guided-track button span {
+  display: block;
+  block-size: 4px;
+  border-radius: 3px;
+  background: var(--play-accent);
+}
+.play-steps--sectioned .play-steps__body {
+  padding: 20px 16px 0;
+}
+.play-steps--sectioned .play-step {
+  gap: 13px;
+}
+.play-steps--sectioned .play-step > h1 {
+  font-size: clamp(25px, 6.7vw, 29px);
+  font-weight: 750;
+  line-height: 1.12;
+}
+.play-steps__section-caption {
+  color: var(--play-muted);
+  font-weight: 600;
+}
+.play-steps--sectioned .play-steps__action {
+  min-block-size: 54px;
+  border-radius: 12px;
+  font-weight: 700;
+}

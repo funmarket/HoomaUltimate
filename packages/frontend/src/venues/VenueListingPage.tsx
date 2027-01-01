@@ -10,10 +10,9 @@ import {
   type VenueListing,
   type VenueListingInput,
 } from "@hooma/contracts/venues";
-import { CalendarDays, Dumbbell, Ticket } from "lucide-react";
+import { CalendarDays, Dumbbell, Ticket, MapPin, Plus, Users, ChevronRight } from "lucide-react";
 import { useCallback, useRef, useState, type FormEvent } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { PlayChoices } from "../events/PlayChoices";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { PlayStep, PlayStepFlow } from "../events/PlayStepFlow";
 import { VenueCountryField } from "../maps/VenueCountryField";
 import { detectDeviceTimezone } from "../time/device-timezone";
@@ -29,11 +28,12 @@ import {
 import { ListingResources } from "./ListingResources";
 import { ListingSchedules } from "./ListingScheduleEditor";
 import { ListingPlacePicker } from "./ListingPlacePicker";
-import { kindTitle, listingActivity, venueKinds } from "./venue-catalogue";
+import { listingActivity, venueKinds } from "./venue-catalogue";
 import { venueEditPath, venueNewPath, venueOwnerPath, venuesPath } from "./venue-paths";
 import { venueError, venueMoney } from "./venue-presentation";
 import { useVenueRead } from "./use-venue-read";
 import { useVenuesText } from "./use-venues-text";
+import { VenueAnswer } from "./VenueAnswer";
 import { VenueFeedback, VenueFrame, useVenueSharedText } from "./VenueFrame";
 
 const icons = { RENTAL: Ticket, GYM: Dumbbell, CLASS: CalendarDays };
@@ -76,8 +76,13 @@ function ListingFlow({
       resumedDraft ??
       (listing ? venueListingInputSchema.strip().parse(listing) : initialDraft("RENTAL")),
   );
-  const start = resumedDraft ? "place" : listing ? "activity" : "kind";
-  const [step, setStep] = useState(start);
+  const start =
+    resumedDraft?.placeId || listing ? "activity" : resumedDraft ? "place-source" : "kind";
+  const [step, setStep] = useState<string>(start);
+  const [requestedStep, setRequestedStep] = useState<string>();
+  const [placeMode, setPlaceMode] = useState<"existing" | "independent" | undefined>(
+    draft.placeId ? "existing" : draft.delivery ? "independent" : undefined,
+  );
   const [validationStep, setValidationStep] = useState<string>();
   const [search, setSearch] = useState("");
   const [pending, setPending] = useState(false);
@@ -85,7 +90,21 @@ function ListingFlow({
   const inFlight = useRef(false);
   const activity = VENUE_ACTIVITY_CATALOG.find(({ id }) => id === draft.activityId);
   const [group, setGroup] = useState<string>(activity?.category ?? draft.customCategory ?? "");
-  const classFormat = activity?.fields.find(({ id }) => id === "class-format");
+  const capabilityFields = listingCapabilities(draft, activity);
+  const safetyFields = capabilityFields.filter(({ id }) =>
+    [
+      "ability-and-age-groups",
+      "age-bands",
+      "access",
+      "accessibility-adaptations",
+      "facility-access",
+      "lift-access",
+      "protective-equipment-supplied",
+      "protective-gear-supplied",
+      "wheelchair-access",
+    ].includes(id),
+  );
+  const detailFields = capabilityFields.filter((field) => !safetyFields.includes(field));
   const returnTo = listing ? venueEditPath(listing.id) : venueNewPath;
   const detectedTimezone = detectDeviceTimezone();
   const standalone =
@@ -93,7 +112,7 @@ function ListingFlow({
     (detectedTimezone.kind === "detected"
       ? { ...independent, timezone: detectedTimezone.timezone }
       : independent);
-  const isIndependent = draft.kind === "CLASS" && !draft.placeId;
+  const isIndependent = draft.kind === "CLASS" && placeMode === "independent";
   const selectedFields = new Set(listingCapabilities(draft, activity).map(({ id }) => id));
 
   function update(patch: Partial<VenueListingInput>) {
@@ -177,7 +196,7 @@ function ListingFlow({
     }
     if (!draft.paymentMethods.length) {
       setError(t("choosePayment"));
-      setValidationStep("offers");
+      setValidationStep("payment");
       return;
     }
     const attributes = Object.fromEntries(
@@ -197,19 +216,20 @@ function ListingFlow({
     });
     if (!checked.success) {
       const field = checked.error.issues[0]?.path[0];
+      const attribute = checked.error.issues[0]?.path[1];
       const errors: Record<string, string> = {
         title: "description",
         description: "description",
         activityId: "activity",
         customActivity: "activity",
-        attributes: "capabilities",
+        attributes: typeof attribute === "string" ? "feature-" + attribute : "capabilities",
         standaloneLocation: "place",
         placeId: "place",
         resources: "resources",
         schedules: "schedule",
-        blackoutDates: "schedule",
+        blackoutDates: "closures",
         options: "offers",
-        currency: "offers",
+        currency: "currency",
         extras: "extras",
         instructions: "extras",
       };
@@ -239,7 +259,7 @@ function ListingFlow({
   const visible = options.filter((item) => {
     const query = venueSearchTerm(search);
     return (
-      item.category === group &&
+      (!group || item.category === group) &&
       ([item.label, catalogue(item.label), ...(item.aliases ?? [])].some((label) =>
         venueSearchTerm(label).includes(query),
       ) ||
@@ -252,129 +272,110 @@ function ListingFlow({
       <form className="venues-flow play-form" onSubmit={(event) => void save(event)}>
         <PlayStepFlow
           initialStep={start}
+          requestedStep={requestedStep}
+          presentation={{
+            title: t(listing ? "edit" : "add"),
+            closeLabel: t("closeFlow"),
+            sections: [
+              t("sectionPlace"),
+              t("sectionOperating"),
+              t("sectionSafety"),
+              t("sectionOffer"),
+            ],
+          }}
           publish={{ label: t(listing ? "saveListing" : "publish"), pending }}
-          onStepChange={setStep}
+          onStepChange={(id) => {
+            setStep(id);
+            setRequestedStep(undefined);
+          }}
           onExit={() => navigate(listing ? venueOwnerPath : venuesPath)}
           errorStep={validationStep}
           alert={error}
         >
-          <PlayStep id="kind" title={t("whatListing")}>
-            <PlayChoices
-              legend={t("whatListing")}
-              hideLegend
-              name="venue-kind"
-              layout="cards"
-              value={draft.kind}
-              required
-              onChange={(value) => chooseKind(value as VenueKind)}
-              options={venueKinds.map((kind) => {
+          <PlayStep id="kind" title={t("whatListing")} immediate>
+            <div className="venues-answer-list">
+              {venueKinds.map((kind) => {
                 const Icon = icons[kind];
-                return {
-                  value: kind,
-                  label: kindTitle(kind, t),
-                  icon: <Icon size={20} aria-hidden="true" />,
-                };
+                const [label, description] =
+                  kind === "RENTAL"
+                    ? (["rentChoice", "rentChoiceNote"] as const)
+                    : kind === "GYM"
+                      ? (["gymChoice", "gymChoiceNote"] as const)
+                      : (["classChoice", "classChoiceNote"] as const);
+                return (
+                  <VenueAnswer
+                    key={kind}
+                    icon={<Icon size={23} aria-hidden="true" />}
+                    description={t(description)}
+                    navigate
+                    onClick={() => {
+                      chooseKind(kind);
+                      if (kind !== draft.kind) setPlaceMode(undefined);
+                      setRequestedStep("place-source");
+                    }}
+                  >
+                    {t(label)}
+                  </VenueAnswer>
+                );
               })}
-            />
-          </PlayStep>
-          <PlayStep id="activity" title={t("whichActivity")}>
-            <div className="venues-fields">
-              <label className="hooma-touch-field">
-                {t("category")}
-                <select
-                  required
-                  value={group}
-                  onChange={(event) => {
-                    setGroup(event.currentTarget.value);
-                    setSearch("");
-                    update({
-                      activityId: "",
-                      extras: [],
-                      amenities: [],
-                      customCategory: undefined,
-                      customActivity: undefined,
-                      attributes: {},
-                    });
-                  }}
-                >
-                  <option value="">{t("choose")}</option>
-                  {Object.entries(VENUE_ACTIVITY_CATEGORIES).map(([id, label]) => (
-                    <option key={id} value={id}>
-                      {catalogue(label)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="hooma-touch-field">
-                {t("findActivity")}
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.currentTarget.value)}
-                />
-              </label>
-              <label className="hooma-touch-field">
-                {t("activity")}
-                <select
-                  required
-                  disabled={!group}
-                  value={draft.activityId}
-                  onChange={(event) => {
-                    const value = event.currentTarget.value;
-                    selectActivity(
-                      value,
-                      options.find(({ id }) => id === value),
-                    );
-                  }}
-                >
-                  <option value="">{t("choose")}</option>
-                  {visible.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {catalogue(item.label)}
-                    </option>
-                  ))}
-                  {group ? <option value="custom">{t("customActivity")}</option> : null}
-                </select>
-              </label>
-              {draft.activityId === "custom" ? (
-                <>
-                  <label className="hooma-touch-field">
-                    {t("name")}
-                    <input
-                      value={draft.customActivity ?? ""}
-                      required
-                      maxLength={160}
-                      onChange={(event) => update({ customActivity: event.currentTarget.value })}
-                    />
-                  </label>
-                  <label className="hooma-touch-field">
-                    {t("description")}
-                    <input
-                      required
-                      maxLength={160}
-                      value={String(draft.attributes["custom-description"] ?? "")}
-                      onChange={(event) =>
-                        update({
-                          attributes: {
-                            ...draft.attributes,
-                            "custom-description": event.currentTarget.value,
-                          },
-                        })
-                      }
-                    />
-                  </label>
-                </>
-              ) : null}
             </div>
           </PlayStep>
-          <PlayStep id="place" title={t("whereListing")}>
-            {step === "place" ? (
+          <PlayStep id="place-source" title={t("whereListing")} section={t("sectionPlace")}>
+            <div className="venues-answer-list">
+              <VenueAnswer
+                icon={<MapPin size={22} aria-hidden="true" />}
+                selected={placeMode === "existing"}
+                onClick={() => {
+                  setPlaceMode("existing");
+                  update({ delivery: undefined });
+                }}
+              >
+                {t("existingPlace")}
+              </VenueAnswer>
+              <Link
+                to="/places/new"
+                state={{ venueReturn: returnTo, venueDraft: draft }}
+                className="venues-choice"
+              >
+                <span className="venues-answer__icon">
+                  <Plus size={22} aria-hidden="true" />
+                </span>
+                <span>{t("createPlace")}</span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </Link>
+              {draft.kind === "CLASS" ? (
+                <VenueAnswer
+                  icon={<Users size={22} aria-hidden="true" />}
+                  selected={isIndependent}
+                  onClick={() => {
+                    setPlaceMode("independent");
+                    update({ placeId: null });
+                  }}
+                >
+                  {t("independent")}
+                </VenueAnswer>
+              ) : null}
+            </div>
+            <input
+              className="venues-validity"
+              tabIndex={-1}
+              required
+              aria-label={t("whereListing")}
+              value={placeMode ?? ""}
+              onChange={() => undefined}
+            />
+          </PlayStep>
+          <PlayStep
+            id="place"
+            title={t(placeMode === "independent" ? "delivery" : "existingPlace")}
+            section={t("sectionPlace")}
+          >
+            {step === "place" && placeMode === "existing" ? (
               <ListingPlacePicker
                 key={draft.kind}
                 value={draft.placeId}
                 initial={listing?.place ?? null}
                 kind={draft.kind}
-                returnState={{ venueReturn: returnTo, venueDraft: draft }}
                 onChange={(placeId) => update({ placeId })}
               />
             ) : null}
@@ -457,44 +458,197 @@ function ListingFlow({
               </div>
             )}
           </PlayStep>
-          <PlayStep id="resources" title={t("resourcesTitle")}>
+          <PlayStep id="activity" title={t("whichActivity")} section={t("sectionOperating")}>
+            <div className="venues-fields">
+              <label className="hooma-touch-field">
+                {t("findActivity")}
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.currentTarget.value)}
+                />
+              </label>
+              <div className="venues-answer-list">
+                {!group && !search.trim() ? (
+                  Object.entries(VENUE_ACTIVITY_CATEGORIES)
+                    .filter(([id]) => options.some((item) => item.category === id))
+                    .map(([id, label]) => (
+                      <VenueAnswer
+                        key={id}
+                        navigate
+                        onClick={() => {
+                          setGroup(id);
+                          setSearch("");
+                        }}
+                      >
+                        {catalogue(label)}
+                      </VenueAnswer>
+                    ))
+                ) : (
+                  <>
+                    {group ? (
+                      <button
+                        type="button"
+                        className="venues-text-action"
+                        onClick={() => {
+                          setGroup("");
+                          setSearch("");
+                        }}
+                      >
+                        {t("allCategories")}
+                      </button>
+                    ) : null}
+                    {visible.map((item) => (
+                      <VenueAnswer
+                        key={item.id}
+                        selected={draft.activityId === item.id}
+                        onClick={() => {
+                          setGroup(item.category);
+                          selectActivity(item.id, item);
+                        }}
+                      >
+                        {catalogue(item.label)}
+                      </VenueAnswer>
+                    ))}
+                    {group ? (
+                      <VenueAnswer
+                        selected={draft.activityId === "custom"}
+                        onClick={() => selectActivity("custom")}
+                      >
+                        {t("customActivity")}
+                      </VenueAnswer>
+                    ) : null}
+                  </>
+                )}
+              </div>
+              <input
+                className="venues-validity"
+                tabIndex={-1}
+                required
+                aria-label={t("activity")}
+                value={draft.activityId}
+                onChange={() => undefined}
+              />
+              {draft.activityId === "custom" ? (
+                <>
+                  <label className="hooma-touch-field">
+                    {t("name")}
+                    <input
+                      value={draft.customActivity ?? ""}
+                      required
+                      maxLength={160}
+                      onChange={(event) => update({ customActivity: event.currentTarget.value })}
+                    />
+                  </label>
+                  <label className="hooma-touch-field">
+                    {t("description")}
+                    <input
+                      required
+                      maxLength={160}
+                      value={String(draft.attributes["custom-description"] ?? "")}
+                      onChange={(event) =>
+                        update({
+                          attributes: {
+                            ...draft.attributes,
+                            "custom-description": event.currentTarget.value,
+                          },
+                        })
+                      }
+                    />
+                  </label>
+                </>
+              ) : null}
+            </div>
+          </PlayStep>
+          {draft.kind === "GYM" ? (
+            <PlayStep id="programs" title={t("programs")} section={t("sectionOperating")}>
+              <ListingCapabilities
+                draft={draft}
+                activity={activity}
+                update={update}
+                part="programs"
+              />
+            </PlayStep>
+          ) : null}
+          <PlayStep id="currency" title={t("currency")} section={t("sectionOperating")}>
+            <ListingPrices draft={draft} activity={activity} update={update} part="currency" />
+          </PlayStep>
+          <PlayStep id="resources" title={t("resourcesTitle")} section={t("sectionOperating")}>
             <ListingResources draft={draft} update={update} editingListingId={listing?.id} />
           </PlayStep>
-          <PlayStep id="schedule" title={t("scheduleTitle")}>
+          <PlayStep id="schedule" title={t("scheduleTitle")} section={t("sectionOperating")}>
             <ListingSchedules draft={draft} update={update} />
           </PlayStep>
-          <PlayStep id="offers" title={t("offerTitle")}>
-            {classFormat ? (
-              <label className="hooma-touch-field">
-                {catalogue(classFormat.label)}
-                <select
-                  value={String(draft.attributes["class-format"] ?? "")}
-                  onChange={(event) => {
-                    const attributes = { ...draft.attributes };
-                    if (event.currentTarget.value)
-                      attributes["class-format"] = event.currentTarget.value;
-                    else delete attributes["class-format"];
-                    update({ attributes });
-                  }}
-                >
-                  <option value="">{t("choose")}</option>
-                  {classFormat.options?.map((option) => (
-                    <option key={option} value={option}>
-                      {catalogue(option)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
+          <PlayStep id="closures" title={t("closures")} section={t("sectionOperating")}>
+            <ListingSchedules draft={draft} update={update} part="closures" />
+          </PlayStep>
+          <PlayStep id="payment" title={t("paymentMethods")} section={t("sectionOperating")}>
+            <ListingPrices draft={draft} activity={activity} update={update} part="payment" />
+          </PlayStep>
+          <PlayStep id="capabilities" title={t("amenities")} section={t("sectionOperating")}>
+            <ListingCapabilities
+              draft={draft}
+              activity={activity}
+              update={update}
+              part="amenities"
+            />
+          </PlayStep>
+          {safetyFields.map((field) => (
+            <PlayStep
+              key={field.id}
+              id={"feature-" + field.id}
+              title={catalogue(field.label)}
+              section={t("sectionSafety")}
+            >
+              <ListingCapabilities
+                draft={draft}
+                activity={activity}
+                update={update}
+                part={field.id}
+              />
+            </PlayStep>
+          ))}
+          {detailFields
+            .filter(({ id }) => id === "class-format" || id === "schedule-type")
+            .map((field) => (
+              <PlayStep
+                key={field.id}
+                id={"feature-" + field.id}
+                title={catalogue(field.label)}
+                section={t("sectionOffer")}
+              >
+                <ListingCapabilities
+                  draft={draft}
+                  activity={activity}
+                  update={update}
+                  part={field.id}
+                />
+              </PlayStep>
+            ))}
+          <PlayStep id="offers" title={t("offerTitle")} section={t("sectionOffer")}>
             <ListingPrices draft={draft} activity={activity} update={update} />
           </PlayStep>
-          <PlayStep id="capabilities" title={t("facilityTitle")}>
-            <ListingCapabilities draft={draft} activity={activity} update={update} />
-          </PlayStep>
-          <PlayStep id="extras" title={t("whichExtras")}>
+          {detailFields
+            .filter(({ id }) => id !== "class-format" && id !== "schedule-type")
+            .map((field) => (
+              <PlayStep
+                key={field.id}
+                id={"feature-" + field.id}
+                title={catalogue(field.label)}
+                section={t("sectionOffer")}
+              >
+                <ListingCapabilities
+                  draft={draft}
+                  activity={activity}
+                  update={update}
+                  part={field.id}
+                />
+              </PlayStep>
+            ))}
+          <PlayStep id="extras" title={t("whichExtras")} section={t("sectionOffer")}>
             <ListingExtras draft={draft} activity={activity} update={update} />
           </PlayStep>
-          <PlayStep id="description" title={t("listingCopy")}>
+          <PlayStep id="description" title={t("listingCopy")} section={t("sectionOffer")}>
             <div className="venues-fields">
               <label className="hooma-touch-field">
                 {t("listingName")}
@@ -516,7 +670,7 @@ function ListingFlow({
               </label>
             </div>
           </PlayStep>
-          <PlayStep id="review" title={t("reviewListing")}>
+          <PlayStep id="review" title={t("reviewListing")} section={t("sectionOffer")}>
             <div className="venues-fields">
               <strong dir="auto">{draft.title}</strong>
               <p dir="auto">
@@ -532,6 +686,42 @@ function ListingFlow({
                   ))}
                 </ul>
               ) : null}
+              <div className="venues-review__rows">
+                {[
+                  [
+                    "place",
+                    t("whereListing"),
+                    draft.placeId ? t("existingPlace") : t("independent"),
+                  ],
+                  ["activity", t("whichActivity"), listingActivity(draft, catalogue)],
+                  [
+                    "resources",
+                    t("resourcesTitle"),
+                    draft.resources.map(({ name }) => name).join(", "),
+                  ],
+                  ["schedule", t("scheduleTitle"), String(draft.schedules.length)],
+                  ["offers", t("offerTitle"), draft.options.map(({ name }) => name).join(", ")],
+                  [
+                    "payment",
+                    t("paymentMethods"),
+                    draft.paymentMethods.map((method) => t(method)).join(", "),
+                  ],
+                  ["description", t("listingCopy"), draft.description],
+                ].map(([id, label, value]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className="venues-review__row"
+                    onClick={() => setRequestedStep(id)}
+                  >
+                    <span>
+                      <small>{label}</small>
+                      <strong dir="auto">{value || "—"}</strong>
+                    </span>
+                    <ChevronRight size={18} aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
               <label className="venues-check">
                 <input
                   type="checkbox"

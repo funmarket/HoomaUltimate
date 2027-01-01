@@ -148,10 +148,12 @@ export function ListingPrices({
   draft,
   activity,
   update,
+  part = "offers",
 }: {
   readonly draft: VenueListingInput;
   readonly activity?: VenueActivityDefinition | undefined;
   readonly update: ListingChange;
+  readonly part?: "currency" | "payment" | "offers";
 }) {
   const { t, catalogue } = useVenuesText();
   const [resource] = draft.resources;
@@ -164,8 +166,8 @@ export function ListingPrices({
       ),
     });
   }
-  return (
-    <div className="venues-editor">
+  if (part === "currency")
+    return (
       <label className="hooma-touch-field">
         {t("currency")}
         <select
@@ -181,6 +183,41 @@ export function ListingPrices({
           ))}
         </select>
       </label>
+    );
+  if (part === "payment")
+    return (
+      <div className="venues-editor">
+        <fieldset>
+          <legend>{t("paymentMethods")}</legend>
+          {venuePayments.map((method) => (
+            <label className="venues-check" key={method}>
+              <input
+                type="checkbox"
+                checked={draft.paymentMethods.includes(method)}
+                onChange={(event) =>
+                  update({
+                    paymentMethods: event.currentTarget.checked
+                      ? [...draft.paymentMethods, method]
+                      : draft.paymentMethods.filter((value) => value !== method),
+                  })
+                }
+              />
+              {t(method)}
+            </label>
+          ))}
+        </fieldset>
+        <input
+          className="venues-validity"
+          required
+          tabIndex={-1}
+          aria-label={t("paymentMethods")}
+          value={draft.paymentMethods.join(",")}
+          onChange={() => undefined}
+        />
+      </div>
+    );
+  return (
+    <div className="venues-editor">
       {draft.options.map((option, index) => {
         const unit = option.catalogueUnit ?? "";
         const choices = allowed;
@@ -308,25 +345,6 @@ export function ListingPrices({
       >
         {t("addOffer")}
       </button>
-      <fieldset>
-        <legend>{t("paymentMethods")}</legend>
-        {venuePayments.map((method) => (
-          <label className="venues-check" key={method}>
-            <input
-              type="checkbox"
-              checked={draft.paymentMethods.includes(method)}
-              onChange={(event) =>
-                update({
-                  paymentMethods: event.currentTarget.checked
-                    ? [...draft.paymentMethods, method]
-                    : draft.paymentMethods.filter((value) => value !== method),
-                })
-              }
-            />
-            {t(method)}
-          </label>
-        ))}
-      </fieldset>
     </div>
   );
 }

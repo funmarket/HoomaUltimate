@@ -32,13 +32,13 @@ export function VenueFrame({
     <div className="page venues-page">
       {hub ? <PageBanner placementId="ATHLETES_TOP" className="page-banner--athletes-hub" /> : null}
       <div className="hooma-lane--content">
-        <header className="venues-title">
+        <header className={hub ? "athletes-hub-title" : "venues-title"}>
           {backTo ? (
             <Link to={backTo} className="venues-back hooma-touch-action" aria-label={t("back")}>
               <ChevronLeft aria-hidden="true" size={20} />
             </Link>
           ) : null}
-          <h1 dir="auto">{title}</h1>
+          <h1 dir="auto">{hub ? "Athletes" : title}</h1>
         </header>
       </div>
       {hub ? (

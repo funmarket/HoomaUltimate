@@ -1,23 +1,21 @@
 import type { VenueKind, VenuePlace } from "@hooma/contracts/venues";
 import { MapPin } from "lucide-react";
 import { useCallback, useState } from "react";
-import { Link } from "react-router-dom";
 import { useVenuesApi } from "./api";
 import { useVenueRead } from "./use-venue-read";
 import { useVenuesText } from "./use-venues-text";
+import { VenueAnswer } from "./VenueAnswer";
 import { VenueFeedback } from "./VenueFrame";
 
 export function ListingPlacePicker({
   value,
   initial,
   kind,
-  returnState,
   onChange,
 }: {
   readonly value: string | null;
   readonly initial?: VenuePlace | null;
   readonly kind: VenueKind;
-  readonly returnState: { venueReturn: string; venueDraft: unknown };
   readonly onChange: (id: string | null) => void;
 }) {
   const { t } = useVenuesText();
@@ -80,30 +78,17 @@ export function ListingPlacePicker({
       />
       <fieldset className="play-group">
         <legend>{t("existingPlace")}</legend>
-        <div className="play-options play-options--rail">
-          {kind === "CLASS" ? (
-            <label className="play-option">
-              <input
-                type="radio"
-                name="listing-place"
-                checked={value === null}
-                onChange={() => onChange(null)}
-              />
-              <span>{t("independent")}</span>
-            </label>
-          ) : null}
+        <div className="venues-answer-list">
           {visible.map((place) => (
-            <label key={place.id} className="play-option">
-              <input
-                type="radio"
-                name="listing-place"
-                checked={value === place.id}
-                onChange={() => onChange(place.id)}
-              />
-              <MapPin aria-hidden="true" size={18} />
-              <span dir="auto">{place.name}</span>
-              <small dir="auto">{[place.address, place.city].filter(Boolean).join(" · ")}</small>
-            </label>
+            <VenueAnswer
+              key={place.id}
+              selected={value === place.id}
+              icon={<MapPin size={20} aria-hidden="true" />}
+              description={[place.address, place.city].filter(Boolean).join(" · ")}
+              onClick={() => onChange(place.id)}
+            >
+              {place.name}
+            </VenueAnswer>
           ))}
         </div>
         {!visible.length && !source.loading && !source.error ? <p>{t("noPlaces")}</p> : null}
@@ -118,14 +103,6 @@ export function ListingPlacePicker({
           {t(morePending ? "loading" : "more")}
         </button>
       ) : null}
-      <div className="venues-row">
-        <Link className="hooma-touch-action" to="/places/new" state={returnState}>
-          {t("createPlace")}
-        </Link>
-        <Link className="hooma-touch-action" to="/places/mine">
-          {t("myPlaces")}
-        </Link>
-      </div>
     </div>
   );
 }

@@ -1,0 +1,17 @@
+.venues-page,
+.venues-flow,
+.venues-detail-sheet {
+  --venues-action: #bd1426;
+  --venues-action-ink: #fff;
+  --venues-action-glow: color-mix(in srgb, var(--venues-action) 14%, var(--hooma-palette-surface));
+  overflow-wrap: anywhere;
+}
+.venues-flow .play-steps--sectioned {
+  --play-accent: var(--venues-action);
+  --play-on-accent: var(--venues-action-ink);
+  --play-canvas: var(--hooma-palette-canvas);
+}
+.venues-flow .hooma-touch-field :is(input, select, textarea) {
+  min-block-size: 56px;
+  font-size: 17px;
+}
