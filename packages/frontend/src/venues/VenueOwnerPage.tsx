@@ -8,8 +8,18 @@ import { VenueHostRequests } from "./VenueHostRequests";
 import { PlacesListingsSheet } from "../places/PlacesListingsSheet";
 import { VenueSheet } from "./VenueSheet";
 import { VenuesDirectoryPage } from "./VenuesDirectoryPage";
+import { VenueWhistle } from "./venue-whistle";
+import type { WhistleWindow } from "../arena/arena-context";
 
-export function VenueOwnerPage() {
+export function VenueOwnerPage({ Whistle }: { readonly Whistle?: WhistleWindow }) {
+  return (
+    <VenueWhistle.Provider value={Whistle}>
+      <VenueOwnerScreens />
+    </VenueWhistle.Provider>
+  );
+}
+
+function VenueOwnerScreens() {
   const { t } = useVenuesText();
   const [params, setParams] = useSearchParams();
   const { state } = useLocation();

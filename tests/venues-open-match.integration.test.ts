@@ -44,6 +44,19 @@ test("Open Match reserves the organizer-paid total once, serializes joins, and s
         );
       },
     },
+    {
+      async findByUserIds(ids) {
+        return ids.map((userId) => ({
+          userId,
+          username: `user-${userId}`,
+          displayName: null,
+          photoUrl: null,
+        }));
+      },
+      async findByUsername() {
+        return null;
+      },
+    },
   );
   let listingId: string | undefined;
   try {
@@ -136,6 +149,16 @@ test("Open Match reserves the organizer-paid total once, serializes joins, and s
     assert.equal(extension.addedMinor, 20_000);
     assert.equal(extension.totalMinor, 40_000);
     const unchanged = await service.booking(organizer!.id, booking.id);
+    assert.equal(unchanged.booking.counterpart?.username, `user-${owner!.id}`);
+    assert.equal(
+      (await service.booking(owner!.id, booking.id)).booking.counterpart?.username,
+      `user-${organizer!.id}`,
+    );
+    assert.equal(
+      (await service.bookings(organizer!.id, { scope: "customer" })).bookings[0]?.counterpart
+        ?.username,
+      `user-${owner!.id}`,
+    );
     assert.equal(unchanged.booking.revision, confirmed.revision);
     await assert.rejects(
       () =>

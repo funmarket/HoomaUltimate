@@ -655,6 +655,15 @@
   gap: 6px;
 }
 .venue-booking-action,
+.venue-booking-whistle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.venue-booking-whistle svg {
+  inline-size: 18px;
+  block-size: 18px;
+}
 .venue-booking-cancel {
   min-block-size: 48px;
   padding: 8px 12px;

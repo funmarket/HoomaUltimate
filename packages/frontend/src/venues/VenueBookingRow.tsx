@@ -1,6 +1,8 @@
 import type { VenueBooking, VenueBookingUpdate } from "@hooma/contracts/venues";
 import { canCancelVenueBooking } from "@hooma/contracts/venues";
-import { useRef, useState } from "react";
+import { AccountMenuWhistleIcon } from "@hooma/ui/shell";
+import { useContext, useRef, useState } from "react";
+import { VenueWhistle } from "./venue-whistle";
 import { useHighlight } from "./use-highlight";
 import { useVenuesApi } from "./api";
 import { venueDateTime, venueError, venueMoney } from "./venue-presentation";
@@ -32,7 +34,11 @@ export function VenueBookingRow({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState<VenueBookingUpdate["status"] | null>(null);
-  const [request, setRequest] = useState<"EXTENSION" | "CUSTOM" | "SPOTS" | "SHARE" | null>(null);
+  const [request, setRequest] = useState<
+    "EXTENSION" | "CUSTOM" | "SPOTS" | "SHARE" | "WHISTLE" | null
+  >(null);
+  const Whistle = useContext(VenueWhistle);
+  const { counterpart } = booking;
   const active =
     (booking.status === "PENDING" || booking.status === "CONFIRMED") &&
     new Date(booking.endsAt).getTime() > Date.now();
@@ -157,6 +163,20 @@ export function VenueBookingRow({
             ? action("SPOTS", match?.open ? "manageOpenSpots" : "flipOpenMatch")
             : null}
           {shareable ? action("SHARE", "shareLink") : null}
+          {Whistle && counterpart ? (
+            <button
+              type="button"
+              className="venue-booking-action venue-booking-whistle"
+              aria-haspopup="dialog"
+              onClick={() => {
+                setConfirm(null);
+                setRequest("WHISTLE");
+              }}
+            >
+              <AccountMenuWhistleIcon />
+              Whistle
+            </button>
+          ) : null}
           {cancellable ? status("CANCELLED", "cancelShort", "venue-booking-cancel") : null}
         </div>
       ) : null}
@@ -184,6 +204,13 @@ export function VenueBookingRow({
             {t("back")}
           </button>
         </div>
+      ) : null}
+      {request === "WHISTLE" && Whistle && counterpart ? (
+        <Whistle
+          username={counterpart.username}
+          displayName={counterpart.displayName}
+          onClose={() => setRequest(null)}
+        />
       ) : null}
       {request === "SPOTS" ? (
         <VenueOpenSpotsSheet

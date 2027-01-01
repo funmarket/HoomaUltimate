@@ -891,7 +891,10 @@ function HoomaRoutes() {
                   element={<VenueListingPage />}
                 />
                 <Route path="/athletes/venues/:listingId/book" element={<VenueBookingPage />} />
-                <Route path="/athletes/venues/mine" element={<VenueOwnerPage />} />
+                <Route
+                  path="/athletes/venues/mine"
+                  element={<VenueOwnerPage Whistle={UserWhistleSheet} />}
+                />
               </Route>
               <Route path="/pitch/manage" element={<PitchManagePage />} />
               <Route path="/pitch/edit" element={<PitchListingEditRoute />} />

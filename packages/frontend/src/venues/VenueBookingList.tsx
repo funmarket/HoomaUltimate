@@ -56,7 +56,7 @@ function BookingPages({
       {bookings.map((booking) => (
         <VenueBookingRow
           key={booking.id}
-          booking={patches[booking.id] ?? booking}
+          booking={{ ...booking, ...patches[booking.id] }}
           owner={owner}
           highlighted={false}
           changed={(result) => setPatches((current) => ({ ...current, [result.id]: result }))}
@@ -103,7 +103,7 @@ export function VenueDeepBooking({ id }: { readonly id: string }) {
   return value ? (
     <VenueBookingList owner={value.viewerRole === "OWNER"} omit={id}>
       <VenueBookingRow
-        booking={changed ?? value.booking}
+        booking={{ ...value.booking, ...changed }}
         owner={value.viewerRole === "OWNER"}
         highlighted
         changed={setChanged}
