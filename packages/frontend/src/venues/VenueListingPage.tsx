@@ -274,7 +274,11 @@ function ListingFlow({
         instructions: "extras",
       };
       setValidationStep(errors[String(field)] ?? "review");
-      setError(t(field === "standaloneLocation" ? "invalidTimeZone" : "invalid"));
+      setError(
+        field === "standaloneLocation"
+          ? t("invalidTimeZone")
+          : checked.error.issues[0]?.message || t("invalid"),
+      );
       return;
     }
     inFlight.current = true;
