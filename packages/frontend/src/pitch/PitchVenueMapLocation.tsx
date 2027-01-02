@@ -4,6 +4,7 @@ import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinate
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";
 import { createPlacesApi } from "../places/api";
+import { usePitchText } from "./use-pitch-text";
 import { PlaceLocationFields, type PlaceLocationDraft } from "../places/PlaceLocationFields";
 
 type Props = {
@@ -25,6 +26,7 @@ function draftOf(place: PublicPlaceSummary): PlaceLocationDraft {
  * through the same Places-owned Pitch listing route as Edit Pitch, so there is one persistence path.
  */
 export function PitchVenueMapLocation({ place, onSaved }: Props) {
+  const { t } = usePitchText();
   const { transport, protectedError } = useHoomaFrontend();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const [draft, setDraft] = useState<PlaceLocationDraft>(() => draftOf(place));
@@ -91,6 +93,9 @@ export function PitchVenueMapLocation({ place, onSaved }: Props) {
         city={city}
         countryCode={countryCode}
         showCountry
+        plain
+        collapsedCoordinates={t("advancedCoordinates")}
+        labels={{ houma: t("hoomaNeighborhood") }}
         houma={houma}
         onChange={(next) => {
           setSaved(false);
@@ -107,7 +112,7 @@ export function PitchVenueMapLocation({ place, onSaved }: Props) {
           Venue map location saved.
         </p>
       ) : null}
-      <button type="submit" className="hooma-outline-control hooma-action" disabled={saving}>
+      <button type="submit" className="pitch-owner-primary" disabled={saving}>
         {saving ? "Saving…" : "Save map location"}
       </button>
     </form>

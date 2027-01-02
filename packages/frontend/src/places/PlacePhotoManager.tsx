@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
+import { ChevronDown, ChevronUp, ImagePlus, Link2, RefreshCw, Trash2, X } from "lucide-react";
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";
 import { createPlacesApi } from "./api";
@@ -85,35 +86,32 @@ export function PlacePhotoManager({
   }
 
   return (
-    <section className="panel pitch-photo-manager">
-      <p className="eyebrow">{subject.toUpperCase()} PHOTOS</p>
-      <h2>Gallery</h2>
-      <p className="muted">
-        {maxImages === 6
-          ? "App Admin may extend this canonical Place gallery to 6 photos."
-          : `Authorized owners and pending owner submitters can keep up to 3 canonical ${subject} photos.`}
-      </p>
+    <section className="pitch-photo-manager" aria-label={`${subject} photos`}>
+      <p className="muted">Up to {maxImages} photos. The first photo is the cover.</p>
       <div className="pitch-photo-manager__list">
         {place.images.map((image, index) => (
           <article key={image.id}>
             <img src={image.imageUrl} alt={`${place.name} photo ${index + 1}`} />
-            <div>
+            <div className="pitch-photo-manager__tools">
               <button
                 type="button"
+                aria-label="Move up"
                 disabled={busy || index === 0}
                 onClick={() => void move(index, -1)}
               >
-                Move up
+                <ChevronUp size={22} />
               </button>
               <button
                 type="button"
+                aria-label="Move down"
                 disabled={busy || index === place.images.length - 1}
                 onClick={() => void move(index, 1)}
               >
-                Move down
+                <ChevronDown size={22} />
               </button>
               <button
                 type="button"
+                aria-label={replacingId === image.id ? "Cancel replacement" : "Replace"}
                 disabled={busy}
                 onClick={() => {
                   setReplacingId(replacingId === image.id ? null : image.id);
@@ -121,37 +119,45 @@ export function PlacePhotoManager({
                   setError("");
                 }}
               >
-                {replacingId === image.id ? "Cancel replacement" : "Replace"}
+                {replacingId === image.id ? <X size={22} /> : <RefreshCw size={20} />}
               </button>
               <button
                 type="button"
+                aria-label="Remove"
                 disabled={busy}
                 onClick={() => void run(() => api.deleteImage(place.id, image.id))}
               >
-                Remove
+                <Trash2 size={20} />
               </button>
             </div>
             {replacingId === image.id ? (
               <div className="pitch-photo-manager__replacement">
-                <form onSubmit={(event) => void replaceExternal(event, image.id)}>
-                  <label className="place-business-field">
-                    <span>Replacement image URL</span>
-                    <input
-                      type="url"
-                      value={replacementUrl}
-                      disabled={busy}
-                      placeholder="https://…"
-                      onChange={(event) => setReplacementUrl(event.target.value)}
-                    />
-                  </label>
-                  <button type="submit" disabled={busy || !replacementUrl.trim()}>
-                    Replace from URL
+                <form
+                  className="pitch-photo-manager__link"
+                  onSubmit={(event) => void replaceExternal(event, image.id)}
+                >
+                  <input
+                    type="url"
+                    aria-label="Replacement image URL"
+                    value={replacementUrl}
+                    disabled={busy}
+                    placeholder="https://…"
+                    onChange={(event) => setReplacementUrl(event.target.value)}
+                  />
+                  <button
+                    type="submit"
+                    aria-label="Replace from URL"
+                    disabled={busy || !replacementUrl.trim()}
+                  >
+                    <Link2 size={20} />
                   </button>
                 </form>
-                <label className="place-business-field">
-                  <span>Replacement upload</span>
+                <label className="pitch-photo-manager__upload">
+                  <ImagePlus size={20} aria-hidden="true" />
+                  Choose a replacement photo
                   <input
                     type="file"
+                    aria-label="Replacement upload"
                     accept="image/jpeg,image/png,image/webp"
                     disabled={busy}
                     onChange={(event) =>
@@ -164,31 +170,36 @@ export function PlacePhotoManager({
           </article>
         ))}
       </div>
-      <form onSubmit={(event) => void addExternal(event)}>
-        <label className="place-business-field">
-          <span>Image URL</span>
-          <input
-            type="url"
-            value={externalUrl}
-            disabled={busy || atLimit}
-            placeholder="https://…"
-            onChange={(event) => setExternalUrl(event.target.value)}
-          />
-        </label>
-        <button type="submit" disabled={busy || atLimit || !externalUrl.trim()}>
-          Add image URL
-        </button>
-      </form>
-      <label className="place-business-field">
-        <span>Upload photo</span>
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          disabled={busy || atLimit}
-          onChange={(event) => void upload(event.currentTarget.files?.[0] ?? null)}
-        />
-      </label>
-      {atLimit ? <p className="muted">Photo limit reached.</p> : null}
+      {atLimit ? (
+        <p className="muted">Photo limit reached.</p>
+      ) : (
+        <>
+          <form className="pitch-photo-manager__link" onSubmit={(event) => void addExternal(event)}>
+            <input
+              type="url"
+              aria-label="Image URL"
+              value={externalUrl}
+              disabled={busy}
+              placeholder="Paste an image link"
+              onChange={(event) => setExternalUrl(event.target.value)}
+            />
+            <button type="submit" aria-label="Add image URL" disabled={busy || !externalUrl.trim()}>
+              <Link2 size={20} />
+            </button>
+          </form>
+          <label className="pitch-photo-manager__upload pitch-photo-manager__upload--primary">
+            <ImagePlus size={20} aria-hidden="true" />
+            Add photo
+            <input
+              type="file"
+              aria-label="Upload photo"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={busy}
+              onChange={(event) => void upload(event.currentTarget.files?.[0] ?? null)}
+            />
+          </label>
+        </>
+      )}
       {error ? <p className="error">{error}</p> : null}
     </section>
   );

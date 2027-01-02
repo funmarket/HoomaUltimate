@@ -38,6 +38,18 @@ function imageDrafts(place: PublicPlaceSummary | null | undefined, maxImages: nu
   );
 }
 
+export type PlaceFormWording = {
+  readonly identity: string;
+  readonly name: string;
+  readonly category: string;
+  readonly categoryDefault: string;
+  readonly description: string;
+  readonly contact: string;
+  readonly location: string;
+  readonly houma: string;
+  readonly advancedCoordinates: string;
+};
+
 type PlaceFormProps = {
   readonly initialPlace?: PublicPlaceSummary | null;
   readonly showCountry?: boolean;
@@ -48,6 +60,8 @@ type PlaceFormProps = {
   readonly maxImages?: number;
   readonly allowUploads?: boolean;
   readonly extraSection?: ReactNode;
+  /** Replaces the numbered Place headings with the owning surface's own words. */
+  readonly wording?: PlaceFormWording;
 } & (
   | { readonly metadataOnly: true; readonly onSubmit: (input: PlaceUpdateInput) => Promise<void> }
   | { readonly metadataOnly?: false; readonly onSubmit: (input: PlaceFormInput) => Promise<void> }
@@ -64,6 +78,7 @@ export function PlaceForm(props: PlaceFormProps) {
     maxImages = 4,
     allowUploads = false,
     extraSection,
+    wording,
   } = props;
   const [menu, setMenu] = useState<MenuDraft[]>(() => menuDrafts(initialPlace));
   const [imageUrls, setImageUrls] = useState<string[]>(() => imageDrafts(initialPlace, maxImages));
@@ -166,23 +181,23 @@ export function PlaceForm(props: PlaceFormProps) {
     >
       <section className="hooma-form__section">
         <div className="hooma-form__section-heading">
-          <span>01</span>
+          {wording ? null : <span>01</span>}
           <div>
-            <h2>Place identity</h2>
-            <p>How the venue will appear across HOOMA.</p>
+            <h2>{wording?.identity ?? "Place identity"}</h2>
+            {wording ? null : <p>How the venue will appear across HOOMA.</p>}
           </div>
         </div>
         <div className="hooma-form__grid">
           <label className="hooma-field">
-            <span>Place name *</span>
+            <span>{wording?.name ?? "Place name *"}</span>
             <input name="name" defaultValue={initialPlace?.name ?? ""} required minLength={2} />
           </label>
           <label className="hooma-field">
-            <span>Type</span>
+            <span>{wording?.category ?? "Type"}</span>
             <input
               name="category"
-              defaultValue={initialPlace?.category ?? ""}
-              placeholder="Sports café & lounge"
+              defaultValue={initialPlace?.category ?? wording?.categoryDefault ?? ""}
+              placeholder={wording?.categoryDefault ?? "Sports café & lounge"}
             />
           </label>
         </div>
@@ -247,12 +262,14 @@ export function PlaceForm(props: PlaceFormProps) {
           </div>
         ) : null}
         <label className="hooma-field">
-          <span>About</span>
+          <span>{wording?.description ?? "About"}</span>
           <textarea
             name="description"
             rows={5}
             defaultValue={initialPlace?.description ?? ""}
-            placeholder="Tell supporters what makes this Place worth visiting."
+            placeholder={
+              wording ? undefined : "Tell supporters what makes this Place worth visiting."
+            }
           />
         </label>
       </section>
@@ -267,15 +284,22 @@ export function PlaceForm(props: PlaceFormProps) {
         countryCode={initialPlace?.countryCode ?? null}
         showCountry={props.showCountry ?? false}
         houma={initialPlace?.houma ?? null}
+        {...(wording
+          ? {
+              numbered: false,
+              collapsedCoordinates: wording.advancedCoordinates,
+              labels: { location: wording.location, houma: wording.houma },
+            }
+          : {})}
       />
       {locationError ? <p role="alert">{locationError}</p> : null}
 
       <section className="hooma-form__section">
         <div className="hooma-form__section-heading">
-          <span>03</span>
+          {wording ? null : <span>03</span>}
           <div>
-            <h2>Contact</h2>
-            <p>Public business contact information.</p>
+            <h2>{wording?.contact ?? "Contact"}</h2>
+            {wording ? null : <p>Public business contact information.</p>}
           </div>
         </div>
         <div className="hooma-form__grid">

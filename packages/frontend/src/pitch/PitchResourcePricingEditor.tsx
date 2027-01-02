@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type {
   PitchRateRule,
@@ -130,15 +131,15 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
     ) : null;
 
   return (
-    <form className="pitch-rate-form" onSubmit={(event) => void save(event)}>
-      <h4>Hourly and peak rates</h4>
+    <form className="pitch-sheet-fields" onSubmit={(event) => void save(event)}>
+      <h3>Hourly and peak rates</h3>
       {readOnly ? <p className="muted">Rates are view only.</p> : null}
       {error ? (
         <p className="error" role="alert">
           {error}
         </p>
       ) : null}
-      <div className="pitch-rate-form__base">
+      <div className="pitch-sheet-fields">
         <label>
           Base hourly rate
           <input
@@ -165,10 +166,10 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
           </select>
         </label>
       </div>
-      <div className="pitch-rate-form__rules">
-        <h5>Peak-hour rules</h5>
+      <div className="pitch-sheet-fields">
+        <h3>Peak-hour rules</h3>
         {rules.map((rule, index) => (
-          <div className="pitch-rate-form__rule" key={`${resourceId}-rate-${index}`}>
+          <div className="pitch-row pitch-row--block" key={`${resourceId}-rate-${index}`}>
             <label>
               Day
               <select
@@ -245,11 +246,13 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
             {!readOnly ? (
               <button
                 type="button"
+                className="pitch-remove"
+                aria-label="Remove"
                 onClick={() =>
                   setRules((rows) => rows.filter((_row, rowIndex) => rowIndex !== index))
                 }
               >
-                Remove
+                <Trash2 size={20} />
               </button>
             ) : null}
           </div>
@@ -257,6 +260,7 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
         {!readOnly ? (
           <button
             type="button"
+            className="pitch-btn"
             disabled={rules.length >= 28}
             onClick={() =>
               setRules((rows) => [
@@ -275,7 +279,7 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
         ) : null}
       </div>
       {!readOnly ? (
-        <button type="submit" disabled={saving}>
+        <button className="pitch-btn pitch-btn--primary" type="submit" disabled={saving}>
           {saving ? "Saving…" : "Save rates"}
         </button>
       ) : null}

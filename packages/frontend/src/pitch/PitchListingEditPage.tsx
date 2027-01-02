@@ -215,6 +215,17 @@ export function PitchListingEditPage() {
             presentation="compact"
             showMenu={false}
             showCountry
+            wording={{
+              identity: t("venueIdentity"),
+              name: t("pitchNameLabel"),
+              category: t("pitchCategoryLabel"),
+              categoryDefault: t("footballPitchCategory"),
+              description: t("pitchDescriptionLabel"),
+              contact: t("contact"),
+              location: t("manageLocation"),
+              houma: t("hoomaNeighborhood"),
+              advancedCoordinates: t("advancedCoordinates"),
+            }}
             initialPlace={place}
             submitLabel={t("savePitchListing")}
             pending={pending}

@@ -11,6 +11,7 @@ export function PitchVenueDirections({ placeId }: { readonly placeId: string }) 
     <SignedInVenueDirections
       venueId={placeId}
       source={source}
+      summaryClassName="pitch-btn"
       externalHref={venueOpenStreetMapHref}
       markerSrc="/brand/map-pin-registered-pitch.svg"
     />

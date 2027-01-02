@@ -36,7 +36,7 @@ export function PitchBookingManagement({
         ) : null}
         <button
           type="button"
-          className="pitch-action"
+          className="pitch-btn"
           disabled={lists.loadingMore !== null}
           onClick={() => void lists.loadMore(view)}
         >
@@ -50,55 +50,50 @@ export function PitchBookingManagement({
     ) : null;
 
   const renderItem = (booking: PitchBookingReadItem) => (
-    <article className="pitch-booking-management__item" key={booking.id}>
-      <div className="pitch-booking-management__summary">
-        <strong>
-          {booking.resource.name} · {pitchBookingWhen(booking)}
-        </strong>
-        <p>
-          {booking.customer?.displayName ?? booking.customer?.username ?? "Customer"} ·{" "}
-          {pitchBookingStatusLabel(booking)}
-        </p>
-        <p className="muted">
-          {pitchBookingPrice(booking)}
+    <article className="pitch-row pitch-row--block" key={booking.id}>
+      <div>
+        <strong>{pitchBookingWhen(booking)}</strong>
+        <small>
+          {booking.resource.name} · {pitchBookingPrice(booking)}
           {booking.paymentStatus === "PAID"
             ? " · Paid"
             : booking.paymentStatus === "UNPAID"
               ? " · Unpaid"
               : ""}
-        </p>
-        {booking.viewerRole === "OWNER" && booking.customerNoShowWarning ? (
-          <PitchYellowCardNotice
-            expiresAt={booking.customerNoShowWarning.expiresAt}
-            audience="OWNER"
-          />
-        ) : null}
-        <a href={`/pitch/bookings/${encodeURIComponent(booking.id)}`}>View booking details</a>
+        </small>
+        <small>
+          {booking.customer?.displayName ?? booking.customer?.username ?? "Customer"} ·{" "}
+          {pitchBookingStatusLabel(booking)}
+        </small>
       </div>
-      <div className="pitch-booking-management__actions">
-        <PitchBookingActions booking={booking} onChanged={onChanged} />
-        <PitchPaymentReceiptAction booking={booking} onConfirmed={onChanged} />
-      </div>
+      {booking.viewerRole === "OWNER" && booking.customerNoShowWarning ? (
+        <PitchYellowCardNotice
+          expiresAt={booking.customerNoShowWarning.expiresAt}
+          audience="OWNER"
+        />
+      ) : null}
+      <a className="pitch-btn" href={`/pitch/bookings/${encodeURIComponent(booking.id)}`}>
+        View booking
+      </a>
+      <PitchBookingActions booking={booking} onChanged={onChanged} />
+      <PitchPaymentReceiptAction booking={booking} onConfirmed={onChanged} />
     </article>
   );
 
   return (
-    <section
-      className="panel pitch-booking-management"
-      aria-labelledby="pitch-booking-management-title"
-    >
-      <h3 id="pitch-booking-management-title">
-        Needs action
-        {items.pending.length ? (
+    <section className="pitch-sheet-fields" aria-label="Reservations">
+      {items.pending.length ? (
+        <h3>
+          Needs action
           <span
-            className="pitch-booking-management__badge"
+            className="pitch-tag"
             aria-label={`${items.pending.length}${lists.awaitingHasMore ? "+" : ""} awaiting confirmation`}
           >
             {items.pending.length}
             {lists.awaitingHasMore ? "+" : ""}
           </span>
-        ) : null}
-      </h3>
+        </h3>
+      ) : null}
       {error ? (
         <p className="error" role="alert">
           {error}

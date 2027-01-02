@@ -6,51 +6,6 @@
   color: var(--app-text, #f4f1ea);
 }
 
-.pitch-owner-calendar__heading,
-.pitch-owner-calendar__day-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.pitch-owner-calendar__heading h3,
-.pitch-place-availability__heading h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  margin: 0;
-  padding-bottom: 10px;
-  border-bottom: 2px solid var(--app-positive);
-  color: var(--app-text-strong);
-  font-family: var(--font-ui);
-  font-size: 20px;
-  font-weight: 800;
-}
-
-.pitch-owner-calendar__heading h3 {
-  border-color: var(--hooma-palette-info);
-}
-
-.pitch-place-availability__heading h2 svg {
-  flex: none;
-  color: var(--app-positive);
-}
-
-.pitch-owner-calendar__heading h3 svg {
-  flex: none;
-  color: var(--hooma-palette-info);
-}
-
-.pitch-owner-calendar__field {
-  display: grid;
-  gap: 8px;
-  max-width: 520px;
-  font-weight: 700;
-}
-
-.pitch-owner-calendar__field select,
 .pitch-calendar-button {
   min-width: 48px;
   min-height: 48px;
@@ -351,47 +306,6 @@
   display: grid;
   gap: 14px;
   min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--app-outline);
-  border-radius: 20px;
-  background: var(--app-surface);
-}
-
-.pitch-owner-calendar__day-heading {
-  align-items: flex-start;
-  flex-wrap: wrap;
-}
-
-.pitch-owner-calendar__day-heading h4 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 20px;
-  font-weight: 800;
-}
-
-.pitch-owner-calendar__day-heading h4 svg {
-  flex: none;
-  color: var(--app-positive);
-}
-
-.pitch-owner-calendar__empty {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  margin: 0;
-  padding: 24px 16px;
-  border: 1px solid var(--app-positive);
-  border-radius: 18px;
-  color: var(--app-text-strong);
-  background: color-mix(in srgb, var(--app-positive) 4%, var(--app-bg));
-  text-align: center;
-  line-height: 1.5;
-}
-
-.pitch-owner-calendar__empty svg {
-  color: var(--app-positive);
 }
 
 .pitch-owner-calendar__slots {
@@ -403,21 +317,6 @@
   display: grid;
   justify-items: start;
   gap: 6px;
-}
-.pitch-owner-calendar__slot-action {
-  min-height: 48px;
-  padding: 6px 10px;
-  border: 1px solid var(--app-line);
-  border-radius: 10px;
-  color: var(--app-lime);
-  background: var(--app-surface);
-  font-weight: 800;
-}
-
-.pitch-owner-calendar__slot-action:disabled {
-  border-color: var(--app-line);
-  background: var(--hooma-ui-surface-raised);
-  color: var(--app-text-secondary);
 }
 
 .pitch-owner-calendar__block-editor {
@@ -433,35 +332,6 @@
   display: flex;
   justify-content: flex-start;
   margin: 0;
-}
-
-.pitch-owner-calendar__block-toolbar button {
-  width: 100%;
-  min-height: var(--hooma-ui-touch-target, 48px);
-  padding: 10px 14px;
-  border: 1px solid var(--app-positive);
-  border-radius: 14px;
-  background: var(--app-positive);
-  color: var(--app-bg);
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.pitch-owner-calendar__block-toolbar button:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-
-.pitch-owner-calendar__block-toolbar button:focus-visible {
-  outline: 2px solid var(--hooma-palette-info);
-  outline-offset: 3px;
-}
-
-.pitch-owner-calendar__block-toolbar button:disabled {
-  border-color: var(--app-outline);
-  background: var(--app-raised);
-  color: var(--app-text-secondary);
-  cursor: not-allowed;
 }
 
 .pitch-owner-calendar__block-editor > div:first-child {
@@ -531,10 +401,10 @@
   gap: 10px;
   width: 100%;
   min-height: 48px;
-  padding: 8px 12px;
-  border: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
-  border-radius: 12px;
-  background: var(--app-surface);
+  padding: 12px;
+  border: 1px solid var(--hooma-palette-outline);
+  border-radius: 13px;
+  background: var(--hooma-palette-raised);
   color: var(--app-text, #f4f1ea);
   text-align: left;
 }

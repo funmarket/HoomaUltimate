@@ -1,6 +1,15 @@
 import { HoomaBackIcon } from "@hooma/ui/shell";
 import { Link } from "react-router-dom";
-import { Calendar, CirclePlus } from "lucide-react";
+import {
+  Calendar,
+  ChevronRight,
+  CirclePlus,
+  Ellipsis,
+  Map as MapIcon,
+  Navigation,
+  Phone,
+  Share2,
+} from "lucide-react";
 import { PitchUpcomingGames } from "./PitchUpcomingGames";
 import { venueGeographyLabel } from "../maps/venue-geography-label";
 import { usePitchText } from "./use-pitch-text";
@@ -13,12 +22,15 @@ import { PlaceGallery } from "../places/PlaceGallery";
 import { PlaceLocationMap } from "../places/PlaceLocationMap";
 import { hasMapCoordinates, openStreetMapHref } from "../places/place-map-location";
 import { createPlacesApi } from "../places/api";
-import { InfoIcon, PhoneIcon, PinIcon } from "../ui/HoomaIcons";
+import { PinIcon } from "../ui/HoomaIcons";
+import { PitchDetailSheet } from "./PitchDetailSheet";
 import { createPitchApi } from "./api";
 import { PitchVenueDirections } from "./PitchVenueDirections";
 import { PitchFieldCards } from "./PitchFieldCards";
 import { PitchPlaceAvailability } from "./PitchPlaceAvailability";
 import { formatPitchHourlyRate } from "./pricing";
+
+type Sheet = "book" | "map" | "directions" | "contact" | "details" | "more";
 
 export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   const { t, language } = usePitchText();
@@ -31,6 +43,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
   const [canEditListing, setCanEditListing] = useState(false);
   const claimRequested = new URLSearchParams(window.location.search).get("claim") === "1";
   const [claimOpen, setClaimOpen] = useState(false);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
   const [selectedResourceId, setSelectedResourceId] = useState("");
   const [claimPending, setClaimPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -49,6 +62,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
     setVerifiedOwner(false);
     setCanEditListing(false);
     setClaimOpen(false);
+    setSheet(null);
     setClaimPending(false);
     setMessage("");
     setError("");
@@ -164,7 +178,29 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
     : hasFieldRates
       ? t("fieldRates")
       : t("ratesPending");
-  const description = currentItem.summary ?? place.description ?? t("rentThroughHooma");
+  const description = place.description || currentItem.summary || t("rentThroughHooma");
+
+  const details = currentItem.listingDetails;
+  const where = [place.houma, venueGeographyLabel(place.city, place.countryCode, language)]
+    .filter(Boolean)
+    .join(" · ");
+  const hasContact = Boolean(place.phone || place.email || place.websiteUrl);
+  const claimable = !hasActiveVerifiedOwnership;
+  const hasMore = verifiedOwner || canEditListing || claimable;
+  const close = () => setSheet(null);
+
+  async function share() {
+    const url = window.location.href;
+    try {
+      if (navigator.share) await navigator.share({ title: place.name, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setMessage(t("linkCopied"));
+      }
+    } catch {
+      // Closing the device share menu is not an error.
+    }
+  }
 
   return (
     <section className="pitch-detail-page">
@@ -174,22 +210,26 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
             <HoomaBackIcon />
             Pitch
           </a>
-          {verifiedOwner ? (
-            <a
-              className="pitch-owner-link pitch-owner-link--toolbar"
-              href={`/pitch/manage?placeId=${encodeURIComponent(place.id)}`}
+          <div>
+            <button
+              type="button"
+              className="pitch-detail-icon"
+              aria-label={t("sharePitch")}
+              onClick={() => void share()}
             >
-              Manage pitch
-            </a>
-          ) : null}
-          {canEditListing ? (
-            <a
-              className="pitch-owner-link pitch-owner-link--toolbar"
-              href={`/pitch/edit?placeId=${encodeURIComponent(place.id)}`}
-            >
-              Edit Pitch
-            </a>
-          ) : null}
+              <Share2 size={20} />
+            </button>
+            {hasMore ? (
+              <button
+                type="button"
+                className="pitch-detail-icon"
+                aria-label={t("moreActions")}
+                onClick={() => setSheet("more")}
+              >
+                <Ellipsis size={20} />
+              </button>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -209,197 +249,92 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       <div className="hooma-lane--content">
         <header className="pitch-detail-hero">
           <p className="pitch-detail-hero__eyebrow">
-            {t("rental")}
-            {currentItem.place.submissionOrigin ? (
-              <>
-                {" "}
-                ·{" "}
-                {t(currentItem.place.submissionOrigin === "FANHUB" ? "byFanOption" : "ownerOption")}
-              </>
+            {t("footballPitchCategory")}
+            {place.submissionOrigin ? (
+              <span>{t(place.submissionOrigin === "FANHUB" ? "byFanOption" : "ownerOption")}</span>
             ) : null}
           </p>
           <div className="pitch-detail-hero__identity">
             <div>
               <h1 dir="auto">{place.name}</h1>
-              <p className="pitch-detail-hero__description" dir="auto">
-                {description}
-              </p>
+              {where ? (
+                <p className="pitch-detail-hero__where" dir="auto">
+                  <PinIcon size={16} /> {where}
+                </p>
+              ) : null}
             </div>
             <div className="pitch-detail-rate" aria-label={t("hourlyPrice")}>
-              <strong>{rate}</strong>
-              <span>
-                {startingRate ? t("startingHourly", { currency: startingRate.currency }) : ""}
-              </span>
+              <strong>{startingRate ? `${rate} ${startingRate.currency}` : rate}</strong>
+              <span>{startingRate ? t("fromPerHour") : ""}</span>
             </div>
           </div>
-          {currentItem.listingDetails ? (
+          {details ? (
             <div className="pitch-detail-hero__formats">
-              <span>{t(currentItem.listingDetails.environment)}</span>
-              <span>{t(currentItem.listingDetails.surfaceType)}</span>
-              {currentItem.listingDetails.formats.map((format) => (
-                <span key={format}>{footballFormatLabel(format)}</span>
-              ))}
+              <span>{t(details.environment)}</span>
+              <span>{t(details.surfaceType)}</span>
+              <span>{details.formats.map(footballFormatLabel).join(" · ")}</span>
             </div>
           ) : null}
           <div className="pitch-detail-quick-actions">
             <Link
-              className="pitch-detail-action pitch-detail-action--secondary"
+              className="pitch-detail-action"
               to={`/events/new?${new URLSearchParams({ type: "PLAY", placeId: place.id })}`}
             >
-              <CirclePlus size={20} /> {t("createMatchAtPitch")}
+              <CirclePlus size={19} /> {t("createMatchAtPitch")}
             </Link>
             <button
               className="pitch-detail-action pitch-detail-action--primary"
               type="button"
-              onClick={() =>
-                document.getElementById("pitch-book")?.scrollIntoView({ block: "start" })
-              }
+              onClick={() => setSheet("book")}
             >
-              <Calendar size={20} /> {t("bookPitchShort")}
+              <Calendar size={19} /> {t("bookPitchShort")}
             </button>
+          </div>
+          <div className="pitch-detail-shortcuts">
+            <button type="button" onClick={() => setSheet("map")}>
+              <MapIcon size={18} /> {t("mapAction")}
+            </button>
+            <button type="button" onClick={() => setSheet("directions")}>
+              <Navigation size={18} /> {t("directionsAction")}
+            </button>
+            {hasContact ? (
+              <button type="button" onClick={() => setSheet("contact")}>
+                <Phone size={18} /> {t("contact")}
+              </button>
+            ) : null}
           </div>
         </header>
       </div>
 
       <div className="hooma-lane--content">
-        <section className="pitch-contact-card" aria-labelledby="pitch-address-heading">
-          <h2 id="pitch-address-heading">
-            <PinIcon size={24} /> {t("address")}
-          </h2>
-          <p className="pitch-contact-card__address" dir="auto">
-            {place.address}
-          </p>
-          {place.city || place.countryCode ? (
-            <p className="pitch-contact-card__city" dir="auto">
-              {venueGeographyLabel(place.city, place.countryCode, language)}
-            </p>
-          ) : null}
-          <div className="pitch-contact-card__houma">
-            <strong>HOOMA:</strong>
-            <a
-              href={openStreetMapHref(place)}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={place.houma ? t("viewArea", { area: place.houma }) : t("viewMap")}
-            >
-              <PinIcon size={19} /> <bdi>{place.houma || t("viewMap")}</bdi>
-            </a>
+        <nav className="pitch-detail-tabs" aria-label={t("sections")}>
+          <a href="#pitch-about">{t("about")}</a>
+          <a href="#pitch-games">{t("gamesTab")}</a>
+        </nav>
+      </div>
+
+      <div className="hooma-lane--content">
+        <section
+          id="pitch-about"
+          className="pitch-detail-about"
+          aria-labelledby="pitch-about-heading"
+        >
+          <h2 id="pitch-about-heading">{t("aboutThisPitch")}</h2>
+          <div className="pitch-detail-about__panel">
+            <p dir="auto">{description}</p>
+            {details?.facilities.length ? (
+              <ul>
+                {details.facilities.map((facility) => (
+                  <li key={facility}>{t(facility)}</li>
+                ))}
+              </ul>
+            ) : null}
+            <button type="button" onClick={() => setSheet("details")}>
+              {t("allDetails")} <ChevronRight size={18} />
+            </button>
           </div>
-          {place.phone || place.email || place.websiteUrl ? (
-            <div className="pitch-contact-card__links">
-              {place.phone ? (
-                <a
-                  className="pitch-contact-card__phone"
-                  href={`tel:${place.phone}`}
-                  aria-label={t("call", { phone: place.phone })}
-                >
-                  <span>
-                    <PhoneIcon size={25} />
-                  </span>
-                  <bdi dir="ltr">{place.phone}</bdi>
-                </a>
-              ) : null}
-              {place.email ? <a href={`mailto:${place.email}`}>{place.email}</a> : null}
-              {place.websiteUrl ? (
-                <a href={place.websiteUrl} target="_blank" rel="noreferrer">
-                  {t("website")}
-                </a>
-              ) : null}
-            </div>
-          ) : null}
         </section>
       </div>
-
-      <div className="hooma-lane--content">
-        <section className="pitch-detail-about" aria-labelledby="pitch-about-heading">
-          <h2 id="pitch-about-heading">
-            <InfoIcon /> {t("about")}
-          </h2>
-          <p dir="auto">{place.description || currentItem.summary || "—"}</p>
-          {currentItem.listingDetails ? (
-            <dl className="pitch-detail-about__facts">
-              <div>
-                <dt>{t("environment")}</dt>
-                <dd>{t(currentItem.listingDetails.environment)}</dd>
-              </div>
-              <div>
-                <dt>{t("surface")}</dt>
-                <dd>{t(currentItem.listingDetails.surfaceType)}</dd>
-              </div>
-              <div>
-                <dt>{t("formats")}</dt>
-                <dd>{currentItem.listingDetails.formats.map(footballFormatLabel).join(" · ")}</dd>
-              </div>
-              {currentItem.listingDetails.facilities.length ? (
-                <div>
-                  <dt>{t("facilities")}</dt>
-                  <dd>
-                    {currentItem.listingDetails.facilities
-                      .map((facility) => t(facility))
-                      .join(" · ")}
-                  </dd>
-                </div>
-              ) : null}
-            </dl>
-          ) : null}
-        </section>
-      </div>
-
-      <div className="hooma-lane--content">
-        <PitchUpcomingGames key={place.id} placeId={place.id} />
-      </div>
-
-      <div className="hooma-lane--content">
-        <div className="pitch-detail-actions">
-          {!hasActiveVerifiedOwnership ? (
-            <button
-              className="pitch-detail-action pitch-detail-action--secondary"
-              type="button"
-              onClick={() => setClaimOpen((value) => !value)}
-            >
-              Own this pitch?
-            </button>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="hooma-lane--content">
-        {hasMapCoordinates(place) ? (
-          <PitchVenueDirections placeId={place.id} />
-        ) : (
-          <PlaceLocationMap place={place} markerSrc="/brand/map-pin-registered-pitch.svg" />
-        )}
-      </div>
-
-      {claimOpen && !hasActiveVerifiedOwnership ? (
-        <div className="hooma-lane--content">
-          <form className="panel pitch-claim-form" onSubmit={(event) => void claim(event)}>
-            <div>
-              <p className="eyebrow">CLAIM THIS PITCH</p>
-              <h2>{place.name}</h2>
-              <p className="muted">Tell the App Admin how you own or manage this venue.</p>
-            </div>
-            <label>
-              Ownership or management evidence
-              <textarea name="evidence" minLength={10} required />
-            </label>
-            <button type="submit" disabled={claimPending}>
-              {claimPending ? "Submitting…" : "Submit claim"}
-            </button>
-          </form>
-        </div>
-      ) : null}
-
-      {message ? (
-        <div className="hooma-lane--content">
-          <p className="success">{message}</p>
-        </div>
-      ) : null}
-      {currentError ? (
-        <div className="hooma-lane--content">
-          <p className="error">{currentError}</p>
-        </div>
-      ) : null}
 
       {hasFieldRates ? (
         <div className="hooma-lane--content">
@@ -408,28 +343,177 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
             selectedResourceId={selectedResourceId}
             onSelect={(resourceId) => {
               setSelectedResourceId(resourceId);
-              document.getElementById("pitch-book")?.scrollIntoView({ block: "start" });
+              setSheet("book");
             }}
           />
         </div>
       ) : null}
 
-      <div className="hooma-lane--content">
-        <PitchPlaceAvailability
-          requestedResourceId={selectedResourceId}
-          onResourceChange={setSelectedResourceId}
-          placeId={place.id}
-          placeName={place.name}
-          placePhone={place.phone ?? null}
-          timeZone={place.timezone}
-          resources={
-            currentItem.resourcePricing?.rates.map(({ resourceId, name }) => ({
-              resourceId,
-              name,
-            })) ?? []
-          }
-        />
+      <div id="pitch-games" className="hooma-lane--content">
+        <PitchUpcomingGames key={place.id} placeId={place.id} />
       </div>
+
+      {message ? (
+        <div className="hooma-lane--content">
+          <p className="success" role="status">
+            {message}
+          </p>
+        </div>
+      ) : null}
+      {currentError ? (
+        <div className="hooma-lane--content">
+          <p className="error">{currentError}</p>
+        </div>
+      ) : null}
+
+      {sheet === "more" ? (
+        <PitchDetailSheet title={t("moreActions")} onClose={close}>
+          <div className="pitch-sheet-fields">
+            {verifiedOwner ? (
+              <a
+                className="pitch-btn"
+                href={`/pitch/manage?placeId=${encodeURIComponent(place.id)}`}
+              >
+                Manage pitch
+              </a>
+            ) : null}
+            {canEditListing ? (
+              <a className="pitch-btn" href={`/pitch/edit?placeId=${encodeURIComponent(place.id)}`}>
+                Edit Pitch
+              </a>
+            ) : null}
+            {claimable ? (
+              <button
+                type="button"
+                className="pitch-btn"
+                onClick={() => {
+                  close();
+                  setClaimOpen(true);
+                }}
+              >
+                Own this pitch?
+              </button>
+            ) : null}
+          </div>
+        </PitchDetailSheet>
+      ) : null}
+
+      {claimOpen && claimable ? (
+        <PitchDetailSheet title={place.name} onClose={() => setClaimOpen(false)}>
+          <form className="pitch-sheet-fields" onSubmit={(event) => void claim(event)}>
+            <h3>CLAIM THIS PITCH</h3>
+            <p className="pitch-note">Tell the App Admin how you own or manage this venue.</p>
+            <label>
+              Ownership or management evidence
+              <textarea name="evidence" minLength={10} required />
+            </label>
+            {currentError ? <p className="error">{currentError}</p> : null}
+            <button className="pitch-btn pitch-btn--primary" type="submit" disabled={claimPending}>
+              {claimPending ? "Submitting…" : "Submit claim"}
+            </button>
+          </form>
+        </PitchDetailSheet>
+      ) : null}
+
+      {sheet === "book" ? (
+        <PitchDetailSheet title={t("bookPitchShort")} onClose={close}>
+          <PitchPlaceAvailability
+            requestedResourceId={selectedResourceId}
+            onResourceChange={setSelectedResourceId}
+            placeId={place.id}
+            placeName={place.name}
+            placePhone={place.phone ?? null}
+            timeZone={place.timezone}
+            resources={
+              currentItem.resourcePricing?.rates.map(({ resourceId, name }) => ({
+                resourceId,
+                name,
+              })) ?? []
+            }
+          />
+        </PitchDetailSheet>
+      ) : null}
+
+      {sheet === "map" ? (
+        <PitchDetailSheet title={t("mapAction")} onClose={close}>
+          <PlaceLocationMap place={place} markerSrc="/brand/map-pin-registered-pitch.svg" />
+          <a className="pitch-btn" href={openStreetMapHref(place)} target="_blank" rel="noreferrer">
+            {t("viewMap")}
+          </a>
+        </PitchDetailSheet>
+      ) : null}
+
+      {sheet === "directions" ? (
+        <PitchDetailSheet title={t("directionsAction")} onClose={close}>
+          {hasMapCoordinates(place) ? (
+            <PitchVenueDirections placeId={place.id} />
+          ) : (
+            <PlaceLocationMap place={place} markerSrc="/brand/map-pin-registered-pitch.svg" />
+          )}
+        </PitchDetailSheet>
+      ) : null}
+
+      {sheet === "contact" ? (
+        <PitchDetailSheet title={t("contact")} onClose={close}>
+          <div className="pitch-sheet-fields">
+            {place.phone ? (
+              <a
+                className="pitch-btn pitch-btn--primary"
+                href={`tel:${place.phone}`}
+                aria-label={t("call", { phone: place.phone })}
+              >
+                <Phone size={19} /> <bdi dir="ltr">{place.phone}</bdi>
+              </a>
+            ) : null}
+            {place.email ? (
+              <a className="pitch-btn" href={`mailto:${place.email}`}>
+                {place.email}
+              </a>
+            ) : null}
+            {place.websiteUrl ? (
+              <a className="pitch-btn" href={place.websiteUrl} target="_blank" rel="noreferrer">
+                {t("website")}
+              </a>
+            ) : null}
+          </div>
+        </PitchDetailSheet>
+      ) : null}
+
+      {sheet === "details" ? (
+        <PitchDetailSheet title={t("allDetails")} onClose={close}>
+          <dl className="pitch-detail-facts">
+            <div>
+              <dt>{t("address")}</dt>
+              <dd dir="auto">
+                {place.address}
+                {where ? ` · ${where}` : ""}
+              </dd>
+            </div>
+            {details ? (
+              <>
+                <div>
+                  <dt>{t("environment")}</dt>
+                  <dd>{t(details.environment)}</dd>
+                </div>
+                <div>
+                  <dt>{t("surface")}</dt>
+                  <dd>{t(details.surfaceType)}</dd>
+                </div>
+                <div>
+                  <dt>{t("formats")}</dt>
+                  <dd>{details.formats.map(footballFormatLabel).join(" · ")}</dd>
+                </div>
+                {details.facilities.length ? (
+                  <div>
+                    <dt>{t("facilities")}</dt>
+                    <dd>{details.facilities.map((facility) => t(facility)).join(" · ")}</dd>
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+          </dl>
+        </PitchDetailSheet>
+      ) : null}
     </section>
   );
 }

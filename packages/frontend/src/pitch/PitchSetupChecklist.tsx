@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { usePitchText } from "./use-pitch-text";
 import { pitchSetupMissing, type PitchResourceSummary } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
@@ -42,6 +43,7 @@ export function PitchSetupChecklist({
   scheduleVersion = 0,
   onOpenSection,
 }: Props) {
+  const { t } = usePitchText();
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   // Schedule window counts are cached per venue + field + scheduleVersion. They change only
@@ -105,13 +107,7 @@ export function PitchSetupChecklist({
   const rows: Row[] | null = fields ? buildRows(fields, countryCode, timeZone) : null;
 
   return (
-    <section className="panel pitch-setup-checklist" aria-labelledby="pitch-setup-title">
-      <h3 id="pitch-setup-title">Setup checklist</h3>
-      <p className="muted">
-        A guide to what customers need for online booking. Missing rates or weekly hours do not stop
-        you recording phone reservations or blocks, but those still need an approved Pitch, an
-        active field and the venue location details, which HOOMA fills in automatically.
-      </p>
+    <section className="pitch-sheet-fields">
       {error ? (
         <p className="error" role="alert">
           {error}
@@ -120,12 +116,23 @@ export function PitchSetupChecklist({
       {!rows && !error ? <p className="status">Loading setup…</p> : null}
       {rows ? (
         <ul>
-          {rows.map((row) => (
-            <li key={row.key} data-setup-row={row.key} data-setup-done={row.done}>
-              <strong>
-                {row.done ? "Done" : "To do"} ·{" "}
+          {rows.map((row) => {
+            const content = (
+              <>
+                <div>
+                  <strong>{row.label}</strong>
+                  {row.done ? null : <small>{row.detail}</small>}
+                </div>
+                <span className={row.done ? "pitch-tag pitch-tag--good" : "pitch-tag"}>
+                  {t(row.done ? "readyBadge" : "todoBadge")}
+                </span>
+              </>
+            );
+            return (
+              <li key={row.key} data-setup-row={row.key} data-setup-done={row.done}>
                 {row.section ? (
                   <a
+                    className="pitch-row"
                     href={pitchManageHref(placeId, row.section)}
                     onClick={
                       onOpenSection
@@ -136,15 +143,14 @@ export function PitchSetupChecklist({
                         : undefined
                     }
                   >
-                    {row.label}
+                    {content}
                   </a>
                 ) : (
-                  row.label
+                  <div className="pitch-row">{content}</div>
                 )}
-              </strong>
-              <span className="muted"> — {row.detail}</span>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       ) : null}
     </section>

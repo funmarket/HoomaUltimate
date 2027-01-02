@@ -175,7 +175,7 @@ test("Edit Place uses dedicated gallery operations and reports rejected photo ch
       ),
     );
     await waitFor(() => assert.equal(view.getAllByRole("img").length, 2));
-    fireEvent.click(view.getAllByText("Move down")[0]!);
+    fireEvent.click(view.getAllByRole("button", { name: "Move down" })[0]!);
     await waitFor(() =>
       assert.equal(view.getAllByRole("img")[0]!.getAttribute("src"), place.images[1]!.imageUrl),
     );
@@ -186,7 +186,7 @@ test("Edit Place uses dedicated gallery operations and reports rejected photo ch
     });
     fireEvent.submit(view.getByLabelText("Image URL").closest("form")!);
     await waitFor(() => assert.equal(view.getAllByRole("img").length, 3));
-    fireEvent.click(view.getAllByText("Remove")[2]!);
+    fireEvent.click(view.getAllByRole("button", { name: "Remove" })[2]!);
     await waitFor(() => assert.equal(view.getAllByRole("img").length, 2));
     fireEvent.change(view.getByLabelText("Upload photo"), {
       target: {
@@ -202,7 +202,7 @@ test("Edit Place uses dedicated gallery operations and reports rejected photo ch
           call.body instanceof Blob,
       ),
     );
-    fireEvent.click(view.getAllByText("Replace")[0]!);
+    fireEvent.click(view.getAllByRole("button", { name: "Replace" })[0]!);
     fireEvent.change(view.getByLabelText("Replacement image URL"), {
       target: { value: "https://example.test/replaced.jpg" },
     });
@@ -223,7 +223,7 @@ test("Edit Place uses dedicated gallery operations and reports rejected photo ch
       ),
     );
     rejected = true;
-    fireEvent.click(view.getAllByText("Remove")[0]!);
+    fireEvent.click(view.getAllByRole("button", { name: "Remove" })[0]!);
     await waitFor(() => assert.ok(view.getByText("Photo permission denied")));
     assert.equal(view.getAllByRole("img").length, 3);
     assert.equal(view.queryByText("Place saved."), null);

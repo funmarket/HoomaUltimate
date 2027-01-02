@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   PITCH_SCHEDULE_MAX_WINDOWS,
@@ -178,7 +179,7 @@ export function PitchOpeningHoursEditor({
             {error}
           </p>
         ) : null}
-        <button type="button" onClick={() => setReloadKey((key) => key + 1)}>
+        <button type="button" className="pitch-btn" onClick={() => setReloadKey((key) => key + 1)}>
           Retry loading opening hours
         </button>
       </div>
@@ -186,8 +187,8 @@ export function PitchOpeningHoursEditor({
   }
 
   return (
-    <form className="pitch-rate-form" onSubmit={(event) => void save(event)}>
-      <h4>Weekly opening hours</h4>
+    <form className="pitch-sheet-fields" onSubmit={(event) => void save(event)}>
+      <h3>Weekly opening hours</h3>
       <p className="muted">
         Times are in the venue time zone. Days without a window are closed. For hours past midnight,
         add the part after midnight to the next day.
@@ -203,14 +204,14 @@ export function PitchOpeningHoursEditor({
           {status}
         </p>
       ) : null}
-      <div className="pitch-rate-form__rules">
+      <div className="pitch-sheet-fields">
         {drafts.length === 0 ? (
           <p className="muted">No opening hours yet: every day is closed.</p>
         ) : null}
         {drafts.map((draft, index) => {
           const slots = slotCount(draft, slotDurationMinutes);
           return (
-            <div className="pitch-rate-form__rule" key={`${resourceId}-hours-${index}`}>
+            <div className="pitch-row pitch-row--block" key={`${resourceId}-hours-${index}`}>
               <label>
                 Day
                 <select
@@ -257,6 +258,7 @@ export function PitchOpeningHoursEditor({
               {!readOnly ? (
                 <button
                   type="button"
+                  className="pitch-remove"
                   disabled={locked}
                   aria-label={`Remove ${dayLabel(draft.weekday)} ${draft.startTime}-${draft.endTime}`}
                   onClick={() => {
@@ -264,7 +266,7 @@ export function PitchOpeningHoursEditor({
                     setDrafts((rows) => rows.filter((_, rowIndex) => rowIndex !== index));
                   }}
                 >
-                  Remove
+                  <Trash2 size={20} />
                 </button>
               ) : null}
             </div>
@@ -276,6 +278,7 @@ export function PitchOpeningHoursEditor({
           <div>
             <button
               type="button"
+              className="pitch-btn"
               disabled={locked || drafts.length >= PITCH_SCHEDULE_MAX_WINDOWS}
               onClick={() => {
                 setStatus("");
@@ -288,7 +291,7 @@ export function PitchOpeningHoursEditor({
               Add opening window
             </button>
           </div>
-          <div className="pitch-rate-form__base">
+          <div className="pitch-sheet-fields">
             <label>
               Copy hours from
               <select
@@ -303,11 +306,11 @@ export function PitchOpeningHoursEditor({
                 ))}
               </select>
             </label>
-            <button type="button" disabled={locked} onClick={copyToAllDays}>
+            <button type="button" className="pitch-btn" disabled={locked} onClick={copyToAllDays}>
               Copy to all days
             </button>
           </div>
-          <button type="submit" disabled={saving}>
+          <button className="pitch-btn pitch-btn--primary" type="submit" disabled={saving}>
             {saving ? "Saving…" : "Save opening hours"}
           </button>
         </>

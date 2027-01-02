@@ -4,42 +4,17 @@ import { usePitchText } from "./use-pitch-text";
 import type { PitchResourceCreateInput, PitchResourceSummary } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
-import { formatPitchHourlyRate } from "./pricing";
-import {
-  pitchEnvironmentLabel,
-  pitchFormatLabel,
-  pitchSurfaceLabel,
-} from "./pitch-resource-labels";
-import { PitchOpeningHoursEditor } from "./PitchOpeningHoursEditor";
-import { PitchResourcePricingEditor } from "./PitchResourcePricingEditor";
-
-/** Which management section this is: all field controls, or only the rate or hours entry. */
-export type PitchResourceView = "fields" | "pricing" | "hours";
+import { pitchFormatLabel } from "./pitch-resource-labels";
 
 type Props = {
-  readonly view?: PitchResourceView;
   readonly placeId: string;
   readonly readOnly: boolean;
   readonly venueTimeZoneReady: boolean;
   /** The shared field list owned by Manage Pitch; null until the venue's read completes. */
   readonly resources: readonly PitchResourceSummary[] | null;
   readonly loadError: string;
-  /** Reload the shared field list and calendar after a field or rate change. */
+  /** Reload the shared field list and calendar after a field change. */
   readonly onFieldsChanged: () => Promise<void>;
-  /** Called after weekly hours save so setup guidance and the calendar re-read. */
-  readonly onHoursChanged: () => void;
-};
-
-const VIEW_TITLE: Record<PitchResourceView, string> = {
-  fields: "Rentable fields",
-  pricing: "Pricing",
-  hours: "Opening hours",
-};
-const VIEW_HINT: Record<PitchResourceView, string> = {
-  fields:
-    "Each field has its own format, surface and rental duration. Existing fields are not created automatically.",
-  pricing: "Choose a field to set its hourly rate and peak pricing.",
-  hours: "Choose a field to set its weekly opening hours.",
 };
 
 const EMPTY_FORM: PitchResourceCreateInput = {
@@ -52,14 +27,12 @@ const EMPTY_FORM: PitchResourceCreateInput = {
 };
 
 export function PitchResourceManager({
-  view = "fields",
   placeId,
   readOnly,
   venueTimeZoneReady,
   resources: sharedResources,
   loadError,
   onFieldsChanged,
-  onHoursChanged,
 }: Props) {
   const { t } = usePitchText();
   const { transport, protectedError } = useHoomaFrontend();
@@ -68,18 +41,14 @@ export function PitchResourceManager({
   const [form, setForm] = useState<PitchResourceCreateInput>(EMPTY_FORM);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [archivingId, setArchivingId] = useState<string | null>(null);
   const loading = sharedResources === null && !loadError;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [pricingResourceId, setPricingResourceId] = useState<string | null>(null);
-  const [hoursResourceId, setHoursResourceId] = useState<string | null>(null);
 
   function startEditing(resource: PitchResourceSummary) {
     setEditingId(resource.id);
     setError("");
     setEditorOpen(true);
-    setArchivingId(null);
     setForm({
       name: resource.name,
       format: resource.format,
@@ -118,8 +87,7 @@ export function PitchResourceManager({
     setError("");
     try {
       await api.archiveResource(placeId, resourceId);
-      setArchivingId(null);
-      if (editingId === resourceId) resetForm();
+      resetForm();
       await onFieldsChanged();
     } catch (reason) {
       setError(protectedError(reason, "Unable to archive Pitch field"));
@@ -128,18 +96,8 @@ export function PitchResourceManager({
     }
   }
 
-  async function manageRates(resource: PitchResourceSummary) {
-    if (pricingResourceId === resource.id) {
-      setPricingResourceId(null);
-      return;
-    }
-    setPricingResourceId(resource.id);
-  }
-
   return (
-    <section className="pitch-resource-manager" aria-labelledby="pitch-resources-title">
-      <h3 id="pitch-resources-title">{VIEW_TITLE[view]}</h3>
-      <p className="muted">{VIEW_HINT[view]}</p>
+    <section className="pitch-sheet-fields">
       {!venueTimeZoneReady ? (
         <p className="status">
           Venue location details are still being set up automatically. Online availability starts
@@ -155,108 +113,32 @@ export function PitchResourceManager({
       {sharedResources !== null && resources.length === 0 ? (
         <p className="muted">No rentable fields have been added to this Pitch.</p>
       ) : null}
-      <div className="pitch-resource-list">
+      <div className="pitch-sheet-fields">
         {resources.map((resource) => (
-          <article className="pitch-resource-card" key={resource.id}>
-            <div className="pitch-resource-card__facts">
-              <h4>{resource.name}</h4>
-              <p>
-                {pitchFormatLabel(resource.format)} · {pitchSurfaceLabel(resource.surfaceType)} ·{" "}
-                {pitchEnvironmentLabel(resource.environment)}
-              </p>
-              <p>
-                {resource.slotDurationMinutes} minute slots ·{" "}
-                {resource.floodlit ? "Floodlit" : "Not floodlit"}
-              </p>
-              <p>
-                {resource.baseRateMinor !== null && resource.currency
-                  ? `${formatPitchHourlyRate(resource.baseRateMinor, resource.currency)} ${resource.currency} / hour`
-                  : "Pricing not configured"}
-              </p>
-              {resource.archivedAt ? <p className="muted">Archived</p> : null}
+          <article className="pitch-row" key={resource.id}>
+            <div>
+              <strong>{resource.name}</strong>
+              <small>
+                {pitchFormatLabel(resource.format)} · {resource.slotDurationMinutes} minute slots
+                {resource.archivedAt ? " · Archived" : ""}
+              </small>
             </div>
-            {!resource.archivedAt ? (
-              <div className="pitch-resource-card__actions">
-                {archivingId === resource.id ? (
-                  <div
-                    className="pitch-resource-archive-confirm"
-                    role="group"
-                    aria-label={`Archive ${resource.name}`}
-                  >
-                    <span>Archive this field? Its rental history will remain.</span>
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={() => void archive(resource.id)}
-                    >
-                      Confirm archive
-                    </button>
-                    <button type="button" disabled={saving} onClick={() => setArchivingId(null)}>
-                      Keep field
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    {view === "fields" && !readOnly ? (
-                      <button type="button" onClick={() => startEditing(resource)}>
-                        Edit field
-                      </button>
-                    ) : null}
-                    {view !== "hours" ? (
-                      <button type="button" onClick={() => void manageRates(resource)}>
-                        {pricingResourceId === resource.id
-                          ? "Close rates"
-                          : readOnly
-                            ? "View rates"
-                            : "Manage rates"}
-                      </button>
-                    ) : null}
-                    {view !== "pricing" ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setHoursResourceId(hoursResourceId === resource.id ? null : resource.id)
-                        }
-                      >
-                        {hoursResourceId === resource.id
-                          ? "Close hours"
-                          : readOnly
-                            ? "View hours"
-                            : "Manage hours"}
-                      </button>
-                    ) : null}
-                    {view === "fields" && !readOnly ? (
-                      <button type="button" onClick={() => setArchivingId(resource.id)}>
-                        Archive
-                      </button>
-                    ) : null}
-                  </>
-                )}
-              </div>
-            ) : null}
-            {hoursResourceId === resource.id ? (
-              <PitchOpeningHoursEditor
-                placeId={placeId}
-                resourceId={resource.id}
-                readOnly={readOnly}
-                slotDurationMinutes={resource.slotDurationMinutes}
-                onSaved={onHoursChanged}
-              />
-            ) : null}
-            {pricingResourceId === resource.id ? (
-              <PitchResourcePricingEditor
-                placeId={placeId}
-                resourceId={resource.id}
-                readOnly={readOnly}
-                onSaved={onFieldsChanged}
-              />
+            {!resource.archivedAt && !readOnly ? (
+              <button
+                type="button"
+                className="pitch-btn"
+                aria-label={`${t("editPitchField")} ${resource.name}`}
+                onClick={() => startEditing(resource)}
+              >
+                {t("editPitchField")}
+              </button>
             ) : null}
           </article>
         ))}
       </div>
-      {view === "fields" && !readOnly ? (
+      {!readOnly ? (
         <button
-          className="pitch-owner-primary"
+          className="pitch-btn pitch-btn--primary"
           type="button"
           disabled={saving}
           onClick={() => {
@@ -269,7 +151,7 @@ export function PitchResourceManager({
           {t("addRentableField")}
         </button>
       ) : null}
-      {view === "fields" && !readOnly && editorOpen ? (
+      {!readOnly && editorOpen ? (
         <PitchResourceEditor
           form={form}
           editingId={editingId}
@@ -277,6 +159,9 @@ export function PitchResourceManager({
           error={error}
           onChange={setForm}
           onSave={(event) => void save(event)}
+          onArchive={() => {
+            if (editingId) void archive(editingId);
+          }}
           onClose={() => {
             if (!saving) {
               resetForm();

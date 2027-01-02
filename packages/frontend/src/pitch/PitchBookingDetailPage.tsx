@@ -1,3 +1,4 @@
+import { ShareIcon } from "../ui/HoomaIcons";
 import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -330,8 +331,13 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
             ) : null}
             <div className="pitch-booking-detail-card__actions">
               {booking.viewerRole === "CUSTOMER" && booking.status === "ACTIVE" ? (
-                <button type="button" onClick={() => void shareBooking()}>
-                  Share booking
+                <button
+                  type="button"
+                  className="pitch-icon-button"
+                  aria-label="Share booking"
+                  onClick={() => void shareBooking()}
+                >
+                  <ShareIcon size={22} />
                 </button>
               ) : null}
               {shareActive ? (

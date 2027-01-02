@@ -34,19 +34,6 @@
   display: block;
 }
 
-.pitch-booking-management__item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 0;
-  border-top: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
-}
-
-.pitch-booking-management__item p {
-  margin: 6px 0 0;
-}
-
 .pitch-payment-receipt-action .error {
   margin: 6px 0 0;
 }
@@ -93,12 +80,6 @@
   background: var(--hooma-ui-surface-raised);
   color: var(--app-text-secondary);
 }
-@media (max-width: 640px) {
-  .pitch-booking-management__item {
-    align-items: stretch;
-    flex-direction: column;
-  }
-}
 
 .pitch-owner-calendar__customer small {
   color: var(--app-text-secondary, #c8c3b8);
@@ -111,23 +92,6 @@
   .pitch-owner-calendar__price {
     grid-column: 2;
   }
-}
-
-.pitch-booking-management__badge {
-  display: inline-block;
-  min-width: 24px;
-  margin-left: 8px;
-  padding: 2px 8px;
-  border: 1px solid var(--app-warning);
-  border-radius: 999px;
-  color: var(--app-text-strong);
-  font-size: 0.85rem;
-  text-align: center;
-}
-
-.pitch-booking-management__summary,
-.pitch-booking-management__actions {
-  min-width: 0;
 }
 
 .pitch-booking-actions {

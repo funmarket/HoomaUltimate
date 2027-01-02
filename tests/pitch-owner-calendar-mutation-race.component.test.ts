@@ -107,6 +107,7 @@ test("a delayed mutation refresh cannot replace the owner's newly selected calen
         }),
       ),
     );
+    fireEvent.click(await view.findByRole("button", { name: "Month view" }));
     await view.findByRole("button", {
       name: new RegExp(`${pitchCalendarDateLabel(today)}.*1 available`),
     });

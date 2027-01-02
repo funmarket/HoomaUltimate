@@ -83,6 +83,7 @@ test("a slower response for the previous Pitch field cannot overwrite the select
         }),
       ),
     );
+    fireEvent.click(await view.findByRole("button", { name: "Month view" }));
     await waitFor(() =>
       assert.ok(requests.some((path) => path.includes("resources/field-1/calendar/month"))),
     );

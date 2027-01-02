@@ -7,7 +7,7 @@ import type {
   PitchPublicCalendarSchedule,
 } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
-import { CalendarIcon, UsersIcon } from "../ui/HoomaIcons";
+import { CalendarIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
 import { PitchAvailabilityWatchForm } from "./PitchAvailabilityWatchForm";
 import { PITCH_DATE_STRIP_DAYS, PitchDateStrip } from "./PitchDateStrip";
@@ -179,22 +179,10 @@ export function PitchPlaceAvailability({
   }
 
   return (
-    <section
-      id="pitch-book"
-      className="pitch-place-availability"
-      aria-labelledby="pitch-place-availability-heading"
-    >
-      <div className="pitch-place-availability__heading">
-        <div>
-          <h2 id="pitch-place-availability-heading">
-            <UsersIcon size={22} />
-            {t("reservePitch")}
-          </h2>
-          <p className="muted">{t("selectFieldDate")}</p>
-        </div>
-      </div>
+    <section id="pitch-book" className="pitch-place-availability" aria-label={t("reservePitch")}>
+      <p className="pitch-note">{t("selectFieldDate")}</p>
       {resources.length > 0 ? (
-        <label className="pitch-owner-calendar__field">
+        <label className="pitch-label">
           {t("selectField")}
           <select
             aria-label={t("selectField")}
