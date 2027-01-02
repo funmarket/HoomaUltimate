@@ -8,6 +8,7 @@ import {
   type PitchRentalQuote,
 } from "@hooma/contracts/pitch";
 import type { HoomaApi } from "../api";
+import { HoomaApiError } from "../http";
 import type { PitchApi } from "./api";
 import {
   getOrCreatePitchBookingAttemptKey,
@@ -216,7 +217,13 @@ export function usePitchReservation({
       });
       if (current()) setReservation({ target, quote });
     } catch (reason) {
-      if (current()) setError(protectedError(reason, t("unableQuote")));
+      if (current()) {
+        setError(
+          reason instanceof HoomaApiError && reason.code === "PITCH_QUOTE_INVALID"
+            ? t("unableQuote")
+            : protectedError(reason, t("unableQuote")),
+        );
+      }
     } finally {
       if (current()) setPendingSlot(null);
     }
