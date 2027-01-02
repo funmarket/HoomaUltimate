@@ -24,7 +24,7 @@ test("Pitch uses the shared on-demand directions from the Directions window", ()
   const page = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
   assert.match(
     page,
-    /<PitchVenueDirections placeId=\{place\.id\} summaryClassName="pitch-btn" \/>/,
+    /<PitchVenueDirections\s+placeId=\{place\.id\}\s+summary=\{t\("directionsAction"\)\}/,
   );
   assert.match(
     page,

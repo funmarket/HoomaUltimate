@@ -197,7 +197,7 @@ test("Manage Pitch has no venue-wide hourly rate editor; per-field pricing is th
     assert.equal(view.queryByRole("button", { name: "Manage hours" }), null);
     // Choosing the field in the Pricing section is the pricing entry point.
     await testing.waitFor(() => assert.ok(view.getByRole("button", { name: "Save rates" })));
-    assert.ok(view.getByLabelText("Field name"));
+    assert.ok(view.getByLabelText("Field"));
     assert.ok(!calls.some((call) => call.startsWith("PATCH ")));
   });
 });

@@ -211,7 +211,7 @@ test("every dashboard entry opens its existing management component and returns 
     [/^Calendar/, "Calendar field"],
     [/^Reservations/, /Needs action/],
     [/^Rentable fields/, "Add a rentable field"],
-    [/^Pricing/, "Field name"],
+    [/^Pricing/, "Field"],
     [/^Opening hours/, /opening hours/i],
     [/^Setup checklist/, /Setup checklist/],
     [/^Pitch gallery/, /Add image URL/],

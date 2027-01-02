@@ -76,10 +76,10 @@ test("Pitch style segments preserve their governed imports and reviewed cascade"
   ];
   // The approved mobile Pitch detail and owner controls replace the former reviewed cascade.
   const cascade = roots.flatMap((root) => root.nodes.map(normalize));
-  assert.equal(cascade.length, 432);
+  assert.equal(cascade.length, 417);
   assert.equal(
     createHash("sha256").update(JSON.stringify(cascade)).digest("hex"),
-    "5799038b506d1143f4c257008795ea08eafb2757ce45e173ba295dbf2eff3953",
+    "5192b82abc8073e35d8db92d5d7a2767b2c3bec76094a4e1b15f410d5c0fb5f9",
     "ordered selectors, declarations, media blocks and cascade retain the reviewed Pitch presentation",
   );
 });

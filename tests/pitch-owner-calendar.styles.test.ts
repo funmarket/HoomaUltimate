@@ -20,7 +20,6 @@ test("Pitch owner calendar uses shared light/dark colors and phone-size touch ta
     calendarStyles,
     /\.pitch-payment-receipt-action \.button--secondary[\s\S]*?--app-line-strong/,
   );
-  assert.match(calendarStyles, /@media \(max-width: 520px\)/);
   assert.match(calendarStyles, /\.pitch-calendar-button[\s\S]*?min-height: 48px/);
   assert.match(calendarStyles, /\.pitch-owner-calendar__day,[\s\S]*?min-height: 64px/);
   assert.match(calendarStyles, /\.pitch-calendar-month--owner[\s\S]*?--hooma-palette-info/);

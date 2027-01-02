@@ -95,7 +95,7 @@ test("public Pitch detail shows server availability and resource rates for its e
     assert.ok(view.getByText("Slot total: 12 TND"));
     assert.ok(view.getByText("Times shown in venue time · Africa/Tunis"));
     assert.ok(view.getByText("18:00–19:00"));
-    assert.ok(view.getByRole("button", { name: "Book Pitch" }));
+    assert.ok(view.getByRole("button", { name: "SCORE UR SPOT →" }));
     assert.ok(
       requests.some((path) => path.includes("/pitch/place-1/resources/field-1/calendar/day?date=")),
     );
@@ -277,7 +277,7 @@ async function checkFieldChange(monthFails: boolean) {
           ),
         ),
       );
-      await waitFor(() => assert.ok(view.getByRole("button", { name: "Book Pitch" })));
+      await waitFor(() => assert.ok(view.getByRole("button", { name: "SCORE UR SPOT →" })));
     }
     resolveSecondMonth(
       monthFails
@@ -299,7 +299,7 @@ async function checkFieldChange(monthFails: boolean) {
         pressed: true,
       });
       assert.equal(selected.querySelector(".pitch-date-strip__count")?.textContent !== "", true);
-      assert.ok(view.getByRole("button", { name: "Book Pitch" }));
+      assert.ok(view.getByRole("button", { name: "SCORE UR SPOT →" }));
     } else {
       await waitFor(() => assert.ok(view.getByRole("button", { name: /, Closed$/ })));
     }
