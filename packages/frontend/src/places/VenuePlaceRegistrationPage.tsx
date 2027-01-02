@@ -5,6 +5,7 @@ import { CheckCircle, MapPin } from "lucide-react";
 import { useHoomaFrontend } from "../context";
 import { VenueGuide, VenueStep } from "../venues/VenueGuide";
 import { useVenuesText } from "../venues/use-venues-text";
+import { venueError } from "../venues/venue-presentation";
 import { useVenueSharedText } from "../venues/VenueFrame";
 
 import { usePlacesText } from "./use-places-text";
@@ -36,7 +37,7 @@ export function VenuePlaceRegistrationPage() {
     try {
       await writer.submit(input);
     } catch (reason) {
-      setError(protectedError(reason, t("saveError")));
+      setError(venueError(reason, t, "saveError"));
     } finally {
       inFlight.current = false;
       setBusy(false);

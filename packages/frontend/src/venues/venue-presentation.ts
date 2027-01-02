@@ -2,6 +2,7 @@ import { HoomaApiError } from "../http";
 import type { VenuesText } from "./use-venues-text";
 
 const errorTexts = {
+  PLACE_VENUE_TIMEZONE_REQUIRED: "invalidTimeZone",
   VENUE_ACTIVE_BOOKINGS: "errorActiveBookings",
   VENUE_RESOURCE_IN_USE: "errorResourceInUse",
   VENUE_REQUEST_LIMIT: "errorRequestLimit",
