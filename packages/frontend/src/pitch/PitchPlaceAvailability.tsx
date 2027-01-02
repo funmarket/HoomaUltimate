@@ -7,7 +7,6 @@ import type {
   PitchPublicCalendarSchedule,
 } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
-import { CalendarIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
 import { PitchAvailabilityWatchForm } from "./PitchAvailabilityWatchForm";
 import { PITCH_DATE_STRIP_DAYS, PitchDateStrip } from "./PitchDateStrip";
@@ -34,6 +33,7 @@ export function PitchPlaceAvailability({
   timeZone = null,
   requestedResourceId,
   onResourceChange,
+  rateLabel,
 }: {
   readonly placeId: string;
   readonly placeName: string;
@@ -43,6 +43,7 @@ export function PitchPlaceAvailability({
   /** A field chosen elsewhere on the page (the field cards). */
   readonly requestedResourceId?: string;
   readonly onResourceChange?: (resourceId: string) => void;
+  readonly rateLabel?: string;
 }) {
   const { api: hoomaApi, transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
@@ -179,8 +180,15 @@ export function PitchPlaceAvailability({
   }
 
   return (
-    <section id="pitch-book" className="pitch-place-availability" aria-label={t("reservePitch")}>
-      <p className="pitch-note">{t("selectFieldDate")}</p>
+    <section
+      id="pitch-book"
+      className="pitch-sheet-fields pitch-place-availability"
+      aria-label={t("reservePitch")}
+    >
+      <p className="pitch-noticebox">
+        <span dir="auto">{placeName}</span>
+        {rateLabel ? <strong>{rateLabel}</strong> : null}
+      </p>
       {resources.length > 0 ? (
         <label className="pitch-label">
           {t("selectField")}
@@ -215,9 +223,8 @@ export function PitchPlaceAvailability({
           {monthError}
         </p>
       ) : null}
-      <section className="pitch-customer-calendar__selected" aria-live="polite">
+      <section className="pitch-sheet-fields" aria-live="polite">
         <h3>
-          <CalendarIcon size={20} />
           {new Intl.DateTimeFormat(language, {
             weekday: "long",
             month: "long",

@@ -85,12 +85,12 @@ export function PitchAvailabilityWatchForm({
   if (resources.length === 0) return null;
 
   return (
-    <details className="pitch-availability-watch">
+    <details className="pitch-noticebox">
       <summary>Notify me if a field time opens</summary>
-      <p className="muted">
+      <p className="pitch-note">
         Choose an occupied time. We’ll notify you if it reopens; this does not reserve the field.
       </p>
-      <form onSubmit={submit}>
+      <form className="pitch-sheet-fields" onSubmit={submit}>
         <label>
           Field
           <select
@@ -116,7 +116,7 @@ export function PitchAvailabilityWatchForm({
             required
           />
         </label>
-        <div className="pitch-availability-watch__times">
+        <div className="pitch-pair">
           <label>
             Start time
             <input
@@ -139,7 +139,7 @@ export function PitchAvailabilityWatchForm({
           </label>
         </div>
         <small>{timeZone ? `Times use venue time · ${timeZone}` : "Times use UTC"}</small>
-        <button type="submit" className="button button--secondary" disabled={saving}>
+        <button type="submit" className="pitch-btn" disabled={saving}>
           {saving ? "Saving watch…" : "Watch this time"}
         </button>
       </form>
@@ -154,7 +154,7 @@ export function PitchAvailabilityWatchForm({
         </p>
       ) : null}
       {loginHref ? (
-        <a className="pitch-availability-watch__signin" href={loginHref}>
+        <a className="pitch-btn" href={loginHref}>
           Sign in to watch this time
         </a>
       ) : null}

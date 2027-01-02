@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { usePitchText } from "./use-pitch-text";
 
 /**
- * Centred window for one Pitch feature. The open section lives in the URL, so the HOOMA back
+ * Bottom sheet for one Pitch feature. The open section lives in the URL, so the HOOMA back
  * controls already close it; Escape and the backdrop call the same return.
  */
 export function PitchSheet({
@@ -51,6 +51,7 @@ export function PitchSheet({
       }}
     >
       <div className="pitch-sheet__body">
+        <span className="pitch-sheet__handle" aria-hidden="true" />
         <header className="pitch-sheet__header">
           <h2 id={titleId}>{title}</h2>
           <button

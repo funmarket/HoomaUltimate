@@ -58,7 +58,7 @@ test("public day schedule shows one category at a time, defaulting to Available"
     const tab = (name: string) => view.getByRole("tab", { name });
     assert.equal(tab("Available").getAttribute("aria-selected"), "true");
     assert.deepEqual(
-      view.getAllByRole("button", { name: /SCORE UR SPOT/ }).length,
+      view.getAllByRole("button", { name: "Book Pitch" }).length,
       2,
       "only bookable slots offer a reservation link",
     );
@@ -67,7 +67,7 @@ test("public day schedule shows one category at a time, defaulting to Available"
 
     fireEvent.click(tab("Reserved"));
     assert.ok(view.getByText("09:00–10:00"));
-    assert.equal(view.queryByRole("button", { name: /SCORE UR SPOT/ }), null);
+    assert.equal(view.queryByRole("button", { name: "Book Pitch" }), null);
     assert.equal(view.queryByText("11:00–12:00"), null);
 
     fireEvent.click(tab("Unavailable"));

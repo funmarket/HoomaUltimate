@@ -71,13 +71,13 @@ export function PitchPublicCalendarDaySchedule({
   const visibleSlots = schedule.slots.filter((slot) => slotCategory(slot) === category);
   return (
     <div
-      className="pitch-public-day-schedule"
+      className="pitch-slot-list"
       aria-label={t("fieldSchedule", { field: schedule.resourceName })}
     >
       {schedule.timeZone ? (
-        <p className="muted">{t("venueTime", { zone: schedule.timeZone })}</p>
+        <p className="pitch-note">{t("venueTime", { zone: schedule.timeZone })}</p>
       ) : null}
-      <div className="pitch-public-day-categories" role="tablist" aria-label={t("slotCategory")}>
+      <div className="pitch-pills" role="tablist" aria-label={t("slotCategory")}>
         {CATEGORIES.map((item) => (
           <button
             type="button"
@@ -91,7 +91,7 @@ export function PitchPublicCalendarDaySchedule({
         ))}
       </div>
       {visibleSlots.length === 0 ? (
-        <p className="muted pitch-public-day-empty">
+        <p className="pitch-note">
           {t(
             category === "AVAILABLE"
               ? "noAvailable"
@@ -106,37 +106,34 @@ export function PitchPublicCalendarDaySchedule({
         const key =
           "startsAt" in slot ? `${slot.startsAt}:${slot.status}` : `${slot.status}:${index}`;
         return (
-          <article
-            className={`pitch-public-day-slot pitch-public-day-slot--${slot.status.toLowerCase()}`}
-            key={key}
-          >
-            <div className="pitch-public-day-slot__heading">
-              <strong>{hasTime ? `${slot.localStart}–${slot.localEnd}` : ""}</strong>
-              <span>{t(statusKey(slot))}</span>
+          <article className="pitch-row pitch-row--block pitch-public-day-slot" key={key}>
+            <div className="pitch-row__head">
+              <div>
+                <strong>{hasTime ? `${slot.localStart}–${slot.localEnd}` : ""}</strong>
+                {slot.status === "AVAILABLE" ? (
+                  <small>
+                    {t("hourlyRate", {
+                      amount: formatPitchHourlyRate(slot.hourlyRateMinor, slot.currency),
+                      currency: slot.currency,
+                    })}
+                  </small>
+                ) : null}
+                {slot.status === "AVAILABLE" ? (
+                  <small>
+                    {t("slotTotal", {
+                      amount: formatPitchHourlyRate(slot.slotPriceMinor, slot.currency),
+                      currency: slot.currency,
+                    })}
+                  </small>
+                ) : null}
+              </div>
+              <span className={`pitch-tag${slot.status === "AVAILABLE" ? " pitch-tag--good" : ""}`}>
+                {t(statusKey(slot))}
+              </span>
             </div>
             {slot.status === "AVAILABLE" ? (
-              <div className="pitch-public-day-slot__pricing">
-                <span>
-                  {t("hourlyRate", {
-                    amount: formatPitchHourlyRate(slot.hourlyRateMinor, slot.currency),
-                    currency: slot.currency,
-                  })}
-                </span>
-                <strong>
-                  {t("slotTotal", {
-                    amount: formatPitchHourlyRate(slot.slotPriceMinor, slot.currency),
-                    currency: slot.currency,
-                  })}
-                </strong>
-              </div>
-            ) : null}
-            {slot.status === "AVAILABLE" ? (
-              <button
-                type="button"
-                className="pitch-public-day-slot__reserve"
-                onClick={() => onReserve(slot)}
-              >
-                {t("scoreSpot")} →
+              <button type="button" className="pitch-btn" onClick={() => onReserve(slot)}>
+                {t("bookPitchShort")}
               </button>
             ) : null}
           </article>

@@ -226,22 +226,3 @@
   color: var(--hooma-palette-accent);
   font: 720 0.8125rem var(--font-ui, system-ui);
 }
-.pitch-detail-facts {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-}
-.pitch-detail-facts div {
-  padding: 12px;
-  border: 1px solid var(--hooma-palette-outline);
-  border-radius: 13px;
-  background: var(--hooma-palette-raised);
-}
-.pitch-detail-facts dt {
-  color: var(--hooma-palette-muted);
-  font-size: 0.75rem;
-}
-.pitch-detail-facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}

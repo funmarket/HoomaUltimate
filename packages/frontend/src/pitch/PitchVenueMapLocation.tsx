@@ -5,6 +5,7 @@ import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";
 import { createPlacesApi } from "../places/api";
 import { usePitchText } from "./use-pitch-text";
+import { PlaceLocationMap } from "../places/PlaceLocationMap";
 import { PlaceLocationFields, type PlaceLocationDraft } from "../places/PlaceLocationFields";
 
 type Props = {
@@ -84,9 +85,10 @@ export function PitchVenueMapLocation({ place, onSaved }: Props) {
 
   return (
     <form
-      className="hooma-form place-form pitch-venue-map-location"
+      className="pitch-sheet-fields pitch-venue-map-location"
       onSubmit={(event) => void save(event)}
     >
+      <PlaceLocationMap place={place} markerSrc="/brand/map-pin-registered-pitch.svg" />
       <PlaceLocationFields
         key={`${place.id}:${readback}`}
         value={draft}
@@ -112,7 +114,7 @@ export function PitchVenueMapLocation({ place, onSaved }: Props) {
           Venue map location saved.
         </p>
       ) : null}
-      <button type="submit" className="pitch-owner-primary" disabled={saving}>
+      <button type="submit" className="pitch-btn pitch-btn--primary" disabled={saving}>
         {saving ? "Saving…" : "Save map location"}
       </button>
     </form>

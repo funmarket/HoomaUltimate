@@ -209,7 +209,7 @@ test("reserving from the venue page happens in a card and then opens the reserva
   );
   try {
     const { view, fireEvent, waitFor } = page;
-    fireEvent.click(await view.findByRole("button", { name: "SCORE UR SPOT →" }));
+    fireEvent.click(await view.findByRole("button", { name: "Book Pitch" }));
     const sheet = await view.findByRole("dialog");
     assert.equal(view.getByTestId("where").textContent, "/pitch/place-a");
     assert.match(sheet.textContent ?? "", /Venue A/);
@@ -233,11 +233,11 @@ test("Choose another time and Escape close the card without reserving, on the sa
   );
   try {
     const { view, fireEvent } = page;
-    fireEvent.click(await view.findByRole("button", { name: "SCORE UR SPOT →" }));
+    fireEvent.click(await view.findByRole("button", { name: "Book Pitch" }));
     await view.findByRole("dialog");
     fireEvent.click(view.getByRole("button", { name: "Choose another time" }));
     assert.equal(view.queryByRole("dialog"), null);
-    fireEvent.click(view.getByRole("button", { name: "SCORE UR SPOT →" }));
+    fireEvent.click(view.getByRole("button", { name: "Book Pitch" }));
     fireEvent.keyDown(await view.findByRole("dialog"), { key: "Escape" });
     assert.equal(view.queryByRole("dialog"), null);
     assert.equal(page.bookingBodies.length, 0);
@@ -256,7 +256,7 @@ test("a sold-out time shows the server reason inside the card and stays on the v
   );
   try {
     const { view, fireEvent, waitFor } = page;
-    fireEvent.click(await view.findByRole("button", { name: "SCORE UR SPOT →" }));
+    fireEvent.click(await view.findByRole("button", { name: "Book Pitch" }));
     fireEvent.change(await view.findByLabelText("Your phone number"), {
       target: { value: "+216 20 123 456" },
     });
@@ -281,7 +281,7 @@ test("the shared back action closes an open reservation card before navigating a
     const { view, fireEvent, act, waitFor } = page;
     assert.equal(dismissTopDismissibleLayer(), false, "nothing is open yet");
     await waitFor(() => assert.equal(handlers.length, 1));
-    fireEvent.click(await view.findByRole("button", { name: "SCORE UR SPOT →" }));
+    fireEvent.click(await view.findByRole("button", { name: "Book Pitch" }));
     await view.findByRole("dialog");
 
     act(() => handlers[0]!());
@@ -302,7 +302,7 @@ test("a reservation needs a valid callback phone, which is sent normalised", asy
   );
   try {
     const { view, fireEvent, waitFor } = page;
-    fireEvent.click(await view.findByRole("button", { name: "SCORE UR SPOT →" }));
+    fireEvent.click(await view.findByRole("button", { name: "Book Pitch" }));
     const confirm = await view.findByRole("button", { name: "Confirm free reservation" });
     fireEvent.click(confirm);
     assert.match(view.getByRole("alert").textContent ?? "", /phone number the venue can call/);
@@ -335,7 +335,7 @@ test("an active no-show warning is shown to the customer in the reservation card
   );
   try {
     const { view, fireEvent, waitFor } = page;
-    fireEvent.click(await view.findByRole("button", { name: "SCORE UR SPOT →" }));
+    fireEvent.click(await view.findByRole("button", { name: "Book Pitch" }));
     await waitFor(() => assert.ok(view.getByText("Previous No Show")));
   } finally {
     page.restore();

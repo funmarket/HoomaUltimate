@@ -263,6 +263,8 @@ const pitch: PitchCatalog = {
   gamesTab: "المباريات",
   allDetails: "كل التفاصيل والمرافق",
   linkCopied: "تم نسخ الرابط",
+  field: "الملعب",
+  hour: "ساعة",
   closeSheet: "إغلاق",
   pitchBack: "الملعب",
   pitchNameLabel: "اسم الملعب",

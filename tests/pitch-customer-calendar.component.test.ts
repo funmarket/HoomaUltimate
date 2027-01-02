@@ -115,7 +115,7 @@ test("customer calendar displays the complete live day schedule and links only a
     assert.ok(await view.findByText("Times shown in venue time · Africa/Tunis"));
     assert.ok(await view.findByText(/Hourly rate:.*TND \/ hour/));
     assert.ok(await view.findByText(/Slot total:.*TND/));
-    const reserve = await view.findByRole("button", { name: "SCORE UR SPOT →" });
+    const reserve = await view.findByRole("button", { name: "Book Pitch" });
     assert.equal(
       view.getByRole("combobox", { name: "Select field" }).hasAttribute("disabled"),
       true,

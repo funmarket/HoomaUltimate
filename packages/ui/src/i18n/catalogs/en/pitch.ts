@@ -270,6 +270,8 @@ const pitch = {
   gamesTab: "Games",
   allDetails: "All details & facilities",
   linkCopied: "Link copied",
+  field: "Field",
+  hour: "hour",
   closeSheet: "Close",
   pitchBack: "Pitch",
   pitchNameLabel: "Pitch name",

@@ -422,6 +422,9 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
             onResourceChange={setSelectedResourceId}
             placeId={place.id}
             placeName={place.name}
+            {...(startingRate
+              ? { rateLabel: `${rate} ${startingRate.currency} / ${t("hour")}` }
+              : {})}
             placePhone={place.phone ?? null}
             timeZone={place.timezone}
             resources={
@@ -434,21 +437,28 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
         </PitchDetailSheet>
       ) : null}
 
-      {sheet === "map" ? (
-        <PitchDetailSheet title={t("mapAction")} onClose={close}>
+      {sheet === "map" || sheet === "directions" ? (
+        <PitchDetailSheet
+          title={t(sheet === "map" ? "mapAction" : "directionsAction")}
+          onClose={close}
+        >
           <PlaceLocationMap place={place} markerSrc="/brand/map-pin-registered-pitch.svg" />
-          <a className="pitch-btn" href={openStreetMapHref(place)} target="_blank" rel="noreferrer">
-            {t("viewMap")}
-          </a>
-        </PitchDetailSheet>
-      ) : null}
-
-      {sheet === "directions" ? (
-        <PitchDetailSheet title={t("directionsAction")} onClose={close}>
           {hasMapCoordinates(place) ? (
-            <PitchVenueDirections placeId={place.id} summaryClassName="pitch-btn" />
+            <PitchVenueDirections
+              placeId={place.id}
+              summary={t("directionsAction")}
+              summaryClassName="pitch-btn pitch-btn--primary"
+              previewShown
+            />
           ) : (
-            <PlaceLocationMap place={place} markerSrc="/brand/map-pin-registered-pitch.svg" />
+            <a
+              className="pitch-btn"
+              href={openStreetMapHref(place)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t("viewMap")}
+            </a>
           )}
         </PitchDetailSheet>
       ) : null}
@@ -481,37 +491,33 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
 
       {sheet === "details" ? (
         <PitchDetailSheet title={t("allDetails")} onClose={close}>
-          <dl className="pitch-detail-facts">
-            <div>
-              <dt>{t("address")}</dt>
-              <dd dir="auto">
-                {place.address}
-                {where ? ` · ${where}` : ""}
-              </dd>
-            </div>
+          <p className="pitch-noticebox">
+            <strong dir="auto">{place.name}</strong>
+            <span dir="auto">
+              {place.address}
+              {where ? ` · ${where}` : ""}
+            </span>
             {details ? (
-              <>
-                <div>
-                  <dt>{t("environment")}</dt>
-                  <dd>{t(details.environment)}</dd>
-                </div>
-                <div>
-                  <dt>{t("surface")}</dt>
-                  <dd>{t(details.surfaceType)}</dd>
-                </div>
-                <div>
-                  <dt>{t("formats")}</dt>
-                  <dd>{details.formats.map(footballFormatLabel).join(" · ")}</dd>
-                </div>
-                {details.facilities.length ? (
-                  <div>
-                    <dt>{t("facilities")}</dt>
-                    <dd>{details.facilities.map((facility) => t(facility)).join(" · ")}</dd>
-                  </div>
-                ) : null}
-              </>
+              <span>
+                <br />
+                {t(details.environment)} · {t(details.surfaceType)} ·{" "}
+                {details.formats.map(footballFormatLabel).join(" / ")}
+              </span>
             ) : null}
-          </dl>
+          </p>
+          {details?.facilities.length ? (
+            <div className="pitch-sheet-fields">
+              <h3>{t("facilities")}</h3>
+              <ul className="pitch-facility-grid">
+                {details.facilities.map((facility) => (
+                  <li key={facility}>{t(facility)}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <button type="button" className="pitch-btn" onClick={close}>
+            {t("closeSheet")}
+          </button>
         </PitchDetailSheet>
       ) : null}
     </section>

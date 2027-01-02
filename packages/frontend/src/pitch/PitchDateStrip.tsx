@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { usePitchText } from "./use-pitch-text";
 import type { PitchPublicCalendarDay } from "@hooma/contracts/pitch";
 import { shiftPitchCalendarDate } from "./pitch-calendar-time";
@@ -44,45 +45,40 @@ export function PitchDateStrip({
   const previousStart = shiftPitchCalendarDate(windowStart, -PITCH_DATE_STRIP_DAYS);
   return (
     <div className="pitch-date-strip">
-      <div className="pitch-date-strip__controls">
+      <div className="pitch-week-strip__controls">
+        <span className="pitch-label">{t("date")}</span>
         <button
           type="button"
-          className="pitch-date-strip__nav"
+          className="pitch-icon-button"
           aria-label={t("previousDays")}
           disabled={windowStart <= today}
           onClick={() => onWindowChange(previousStart < today ? today : previousStart)}
         >
-          ‹
+          <ChevronLeft size={22} />
         </button>
-        <button
-          type="button"
-          className="pitch-date-strip__nav pitch-date-strip__today"
-          onClick={onToday}
-        >
+        <button type="button" className="pitch-week-strip__today" onClick={onToday}>
           {t("today")}
         </button>
-        <label className="pitch-date-strip__picker">
-          <span>{t("otherDate")}</span>
-          <input
-            type="date"
-            min={today}
-            value={selectedDate}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              if (value && value >= today) onSelect(value);
-            }}
-          />
-        </label>
+        <input
+          type="date"
+          aria-label={t("otherDate")}
+          min={today}
+          value={selectedDate}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            if (value && value >= today) onSelect(value);
+          }}
+        />
         <button
           type="button"
-          className="pitch-date-strip__nav"
+          className="pitch-icon-button"
           aria-label={t("nextDays")}
           onClick={() => onWindowChange(shiftPitchCalendarDate(windowStart, PITCH_DATE_STRIP_DAYS))}
         >
-          ›
+          <ChevronRight size={22} />
         </button>
       </div>
-      <ul className="pitch-date-strip__days" aria-label={t("chooseDate")}>
+      <ul className="pitch-dayrail" aria-label={t("chooseDate")}>
         {dates.map((date) => {
           const summary = days.get(date);
           const parts = chipParts(date, language);

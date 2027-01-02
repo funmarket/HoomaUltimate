@@ -75,7 +75,7 @@ export function PitchBookingRow({
           : ""}
       </span>
       <span
-        className={`pitch-owner-calendar__status status-${slot.status.toLowerCase()}${awaiting ? " status-pending" : slot.status === "RESERVED" ? ` status-${slot.paymentStatus.toLowerCase()}` : ""}`}
+        className={`pitch-tag pitch-owner-calendar__status status-${slot.status.toLowerCase()}${awaiting ? " status-pending" : slot.status === "RESERVED" ? ` status-${slot.paymentStatus.toLowerCase()}` : ""}`}
       >
         {pitchSlotLabel(slot)}
       </span>

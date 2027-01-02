@@ -270,6 +270,8 @@ const pitch: PitchCatalog = {
   gamesTab: "Partidos",
   allDetails: "Todos los detalles e instalaciones",
   linkCopied: "Enlace copiado",
+  field: "Campo",
+  hour: "hora",
   closeSheet: "Cerrar",
   pitchBack: "Cancha",
   pitchNameLabel: "Nombre de la cancha",

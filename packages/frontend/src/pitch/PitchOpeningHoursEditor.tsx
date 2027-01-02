@@ -228,28 +228,30 @@ export function PitchOpeningHoursEditor({
                   ))}
                 </select>
               </label>
-              <label>
-                Opens
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="08:00"
-                  value={draft.startTime}
-                  disabled={locked}
-                  onChange={(event) => update(index, { startTime: event.target.value })}
-                />
-              </label>
-              <label>
-                Closes
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="23:00 or 24:00"
-                  value={draft.endTime}
-                  disabled={locked}
-                  onChange={(event) => update(index, { endTime: event.target.value })}
-                />
-              </label>
+              <div className="pitch-pair">
+                <label>
+                  Opens
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="08:00"
+                    value={draft.startTime}
+                    disabled={locked}
+                    onChange={(event) => update(index, { startTime: event.target.value })}
+                  />
+                </label>
+                <label>
+                  Closes
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="23:00 or 24:00"
+                    value={draft.endTime}
+                    disabled={locked}
+                    onChange={(event) => update(index, { endTime: event.target.value })}
+                  />
+                </label>
+              </div>
               <span className="muted">
                 {slots === null
                   ? ""

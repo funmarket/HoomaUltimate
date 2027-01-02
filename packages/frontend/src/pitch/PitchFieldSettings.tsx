@@ -37,7 +37,7 @@ export function PitchFieldSettings({
   return (
     <>
       <label className="pitch-label">
-        {t("pitchFieldName")}
+        {t("field")}
         <select value={field.id} onChange={(event) => setChosen(event.currentTarget.value)}>
           {active.map((resource) => (
             <option key={resource.id} value={resource.id}>
