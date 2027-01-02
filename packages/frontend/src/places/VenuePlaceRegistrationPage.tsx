@@ -51,7 +51,7 @@ export function VenuePlaceRegistrationPage() {
     try {
       await writer.retry();
     } catch (reason) {
-      setError(protectedError(reason, t("photoError")));
+      setError(venueError(reason, t, "photoError"));
     } finally {
       inFlight.current = false;
       setBusy(false);

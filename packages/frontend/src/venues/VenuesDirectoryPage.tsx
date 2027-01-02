@@ -6,10 +6,19 @@ import {
 } from "@hooma/contracts/venues";
 import { lazyWithReload } from "@hooma/ui/lazy";
 import { CalendarDays, Dumbbell, Map, Plus, Search, Ticket } from "lucide-react";
-import { Suspense, useCallback, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  Suspense,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useVenuesApi } from "./api";
 import { kindTitle, venueKinds } from "./venue-catalogue";
+import { resolveVenueDirectoryFilters } from "./venue-directory-filters";
 import { venueNewPath, venueOwnerPath } from "./venue-paths";
 import { venueError } from "./venue-presentation";
 import { useVenueRead } from "./use-venue-read";
@@ -35,48 +44,93 @@ function VenuesDirectory({
   const api = useVenuesApi();
   const read = useCallback((signal: AbortSignal) => api.browse(query, signal), [api, query]);
   const results = useVenueRead(read);
-  const [extra, setExtra] = useState<Awaited<ReturnType<typeof api.browse>> | null>(null);
-  const [morePending, setMorePending] = useState(false);
-  const [moreError, setMoreError] = useState<unknown>();
+  type Page = Awaited<ReturnType<typeof api.browse>>;
+  const [pagination, setPagination] = useState<{
+    base: Page;
+    extra?: Page;
+    pending: boolean;
+    error?: unknown;
+  }>();
   const [showMap, setShowMap] = useState(false);
-  const cursor = extra ? extra.nextCursor : results.value?.nextCursor;
-  const listings = [...(results.value?.listings ?? []), ...(extra?.listings ?? [])];
+  const activeMore = useRef<AbortController | null>(null);
+  const base = results.value;
+  const currentPage = pagination?.base === base ? pagination : undefined;
+  const listings = useMemo(
+    () => [...(base?.listings ?? []), ...(currentPage?.extra?.listings ?? [])],
+    [base, currentPage?.extra],
+  );
+  const cursor = base
+    ? currentPage?.extra
+      ? currentPage.extra.nextCursor
+      : base.nextCursor
+    : null;
+
+  // Retain the last successfully rendered cards during a query transition. They are inert
+  // until the new result arrives; no stale count, cursor or action is presented as current.
+  const previousListings = useRef<readonly Page["listings"][number][]>([]);
+  useLayoutEffect(() => {
+    if (base) previousListings.current = listings;
+  }, [base, listings]);
+  const updating = results.loading && previousListings.current.length > 0;
+  const displayed = updating ? previousListings.current : listings;
+
+  useLayoutEffect(
+    () => () => {
+      activeMore.current?.abort();
+      activeMore.current = null;
+    },
+    [base],
+  );
 
   async function more() {
-    if (!cursor || morePending) return;
-    setMorePending(true);
-    setMoreError(undefined);
+    if (!base || !cursor || activeMore.current) return;
+    const controller = new AbortController();
+    activeMore.current = controller;
+    const extra = currentPage?.extra;
+    setPagination({ base, ...(extra ? { extra } : {}), pending: true });
     try {
-      const next = await api.browse({ ...query, after: cursor });
-      setExtra((previous) => ({
-        listings: [...(previous?.listings ?? []), ...next.listings],
-        nextCursor: next.nextCursor,
-      }));
-    } catch (reason) {
-      setMoreError(reason);
+      const next = await api.browse({ ...query, after: cursor }, controller.signal);
+      if (controller.signal.aborted || activeMore.current !== controller) return;
+      setPagination({
+        base,
+        extra: {
+          listings: [...(extra?.listings ?? []), ...next.listings],
+          nextCursor: next.nextCursor,
+        },
+        pending: false,
+      });
+    } catch (error) {
+      if (!controller.signal.aborted && activeMore.current === controller) {
+        setPagination({ base, ...(extra ? { extra } : {}), pending: false, error });
+      }
     } finally {
-      setMorePending(false);
+      if (activeMore.current === controller) activeMore.current = null;
     }
   }
 
   return (
-    <section className="venues-results" aria-labelledby="venues-results">
+    <section
+      className="venues-results"
+      aria-labelledby="venues-results"
+      aria-busy={results.loading}
+    >
       <div className="venues-row">
         <h2 id="venues-results">
           {t(
             query.kind === "GYM" ? "findGym" : query.kind === "CLASS" ? "findClass" : "findRental",
           )}
         </h2>
-        {results.value ? (
+        {results.value || updating ? (
           <>
             <small className="venues-muted" aria-live="polite">
-              {t("listingCount", { count: listings.length })}
+              {updating ? t("loading") : t("listingCount", { count: listings.length })}
             </small>
-            {listings.length ? (
+            {displayed.length ? (
               <button
                 type="button"
                 className="venues-secondary"
                 aria-pressed={showMap}
+                disabled={updating}
                 onClick={() => setShowMap(!showMap)}
               >
                 <Map size={16} aria-hidden="true" />
@@ -87,31 +141,35 @@ function VenuesDirectory({
         ) : null}
       </div>
       <VenueFeedback
-        loading={results.loading}
+        loading={results.loading && !updating}
         error={results.error ? venueError(results.error, t, "readError") : undefined}
         retry={results.retry}
       />
       {results.value && !listings.length ? <p>{t("empty")}</p> : null}
-      {showMap ? (
-        <Suspense fallback={<p role="status">{t("loading")}</p>}>
-          <VenueDiscoveryMap listings={listings} onOpen={onOpen} />
-        </Suspense>
-      ) : (
-        <div className="venues-grid">
-          {listings.map((listing) => (
-            <VenueCard key={listing.id} listing={listing} onOpen={onOpen} />
-          ))}
-        </div>
-      )}
-      {moreError ? <VenueFeedback error={venueError(moreError, t, "readError")} /> : null}
+      <div inert={updating}>
+        {showMap ? (
+          <Suspense fallback={<p role="status">{t("loading")}</p>}>
+            <VenueDiscoveryMap listings={displayed} onOpen={onOpen} />
+          </Suspense>
+        ) : (
+          <div className="venues-grid">
+            {displayed.map((listing) => (
+              <VenueCard key={listing.id} listing={listing} onOpen={onOpen} />
+            ))}
+          </div>
+        )}
+      </div>
+      {currentPage?.error ? (
+        <VenueFeedback error={venueError(currentPage.error, t, "readError")} />
+      ) : null}
       {cursor ? (
         <button
           className="hooma-touch-action"
           type="button"
           onClick={() => void more()}
-          disabled={morePending}
+          disabled={currentPage?.pending}
         >
-          {t(morePending ? "loading" : "more")}
+          {t(currentPage?.pending ? "loading" : "more")}
         </button>
       ) : null}
     </section>
@@ -123,16 +181,9 @@ export function VenuesDirectoryPage() {
   const { t, catalogue } = useVenuesText();
   const [params, setParams] = useSearchParams();
   const detailId = params.get("detail");
-  const kind = venueKinds.find((value) => value === params.get("kind")) ?? "RENTAL";
-  const group = Object.keys(VENUE_ACTIVITY_CATEGORIES).find(
-    (value) => value === params.get("category"),
-  );
-  const activities = VENUE_ACTIVITY_CATALOG.filter(
-    (entry) => entry.kind === kind && (!entry.gymProgramOnly || entry.gymProgram),
-  );
-  const activity = activities.find((entry) => entry.id === params.get("activityId"));
-  const query = params.get("q")?.trim().slice(0, 160) || undefined;
+  const { kind, activities, group, activity, query } = resolveVenueDirectoryFilters(params);
   const [search, setSearch] = useState(query ?? "");
+  useLayoutEffect(() => setSearch(query ?? ""), [query]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterToggle = useRef<HTMLButtonElement>(null);
   const hasFilters = Boolean(group || activity || query);
@@ -168,7 +219,9 @@ export function VenuesDirectoryPage() {
     );
   function searchFor(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    changes({ q: search.trim() });
+    const normalized = search.trim();
+    setSearch(normalized);
+    changes({ q: normalized });
     filterToggle.current?.focus({ preventScroll: true });
     setFiltersOpen(false);
   }
@@ -278,11 +331,7 @@ export function VenuesDirectoryPage() {
           </div>
         </div>
       </form>
-      <VenuesDirectory
-        key={JSON.stringify(browse)}
-        query={browse}
-        onOpen={(id) => changes({ detail: id })}
-      />
+      <VenuesDirectory query={browse} onOpen={(id) => changes({ detail: id })} />
       {detailId ? (
         <VenueDetailSheet
           key={detailId}

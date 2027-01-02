@@ -131,6 +131,7 @@ export function useListingPlaceQuestions({
             ) : null}
             <VenueAnswer
               icon={<Plus size={22} />}
+              description={t("placeReviewNote")}
               selected={placeMode === "new"}
               onClick={() => {
                 setPlaceMode("new");

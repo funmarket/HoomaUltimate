@@ -66,7 +66,7 @@ export function useVenuePlaceQuestions(
   function submission() {
     const valid = contactPhoneSchema.safeParse(phone);
     if (!valid.success) {
-      return { error: t("invalid"), step: "phone" } as const;
+      return { error: t("placePhoneInvalid"), step: "phone" } as const;
     }
     if (
       !name.trim() ||
@@ -74,7 +74,7 @@ export function useVenuePlaceQuestions(
       !geography.city.trim() ||
       !geography.countryCode
     ) {
-      return { error: t("invalid"), step: "location" } as const;
+      return { error: t("placeLocationRequired"), step: "location" } as const;
     }
     if (!initialPlace && photos.length < 3) {
       return { error: t("venuePhotoCount"), step: "photos" } as const;
@@ -128,6 +128,7 @@ export function useVenuePlaceQuestions(
         section={section}
         contextIcon={<MapPin size={18} />}
       >
+        {!initialPlace ? <p className="venue-prototype-note">{t("placeReviewNote")}</p> : null}
         <VenuePlaceLocationStep
           active={step === "location"}
           name={name}
