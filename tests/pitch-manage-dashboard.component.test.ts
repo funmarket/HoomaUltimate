@@ -297,11 +297,17 @@ test("the Reservations section pages the awaiting queue and the other reservatio
     );
     testing.fireEvent.click(view.getByRole("button", { name: /Needs action/ }));
     await testing.waitFor(() =>
-      assert.equal(view.container.querySelectorAll(".pitch-booking-management__item").length, 21),
+      assert.equal(
+        view.container.querySelectorAll('section[aria-label="Reservations"] .pitch-row').length,
+        21,
+      ),
     );
     testing.fireEvent.click(view.getAllByRole("button", { name: "Show more" })[0]!);
     await testing.waitFor(() =>
-      assert.equal(view.container.querySelectorAll(".pitch-booking-management__item").length, 26),
+      assert.equal(
+        view.container.querySelectorAll('section[aria-label="Reservations"] .pitch-row').length,
+        26,
+      ),
     );
     assert.ok(view.getByText("All reservations"));
   });

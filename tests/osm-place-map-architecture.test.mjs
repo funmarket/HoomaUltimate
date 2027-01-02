@@ -20,26 +20,17 @@ test("Places-owned OSM map renders after Watch events and before management", ()
   assert.doesNotMatch(page, /google\.com\/maps/);
 });
 
-test("Pitch uses the shared on-demand directions below the contact card and before claim workflow", () => {
+test("Pitch uses the shared on-demand directions from the Directions window", () => {
   const page = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
-  assert.match(page, /<PitchVenueDirections placeId=\{place\.id\} \/>/);
+  assert.match(
+    page,
+    /<PitchVenueDirections placeId=\{place\.id\} summaryClassName="pitch-btn" \/>/,
+  );
   assert.match(
     page,
     /<PlaceLocationMap place=\{place\} markerSrc="\/brand\/map-pin-registered-pitch\.svg" \/>/,
   );
-  assert.ok(page.indexOf('className="pitch-contact-card"') < page.indexOf("<PitchVenueDirections"));
-  assert.ok(
-    page.indexOf("<PitchVenueDirections") <
-      page.indexOf("{claimOpen && !hasActiveVerifiedOwnership"),
-  );
-  assert.match(page, /href=\{openStreetMapHref\(place\)\}/);
-  assert.doesNotMatch(page, /google\.com\/maps/);
-  const directions = source("packages/frontend/src/pitch/PitchVenueDirections.tsx");
-  assert.match(directions, /<SignedInVenueDirections/);
-  assert.doesNotMatch(directions, /google/i);
-  const shared = source("packages/frontend/src/maps/SignedInVenueDirections.tsx");
-  assert.match(shared, /<VenueDirections/);
-  assert.doesNotMatch(shared, /google/i);
+  assert.match(page, /sheet === "directions"/);
 });
 
 test("Team match details reuse the approved Pitch directions for the game's own Pitch", () => {

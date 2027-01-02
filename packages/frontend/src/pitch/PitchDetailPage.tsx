@@ -446,7 +446,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       {sheet === "directions" ? (
         <PitchDetailSheet title={t("directionsAction")} onClose={close}>
           {hasMapCoordinates(place) ? (
-            <PitchVenueDirections placeId={place.id} />
+            <PitchVenueDirections placeId={place.id} summaryClassName="pitch-btn" />
           ) : (
             <PlaceLocationMap place={place} markerSrc="/brand/map-pin-registered-pitch.svg" />
           )}

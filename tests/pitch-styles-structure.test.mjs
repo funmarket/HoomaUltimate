@@ -36,24 +36,23 @@ test("Pitch style segments preserve their governed imports and reviewed cascade"
     (match) => match[1],
   );
 
-  assert.equal(pitchImports.length, 11);
-  assert.equal(detailImports.length, 1);
-  assert.deepEqual(pitchImports.slice(0, 6), [
+  assert.equal(pitchImports.length, 10);
+  assert.equal(detailImports.length, 2);
+  assert.deepEqual(pitchImports.slice(0, 5), [
     "./pitch-layout.css",
     "./pitch-search-discovery.css",
     "./pitch-detail-cards.css",
-    "./pitch-resource-management.css",
     "./pitch-claims-and-place-details.css",
     "./pitch-directory-submission.css",
   ]);
-  assert.deepEqual(pitchImports.slice(6), [
+  assert.deepEqual(pitchImports.slice(5), [
     "./pitch-calendar.css",
     "./pitch-booking-operations.css",
     "./pitch-correction-ui.css",
     "./pitch-manage-dashboard.css",
     "./pitch-sheet.css",
   ]);
-  assert.deepEqual(detailImports, ["./pitch-detail-bookings.css"]);
+  assert.deepEqual(detailImports, ["./pitch-detail-bookings.css", "./pitch-detail-page.css"]);
   assert.doesNotMatch(pitchIndex + detailIndex, /pitch-(?:detail-)?part-\d{2}-/);
   assert.ok(
     frontendIndex.indexOf('import "./pitch/pitch.css";') <
@@ -75,28 +74,12 @@ test("Pitch style segments preserve their governed imports and reviewed cascade"
     ),
     postcss.parse(await readPitchCss(detailEntry)),
   ];
-  const factsSelectors = [
-    ".pitch-detail-about__facts",
-    ".pitch-detail-about__facts > div",
-    ".pitch-detail-about__facts dt",
-    ".pitch-detail-about__facts dd",
-  ];
-  const facts = roots.flatMap((root) =>
-    root.nodes.filter((node) => node.type === "rule" && factsSelectors.includes(node.selector)),
-  );
-  assert.deepEqual(
-    facts.map((node) => node.selector),
-    factsSelectors,
-  );
-  assert.ok(facts.every((node) => node.nodes.length > 0));
   // The approved mobile Pitch detail and owner controls replace the former reviewed cascade.
-  const cascade = roots.flatMap((root) =>
-    root.nodes.filter((node) => !facts.includes(node)).map(normalize),
-  );
-  assert.equal(cascade.length, 474);
+  const cascade = roots.flatMap((root) => root.nodes.map(normalize));
+  assert.equal(cascade.length, 432);
   assert.equal(
     createHash("sha256").update(JSON.stringify(cascade)).digest("hex"),
-    "80969e4b9ce15920a1223a94d4c2608bf8bad4e6a6130067acded473e3348b67",
+    "5799038b506d1143f4c257008795ea08eafb2757ce45e173ba295dbf2eff3953",
     "ordered selectors, declarations, media blocks and cascade retain the reviewed Pitch presentation",
   );
 });

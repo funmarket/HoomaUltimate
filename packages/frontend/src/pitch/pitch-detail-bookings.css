@@ -423,8 +423,8 @@
 
 .pitch-upcoming-games h2 {
   margin: 0;
-  font-size: 1.2rem;
-  font-weight: 820;
+  color: var(--hooma-palette-text);
+  font: 820 1.1875rem var(--font-ui, system-ui);
 }
 
 .pitch-upcoming-games__state {

@@ -6,7 +6,7 @@
 
 .pitch-field-cards h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font: 820 1.1875rem var(--font-ui, system-ui);
 }
 
 .pitch-field-cards ul {

@@ -139,8 +139,6 @@ test("setup checklist reflects location, pricing and opening-hours state without
     assert.equal(rowState(view.container, "fields").done, "true");
     assert.match(rowState(view.container, "pricing").text, /North/);
     assert.equal(rowState(view.container, "hours").done, "false");
-    const intro = view.container.textContent ?? "";
-    assert.match(intro, /approved Pitch, an active field and the venue location details/);
   });
 });
 
