@@ -293,7 +293,12 @@ export function PlaceForm(props: PlaceFormProps) {
         showCountry={props.showCountry ?? false}
         houma={props.autoFillGeography ? geography.houma : (initialPlace?.houma ?? null)}
         {...(props.autoFillGeography
-          ? { autoFillGeography: true, preserveLabelOnMove: false, onGeographyChange: setGeography }
+          ? {
+              autoFillGeography: true,
+              preserveManualGeography: true,
+              preserveLabelOnMove: false,
+              onGeographyChange: setGeography,
+            }
           : {})}
         {...(wording
           ? {

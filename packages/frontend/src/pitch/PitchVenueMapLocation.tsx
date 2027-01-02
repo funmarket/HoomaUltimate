@@ -96,6 +96,7 @@ export function PitchVenueMapLocation({ place, onSaved }: Props) {
         countryCode={countryCode}
         showCountry
         autoFillGeography
+        preserveManualGeography
         preserveLabelOnMove={false}
         onGeographyChange={(next) => {
           setCity(next.city);

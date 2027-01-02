@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import pitchEnglish from "../packages/ui/src/i18n/catalogs/en/pitch.ts";
 
 function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -19,13 +20,15 @@ test("Pitch detail separates venue ownership from viewer-specific verified-owner
   const detail = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
 
   assert.match(detail, /placesApi\.claimOwnership\(claimPlaceId/);
-  assert.match(detail, />\s*Own this pitch\?\s*</);
+  assert.match(detail, /\{t\("ownPitch"\)\}/);
+  assert.equal(pitchEnglish.ownPitch, "Own this pitch?");
   assert.match(detail, /placesApi\s*\.ownershipStatus\(placeId\)/);
   assert.match(detail, /currentItem\.hasActiveVerifiedOwnership/);
   assert.match(detail, /claimRequested && !pitch\.hasActiveVerifiedOwnership/);
   assert.doesNotMatch(detail, /placesApi\s*\.manage\(placeId\)/);
   assert.match(detail, /status\.verified/);
-  assert.match(detail, /Manage pitch/);
+  assert.match(detail, /\{t\("managePitchTitle"\)\}/);
+  assert.equal(pitchEnglish.managePitchTitle, "Manage Pitch");
   assert.match(detail, /\/pitch\/manage\?placeId=/);
   assert.match(detail, /sheet === "more"/);
 });

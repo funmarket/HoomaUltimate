@@ -39,6 +39,8 @@ type Props = {
   readonly showCoordinates?: boolean;
   readonly autoFillGeography?: boolean;
   readonly preserveLabelOnMove?: boolean;
+  /** Existing-place editors retain user-entered geography when no map point was chosen. */
+  readonly preserveManualGeography?: boolean;
   /** Reuse the Create Match map-and-address sheet in a guided step. */
   readonly flow?: { readonly active: boolean; readonly children?: ReactNode };
   readonly onGeographyChange?: (value: {
@@ -77,6 +79,7 @@ export function PlaceLocationFields({
   showCoordinates = true,
   autoFillGeography = false,
   preserveLabelOnMove = true,
+  preserveManualGeography = false,
   flow,
   onGeographyChange,
   labels,
@@ -101,7 +104,13 @@ export function PlaceLocationFields({
         ? { address, latitude: "", longitude: "" }
         : { ...value, address },
     );
-    if (changed && !value.pinUnnamed) onGeographyChange?.({ city: "", countryCode: "", houma: "" });
+    if (
+      changed &&
+      !value.pinUnnamed &&
+      (!preserveManualGeography || value.latitude.trim() || value.longitude.trim())
+    ) {
+      onGeographyChange?.({ city: "", countryCode: "", houma: "" });
+    }
   }
 
   const fieldClass = flow ? "play-field" : "hooma-field";

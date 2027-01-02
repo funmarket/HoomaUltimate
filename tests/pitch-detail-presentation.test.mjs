@@ -53,8 +53,10 @@ test("Pitch detail keeps Pitch-only navigation and ownership actions", () => {
   assert.match(detail, /className="pitch-detail-toolbar"/);
   assert.match(detail, /<PitchUpcomingGames key=\{place.id\} placeId=\{place.id\}/);
   assert.equal(pitchEnglish.sections, "Pitch sections");
-  assert.match(detail, /Own this pitch\?/);
-  assert.match(detail, /CLAIM THIS PITCH/);
+  assert.match(detail, /\{t\("ownPitch"\)\}/);
+  assert.equal(pitchEnglish.ownPitch, "Own this pitch?");
+  assert.match(detail, /\{t\("claimPitch"\)\}/);
+  assert.equal(pitchEnglish.claimPitch, "Claim this pitch");
   assert.match(detail, /!hasActiveVerifiedOwnership/);
   assert.doesNotMatch(detail, /Back to Watch|Upcoming Watch events|WatchTicket|CulturalEventCard/);
 });

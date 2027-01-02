@@ -64,6 +64,7 @@ export function PitchPlaceAvailability({
       resources[0]?.resourceId ??
       "",
   );
+  const lastReportedResource = useRef<string | null>(null);
   const reservationFlow = usePitchReservation({
     hoomaApi,
     api,
@@ -115,6 +116,18 @@ export function PitchPlaceAvailability({
       setResourceId(requestedResourceId);
     }
   }, [requestedResourceId, resources]);
+
+  useEffect(() => {
+    const requestedExists = resources.some(
+      (resource) => resource.resourceId === requestedResourceId,
+    );
+    // Do not echo an obsolete selection while a card's requested field is being applied.
+    if (requestedExists && requestedResourceId !== resourceId) return;
+    if (resourceId && lastReportedResource.current !== resourceId) {
+      lastReportedResource.current = resourceId;
+      onResourceChange?.(resourceId);
+    }
+  }, [onResourceChange, requestedResourceId, resourceId, resources]);
 
   useEffect(() => {
     if (!resources.some((resource) => resource.resourceId === resourceId)) {
@@ -236,8 +249,10 @@ export function PitchPlaceAvailability({
             value={resourceId}
             disabled={resources.length === 1}
             onChange={(event) => {
-              setResourceId(event.currentTarget.value);
-              onResourceChange?.(event.currentTarget.value);
+              const selected = event.currentTarget.value;
+              setResourceId(selected);
+              lastReportedResource.current = selected;
+              onResourceChange?.(selected);
             }}
           >
             {resources.map((resource) => (

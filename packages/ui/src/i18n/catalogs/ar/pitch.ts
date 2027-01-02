@@ -383,6 +383,7 @@ const pitch: PitchCatalog = {
   unableQuote: "ما نجّمش نأكّد السعر الحالي",
   setupVenueLocation: "تفاصيل موقع الملعب",
   setupFieldPricing: "تسعير الملاعب",
+  callNow: "اتصل توا · {{phone}}",
 };
 
 export default pitch;

@@ -393,6 +393,7 @@ const pitch = {
   unableQuote: "Unable to confirm the current price",
   setupVenueLocation: "Venue location details",
   setupFieldPricing: "Field pricing",
+  callNow: "Call now · {{phone}}",
 };
 
 export default pitch;

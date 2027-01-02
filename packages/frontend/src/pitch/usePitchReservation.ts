@@ -82,17 +82,33 @@ export function usePitchReservation({
   const bookingRequestSequence = useRef(0);
   const currentSearchContext = useRef(searchContext);
   const previousSearchContext = useRef(searchContext);
+  const renderedSearchContext = useRef(searchContext);
   const latestSearchParams = useRef(searchParams);
   const bookingAttemptKeys = useRef(new Map<string, string>());
   latestSearchParams.current = searchParams;
+  if (renderedSearchContext.current !== searchContext) {
+    renderedSearchContext.current = searchContext;
+    currentSearchContext.current = searchContext;
+  }
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // Browser history changes before a concurrent router render commits. Invalidate old
+    // responses immediately, while preserving the persisted attempt for recovery.
+    function onHistoryChange() {
       quoteRequestSequence.current += 1;
       bookingRequestSequence.current += 1;
-    },
-    [],
-  );
+      setPendingSlot(null);
+      setReservation(null);
+      setError("");
+      setNotice("");
+    }
+    window.addEventListener("popstate", onHistoryChange);
+    return () => {
+      window.removeEventListener("popstate", onHistoryChange);
+      quoteRequestSequence.current += 1;
+      bookingRequestSequence.current += 1;
+    };
+  }, []);
 
   function finishBooking(bookingId: string) {
     const cleared = new URLSearchParams(latestSearchParams.current);
@@ -318,13 +334,6 @@ export function usePitchReservation({
       void open({ ...target, durationMinutes: minutes }, true);
     },
     confirm,
-    close: () => {
-      reset();
-      const cleared = new URLSearchParams(latestSearchParams.current);
-      if (BOOKING_INTENT_PARAMS.some((name) => cleared.has(name))) {
-        for (const name of BOOKING_INTENT_PARAMS) cleared.delete(name);
-        setSearchParams(cleared, { replace: true });
-      }
-    },
+    close: reset,
   };
 }

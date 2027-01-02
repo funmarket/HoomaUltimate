@@ -72,6 +72,18 @@ export function PitchReservationSheet({
         language === "ar" ? "ar-TN-u-nu-latn" : language,
       )
     : null;
+  const venueClock = quote
+    ? new Intl.DateTimeFormat("en-GB", {
+        timeZone: quote.timeZone,
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      })
+    : null;
+  const venueRange =
+    quote && venueClock
+      ? `${venueClock.format(new Date(quote.startsAt))}–${venueClock.format(new Date(quote.endsAt))} · ${quote.timeZone}`
+      : null;
   const free = quote !== null && quote.amountMinor === 0;
   useDismissibleLayer(onClose);
 
@@ -92,14 +104,21 @@ export function PitchReservationSheet({
             <>
               <br />
               {time.device}
-              {time.venue ? (
+              {venueRange ? (
                 <>
                   <br />
-                  {t("venueTime", { zone: time.venue })}
+                  {t("venueTime", { zone: venueRange })}
                 </>
               ) : null}
             </>
-          ) : null}
+          ) : (
+            <>
+              <br />
+              {target.durationMinutes === slot
+                ? `${target.localStart}–${target.localEnd}`
+                : target.localStart}
+            </>
+          )}
           {quote ? (
             <strong>
               {t("reservationTotal", { minutes: quote.durationMinutes })}{" "}
@@ -163,7 +182,7 @@ export function PitchReservationSheet({
                 ))}
                 {paymentMethod === "PAY_BY_PHONE" && placePhone ? (
                   <a className="pitch-btn" href={`tel:${placePhone.replace(/[^+\d]/g, "")}`}>
-                    {t("call", { phone: placePhone })}
+                    {t("callNow", { phone: placePhone })}
                   </a>
                 ) : null}
                 <p className="pitch-note">{t("bookingPaymentNotice")}</p>
