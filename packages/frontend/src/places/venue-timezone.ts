@@ -1,13 +1,22 @@
 import { placeVenueLocationPairSchema } from "@hooma/contracts/places";
-import { detectDeviceTimezone, regionsForTimeZone } from "../time/device-timezone";
+import {
+  countryTimeZones,
+  isIanaTimeZone,
+  resolveCountryTimeZone,
+} from "@hooma/contracts/time/iana-time-zone";
+import { detectDeviceTimezone } from "../time/device-timezone";
 
-/** Confirmed geography belongs to Places. The device supplies only a compatible time zone. */
-export function detectedVenueLocation(countryCode: string | null | undefined) {
+/** Physical geography is authoritative; a compatible device zone is only a suggestion. */
+export function detectedVenueLocation(countryCode: string | null | undefined, confirmed?: string) {
+  if (!countryCode) return null;
   const detected = detectDeviceTimezone();
-  if (!countryCode || detected.kind !== "detected") return null;
-  if (!regionsForTimeZone(detected.timezone).includes(countryCode)) return null;
-  return (
-    placeVenueLocationPairSchema.safeParse({ countryCode, timezone: detected.timezone }).data ??
-    null
-  );
+  const zones = countryTimeZones(countryCode);
+  // When the client cannot enumerate the country's zones, an explicit choice is still usable.
+  const timezone =
+    resolveCountryTimeZone(
+      countryCode,
+      confirmed || (detected.kind === "detected" ? detected.timezone : null),
+    ) ?? (!zones.length && confirmed && isIanaTimeZone(confirmed) ? confirmed : null);
+  if (!timezone) return null;
+  return placeVenueLocationPairSchema.safeParse({ countryCode, timezone }).data ?? null;
 }

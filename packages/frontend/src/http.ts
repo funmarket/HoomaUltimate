@@ -42,14 +42,15 @@ export async function request<T>(
     },
   });
   const body = (await response.json().catch(() => ({}))) as T & {
-    error?: { code?: string; message?: string; details?: unknown };
+    error?: { code?: string; message?: string; details?: unknown; issues?: unknown };
   };
   if (!response.ok) {
     throw new HoomaApiError(
       body.error?.message ?? `Request failed (${response.status})`,
       response.status,
       body.error?.code,
-      body.error?.details,
+      body.error?.details ??
+        (body.error?.code === "VALIDATION_ERROR" ? body.error?.issues : undefined),
     );
   }
   return body;

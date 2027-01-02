@@ -1,5 +1,7 @@
 import { placeExternalImageInputSchema, type PlaceManagementState } from "@hooma/contracts/places";
 import { useRef, useState } from "react";
+import { venueError, VenueFeedbackError } from "../venues/venue-presentation";
+import { selectVenuePhotoFiles } from "./venue-photo-files";
 import { useVenuesText } from "../venues/use-venues-text";
 import type { createPlacesApi } from "./api";
 
@@ -18,6 +20,7 @@ export function VenuePlaceGalleryEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
+  const picker = useRef<HTMLInputElement>(null);
   const limit = place.mediaImageLimit;
   const full = limit === null || place.images.length >= limit;
   async function run(action: () => Promise<unknown>) {
@@ -25,12 +28,18 @@ export function VenuePlaceGalleryEditor({
     lock.current = true;
     setBusy(true);
     setError("");
+    let failure: unknown;
     try {
       await action();
+    } catch (reason) {
+      failure = reason;
+    }
+    try {
       onChange(await api.manage(place.id));
-    } catch {
-      setError(t("saveError"));
+    } catch (reason) {
+      failure ??= reason;
     } finally {
+      if (failure) setError(venueError(failure, t, "saveError"));
       lock.current = false;
       setBusy(false);
     }
@@ -54,7 +63,7 @@ export function VenuePlaceGalleryEditor({
         onClick={() => {
           const parsed = placeExternalImageInputSchema.safeParse({ url: link });
           if (!parsed.success) {
-            setError(t("invalid"));
+            setError(t("photoLinkInvalid"));
             return;
           }
           void run(async () => {
@@ -65,16 +74,46 @@ export function VenuePlaceGalleryEditor({
       >
         {t("venueAddPhotoLink")}
       </button>
+      <button
+        type="button"
+        className="venue-prototype-outline"
+        disabled={busy || full}
+        onClick={() => picker.current?.click()}
+      >
+        {t("placePhotoUpload")}
+      </button>
       <input
-        className="venue-prototype-file"
+        ref={picker}
+        hidden
+        multiple
         type="file"
         aria-label={t("placePhotoUpload")}
         disabled={busy || full}
         accept="image/jpeg,image/png,image/webp"
         onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          if (file) void run(() => api.uploadImage(place.id, file));
+          const files = Array.from(event.currentTarget.files ?? []);
           event.currentTarget.value = "";
+          const { selected, errors } = selectVenuePhotoFiles(
+            files,
+            place.images.length,
+            limit ?? 0,
+            t,
+          );
+          if (!selected.length) {
+            if (errors.length) setError(errors.join(" "));
+            return;
+          }
+          void run(async () => {
+            const failures = [...errors];
+            for (const file of selected) {
+              try {
+                await api.uploadImage(place.id, file);
+              } catch (reason) {
+                failures.push(`${file.name}: ${venueError(reason, t, "saveError")}`);
+              }
+            }
+            if (failures.length) throw new VenueFeedbackError(failures.join(" "));
+          });
         }}
       />
       {error ? <p role="alert">{error}</p> : null}

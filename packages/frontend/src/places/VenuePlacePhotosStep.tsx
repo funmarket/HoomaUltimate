@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
-import { placeExternalImageInputSchema, PLACE_IMAGE_MAX_BYTES } from "@hooma/contracts/places";
+import { useEffect, useRef, useState } from "react";
+import { placeExternalImageInputSchema } from "@hooma/contracts/places";
 import { useVenuesText } from "../venues/use-venues-text";
+import { selectVenuePhotoFiles } from "./venue-photo-files";
 export type VenuePlacePhoto =
   { id: string; kind: "link"; url: string } | { id: string; kind: "file"; file: File };
 
@@ -35,13 +36,15 @@ export function VenuePlacePhotosStep({
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
   const full = photos.length >= maxImages;
+  const picker = useRef<HTMLInputElement>(null);
   function addLink() {
     const parsed = placeExternalImageInputSchema.safeParse({ url: link.trim() });
-    if (
-      !parsed.success ||
-      photos.some((photo) => photo.kind === "link" && photo.url === parsed.data.url)
-    ) {
-      setError(t("invalid"));
+    if (!parsed.success) {
+      setError(t("photoLinkInvalid"));
+      return;
+    }
+    if (photos.some((photo) => photo.kind === "link" && photo.url === parsed.data.url)) {
+      setError(t("photoLinkDuplicate"));
       return;
     }
     if (full) {
@@ -53,22 +56,13 @@ export function VenuePlacePhotosStep({
     setError("");
   }
   function addFiles(next: File[]) {
-    if (
-      next.some(
-        (file) =>
-          !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-          file.size > PLACE_IMAGE_MAX_BYTES,
-      ) ||
-      next.length + photos.length > maxImages
-    ) {
-      setError(t("placePhotoLimit", { count: maxImages }));
-      return;
-    }
-    onChange([
-      ...photos,
-      ...next.map((file) => ({ id: crypto.randomUUID(), kind: "file" as const, file })),
-    ]);
-    setError("");
+    const { selected, errors } = selectVenuePhotoFiles(next, photos.length, maxImages, t);
+    if (selected.length)
+      onChange([
+        ...photos,
+        ...selected.map((file) => ({ id: crypto.randomUUID(), kind: "file" as const, file })),
+      ]);
+    setError(errors.join(" "));
   }
   return (
     <div className="venue-prototype-fields">
@@ -91,8 +85,17 @@ export function VenuePlacePhotosStep({
       >
         {t("venueAddPhotoLink")}
       </button>
+      <button
+        type="button"
+        className="venue-prototype-outline"
+        disabled={full}
+        onClick={() => picker.current?.click()}
+      >
+        {t("placePhotoUpload")}
+      </button>
       <input
-        className="venue-prototype-file"
+        ref={picker}
+        hidden
         type="file"
         aria-label={t("placePhotoUpload")}
         accept="image/jpeg,image/png,image/webp"

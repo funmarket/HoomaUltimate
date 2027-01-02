@@ -28,8 +28,7 @@
   font-size: 15px;
   font-weight: 650;
 }
-.venue-prototype-field :is(input, select, textarea),
-.venue-prototype-file {
+.venue-prototype-field :is(input, select, textarea) {
   display: block;
   inline-size: 100%;
   box-sizing: border-box;

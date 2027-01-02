@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { PlaceSuggestionResult, PlaceUpdateInput } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";
+import { venueError, VenueFeedbackError } from "../venues/venue-presentation";
 import { useVenuesText } from "../venues/use-venues-text";
 import { createPlacesApi } from "./api";
 import { detectedVenueLocation } from "./venue-timezone";
@@ -47,8 +48,8 @@ export function useVenuePlaceWriter() {
       await api.deleteImage(place.place.id, imageId);
       imageIds.current.delete(photoId);
     }
-    let failed = false;
-    for (const photo of gallery.current) {
+    const failures: string[] = [];
+    for (const [index, photo] of gallery.current.entries()) {
       if (imageIds.current.has(photo.id)) continue;
       try {
         const image =
@@ -56,11 +57,13 @@ export function useVenuePlaceWriter() {
             ? await api.uploadImage(place.place.id, photo.file)
             : await api.addExternalImage(place.place.id, { url: photo.url });
         imageIds.current.set(photo.id, image.id);
-      } catch {
-        failed = true;
+      } catch (reason) {
+        const label =
+          photo.kind === "file" ? photo.file.name : t("placePhotoLink", { number: index + 1 });
+        failures.push(`${label}: ${venueError(reason, t, "saveError")}`);
       }
     }
-    if (failed) throw new Error(t("photoError"));
+    if (failures.length) throw new VenueFeedbackError(`${t("photoError")} ${failures.join(" ")}`);
     await api.reorderImages(place.place.id, {
       imageIds: gallery.current.map((photo) => imageIds.current.get(photo.id)!),
     });
@@ -79,9 +82,14 @@ export function useVenuePlaceWriter() {
       }
       return completeGallery();
     }
-    const { gallery: photos, imageFiles: _imageFiles, ...metadata } = input;
+    const {
+      gallery: photos,
+      imageFiles: _imageFiles,
+      venueLocation: confirmedLocation,
+      ...metadata
+    } = input;
     void _imageFiles;
-    const venueLocation = detectedVenueLocation(metadata.countryCode);
+    const venueLocation = confirmedLocation ?? detectedVenueLocation(metadata.countryCode);
     const created = await api.suggest({
       ...metadata,
       submissionOrigin: "OWNER",
