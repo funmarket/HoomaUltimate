@@ -26,6 +26,9 @@ test("My Places opens existing controls without granting a contributor the owner
       writable: true,
       value: (dom.window as unknown as Record<string, unknown>)[key],
     });
+  // Reproduce an existing history stack where closing the hub previously reopened the editor.
+  dom.window.history.replaceState({ idx: 0 }, "", "/athletes/venues/places/venue/edit");
+  dom.window.history.pushState({ idx: 1 }, "", "/places/mine");
   const calls: string[] = [];
   const base: MyPlaceItem = {
     id: "fan",
@@ -147,6 +150,8 @@ test("My Places opens existing controls without granting a contributor the owner
       fireEvent.click(view.getByRole("button", { name: "Load more" }));
       await waitFor(() => assert.ok(view.getByText("Next pitch")));
       assert.deepEqual(calls, ["/api/v1/places/mine", "/api/v1/places/mine?after=spot"]);
+      fireEvent.click(view.getByRole("button", { name: "Close" }));
+      await waitFor(() => assert.equal(window.location.pathname, "/athletes/venues"));
     } finally {
       cleanup();
     }

@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDismissibleLayer } from "../navigation/dismissible-layers";
 
 export function PlacesListingsSheet({
@@ -25,9 +25,20 @@ export function PlacesListingsSheet({
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const navigate = useNavigate();
+  const { state } = useLocation();
   function close() {
-    if (typeof window.history.state?.idx === "number" && window.history.state.idx > 0) navigate(-1);
-    else navigate(backTo, { replace: true });
+    // A history entry may be the editor that just closed. Return only to an explicit origin.
+    const origin: unknown = state?.placesListingsReturnTo;
+    const path = typeof origin === "string" ? (origin.split(/[?#]/, 1)[0] ?? "") : "";
+    const safeOrigin =
+      typeof origin === "string" &&
+      path.startsWith("/") &&
+      !path.startsWith("//") &&
+      !path.includes("\\") &&
+      !/^\/(?:places|athletes\/venues)\/(?:mine|new|[^/]+\/edit)(?:\/|$)/.test(path) &&
+      !path.startsWith("/athletes/venues/places/") &&
+      !path.startsWith("/athletes/venues/manage/");
+    navigate(safeOrigin ? origin : backTo, { replace: true });
   }
   useDismissibleLayer(close);
   useEffect(() => {
@@ -55,12 +66,18 @@ export function PlacesListingsSheet({
         <div className="places-listings-sheet__body">
           <p>{note}</p>
           <div className="places-listings-sheet__tabs" role="group" aria-label={title}>
-            <Link to="/places/mine" replace aria-current={active === "places" ? "page" : undefined}>
+            <Link
+              to="/places/mine"
+              replace
+              state={state}
+              aria-current={active === "places" ? "page" : undefined}
+            >
               {placesLabel}
             </Link>
             <Link
               to="/athletes/venues/mine"
               replace
+              state={state}
               aria-current={active === "listings" ? "page" : undefined}
             >
               {listingsLabel}

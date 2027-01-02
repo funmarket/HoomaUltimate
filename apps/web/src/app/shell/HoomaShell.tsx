@@ -163,7 +163,15 @@ export function HoomaShell({
     onCoachControlRoom: () => navigate("/teams/control"),
     onSettings: () => navigate("/settings"),
     ...(me
-      ? { onWhistleBoard: () => navigate("/whistle"), onMyPlaces: () => navigate("/places/mine") }
+      ? {
+          onWhistleBoard: () => navigate("/whistle"),
+          onMyPlaces: () =>
+            navigate("/places/mine", {
+              state: {
+                placesListingsReturnTo: location.pathname + location.search + location.hash,
+              },
+            }),
+        }
       : {}),
     onPlatformControlRoom: () => navigate("/admin"),
   });

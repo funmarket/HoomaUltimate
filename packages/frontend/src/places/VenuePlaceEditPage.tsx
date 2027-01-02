@@ -1,6 +1,6 @@
 import { type PlaceManagementState } from "@hooma/contracts/places";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useHoomaFrontend } from "../context";
 import { useVenueRead } from "../venues/use-venue-read";
 import { useVenuesText } from "../venues/use-venues-text";
@@ -15,6 +15,7 @@ export function VenuePlaceEditPage() {
   const api = useMemo(() => createPlacesApi(transport), [transport]);
   const { t } = useVenuesText();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const read = useCallback(() => api.manage(placeId ?? ""), [api, placeId]);
   const { value, loading, error, retry } = useVenueRead(placeId ? read : null);
   const [updated, setUpdated] = useState<PlaceManagementState>();
@@ -32,7 +33,7 @@ export function VenuePlaceEditPage() {
         />
       </VenueFrame>
     );
-  const leave = () => navigate("/places/mine");
+  const leave = () => navigate("/places/mine", { replace: true, state });
   async function save(input: VenuePlaceSubmission) {
     if (lock.current || !place) return;
     lock.current = true;

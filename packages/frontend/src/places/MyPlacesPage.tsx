@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import type { MyPlaceItem, PlaceModerationStatus } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";
 import { CheckCircleIcon, ChevronRightIcon, FootballIcon, PinIcon } from "../ui/HoomaIcons";
@@ -9,6 +9,7 @@ import { usePlacesText } from "./use-places-text";
 
 function PlaceRow({ item }: { readonly item: MyPlaceItem }) {
   const { t } = usePlacesText();
+  const { state } = useLocation();
   const id = encodeURIComponent(item.id);
   const isPitch = item.pitchStatus !== null;
   const status: PlaceModerationStatus =
@@ -72,7 +73,11 @@ function PlaceRow({ item }: { readonly item: MyPlaceItem }) {
   return (
     <li className="my-places-row">
       {destination ? (
-        <Link className="my-places-row__target" to={destination.to}>
+        <Link
+          className="my-places-row__target"
+          to={destination.to}
+          state={item.venueRegistration ? state : undefined}
+        >
           {content}
         </Link>
       ) : (
