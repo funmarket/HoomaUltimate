@@ -198,8 +198,8 @@ test("Needs action reports the shared queue count and opens the existing reserva
     );
     assert.ok(view.getAllByText(/Call each customer/).length === 1);
     // The return path leads back to the dashboard.
-    testing.fireEvent.click(view.getByRole("link", { name: /Manage Pitch/ }));
-    await testing.waitFor(() => assert.ok(view.getByText("Venue information")));
+    testing.fireEvent.click(view.getByRole("button", { name: "Close" }));
+    await testing.waitFor(() => assert.ok(view.queryByRole("dialog") === null));
   });
   await withDashboard({}, async ({ testing, view }) => {
     await testing.waitFor(() => assert.ok(view.getByText("Nothing is waiting for confirmation")));
@@ -211,8 +211,8 @@ test("every dashboard entry opens its existing management component and returns 
     [/^Calendar/, "Calendar field"],
     [/^Reservations/, /Needs action/],
     [/^Rentable fields/, "Add a rentable field"],
-    [/^Pricing/, /Manage rates/],
-    [/^Opening hours/, /Manage hours/],
+    [/^Pricing/, "Field"],
+    [/^Opening hours/, /opening hours/i],
     [/^Setup checklist/, /Setup checklist/],
     [/^Pitch gallery/, /Add image URL/],
     [/^Location/, "Save map location"],
@@ -221,7 +221,7 @@ test("every dashboard entry opens its existing management component and returns 
     await testing.waitFor(() => assert.ok(view.getByText("2 rentable fields")));
     for (const [entry, expected] of entries) {
       testing.fireEvent.click(view.getAllByRole("button", { name: entry })[0]!);
-      await testing.waitFor(() => assert.equal(view.queryByText("Venue information"), null));
+      await testing.waitFor(() => assert.ok(view.getByRole("dialog")));
       await testing.waitFor(() =>
         typeof expected === "string"
           ? assert.ok(
@@ -232,8 +232,8 @@ test("every dashboard entry opens its existing management component and returns 
                 view.queryAllByRole("button", { name: expected }).length,
             ),
       );
-      testing.fireEvent.click(view.getByRole("link", { name: /Manage Pitch/ }));
-      await testing.waitFor(() => assert.ok(view.getByText("Venue information")));
+      testing.fireEvent.click(view.getByRole("button", { name: "Close" }));
+      await testing.waitFor(() => assert.ok(view.queryByRole("dialog") === null));
     }
     // Public information is the existing authorized listing editor.
     assert.equal(
@@ -297,11 +297,17 @@ test("the Reservations section pages the awaiting queue and the other reservatio
     );
     testing.fireEvent.click(view.getByRole("button", { name: /Needs action/ }));
     await testing.waitFor(() =>
-      assert.equal(view.container.querySelectorAll(".pitch-booking-management__item").length, 21),
+      assert.equal(
+        view.container.querySelectorAll('section[aria-label="Reservations"] .pitch-row').length,
+        21,
+      ),
     );
     testing.fireEvent.click(view.getAllByRole("button", { name: "Show more" })[0]!);
     await testing.waitFor(() =>
-      assert.equal(view.container.querySelectorAll(".pitch-booking-management__item").length, 26),
+      assert.equal(
+        view.container.querySelectorAll('section[aria-label="Reservations"] .pitch-row').length,
+        26,
+      ),
     );
     assert.ok(view.getByText("All reservations"));
   });
@@ -354,17 +360,17 @@ test("opening and leaving a section keeps one dashboard entry in history", async
     );
     assert.equal(idx(), 1);
     // Switching section replaces the entry; it does not stack another.
-    testing.fireEvent.click(view.getByRole("link", { name: /Manage Pitch/ }));
-    await testing.waitFor(() => assert.ok(view.getByText("Venue information")));
+    testing.fireEvent.click(view.getByRole("button", { name: "Close" }));
+    await testing.waitFor(() => assert.ok(view.queryByRole("dialog") === null));
     assert.equal(idx(), 0);
     assert.equal(window.location.search.includes("section"), false);
   });
   // A deep link has no dashboard entry behind it: returning replaces, never pushes.
   await withDashboard({ search: "&section=hours" }, async ({ testing, view }) => {
-    await testing.waitFor(() => assert.ok(view.getAllByText(/Manage hours/).length));
+    await testing.waitFor(() => assert.ok(view.getByRole("dialog", { name: "Opening hours" })));
     const before = window.history.length;
-    testing.fireEvent.click(view.getByRole("link", { name: /Manage Pitch/ }));
-    await testing.waitFor(() => assert.ok(view.getByText("Venue information")));
+    testing.fireEvent.click(view.getByRole("button", { name: "Close" }));
+    await testing.waitFor(() => assert.ok(view.queryByRole("dialog") === null));
     assert.equal(window.history.length, before);
   });
 });
@@ -389,8 +395,8 @@ test("the completion check shows for a clean zero and a deep-linked section stay
       false,
     );
     const before = window.history.length;
-    testing.fireEvent.click(view.getByRole("link", { name: /Manage Pitch/ }));
-    await testing.waitFor(() => assert.ok(view.getByText("Venue information")));
+    testing.fireEvent.click(view.getByRole("button", { name: "Close" }));
+    await testing.waitFor(() => assert.ok(view.queryByRole("dialog") === null));
     assert.equal(window.history.length, before);
   });
 });

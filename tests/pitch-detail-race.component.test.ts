@@ -125,7 +125,7 @@ async function setup(fetcher: typeof fetch, url = "http://localhost/pitch/place-
   };
 }
 
-test("public Pitch detail puts the booking calendar after the description and gallery", async () => {
+test("public Pitch detail puts the gallery first and opens the booking calendar from Book Pitch", async () => {
   const venue = pitch("place-a", "Pitch A");
   const page = await setup((async (input: RequestInfo | URL) => {
     const { pathname } = new URL(String(input));
@@ -141,14 +141,14 @@ test("public Pitch detail puts the booking calendar after the description and ga
 
   try {
     const description = await page.view.findByText("A floodlit football pitch.", {
-      selector: ".pitch-detail-hero__description",
+      selector: ".pitch-detail-about__panel p",
     });
     const gallery = page.view.getByRole("region", { name: "Pitch A photos" });
-    const calendar = page.view.getByRole("region", { name: "Reserve a Pitch" });
+    assert.equal(page.view.queryByRole("region", { name: "Reserve a Pitch" }), null);
+    page.fireEvent.click(page.view.getByRole("button", { name: "Book Pitch" }));
+    assert.ok(await page.view.findByRole("region", { name: "Reserve a Pitch" }));
     const following = page.dom.window.Node.DOCUMENT_POSITION_FOLLOWING;
     assert.ok(gallery.compareDocumentPosition(description) & following);
-    assert.ok(gallery.compareDocumentPosition(calendar) & following);
-    assert.equal(calendar.parentElement?.nextElementSibling, null);
   } finally {
     page.cleanup();
   }
@@ -222,7 +222,8 @@ test("an authorized original publisher receives the narrowly scoped Edit Pitch a
 
   try {
     await page.view.findByRole("heading", { level: 1, name: "Pitch A" });
-    const edit = page.view.getByRole("link", { name: "Edit Pitch" });
+    page.fireEvent.click(await page.view.findByRole("button", { name: "More" }));
+    const edit = await page.view.findByRole("link", { name: "Edit Pitch" });
     assert.equal(edit.getAttribute("href"), "/pitch/edit?placeId=place-a");
   } finally {
     page.cleanup();
@@ -257,6 +258,8 @@ test("a delayed previous venue response and ownership result cannot replace the 
     page.navigate("place-b");
     await page.waitFor(() => assert.ok(requested.includes("/api/public/v1/pitch/place-b")));
     assert.ok(await page.view.findByRole("heading", { name: "Pitch B" }));
+    if (!page.view.queryByRole("button", { name: "Own this pitch?" }))
+      page.fireEvent.click(page.view.getByRole("button", { name: "More" }));
     assert.ok(page.view.getByRole("button", { name: "Own this pitch?" }));
     assert.equal(page.view.queryByRole("link", { name: "Manage pitch" }), null);
 
@@ -268,6 +271,8 @@ test("a delayed previous venue response and ownership result cannot replace the 
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     assert.ok(page.view.getByRole("heading", { name: "Pitch B" }));
+    if (!page.view.queryByRole("button", { name: "Own this pitch?" }))
+      page.fireEvent.click(page.view.getByRole("button", { name: "More" }));
     assert.ok(page.view.getByRole("button", { name: "Own this pitch?" }));
     assert.equal(page.view.queryByRole("link", { name: "Manage pitch" }), null);
   } finally {
@@ -367,10 +372,11 @@ test("a claim submitted for the old venue cannot change the new venue state", as
 
   try {
     await page.view.findByRole("heading", { level: 1, name: "Pitch A" });
+    page.fireEvent.click(page.view.getByRole("button", { name: "More" }));
     page.fireEvent.click(page.view.getByRole("button", { name: "Own this pitch?" }));
     const evidence = page.view.getByLabelText("Ownership or management evidence");
     page.fireEvent.change(evidence, { target: { value: "I manage this venue directly" } });
-    page.fireEvent.submit(page.view.container.querySelector(".pitch-claim-form")!);
+    page.fireEvent.submit(page.view.container.querySelector("dialog form")!);
     page.navigate("place-b");
     await page.view.findByRole("heading", { name: "Pitch B" });
     await page.act(async () => {
@@ -379,6 +385,8 @@ test("a claim submitted for the old venue cannot change the new venue state", as
     });
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(page.view.queryByText("Ownership claim submitted for App review."), null);
+    if (!page.view.queryByRole("button", { name: "Own this pitch?" }))
+      page.fireEvent.click(page.view.getByRole("button", { name: "More" }));
     assert.ok(page.view.getByRole("button", { name: "Own this pitch?" }));
   } finally {
     page.cleanup();

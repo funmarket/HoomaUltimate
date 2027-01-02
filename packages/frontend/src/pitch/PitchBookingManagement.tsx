@@ -1,3 +1,4 @@
+import { usePitchText } from "./use-pitch-text";
 import type { PitchBookingReadItem } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import type { PitchApi } from "./api";
@@ -22,6 +23,7 @@ export function PitchBookingManagement({
   readonly refreshEpoch: number;
   readonly onChanged: () => void;
 }) {
+  const { t } = usePitchText();
   const { protectedError } = useHoomaFrontend();
   const lists = usePitchReservationLists(api, placeId, true, refreshEpoch, protectedError);
   const { loaded, error } = lists;
@@ -36,7 +38,7 @@ export function PitchBookingManagement({
         ) : null}
         <button
           type="button"
-          className="pitch-action"
+          className="pitch-btn"
           disabled={lists.loadingMore !== null}
           onClick={() => void lists.loadMore(view)}
         >
@@ -50,64 +52,59 @@ export function PitchBookingManagement({
     ) : null;
 
   const renderItem = (booking: PitchBookingReadItem) => (
-    <article className="pitch-booking-management__item" key={booking.id}>
-      <div className="pitch-booking-management__summary">
-        <strong>
-          {booking.resource.name} · {pitchBookingWhen(booking)}
-        </strong>
-        <p>
-          {booking.customer?.displayName ?? booking.customer?.username ?? "Customer"} ·{" "}
-          {pitchBookingStatusLabel(booking)}
-        </p>
-        <p className="muted">
-          {pitchBookingPrice(booking)}
+    <article className="pitch-row pitch-row--block" key={booking.id}>
+      <div>
+        <strong>{pitchBookingWhen(booking)}</strong>
+        <small>
+          {booking.resource.name} · {pitchBookingPrice(booking)}
           {booking.paymentStatus === "PAID"
             ? " · Paid"
             : booking.paymentStatus === "UNPAID"
               ? " · Unpaid"
               : ""}
-        </p>
-        {booking.viewerRole === "OWNER" && booking.customerNoShowWarning ? (
-          <PitchYellowCardNotice
-            expiresAt={booking.customerNoShowWarning.expiresAt}
-            audience="OWNER"
-          />
-        ) : null}
-        <a href={`/pitch/bookings/${encodeURIComponent(booking.id)}`}>View booking details</a>
+        </small>
+        <small>
+          {booking.customer?.displayName ?? booking.customer?.username ?? "Customer"} ·{" "}
+          {pitchBookingStatusLabel(booking)}
+        </small>
       </div>
-      <div className="pitch-booking-management__actions">
-        <PitchBookingActions booking={booking} onChanged={onChanged} />
-        <PitchPaymentReceiptAction booking={booking} onConfirmed={onChanged} />
-      </div>
+      {booking.viewerRole === "OWNER" && booking.customerNoShowWarning ? (
+        <PitchYellowCardNotice
+          expiresAt={booking.customerNoShowWarning.expiresAt}
+          audience="OWNER"
+        />
+      ) : null}
+      <a className="pitch-btn" href={`/pitch/bookings/${encodeURIComponent(booking.id)}`}>
+        {t("viewBooking")}
+      </a>
+      <PitchBookingActions booking={booking} onChanged={onChanged} />
+      <PitchPaymentReceiptAction booking={booking} onConfirmed={onChanged} />
     </article>
   );
 
   return (
-    <section
-      className="panel pitch-booking-management"
-      aria-labelledby="pitch-booking-management-title"
-    >
-      <h3 id="pitch-booking-management-title">
-        Needs action
-        {items.pending.length ? (
+    <section className="pitch-sheet-fields" aria-label="Reservations">
+      {items.pending.length ? (
+        <h3>
+          {t("manageNeedsAction")}
           <span
-            className="pitch-booking-management__badge"
+            className="pitch-tag"
             aria-label={`${items.pending.length}${lists.awaitingHasMore ? "+" : ""} awaiting confirmation`}
           >
             {items.pending.length}
             {lists.awaitingHasMore ? "+" : ""}
           </span>
-        ) : null}
-      </h3>
+        </h3>
+      ) : null}
       {error ? (
         <p className="error" role="alert">
           {error}
         </p>
       ) : null}
       {!loaded ? (
-        <p role="status">Loading reservations…</p>
+        <p role="status">{t("manageLoadingReservations")}</p>
       ) : items.pending.length + items.rest.length === 0 ? (
-        <p className="muted">No reservations yet.</p>
+        <p className="muted">{t("noReservations")}</p>
       ) : (
         <>
           {items.pending.length ? (
@@ -120,9 +117,9 @@ export function PitchBookingManagement({
               {more("awaiting", lists.awaitingHasMore)}
             </>
           ) : (
-            <p className="muted">Nothing is waiting for confirmation.</p>
+            <p className="muted">{t("manageNothingWaiting")}</p>
           )}
-          {items.rest.length ? <h4>All reservations</h4> : null}
+          {items.rest.length ? <h4>{t("allReservations")}</h4> : null}
           {items.rest.map(renderItem)}
           {more("other", lists.otherHasMore)}
         </>

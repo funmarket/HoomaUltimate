@@ -39,6 +39,8 @@ type Props = {
   readonly showCoordinates?: boolean;
   readonly autoFillGeography?: boolean;
   readonly preserveLabelOnMove?: boolean;
+  /** Existing-place editors retain user-entered geography when no map point was chosen. */
+  readonly preserveManualGeography?: boolean;
   /** Reuse the Create Match map-and-address sheet in a guided step. */
   readonly flow?: { readonly active: boolean; readonly children?: ReactNode };
   readonly onGeographyChange?: (value: {
@@ -60,6 +62,11 @@ type Props = {
     invalidAddress: string;
     locationSearchError: string;
   }>;
+  /** Draws the section without its card, number or hint, for a surface that already titles it. */
+  readonly plain?: boolean;
+  readonly numbered?: boolean;
+  /** Folds latitude and longitude under this summary. */
+  readonly collapsedCoordinates?: string;
 };
 
 export function PlaceLocationFields({
@@ -72,9 +79,13 @@ export function PlaceLocationFields({
   showCoordinates = true,
   autoFillGeography = false,
   preserveLabelOnMove = true,
+  preserveManualGeography = false,
   flow,
   onGeographyChange,
   labels,
+  plain = false,
+  numbered = !plain,
+  collapsedCoordinates,
 }: Props) {
   const { t: profileText } = useHoomaTranslation("profile");
   const { t: playText } = useHoomaTranslation("play");
@@ -93,7 +104,13 @@ export function PlaceLocationFields({
         ? { address, latitude: "", longitude: "" }
         : { ...value, address },
     );
-    if (changed && !value.pinUnnamed) onGeographyChange?.({ city: "", countryCode: "", houma: "" });
+    if (
+      changed &&
+      !value.pinUnnamed &&
+      (!preserveManualGeography || value.latitude.trim() || value.longitude.trim())
+    ) {
+      onGeographyChange?.({ city: "", countryCode: "", houma: "" });
+    }
   }
 
   const fieldClass = flow ? "play-field" : "hooma-field";
@@ -228,17 +245,21 @@ export function PlaceLocationFields({
   }
 
   return (
-    <section className="hooma-form__section">
-      <div className="hooma-form__section-heading">
-        <span>02</span>
-        <div>
-          <h2>{labels?.location ?? "Location"}</h2>
-          <p>
-            {labels?.locationHint ??
-              "Coordinates are optional. Changing the address clears the map point."}
-          </p>
+    <section className={`hooma-form__section${plain ? " hooma-form__section--plain" : ""}`}>
+      {plain && !labels?.location ? null : (
+        <div className="hooma-form__section-heading">
+          {numbered ? <span>02</span> : null}
+          <div>
+            <h2>{labels?.location ?? "Location"}</h2>
+            {!numbered ? null : (
+              <p>
+                {labels?.locationHint ??
+                  "Coordinates are optional. Changing the address clears the map point."}
+              </p>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       <label className="hooma-field">
         <span>{labels?.address ?? "Address *"}</span>
         <input
@@ -297,38 +318,56 @@ export function PlaceLocationFields({
       ) : null}
       <div className="hooma-form__grid">{geographyFields}</div>
       {showCoordinates ? (
-        <div className="hooma-form__grid">
-          <label className="hooma-field">
-            <span>
-              Latitude <em>optional</em>
-            </span>
-            <input
-              name="latitude"
-              type="number"
-              min="-90"
-              max="90"
-              step="any"
-              value={value.latitude}
-              onChange={(event) => edit({ ...value, latitude: event.target.value })}
-            />
-          </label>
-          <label className="hooma-field">
-            <span>
-              Longitude <em>optional</em>
-            </span>
-            <input
-              name="longitude"
-              type="number"
-              min="-180"
-              max="180"
-              step="any"
-              value={value.longitude}
-              onChange={(event) => edit({ ...value, longitude: event.target.value })}
-            />
-          </label>
-        </div>
+        <Coordinates summary={collapsedCoordinates}>
+          <div className="hooma-form__grid">
+            <label className="hooma-field">
+              <span>
+                Latitude <em>optional</em>
+              </span>
+              <input
+                name="latitude"
+                type="number"
+                min="-90"
+                max="90"
+                step="any"
+                value={value.latitude}
+                onChange={(event) => edit({ ...value, latitude: event.target.value })}
+              />
+            </label>
+            <label className="hooma-field">
+              <span>
+                Longitude <em>optional</em>
+              </span>
+              <input
+                name="longitude"
+                type="number"
+                min="-180"
+                max="180"
+                step="any"
+                value={value.longitude}
+                onChange={(event) => edit({ ...value, longitude: event.target.value })}
+              />
+            </label>
+          </div>
+        </Coordinates>
       ) : null}
     </section>
+  );
+}
+
+function Coordinates({
+  summary,
+  children,
+}: {
+  readonly summary: string | undefined;
+  readonly children: ReactNode;
+}) {
+  if (!summary) return <>{children}</>;
+  return (
+    <details className="hooma-form__advanced">
+      <summary>{summary}</summary>
+      {children}
+    </details>
   );
 }
 

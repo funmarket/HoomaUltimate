@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId } from "react";
 import type {
   PitchBookingPaymentMethod,
   PitchCustomerStanding,
@@ -8,25 +8,25 @@ import { useDismissibleLayer } from "../navigation/dismissible-layers";
 import type { PitchReservationTarget } from "./pitch-reservation-target";
 import { formatPitchHourlyRate } from "./pricing";
 import { PitchYellowCardNotice } from "./PitchYellowCard";
-
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+import { PitchSheet } from "./PitchSheet";
+import { usePitchText } from "./use-pitch-text";
+import { pitchReservationTimeLabel } from "./pitch-booking-labels";
 
 const PAYMENT_CHOICES: readonly {
   readonly method: PitchBookingPaymentMethod;
-  readonly label: string;
-  readonly hint: string;
+  readonly label: Parameters<ReturnType<typeof usePitchText>["t"]>[0];
+  readonly hint: Parameters<ReturnType<typeof usePitchText>["t"]>[0];
 }[] = [
-  { method: "CASH", label: "Cash", hint: "Pay the venue owner when you arrive." },
+  { method: "CASH", label: "cashPayment", hint: "cashPaymentHint" },
   {
     method: "PAY_BY_PHONE",
-    label: "Payment by phone",
-    hint: "Arrange payment with the venue by phone.",
+    label: "phonePayment",
+    hint: "phonePaymentHint",
   },
 ];
 
 /**
- * Bottom-sheet card holding the whole reservation step on the page the customer is already on:
+ * Bottom sheet holding the whole reservation step on the page the customer is already on:
  * server price, payment arrangement and the final Reserve action.
  */
 export function PitchReservationSheet({
@@ -35,6 +35,7 @@ export function PitchReservationSheet({
   placePhone,
   paymentMethod,
   onPaymentMethodChange,
+  onDurationChange,
   callbackPhone,
   onCallbackPhoneChange,
   noShowWarning,
@@ -49,6 +50,7 @@ export function PitchReservationSheet({
   readonly quote: PitchRentalQuote | null;
   readonly placePhone: string | null;
   readonly paymentMethod: PitchBookingPaymentMethod;
+  readonly onDurationChange?: (minutes: number) => void;
   readonly onPaymentMethodChange: (paymentMethod: PitchBookingPaymentMethod) => void;
   readonly callbackPhone: string;
   readonly onCallbackPhoneChange: (phone: string) => void;
@@ -59,107 +61,112 @@ export function PitchReservationSheet({
   readonly error: string;
   readonly notice: string;
 }) {
-  const headingId = useId();
+  const { t, language } = usePitchText();
   const phoneId = useId();
-  const sheetRef = useRef<HTMLDivElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  const slot = target.slotDurationMinutes ?? target.durationMinutes;
+  const time = quote
+    ? pitchReservationTimeLabel(
+        quote.startsAt,
+        quote.endsAt,
+        quote.timeZone,
+        language === "ar" ? "ar-TN-u-nu-latn" : language,
+      )
+    : null;
+  const venueClock = quote
+    ? new Intl.DateTimeFormat("en-GB", {
+        timeZone: quote.timeZone,
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      })
+    : null;
+  const venueRange =
+    quote && venueClock
+      ? `${venueClock.format(new Date(quote.startsAt))}–${venueClock.format(new Date(quote.endsAt))} · ${quote.timeZone}`
+      : null;
   const free = quote !== null && quote.amountMinor === 0;
   useDismissibleLayer(onClose);
 
   useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    sheetRef.current?.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
     return () => {
       document.body.style.overflow = previousOverflow;
-      if (opener?.isConnected) opener.focus();
     };
   }, []);
 
-  function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      onCloseRef.current();
-      return;
-    }
-    if (event.key !== "Tab") return;
-    const focusable = Array.from(sheetRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (!first || !last) return;
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
   return (
-    <div
-      className="pitch-reservation-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div
-        ref={sheetRef}
-        className="pitch-reservation-sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={headingId}
-        onKeyDown={handleKeyDown}
-      >
-        <header className="pitch-reservation-sheet__header">
-          <div>
-            <p className="pitch-reservation-sheet__eyebrow">SCORE UR SPOT</p>
-            <h2 id={headingId} tabIndex={-1} data-initial-focus>
-              {target.placeName}
-            </h2>
-            <p className="pitch-reservation-sheet__when">
-              {target.resourceName} · {target.localStart}–{target.localEnd}
-              {quote ? ` (${quote.timeZone})` : ""}
-            </p>
-          </div>
-          <button
-            type="button"
-            className="pitch-reservation-sheet__close"
-            aria-label="Close reservation"
-            onClick={onClose}
-          >
-            ×
-          </button>
-        </header>
+    <PitchSheet title={target.placeName} onClose={onClose} closeLabel={t("closeSheet")}>
+      <div className="pitch-sheet-fields pitch-reservation">
+        <p className="pitch-noticebox">
+          {target.resourceName}
+          {time ? (
+            <>
+              <br />
+              {time.device}
+              {venueRange ? (
+                <>
+                  <br />
+                  {t("venueTime", { zone: venueRange })}
+                </>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <br />
+              {target.durationMinutes === slot
+                ? `${target.localStart}–${target.localEnd}`
+                : target.localStart}
+            </>
+          )}
+          {quote ? (
+            <strong>
+              {t("reservationTotal", { minutes: quote.durationMinutes })}{" "}
+              {free
+                ? t("bookingFree")
+                : `${formatPitchHourlyRate(quote.amountMinor, quote.currency)} ${quote.currency}`}
+            </strong>
+          ) : null}
+        </p>
 
+        {onDurationChange ? (
+          <fieldset className="pitch-slot-duration">
+            <legend>{t("reservationDuration")}</legend>
+            <div className="pitch-slot-duration__stepper">
+              <button
+                type="button"
+                aria-label={t("decreaseBookingDuration")}
+                disabled={confirming || target.durationMinutes <= slot}
+                onClick={() => onDurationChange(target.durationMinutes - slot)}
+              >
+                −
+              </button>
+              <output aria-live="polite">
+                {t("slotMinutes", { minutes: target.durationMinutes })}
+              </output>
+              <button
+                type="button"
+                aria-label={t("increaseBookingDuration")}
+                disabled={confirming || target.durationMinutes + slot > 1440}
+                onClick={() => onDurationChange(target.durationMinutes + slot)}
+              >
+                +
+              </button>
+            </div>
+            <p className="pitch-note">{t("bookingDurationStep", { minutes: slot })}</p>
+          </fieldset>
+        ) : null}
         {noShowWarning ? (
           <PitchYellowCardNotice expiresAt={noShowWarning.expiresAt} audience="CUSTOMER" />
         ) : null}
 
         {quote ? (
           <>
-            <p className="pitch-reservation-sheet__total">
-              <span>Total for {quote.durationMinutes} minutes</span>
-              <strong>
-                {free
-                  ? "Free"
-                  : `${formatPitchHourlyRate(quote.amountMinor, quote.currency)} ${quote.currency}`}
-              </strong>
-            </p>
             {!free ? (
-              <fieldset className="pitch-reservation-sheet__payment">
-                <legend>Payment arrangement</legend>
+              <fieldset className="pitch-sheet-fields">
+                <legend>{t("paymentArrangement")}</legend>
                 {PAYMENT_CHOICES.map((choice) => (
-                  <label
-                    key={choice.method}
-                    className={
-                      paymentMethod === choice.method
-                        ? "pitch-reservation-sheet__choice is-selected"
-                        : "pitch-reservation-sheet__choice"
-                    }
-                  >
+                  <label key={choice.method} className="pitch-row pitch-radio">
                     <input
                       type="radio"
                       name="pitch-payment-arrangement"
@@ -168,55 +175,46 @@ export function PitchReservationSheet({
                       onChange={() => onPaymentMethodChange(choice.method)}
                     />
                     <span>
-                      <strong>{choice.label}</strong>
-                      <small>{choice.hint}</small>
+                      <strong>{t(choice.label)}</strong>
+                      <small>{t(choice.hint)}</small>
                     </span>
                   </label>
                 ))}
                 {paymentMethod === "PAY_BY_PHONE" && placePhone ? (
-                  <a
-                    className="pitch-reservation-sheet__call"
-                    href={`tel:${placePhone.replace(/[^+\d]/g, "")}`}
-                  >
-                    Call now · {placePhone}
+                  <a className="pitch-btn" href={`tel:${placePhone.replace(/[^+\d]/g, "")}`}>
+                    {t("callNow", { phone: placePhone })}
                   </a>
                 ) : null}
-                <p className="pitch-reservation-sheet__note">
-                  HOOMA does not process this payment. Your reservation shows as unpaid until the
-                  venue owner confirms it.
-                </p>
+                <p className="pitch-note">{t("bookingPaymentNotice")}</p>
               </fieldset>
             ) : null}
           </>
         ) : error ? null : (
-          <p className="muted" role="status">
-            Checking the current price…
+          <p className="pitch-note" role="status">
+            {t("checkingCurrentPrice")}
           </p>
         )}
 
         {quote ? (
-          <div className="pitch-reservation-sheet__phone">
-            <label htmlFor={phoneId}>Your phone number</label>
+          <div className="pitch-sheet-fields">
+            <label htmlFor={phoneId}>{t("yourPhone")}</label>
             <input
               id={phoneId}
               type="tel"
               inputMode="tel"
               autoComplete="tel"
-              placeholder="+216 20 123 456"
+              placeholder={t("phoneLabel")}
               value={callbackPhone}
               onChange={(event) => onCallbackPhoneChange(event.target.value)}
               aria-describedby={`${phoneId}-hint`}
               required
             />
-            <small id={`${phoneId}-hint`}>
-              The venue calls you on this number to confirm your reservation. It is shared only with
-              the venue.
-            </small>
+            <small id={`${phoneId}-hint`}>{t("bookingPhoneHint")}</small>
           </div>
         ) : null}
 
         {notice ? (
-          <p className="pitch-reservation-sheet__notice" role="status">
+          <p className="pitch-note" role="status">
             {notice}
           </p>
         ) : null}
@@ -226,26 +224,26 @@ export function PitchReservationSheet({
           </p>
         ) : null}
 
-        <div className="pitch-reservation-sheet__actions">
+        <div className="pitch-sheet-fields">
           {quote ? (
             <button
               type="button"
-              className="pitch-reservation-sheet__confirm"
+              className="pitch-btn pitch-btn--primary"
               onClick={() => onConfirm(free ? undefined : paymentMethod)}
               disabled={confirming}
             >
               {confirming
-                ? "Reserving…"
+                ? t("reservingPitch")
                 : free
-                  ? "Confirm free reservation"
-                  : `Reserve with ${paymentMethod === "CASH" ? "Cash" : "payment by phone"}`}
+                  ? t("confirmFreeReservation")
+                  : t(paymentMethod === "CASH" ? "reserveCash" : "reservePhone")}
             </button>
           ) : null}
-          <button type="button" className="pitch-reservation-sheet__cancel" onClick={onClose}>
-            Choose another time
+          <button type="button" className="pitch-btn" onClick={onClose}>
+            {t("chooseAnotherTime")}
           </button>
         </div>
       </div>
-    </div>
+    </PitchSheet>
   );
 }

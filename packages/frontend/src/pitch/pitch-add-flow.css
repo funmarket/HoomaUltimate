@@ -63,7 +63,7 @@
   inline-size: 52px;
   block-size: 44px;
   border-radius: 6px;
-  object-fit: cover;
+  object-fit: contain;
   background: var(--play-field);
 }
 

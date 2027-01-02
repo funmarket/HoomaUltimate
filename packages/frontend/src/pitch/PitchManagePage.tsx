@@ -9,20 +9,29 @@ import { PitchCapabilityOnboarding } from "./PitchCapabilityOnboarding";
 import { PitchManageDashboard } from "./PitchManageDashboard";
 import { PitchPhotoManager } from "./PitchPhotoManager";
 import { PitchResourceManager } from "./PitchResourceManager";
+import { PitchFieldSettings } from "./PitchFieldSettings";
+import { PitchSheet } from "./PitchSheet";
 import { PitchSetupChecklist } from "./PitchSetupChecklist";
 import {
   PitchVenueLocationEditor,
   PitchVenueLocationInitializer,
 } from "./PitchVenueLocationEditor";
-import {
-  pitchManageHref,
-  usePitchManageSection,
-  type PitchManageSection,
-} from "./pitch-manage-sections";
+import { usePitchManageSection, type PitchManageSection } from "./pitch-manage-sections";
 import { usePitchAwaitingCount } from "./usePitchAwaitingCount";
 import { PitchOwnerCalendar } from "./PitchOwnerCalendar";
 import { PitchBookingManagement } from "./PitchBookingManagement";
 import { usePitchOwnerOperations } from "./usePitchOwnerOperations";
+
+const SECTION_TITLE = {
+  reservations: "manageReservations",
+  calendar: "manageCalendar",
+  fields: "manageRentableFields",
+  pricing: "managePricing",
+  hours: "manageOpeningHours",
+  setup: "manageSetup",
+  gallery: "managePitchGallery",
+  location: "manageLocation",
+} as const satisfies Record<PitchManageSection, string>;
 
 export function PitchManagePage() {
   const { t } = usePitchText();
@@ -108,28 +117,14 @@ export function PitchManagePage() {
     <div className="hooma-lane--content">
       <section className="pitch-owner-page pitch-manage-page">
         <header className="pitch-owner-header">
-          {visibleSection ? (
-            <a
-              className="pitch-owner-header__back"
-              href={pitchManageHref(management!.place.id)}
-              aria-label={t("managePitchTitle")}
-              onClick={(event) => {
-                event.preventDefault();
-                openSection(null);
-              }}
-            >
-              <HoomaBackIcon /> {t("managePitchShort")}
-            </a>
-          ) : (
-            <a
-              className="pitch-owner-header__back"
-              href={placeId ? `/pitch/${encodeURIComponent(placeId)}` : "/pitch"}
-            >
-              <HoomaBackIcon /> {t("pitches")}
-            </a>
-          )}
+          <a
+            className="pitch-owner-header__back"
+            href={placeId ? `/pitch/${encodeURIComponent(placeId)}` : "/pitch"}
+          >
+            <HoomaBackIcon /> {t("pitchBack")}
+          </a>
           <h1>{t("managePitchTitle")}</h1>
-          {!visibleSection && approved && owner && management ? (
+          {approved && owner && management ? (
             <a
               className="pitch-owner-header__icon"
               href={`/pitch/edit?placeId=${encodeURIComponent(management.place.id)}`}
@@ -147,105 +142,116 @@ export function PitchManagePage() {
             {owner ? (
               <PitchVenueLocationInitializer place={management.place} onSaved={loadManagement} />
             ) : null}
-            {!visibleSection ? (
-              <>
-                <PitchManageDashboard
-                  management={management}
-                  activeFieldCount={activeFieldCount}
-                  awaiting={awaiting}
-                  onOpen={openSection}
-                />
+            <PitchManageDashboard
+              management={management}
+              activeFieldCount={activeFieldCount}
+              awaiting={awaiting}
+              onOpen={openSection}
+            />
 
-                {pending ? (
-                  <section className="panel pitch-owner-state">
-                    <p className="eyebrow">PENDING REVIEW</p>
-                    <p>{pending.summary}</p>
-                    <p className="muted">
-                      Current public Pitch details remain unchanged until approval.
-                    </p>
-                  </section>
-                ) : null}
+            {pending ? (
+              <section className="panel pitch-owner-state">
+                <p className="eyebrow">PENDING REVIEW</p>
+                <p>{pending.summary}</p>
+                <p className="muted">
+                  Current public Pitch details remain unchanged until approval.
+                </p>
+              </section>
+            ) : null}
 
-                {!pending && rejected ? (
-                  <section className="panel pitch-owner-state">
-                    <p className="eyebrow">LATEST UPDATE REJECTED</p>
-                    <p>{rejected.summary}</p>
-                    {rejected.reviewNote ? (
-                      <p className="muted">App review note: {rejected.reviewNote}</p>
-                    ) : null}
-                  </section>
+            {!pending && rejected ? (
+              <section className="panel pitch-owner-state">
+                <p className="eyebrow">LATEST UPDATE REJECTED</p>
+                <p>{rejected.summary}</p>
+                {rejected.reviewNote ? (
+                  <p className="muted">App review note: {rejected.reviewNote}</p>
                 ) : null}
+              </section>
+            ) : null}
 
-                {approved && !owner ? (
-                  <p className="muted">
-                    Platform admin access is view-only for verified-owner Pitch operations.
-                  </p>
-                ) : null}
-                {!approved ? (
-                  <PitchCapabilityOnboarding
-                    key={pending?.id ?? "initial-pitch-capability"}
-                    management={management}
-                    onSubmitted={loadManagement}
+            {approved && !owner ? (
+              <p className="muted">
+                Platform admin access is view-only for verified-owner Pitch operations.
+              </p>
+            ) : null}
+            {!approved ? (
+              <PitchCapabilityOnboarding
+                key={pending?.id ?? "initial-pitch-capability"}
+                management={management}
+                onSubmitted={loadManagement}
+              />
+            ) : null}
+            {visibleSection ? (
+              <PitchSheet
+                key={visibleSection}
+                title={t(SECTION_TITLE[visibleSection])}
+                onClose={() => openSection(null)}
+              >
+                {visibleSection === "gallery" ? (
+                  <PitchPhotoManager
+                    place={management.place}
+                    maxImages={management.verifiedOwnership ? 3 : 6}
+                    onChanged={loadManagement}
                   />
                 ) : null}
-              </>
-            ) : null}
-
-            {visibleSection === "gallery" ? (
-              <PitchPhotoManager
-                place={management.place}
-                maxImages={management.verifiedOwnership ? 3 : 6}
-                onChanged={loadManagement}
-              />
-            ) : null}
-            {visibleSection === "location" ? (
-              <PitchVenueLocationEditor place={management.place} onSaved={loadManagement} />
-            ) : null}
-            {visibleSection === "setup" ? (
-              <PitchSetupChecklist
-                key={management.place.id}
-                scheduleVersion={operations.scheduleVersion}
-                placeId={management.place.id}
-                countryCode={management.place.countryCode}
-                timeZone={management.place.timezone}
-                resources={operations.resources}
-                onOpenSection={openSection}
-              />
-            ) : null}
-            {visibleSection === "fields" ||
-            visibleSection === "pricing" ||
-            visibleSection === "hours" ? (
-              <PitchResourceManager
-                view={visibleSection}
-                placeId={management.place.id}
-                resources={operations.resources}
-                loadError={operations.resourcesError}
-                onFieldsChanged={operations.fieldsChanged}
-                onHoursChanged={operations.hoursChanged}
-                readOnly={readOnly}
-                venueTimeZoneReady={Boolean(
-                  management.place.countryCode && management.place.timezone,
-                )}
-              />
-            ) : null}
-            {visibleSection === "reservations" ? (
-              <PitchBookingManagement
-                api={api}
-                placeId={management.place.id}
-                refreshEpoch={operations.bookingsEpoch}
-                onChanged={operations.paymentConfirmed}
-              />
-            ) : null}
-            {visibleSection === "calendar" ? (
-              <PitchOwnerCalendar
-                placeId={management.place.id}
-                venueTimeZone={management.place.timezone}
-                resources={operations.resources}
-                resourcesError={operations.resourcesError}
-                refreshEpoch={operations.calendarEpoch}
-                onBlocksChanged={operations.blocksChanged}
-                onPaymentConfirmed={operations.paymentConfirmed}
-              />
+                {visibleSection === "location" ? (
+                  <PitchVenueLocationEditor place={management.place} onSaved={loadManagement} />
+                ) : null}
+                {visibleSection === "setup" ? (
+                  <PitchSetupChecklist
+                    key={management.place.id}
+                    scheduleVersion={operations.scheduleVersion}
+                    placeId={management.place.id}
+                    countryCode={management.place.countryCode}
+                    timeZone={management.place.timezone}
+                    resources={operations.resources}
+                    onOpenSection={openSection}
+                  />
+                ) : null}
+                {visibleSection === "fields" ? (
+                  <PitchResourceManager
+                    placeId={management.place.id}
+                    resources={operations.resources}
+                    loadError={operations.resourcesError}
+                    onFieldsChanged={operations.fieldsChanged}
+                    readOnly={readOnly}
+                    venueTimeZoneReady={Boolean(
+                      management.place.countryCode && management.place.timezone,
+                    )}
+                  />
+                ) : null}
+                {visibleSection === "pricing" || visibleSection === "hours" ? (
+                  <PitchFieldSettings
+                    key={visibleSection}
+                    view={visibleSection}
+                    placeId={management.place.id}
+                    resources={operations.resources}
+                    loadError={operations.resourcesError}
+                    onFieldsChanged={operations.fieldsChanged}
+                    onHoursChanged={operations.hoursChanged}
+                    readOnly={readOnly}
+                  />
+                ) : null}
+                {visibleSection === "reservations" ? (
+                  <PitchBookingManagement
+                    api={api}
+                    placeId={management.place.id}
+                    refreshEpoch={operations.bookingsEpoch}
+                    onChanged={operations.paymentConfirmed}
+                  />
+                ) : null}
+                {visibleSection === "calendar" ? (
+                  <PitchOwnerCalendar
+                    placeId={management.place.id}
+                    venueTimeZone={management.place.timezone}
+                    resources={operations.resources}
+                    resourcesError={operations.resourcesError}
+                    refreshEpoch={operations.calendarEpoch}
+                    onBlocksChanged={operations.blocksChanged}
+                    onPaymentConfirmed={operations.paymentConfirmed}
+                  />
+                ) : null}
+              </PitchSheet>
             ) : null}
           </>
         ) : null}

@@ -27,24 +27,16 @@ test("Pitch detail puts venue media first and retains contact and About", () => 
   const detail = source("packages/frontend/src/pitch/PitchDetailPage.tsx");
 
   assert.match(detail, /<PlaceGallery place=\{place\} \/>/);
-  const contact = detail.indexOf('className="pitch-contact-card"');
   const gallery = detail.indexOf("<PlaceGallery");
   const about = detail.indexOf('className="pitch-detail-about"');
-  assert.ok(gallery >= 0 && gallery < contact && contact < about);
-  assert.match(
-    detail,
-    /<h2 id="pitch-address-heading">\s*<PinIcon[^>]*\/>\s*\{t\("address"\)\}\s*<\/h2>/,
-  );
+  assert.ok(gallery >= 0 && gallery < about);
   assert.equal(pitchEnglish.address, "Address");
-  assert.match(detail, />HOOMA:<\/strong>/);
-  assert.match(detail, /className="pitch-contact-card__phone"/);
-  assert.match(
-    detail,
-    /<h2 id="pitch-about-heading">\s*<InfoIcon\s*\/>\s*\{t\("about"\)\}\s*<\/h2>/,
-  );
   assert.equal(pitchEnglish.about, "About");
-  assert.match(detail, /<bdi>\{place\.houma \|\| t\("viewMap"\)\}<\/bdi>/);
   assert.equal(pitchEnglish.viewMap, "View on map");
+  for (const window of ["map", "directions", "contact", "details"])
+    assert.match(detail, new RegExp(`sheet === "${window}"`));
+  assert.match(detail, /href=\{`tel:\$\{place\.phone\}`\}/);
+  assert.match(detail, /openStreetMapHref\(place\)/);
   // The public price comes only from field pricing, never the legacy venue-wide rate.
   assert.match(
     detail,
@@ -61,8 +53,10 @@ test("Pitch detail keeps Pitch-only navigation and ownership actions", () => {
   assert.match(detail, /className="pitch-detail-toolbar"/);
   assert.match(detail, /<PitchUpcomingGames key=\{place.id\} placeId=\{place.id\}/);
   assert.equal(pitchEnglish.sections, "Pitch sections");
-  assert.match(detail, /Own this pitch\?/);
-  assert.match(detail, /CLAIM THIS PITCH/);
+  assert.match(detail, /\{t\("ownPitch"\)\}/);
+  assert.equal(pitchEnglish.ownPitch, "Own this pitch?");
+  assert.match(detail, /\{t\("claimPitch"\)\}/);
+  assert.equal(pitchEnglish.claimPitch, "Claim this pitch");
   assert.match(detail, /!hasActiveVerifiedOwnership/);
   assert.doesNotMatch(detail, /Back to Watch|Upcoming Watch events|WatchTicket|CulturalEventCard/);
 });
@@ -76,15 +70,11 @@ test("Pitch detail uses prefilled match creation and theme-aware booking actions
   const css = `${pitchCss}\n${detailCss}`;
 
   assert.match(detail, /new URLSearchParams\(\{ type: "PLAY", placeId: place.id \}\)/);
-  assert.match(detail, /document.getElementById\("pitch-book"\)\?\.scrollIntoView/);
+  assert.match(detail, /setSheet\("book"\)/);
   assert.equal(pitchEnglish.addPitch, "Add a Pitch");
   assert.doesNotMatch(detail, />\s*Suggest a Pitch\s*</);
   assert.match(
     css,
     /\.pitch-detail-action--primary\s*\{[^}]*background:\s*var\(--hooma-palette-accent\)/,
-  );
-  assert.match(
-    css,
-    /\.pitch-contact-card__phone\s*\{[^}]*border:\s*1px solid var\(--hooma-palette-outline\)/,
   );
 });

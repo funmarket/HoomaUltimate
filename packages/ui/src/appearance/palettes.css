@@ -37,6 +37,8 @@
   --hooma-artwork-scrim: rgb(0 0 0 / 64%);
   --hooma-accent-on-artwork: var(--hooma-palette-accent);
   --hooma-field-fill: var(--hooma-palette-canvas);
+  /* The Pitch reserve button keeps one green in every appearance. */
+  --hooma-pitch-reserve: #1b2920;
   --hooma-field-ink: var(--hooma-palette-text);
   --hooma-field-hint: var(--hooma-palette-muted);
   --hooma-field-outline: var(--hooma-palette-outline);

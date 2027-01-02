@@ -186,8 +186,8 @@ test("Manage Pitch shares one field list and refreshes only the data each owner 
     );
     const openSection = (name: RegExp) => fireEvent.click(view.getByRole("button", { name }));
     const backToDashboard = async () => {
-      fireEvent.click(view.getByRole("link", { name: /Manage Pitch/ }));
-      await waitFor(() => assert.ok(view.getByText("Venue information")));
+      fireEvent.click(view.getByRole("button", { name: "Close" }));
+      await waitFor(() => assert.ok(view.queryByRole("dialog") === null));
     };
     await waitFor(() => assert.ok(view.getByText("Nothing is waiting for confirmation")));
     await waitFor(() => assert.ok(view.getByText("1 rentable field")));
@@ -240,7 +240,6 @@ test("Manage Pitch shares one field list and refreshes only the data each owner 
     await backToDashboard();
     openSection(/^Opening hours/);
     before = snapshot();
-    fireEvent.click(view.getByRole("button", { name: "Manage hours" }));
     await waitFor(() => assert.ok(view.getByRole("button", { name: "Save opening hours" })));
     fireEvent.click(view.getByRole("button", { name: "Save opening hours" }));
     await waitFor(() =>

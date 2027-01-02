@@ -5,8 +5,8 @@ import type {
   PitchResourceSummary,
 } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
-import { CalendarIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
+import { PitchOwnerWeekStrip } from "./PitchOwnerWeekStrip";
 import { PitchCalendarMonthGrid } from "./PitchCalendarMonthGrid";
 import { pitchOwnerUnavailableNotice } from "./pitch-owner-day-status";
 import { PitchAllFieldsDay } from "./PitchAllFieldsDay";
@@ -59,6 +59,7 @@ export function PitchOwnerCalendar({
   const today = pitchCalendarToday(venueTimeZone);
   const [selectedDate, setSelectedDate] = useState(today);
   const [month, setMonth] = useState(() => pitchCalendarMonth(today));
+  const [monthView, setMonthView] = useState(false);
   const [blockEditorPreset, setBlockEditorPreset] = useState<BlockEditorPreset | null>(null);
   const [blockSaving, setBlockSaving] = useState(false);
   const [mutatingBlockId, setMutatingBlockId] = useState<string | null>(null);
@@ -247,7 +248,7 @@ export function PitchOwnerCalendar({
     <>
       <div className="pitch-owner-calendar__block-toolbar">
         <button
-          className="button button--secondary"
+          className="pitch-btn"
           type="button"
           onClick={() => openBlockEditor()}
           disabled={blockSaving || offlineBlockUnavailable}
@@ -281,16 +282,8 @@ export function PitchOwnerCalendar({
   }
 
   return (
-    <section className="pitch-owner-calendar" aria-labelledby="pitch-owner-calendar-title">
-      <div className="pitch-owner-calendar__heading">
-        <div>
-          <h3 id="pitch-owner-calendar-title">
-            <CalendarIcon size={22} />
-            Manage Availability
-          </h3>
-        </div>
-        {loadingResources && !resourcesError ? <span role="status">Loading fields…</span> : null}
-      </div>
+    <section className="pitch-owner-calendar" aria-label="Manage Availability">
+      {loadingResources && !resourcesError ? <span role="status">Loading fields…</span> : null}
       {error || resourcesError ? (
         <p className="error" role="alert">
           {error || resourcesError}
@@ -298,7 +291,7 @@ export function PitchOwnerCalendar({
       ) : null}
       {resources.length ? (
         <>
-          <label className="pitch-owner-calendar__field">
+          <label className="pitch-label">
             Field
             <select
               value={allFields ? ALL_FIELDS : resourceId}
@@ -321,6 +314,17 @@ export function PitchOwnerCalendar({
             </select>
           </label>
           {selectedResource && !allFields ? (
+            <PitchOwnerWeekStrip
+              selectedDate={selectedDate}
+              today={today}
+              monthData={monthData}
+              monthView={monthView}
+              onToggleMonth={() => setMonthView((open) => !open)}
+              onSelectDate={(date) => selectCalendarContext({ date, bookingId: null })}
+              onToday={goToday}
+            />
+          ) : null}
+          {selectedResource && !allFields && monthView ? (
             <PitchCalendarMonthGrid
               month={month}
               monthData={monthData}

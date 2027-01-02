@@ -1,3 +1,5 @@
+import { usePitchText } from "./use-pitch-text";
+import { ShareIcon } from "../ui/HoomaIcons";
 import { HoomaBackIcon } from "@hooma/ui/shell";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -51,6 +53,7 @@ function stateNote(booking: PitchBookingReadItem): string | null {
 }
 
 export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: string }) {
+  const { t, language } = usePitchText();
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const justBooked = isPitchBookedNavigationState(useLocation().state, bookingId);
@@ -166,7 +169,12 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
   }, [api, bookingId, protectedError]);
 
   const when = booking
-    ? pitchReservationTimeLabel(booking.startsAt, booking.endsAt, booking.place.timeZone)
+    ? pitchReservationTimeLabel(
+        booking.startsAt,
+        booking.endsAt,
+        booking.place.timeZone,
+        language === "ar" ? "ar-TN-u-nu-latn" : language,
+      )
     : null;
   // The reserved venue is public, so its in-app driving directions are offered to the customer while the
   // reservation is live and the venue has stored coordinates; otherwise the plain map link remains.
@@ -184,15 +192,15 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
         {justBooked ? (
           <Link className="hooma-back-link" to="/pitch">
             <HoomaBackIcon />
-            Pitch
+            {t("pitchBack")}
           </Link>
         ) : (
           <Link className="hooma-back-link" to="/pitch/bookings">
             <HoomaBackIcon />
-            My bookings
+            {t("myBookings")}
           </Link>
         )}
-        {loading ? <p role="status">Loading booking details…</p> : null}
+        {loading ? <p role="status">{t("loadingBooking")}</p> : null}
         {error && justBooked ? (
           // The reservation was created; only reading it back failed. Never read as a failed
           // booking, and never invite a second attempt.
@@ -204,14 +212,14 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
             </p>
             <div className="pitch-booking-secured__actions">
               <button type="button" onClick={() => void retryLoad()}>
-                Load reservation details
+                {t("loadReservationDetails")}
               </button>
-              <Link to="/pitch/bookings">My bookings</Link>
+              <Link to="/pitch/bookings">{t("myBookings")}</Link>
             </div>
           </div>
         ) : error ? (
           <div className="pitch-booking-detail-page__unavailable" role="alert">
-            <h1>Booking unavailable</h1>
+            <h1>{t("bookingUnavailable")}</h1>
             <p>{error}</p>
           </div>
         ) : null}
@@ -226,7 +234,7 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
         ) : null}
         {booking ? (
           <article className="panel pitch-booking-detail-card">
-            <p className="pitch-detail-hero__eyebrow">PITCH RESERVATION</p>
+            <p className="pitch-detail-hero__eyebrow">{t("bookingTitle")}</p>
             <div className="pitch-booking-detail-card__heading">
               <div>
                 <h1>{booking.place.name}</h1>
@@ -238,32 +246,34 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
             </div>
             <dl className="pitch-booking-detail-card__facts">
               <div>
-                <dt>When</dt>
+                <dt>{t("whenLabel")}</dt>
                 <dd>
                   {when?.device}
-                  {when?.venue ? <span className="muted"> · Venue time: {when.venue}</span> : null}
+                  {when?.venue ? (
+                    <span className="muted"> · {t("venueTime", { zone: when.venue })}</span>
+                  ) : null}
                 </dd>
               </div>
               <div>
-                <dt>Duration</dt>
-                <dd>{booking.durationMinutes} minutes</dd>
+                <dt>{t("reservationDuration")}</dt>
+                <dd>{t("slotMinutes", { minutes: booking.durationMinutes })}</dd>
               </div>
               <div>
-                <dt>Price</dt>
+                <dt>{t("priceLabel")}</dt>
                 <dd>{price}</dd>
               </div>
               <div>
-                <dt>Payment arrangement</dt>
+                <dt>{t("paymentArrangement")}</dt>
                 <dd>
                   {booking.paymentMethod === "CASH"
-                    ? "Cash"
+                    ? t("cashPayment")
                     : booking.paymentMethod === "PAY_BY_PHONE"
-                      ? "Payment by phone"
-                      : "No payment required"}
+                      ? t("phonePayment")
+                      : t("noPaymentRequired")}
                 </dd>
               </div>
               <div>
-                <dt>Venue</dt>
+                <dt>{t("venueLabel")}</dt>
                 <dd>
                   {booking.place.address}
                   {booking.place.city ? `, ${booking.place.city}` : ""}
@@ -276,7 +286,7 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
                         rel="noopener noreferrer"
                         aria-label={`Directions to ${booking.place.name}`}
                       >
-                        Directions
+                        {t("directionsAction")}
                       </a>
                     </>
                   )}
@@ -288,7 +298,7 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
 
             {booking.viewerRole === "OWNER" && booking.customer ? (
               <div className="pitch-booking-detail-card__customer">
-                <span>Customer</span>
+                <span>{t("customerLabel")}</span>
                 <strong>
                   {booking.customer.displayName ?? booking.customer.username ?? "Customer"}
                 </strong>
@@ -323,20 +333,25 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
               className="pitch-booking-detail-card__venue-link"
               to={`/pitch/${booking.place.id}`}
             >
-              View venue details
+              {t("viewVenueDetails")}
             </Link>
             {booking.viewerRole === "CUSTOMER" && booking.status === "ACTIVE" ? (
               <PitchGroupSharePanel bookingId={booking.id} />
             ) : null}
             <div className="pitch-booking-detail-card__actions">
               {booking.viewerRole === "CUSTOMER" && booking.status === "ACTIVE" ? (
-                <button type="button" onClick={() => void shareBooking()}>
-                  Share booking
+                <button
+                  type="button"
+                  className="pitch-icon-button"
+                  aria-label={t("shareBooking")}
+                  onClick={() => void shareBooking()}
+                >
+                  <ShareIcon size={22} />
                 </button>
               ) : null}
               {shareActive ? (
                 <button type="button" onClick={() => void stopSharing()}>
-                  Stop sharing
+                  {t("stopSharing")}
                 </button>
               ) : null}
               {booking.viewerRole === "CUSTOMER" && booking.status === "COMPLETED" ? (
@@ -350,7 +365,7 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
                     timeZone: booking.place.timeZone,
                   })}
                 >
-                  Book this field again
+                  {t("rebookField")}
                 </Link>
               ) : null}
               {booking.playEventId ? (
@@ -358,7 +373,7 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
                   className="pitch-action pitch-action--active"
                   to={`/events/${encodeURIComponent(booking.playEventId)}`}
                 >
-                  View game
+                  {t("viewGame")}
                 </Link>
               ) : booking.allowedActions.includes("FIND_PLAYERS") ? (
                 <Link
@@ -371,7 +386,7 @@ export function PitchBookingDetailPage({ bookingId }: { readonly bookingId: stri
                     timeZone: booking.place.timeZone,
                   })}
                 >
-                  Open for players
+                  {t("openPlayers")}
                 </Link>
               ) : null}
             </div>

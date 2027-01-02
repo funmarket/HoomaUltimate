@@ -34,24 +34,11 @@
   display: block;
 }
 
-.pitch-booking-management__item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 0;
-  border-top: 1px solid var(--app-line, rgba(232, 195, 106, 0.28));
-}
-
-.pitch-booking-management__item p {
-  margin: 6px 0 0;
-}
-
 .pitch-payment-receipt-action .error {
   margin: 6px 0 0;
 }
+
 .pitch-owner-calendar__block-editor-actions button,
-.pitch-availability-watch .button--secondary,
 .pitch-bookings-page .button--secondary,
 .pitch-booking-detail-page .button--secondary,
 .pitch-payment-receipt-action .button--secondary {
@@ -67,7 +54,6 @@
 }
 
 .pitch-owner-calendar__block-editor-actions button:hover:not(:disabled),
-.pitch-availability-watch .button--secondary:hover:not(:disabled),
 .pitch-bookings-page .button--secondary:hover:not(:disabled),
 .pitch-booking-detail-page .button--secondary:hover:not(:disabled),
 .pitch-payment-receipt-action .button--secondary:hover:not(:disabled) {
@@ -75,7 +61,6 @@
 }
 
 .pitch-owner-calendar__block-editor-actions button:focus-visible,
-.pitch-availability-watch .button--secondary:focus-visible,
 .pitch-bookings-page .button--secondary:focus-visible,
 .pitch-booking-detail-page .button--secondary:focus-visible,
 .pitch-payment-receipt-action .button--secondary:focus-visible {
@@ -84,7 +69,6 @@
 }
 
 .pitch-owner-calendar__block-editor-actions button:disabled,
-.pitch-availability-watch .button--secondary:disabled,
 .pitch-bookings-page .button--secondary:disabled,
 .pitch-booking-detail-page .button--secondary:disabled,
 .pitch-payment-receipt-action .button--secondary:disabled {
@@ -93,41 +77,9 @@
   background: var(--hooma-ui-surface-raised);
   color: var(--app-text-secondary);
 }
-@media (max-width: 640px) {
-  .pitch-booking-management__item {
-    align-items: stretch;
-    flex-direction: column;
-  }
-}
 
 .pitch-owner-calendar__customer small {
   color: var(--app-text-secondary, #c8c3b8);
-}
-@media (max-width: 520px) {
-  .pitch-owner-calendar__slot {
-    grid-template-columns: minmax(85px, 0.8fr) minmax(0, 1fr);
-  }
-
-  .pitch-owner-calendar__price {
-    grid-column: 2;
-  }
-}
-
-.pitch-booking-management__badge {
-  display: inline-block;
-  min-width: 24px;
-  margin-left: 8px;
-  padding: 2px 8px;
-  border: 1px solid var(--app-warning);
-  border-radius: 999px;
-  color: var(--app-text-strong);
-  font-size: 0.85rem;
-  text-align: center;
-}
-
-.pitch-booking-management__summary,
-.pitch-booking-management__actions {
-  min-width: 0;
 }
 
 .pitch-booking-actions {

@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { CalendarIcon } from "../ui/HoomaIcons";
 import type {
   PitchBookingReadItem,
   PitchOwnerCalendarDay,
@@ -44,22 +43,14 @@ export function PitchDaySchedule({
       className="pitch-owner-calendar__selected"
       aria-labelledby="pitch-owner-calendar-day-title"
     >
-      <div className="pitch-owner-calendar__day-heading">
-        <div>
-          <h4 id="pitch-owner-calendar-day-title">
-            <CalendarIcon size={24} />
-            {pitchCalendarDateLabel(date)}
-          </h4>
-        </div>
-        {closedOnly ? <span className="muted">Closed · no opening hours</span> : null}
-      </div>
+      <h3 id="pitch-owner-calendar-day-title" className="pitch-note">
+        {pitchCalendarDateLabel(date)}
+        {closedOnly ? " · Closed · no opening hours" : ""}
+      </h3>
       {actions}
       {loading ? <p role="status">Loading day schedule…</p> : null}
       {!loading && data?.slots.length === 0 ? (
-        <p className="pitch-owner-calendar__empty">
-          <CalendarIcon size={42} />
-          No opening hours, reservations, or blocks on this date.
-        </p>
+        <p className="pitch-note">No opening hours, reservations, or blocks on this date.</p>
       ) : null}
       <div className="pitch-owner-calendar__slots">
         {data?.slots.map((slot, index) => (

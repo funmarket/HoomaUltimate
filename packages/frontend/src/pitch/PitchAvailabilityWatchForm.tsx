@@ -1,3 +1,4 @@
+import { usePitchText } from "./use-pitch-text";
 import { useMemo, useState, type FormEvent } from "react";
 import { HoomaApiError } from "../http";
 import { useHoomaFrontend } from "../context";
@@ -15,6 +16,7 @@ export function PitchAvailabilityWatchForm({
   readonly resources: readonly ResourceOption[];
   readonly timeZone: string | null;
 }) {
+  const { t } = usePitchText();
   const { transport, protectedError, authenticationHref } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const returnParams = new URLSearchParams(window.location.search);
@@ -85,14 +87,12 @@ export function PitchAvailabilityWatchForm({
   if (resources.length === 0) return null;
 
   return (
-    <details className="pitch-availability-watch">
-      <summary>Notify me if a field time opens</summary>
-      <p className="muted">
-        Choose an occupied time. We’ll notify you if it reopens; this does not reserve the field.
-      </p>
-      <form onSubmit={submit}>
+    <details className="pitch-noticebox">
+      <summary>{t("watchTimeTitle")}</summary>
+      <p className="pitch-note">{t("watchTimeHint")}</p>
+      <form className="pitch-sheet-fields" onSubmit={submit}>
         <label>
-          Field
+          {t("field")}
           <select
             aria-label="Watch field"
             value={resourceId}
@@ -107,7 +107,7 @@ export function PitchAvailabilityWatchForm({
           </select>
         </label>
         <label>
-          Date
+          {t("date")}
           <input
             aria-label="Watch date"
             type="date"
@@ -116,9 +116,9 @@ export function PitchAvailabilityWatchForm({
             required
           />
         </label>
-        <div className="pitch-availability-watch__times">
+        <div className="pitch-pair">
           <label>
-            Start time
+            {t("startTimeLabel")}
             <input
               aria-label="Watch start time"
               type="time"
@@ -128,7 +128,7 @@ export function PitchAvailabilityWatchForm({
             />
           </label>
           <label>
-            End time
+            {t("endTimeLabel")}
             <input
               aria-label="Watch end time"
               type="time"
@@ -139,8 +139,8 @@ export function PitchAvailabilityWatchForm({
           </label>
         </div>
         <small>{timeZone ? `Times use venue time · ${timeZone}` : "Times use UTC"}</small>
-        <button type="submit" className="button button--secondary" disabled={saving}>
-          {saving ? "Saving watch…" : "Watch this time"}
+        <button type="submit" className="pitch-btn" disabled={saving}>
+          {saving ? t("savingPitch") : t("watchTime")}
         </button>
       </form>
       {message ? (
@@ -154,8 +154,8 @@ export function PitchAvailabilityWatchForm({
         </p>
       ) : null}
       {loginHref ? (
-        <a className="pitch-availability-watch__signin" href={loginHref}>
-          Sign in to watch this time
+        <a className="pitch-btn" href={loginHref}>
+          {t("signInWatch")}
         </a>
       ) : null}
     </details>

@@ -182,6 +182,7 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
         }),
       ),
     );
+    fireEvent.click(await view.findByRole("button", { name: "Month view" }));
     await waitFor(() =>
       assert.ok(view.getByRole("button", { name: /3 available, 1 reserved unpaid/ })),
     );
@@ -273,7 +274,9 @@ test("Pitch owner calendar loads field data, navigates months and expands one au
     await waitFor(() =>
       assert.ok(requests.some((path) => path.endsWith("/calendar/day?date=2030-06-16"))),
     );
-    const selected = view.getByRole("button", { pressed: true });
+    const selected = view.container.querySelector(
+      '.pitch-owner-calendar__day[aria-pressed="true"]',
+    )!;
     assert.equal(selected.querySelector("span")?.textContent, "16");
     assert.ok(selected.classList.contains("is-today"));
     cleanup();

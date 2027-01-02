@@ -16,6 +16,22 @@
     var(--app-surface);
 }
 
+.hooma-form__section--plain {
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.hooma-form__advanced summary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--hooma-palette-muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .hooma-form__section-heading {
   display: flex;
   align-items: flex-start;

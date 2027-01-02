@@ -75,7 +75,7 @@ export function PitchBookingRow({
           : ""}
       </span>
       <span
-        className={`pitch-owner-calendar__status status-${slot.status.toLowerCase()}${awaiting ? " status-pending" : slot.status === "RESERVED" ? ` status-${slot.paymentStatus.toLowerCase()}` : ""}`}
+        className={`pitch-tag pitch-owner-calendar__status status-${slot.status.toLowerCase()}${awaiting ? " status-pending" : slot.status === "RESERVED" ? ` status-${slot.paymentStatus.toLowerCase()}` : ""}`}
       >
         {pitchSlotLabel(slot)}
       </span>
@@ -115,7 +115,7 @@ export function PitchBookingRow({
       )}
       {slot.status === "AVAILABLE" ? (
         <button
-          className="pitch-owner-calendar__slot-action"
+          className="pitch-btn"
           type="button"
           disabled={mutatingBlockId !== null}
           onClick={() => onBlockTime(slot)}
@@ -124,7 +124,7 @@ export function PitchBookingRow({
         </button>
       ) : slot.status === "BLOCKED" ? (
         <button
-          className="pitch-owner-calendar__slot-action"
+          className="pitch-btn"
           type="button"
           disabled={mutatingBlockId !== null}
           onClick={() => onCancelBlock(slot.blockId)}

@@ -4,6 +4,8 @@ import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinate
 import type { PublicPlaceSummary } from "@hooma/contracts/places";
 import { useHoomaFrontend } from "../context";
 import { createPlacesApi } from "../places/api";
+import { usePitchText } from "./use-pitch-text";
+import { PlaceLocationMap } from "../places/PlaceLocationMap";
 import { PlaceLocationFields, type PlaceLocationDraft } from "../places/PlaceLocationFields";
 
 type Props = {
@@ -25,10 +27,11 @@ function draftOf(place: PublicPlaceSummary): PlaceLocationDraft {
  * through the same Places-owned Pitch listing route as Edit Pitch, so there is one persistence path.
  */
 export function PitchVenueMapLocation({ place, onSaved }: Props) {
+  const { t } = usePitchText();
   const { transport, protectedError } = useHoomaFrontend();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const [draft, setDraft] = useState<PlaceLocationDraft>(() => draftOf(place));
-  const [countryCode, setCountryCode] = useState(place.countryCode);
+  const [countryCode, setCountryCode] = useState<string | null>(place.countryCode);
   const [city, setCity] = useState(place.city ?? "");
   const [houma, setHouma] = useState(place.houma ?? "");
   const [saving, setSaving] = useState(false);
@@ -82,15 +85,27 @@ export function PitchVenueMapLocation({ place, onSaved }: Props) {
 
   return (
     <form
-      className="hooma-form place-form pitch-venue-map-location"
+      className="pitch-sheet-fields pitch-venue-map-location"
       onSubmit={(event) => void save(event)}
     >
+      <PlaceLocationMap place={place} markerSrc="/brand/map-pin-registered-pitch.svg" />
       <PlaceLocationFields
         key={`${place.id}:${readback}`}
         value={draft}
         city={city}
         countryCode={countryCode}
         showCountry
+        autoFillGeography
+        preserveManualGeography
+        preserveLabelOnMove={false}
+        onGeographyChange={(next) => {
+          setCity(next.city);
+          setCountryCode(next.countryCode);
+          setHouma(next.houma);
+        }}
+        plain
+        collapsedCoordinates={t("advancedCoordinates")}
+        labels={{ houma: t("hoomaNeighborhood") }}
         houma={houma}
         onChange={(next) => {
           setSaved(false);
@@ -104,11 +119,11 @@ export function PitchVenueMapLocation({ place, onSaved }: Props) {
       ) : null}
       {saved ? (
         <p className="status" role="status">
-          Venue map location saved.
+          {t("mapLocationSaved")}
         </p>
       ) : null}
-      <button type="submit" className="hooma-outline-control hooma-action" disabled={saving}>
-        {saving ? "Saving…" : "Save map location"}
+      <button type="submit" className="pitch-btn pitch-btn--primary" disabled={saving}>
+        {saving ? t("savingPitch") : t("saveMapLocation")}
       </button>
     </form>
   );

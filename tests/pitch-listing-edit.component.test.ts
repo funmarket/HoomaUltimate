@@ -108,7 +108,7 @@ test("Pitch listing editor updates metadata without changing the Places-owned me
     assert.equal(view.container.querySelector(".place-photo-editor"), null);
     assert.equal(view.container.querySelector(".place-photo-manager"), null);
     fireEvent.click(view.getByRole("button", { name: /Public listing/ }));
-    const description = view.getByLabelText("About") as HTMLTextAreaElement;
+    const description = view.getByLabelText("Description") as HTMLTextAreaElement;
     fireEvent.change(description, { target: { value: "Updated public listing" } });
     await act(async () => {
       fireEvent.click(view.getByRole("button", { name: "Save Pitch listing" }));
@@ -128,6 +128,10 @@ test("Pitch listing editor updates metadata without changing the Places-owned me
       await Promise.resolve();
     });
     await waitFor(() => assert.ok(view.getByText("Pitch overview saved.")));
+    assert.equal(
+      view.getByRole("button", { name: /Public listing/ }).getAttribute("aria-pressed"),
+      "true",
+    );
     const written = requests.find((request) => request.pathname.endsWith("/listing-summary"));
     assert.deepEqual((written?.body as { listingDetails?: unknown })?.listingDetails, {
       environment: "OUTDOOR",

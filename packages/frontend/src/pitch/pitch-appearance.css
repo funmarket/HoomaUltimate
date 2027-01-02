@@ -20,14 +20,16 @@
 }
 :root[data-theme="light"]
   :is(.pitch-page, .pitch-detail-page, .game-location)
-  :is(input, select, textarea) {
+  :is(input, select, textarea):where(:not(.pitch-sheet *)) {
   border-color: var(--hooma-field-outline);
   background: var(--hooma-field-fill);
   color: var(--hooma-field-ink);
 }
 :root[data-theme="light"]
   :is(.pitch-page, .pitch-detail-page, .game-location)
-  button:where(:not(.primary, .hooma-outline-control, .hooma-badge, .pitch-detail-action)) {
+  button:where(
+    :not(.primary, .hooma-outline-control, .hooma-badge, .pitch-detail-action, .pitch-sheet *)
+  ) {
   border-color: var(--app-outline);
   background: var(--app-subtle);
   color: var(--app-text-strong);
@@ -49,12 +51,6 @@
   border-color: var(--app-positive);
   background: var(--app-positive);
   color: #ffffff;
-}
-
-:root[data-theme="light"] .pitch-public-day-categories button[aria-selected="true"] {
-  border-color: var(--app-positive);
-  background: var(--app-positive);
-  color: var(--hooma-palette-surface);
 }
 
 :root[data-theme="light"] .pitch-owner-link--toolbar {

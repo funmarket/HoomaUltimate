@@ -50,6 +50,7 @@ import {
   PITCH_BOOKING_PRICE_CHANGED_CODE,
   PITCH_BOOKING_QUOTE_REQUIRED_CODE,
   pitchBoardBookingCardsSchema,
+  pitchRentalQuoteSchema,
 } from "@hooma/contracts/pitch";
 import type { DirectionsVenue, DrivingDirectionsResult } from "@hooma/contracts/geolocation";
 import type { GeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
@@ -68,6 +69,38 @@ function bookingHistorySearch(query: Partial<PitchPlaceBookingQuery>): string {
   if (query.limit !== undefined) params.set("limit", String(query.limit));
   const suffix = params.toString();
   return suffix ? `?${suffix}` : "";
+}
+
+async function readRentalQuote(
+  transport: HoomaTransport,
+  placeId: string,
+  resourceId: string,
+  input: PitchRentalQuoteRequest,
+): Promise<PitchRentalQuote> {
+  const response = await request<unknown>(
+    transport,
+    `/api/public/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/quote`,
+    { method: "POST", body: JSON.stringify(input) },
+  );
+  const parsed = pitchRentalQuoteSchema.safeParse(response);
+  if (!parsed.success) {
+    throw new HoomaApiError(
+      "Invalid reservation quote. Please try again.",
+      502,
+      "PITCH_QUOTE_INVALID",
+    );
+  }
+  try {
+    // Reject an unusable zone before rendering dates in the customer reservation sheet.
+    new Intl.DateTimeFormat("en", { timeZone: parsed.data.timeZone });
+  } catch {
+    throw new HoomaApiError(
+      "Invalid reservation quote. Please try again.",
+      502,
+      "PITCH_QUOTE_INVALID",
+    );
+  }
+  return parsed.data;
 }
 
 export function createPitchApi(transport: HoomaTransport) {
@@ -140,11 +173,7 @@ export function createPitchApi(transport: HoomaTransport) {
         body: JSON.stringify(input),
       }),
     getRentalQuote: (placeId: string, resourceId: string, input: PitchRentalQuoteRequest) =>
-      request<PitchRentalQuote>(
-        transport,
-        `/api/public/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/quote`,
-        { method: "POST", body: JSON.stringify(input) },
-      ),
+      readRentalQuote(transport, placeId, resourceId, input),
     getPublicCalendarMonth: (placeId: string, resourceId: string, month: string) =>
       request<PitchPublicCalendarMonth>(
         transport,
@@ -168,17 +197,10 @@ export function createPitchApi(transport: HoomaTransport) {
           (error.code === PITCH_BOOKING_PRICE_CHANGED_CODE ||
             error.code === PITCH_BOOKING_QUOTE_REQUIRED_CODE)
         ) {
-          const quote = await request<PitchRentalQuote>(
-            transport,
-            `/api/public/v1/pitch/${encodeURIComponent(placeId)}/resources/${encodeURIComponent(resourceId)}/quote`,
-            {
-              method: "POST",
-              body: JSON.stringify({
-                startsAt: input.startsAt,
-                durationMinutes: input.durationMinutes,
-              }),
-            },
-          );
+          const quote = await readRentalQuote(transport, placeId, resourceId, {
+            startsAt: input.startsAt,
+            durationMinutes: input.durationMinutes,
+          });
           return { kind: "PRICE_CHANGED" as const, quote };
         }
         throw error;

@@ -1,5 +1,5 @@
 import { usePitchText } from "./use-pitch-text";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type {
   PitchPublicCalendarDay,
@@ -7,7 +7,6 @@ import type {
   PitchPublicCalendarSchedule,
 } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
-import { CalendarIcon, UsersIcon } from "../ui/HoomaIcons";
 import { createPitchApi } from "./api";
 import { PitchAvailabilityWatchForm } from "./PitchAvailabilityWatchForm";
 import { PITCH_DATE_STRIP_DAYS, PitchDateStrip } from "./PitchDateStrip";
@@ -34,6 +33,7 @@ export function PitchPlaceAvailability({
   timeZone = null,
   requestedResourceId,
   onResourceChange,
+  rateLabel,
 }: {
   readonly placeId: string;
   readonly placeName: string;
@@ -43,6 +43,7 @@ export function PitchPlaceAvailability({
   /** A field chosen elsewhere on the page (the field cards). */
   readonly requestedResourceId?: string;
   readonly onResourceChange?: (resourceId: string) => void;
+  readonly rateLabel?: string;
 }) {
   const { api: hoomaApi, transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
@@ -58,10 +59,12 @@ export function PitchPlaceAvailability({
   const [windowStart, setWindowStart] = useState(date);
   const { t, language } = usePitchText();
   const [resourceId, setResourceId] = useState(
-    resources.find((resource) => resource.resourceId === returnedResourceId)?.resourceId ??
+    resources.find((resource) => resource.resourceId === requestedResourceId)?.resourceId ??
+      resources.find((resource) => resource.resourceId === returnedResourceId)?.resourceId ??
       resources[0]?.resourceId ??
       "",
   );
+  const lastReportedResource = useRef<string | null>(null);
   const reservationFlow = usePitchReservation({
     hoomaApi,
     api,
@@ -74,6 +77,7 @@ export function PitchPlaceAvailability({
         params.get("bookResource"),
         params.get("bookStartsAt"),
         params.get("bookPaymentMethod"),
+        params.get("bookDuration"),
       ]),
     extraIntentParams: () => ({ date }),
     loadStoredAttempts: false,
@@ -114,8 +118,16 @@ export function PitchPlaceAvailability({
   }, [requestedResourceId, resources]);
 
   useEffect(() => {
-    if (resourceId) onResourceChange?.(resourceId);
-  }, [onResourceChange, resourceId]);
+    const requestedExists = resources.some(
+      (resource) => resource.resourceId === requestedResourceId,
+    );
+    // Do not echo an obsolete selection while a card's requested field is being applied.
+    if (requestedExists && requestedResourceId !== resourceId) return;
+    if (resourceId && lastReportedResource.current !== resourceId) {
+      lastReportedResource.current = resourceId;
+      onResourceChange?.(resourceId);
+    }
+  }, [onResourceChange, requestedResourceId, resourceId, resources]);
 
   useEffect(() => {
     if (!resources.some((resource) => resource.resourceId === resourceId)) {
@@ -172,6 +184,47 @@ export function PitchPlaceAvailability({
     };
   }, [api, date, placeId, resourceId]);
 
+  // Reopen a signed-in returning customer's exact still-available start once.
+  const restoredIntent = useRef<string | null>(null);
+  const returnedStart = searchParams.get("bookStartsAt");
+  useEffect(() => {
+    if (
+      !returnedResourceId ||
+      !returnedStart ||
+      resourceId !== returnedResourceId ||
+      !visibleDayData
+    )
+      return;
+    const key = JSON.stringify([placeId, resourceId, returnedStart]);
+    if (restoredIntent.current === key) return;
+    const slot = visibleDayData.slots.find(
+      (candidate) => candidate.status === "AVAILABLE" && candidate.startsAt === returnedStart,
+    );
+    if (!slot || slot.status !== "AVAILABLE") return;
+    restoredIntent.current = key;
+    if (reservation) return;
+    const resource = resources.find((item) => item.resourceId === resourceId);
+    if (!resource) return;
+    void reservationFlow.open(
+      pitchReservationTargetFromCalendarSlot(
+        { placeId, placeName, ...(placePhone !== undefined ? { placePhone } : {}) },
+        { resourceId, resourceName: resource.name },
+        slot,
+      ),
+    );
+  }, [
+    returnedResourceId,
+    returnedStart,
+    resourceId,
+    visibleDayData,
+    placeId,
+    placeName,
+    placePhone,
+    resources,
+    reservation,
+    reservationFlow,
+  ]);
+
   function selectDate(nextDate: string) {
     setDate(nextDate);
     const windowEnd = shiftPitchCalendarDate(windowStart, PITCH_DATE_STRIP_DAYS - 1);
@@ -181,26 +234,26 @@ export function PitchPlaceAvailability({
   return (
     <section
       id="pitch-book"
-      className="pitch-place-availability"
-      aria-labelledby="pitch-place-availability-heading"
+      className="pitch-sheet-fields pitch-place-availability"
+      aria-label={t("reservePitch")}
     >
-      <div className="pitch-place-availability__heading">
-        <div>
-          <h2 id="pitch-place-availability-heading">
-            <UsersIcon size={22} />
-            {t("reservePitch")}
-          </h2>
-          <p className="muted">{t("selectFieldDate")}</p>
-        </div>
-      </div>
+      <p className="pitch-noticebox">
+        <span dir="auto">{placeName}</span>
+        {rateLabel ? <strong>{rateLabel}</strong> : null}
+      </p>
       {resources.length > 0 ? (
-        <label className="pitch-owner-calendar__field">
+        <label className="pitch-label">
           {t("selectField")}
           <select
             aria-label={t("selectField")}
             value={resourceId}
             disabled={resources.length === 1}
-            onChange={(event) => setResourceId(event.currentTarget.value)}
+            onChange={(event) => {
+              const selected = event.currentTarget.value;
+              setResourceId(selected);
+              lastReportedResource.current = selected;
+              onResourceChange?.(selected);
+            }}
           >
             {resources.map((resource) => (
               <option key={resource.resourceId} value={resource.resourceId}>
@@ -227,9 +280,8 @@ export function PitchPlaceAvailability({
           {monthError}
         </p>
       ) : null}
-      <section className="pitch-customer-calendar__selected" aria-live="polite">
+      <section className="pitch-sheet-fields" aria-live="polite">
         <h3>
-          <CalendarIcon size={20} />
           {new Intl.DateTimeFormat(language, {
             weekday: "long",
             month: "long",
@@ -258,6 +310,16 @@ export function PitchPlaceAvailability({
           />
         )}
       </section>
+      {returnedStart &&
+      returnedResourceId === resourceId &&
+      visibleDayData &&
+      !visibleDayData.slots.some(
+        (slot) => slot.status === "AVAILABLE" && slot.startsAt === returnedStart,
+      ) ? (
+        <p role="status" className="pitch-note">
+          {t("slotNoLonger")}
+        </p>
+      ) : null}
       <PitchAvailabilityWatchForm placeId={placeId} resources={resources} timeZone={timeZone} />
       {reservation ? (
         <PitchReservationSheet
@@ -266,6 +328,7 @@ export function PitchPlaceAvailability({
           placePhone={reservationFlow.placePhone}
           paymentMethod={reservationFlow.paymentMethod}
           onPaymentMethodChange={reservationFlow.setPaymentMethod}
+          onDurationChange={reservationFlow.changeDuration}
           callbackPhone={reservationFlow.callbackPhone}
           onCallbackPhoneChange={reservationFlow.setCallbackPhone}
           noShowWarning={reservationFlow.noShowWarning}

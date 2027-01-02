@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { usePitchText } from "./use-pitch-text";
 import { pitchSetupMissing, type PitchResourceSummary } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import { createPitchApi } from "./api";
@@ -42,6 +43,7 @@ export function PitchSetupChecklist({
   scheduleVersion = 0,
   onOpenSection,
 }: Props) {
+  const { t } = usePitchText();
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   // Schedule window counts are cached per venue + field + scheduleVersion. They change only
@@ -102,30 +104,35 @@ export function PitchSetupChecklist({
     ? active.map((resource) => ({ resource, scheduleWindowCount: knownCounts[resource.id]! }))
     : null;
 
-  const rows: Row[] | null = fields ? buildRows(fields, countryCode, timeZone) : null;
+  const rows: Row[] | null = fields ? buildRows(fields, countryCode, timeZone, t) : null;
 
   return (
-    <section className="panel pitch-setup-checklist" aria-labelledby="pitch-setup-title">
-      <h3 id="pitch-setup-title">Setup checklist</h3>
-      <p className="muted">
-        A guide to what customers need for online booking. Missing rates or weekly hours do not stop
-        you recording phone reservations or blocks, but those still need an approved Pitch, an
-        active field and the venue location details, which HOOMA fills in automatically.
-      </p>
+    <section className="pitch-sheet-fields">
       {error ? (
         <p className="error" role="alert">
           {error}
         </p>
       ) : null}
-      {!rows && !error ? <p className="status">Loading setup…</p> : null}
+      {!rows && !error ? <p className="status">{t("loadingSetup")}</p> : null}
       {rows ? (
         <ul>
-          {rows.map((row) => (
-            <li key={row.key} data-setup-row={row.key} data-setup-done={row.done}>
-              <strong>
-                {row.done ? "Done" : "To do"} ·{" "}
+          {rows.map((row) => {
+            const content = (
+              <>
+                <div>
+                  <strong>{row.label}</strong>
+                  {row.done ? null : <small>{row.detail}</small>}
+                </div>
+                <span className={row.done ? "pitch-tag pitch-tag--good" : "pitch-tag"}>
+                  {t(row.done ? "readyBadge" : "todoBadge")}
+                </span>
+              </>
+            );
+            return (
+              <li key={row.key} data-setup-row={row.key} data-setup-done={row.done}>
                 {row.section ? (
                   <a
+                    className="pitch-row"
                     href={pitchManageHref(placeId, row.section)}
                     onClick={
                       onOpenSection
@@ -136,15 +143,14 @@ export function PitchSetupChecklist({
                         : undefined
                     }
                   >
-                    {row.label}
+                    {content}
                   </a>
                 ) : (
-                  row.label
+                  <div className="pitch-row">{content}</div>
                 )}
-              </strong>
-              <span className="muted"> — {row.detail}</span>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       ) : null}
     </section>
@@ -155,6 +161,7 @@ function buildRows(
   fields: readonly FieldSetup[],
   countryCode: string | null,
   timeZone: string | null,
+  t: ReturnType<typeof usePitchText>["t"],
 ): Row[] {
   const location = pitchSetupMissing({
     countryCode,
@@ -183,21 +190,21 @@ function buildRows(
   return [
     {
       key: "location",
-      label: "Venue location details",
+      label: t("setupVenueLocation"),
       done: !locationPending,
       detail: locationPending ? "set automatically when you open this page" : "set",
       section: "location",
     },
     {
       key: "fields",
-      label: "Rentable fields",
+      label: t("manageRentableFields"),
       done: fields.length > 0,
       detail: fields.length ? `${fields.length} active` : "add a field",
       section: "fields",
     },
     {
       key: "pricing",
-      label: "Field pricing",
+      label: t("setupFieldPricing"),
       done: fields.length > 0 && unpriced.length === 0,
       detail: !fields.length
         ? "add a field first"
@@ -208,7 +215,7 @@ function buildRows(
     },
     {
       key: "hours",
-      label: "Weekly opening hours",
+      label: t("weeklyHours"),
       done: fields.length > 0 && noHours.length === 0,
       detail: !fields.length
         ? "add a field first"

@@ -71,13 +71,13 @@ export function PitchPublicCalendarDaySchedule({
   const visibleSlots = schedule.slots.filter((slot) => slotCategory(slot) === category);
   return (
     <div
-      className="pitch-public-day-schedule"
+      className="pitch-slot-list"
       aria-label={t("fieldSchedule", { field: schedule.resourceName })}
     >
       {schedule.timeZone ? (
-        <p className="muted">{t("venueTime", { zone: schedule.timeZone })}</p>
+        <p className="pitch-note">{t("venueTime", { zone: schedule.timeZone })}</p>
       ) : null}
-      <div className="pitch-public-day-categories" role="tablist" aria-label={t("slotCategory")}>
+      <div className="pitch-pills" role="tablist" aria-label={t("slotCategory")}>
         {CATEGORIES.map((item) => (
           <button
             type="button"
@@ -91,7 +91,7 @@ export function PitchPublicCalendarDaySchedule({
         ))}
       </div>
       {visibleSlots.length === 0 ? (
-        <p className="muted pitch-public-day-empty">
+        <p className="pitch-note">
           {t(
             category === "AVAILABLE"
               ? "noAvailable"

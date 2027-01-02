@@ -148,6 +148,8 @@ const manageRoute = (path: string) => {
     };
   if (path.endsWith("/pitch/place-1/resources")) return [field];
   if (path.endsWith("/schedule")) return [];
+  if (path.endsWith("/rates"))
+    return { resourceId: "field-1", baseRateMinor: 40_000, currency: "TND", rules: [] };
   if (path.endsWith("/bookings")) return { items: [], nextCursor: null };
   if (path.includes("/calendar/day"))
     return {
@@ -193,10 +195,9 @@ test("Manage Pitch has no venue-wide hourly rate editor; per-field pricing is th
     // The approved venue-wide rate is no longer presented as the current public price.
     assert.equal(view.queryByText(/50\.?0*0? TND \/ hour/), null);
     assert.equal(view.queryByRole("button", { name: "Manage hours" }), null);
-    // The field manager is still the pricing entry point.
-    const manage = await view.findByRole("button", { name: "Manage rates" });
-    testing.fireEvent.click(manage);
-    await testing.waitFor(() => assert.ok(view.getByRole("button", { name: "Close rates" })));
+    // Choosing the field in the Pricing section is the pricing entry point.
+    await testing.waitFor(() => assert.ok(view.getByRole("button", { name: "Save rates" })));
+    assert.ok(view.getByLabelText("Field"));
     assert.ok(!calls.some((call) => call.startsWith("PATCH ")));
   });
 });

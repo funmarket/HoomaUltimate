@@ -41,6 +41,7 @@ test("customer calendar displays the complete live day schedule and links only a
   const date = pitchCalendarToday("Africa/Tunis");
   const month = pitchCalendarMonth(date);
   const params: string[] = [];
+  let malformedQuote = false;
   const startsAt = `${date}T09:00:00.000Z`;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
@@ -83,6 +84,20 @@ test("customer calendar displays the complete live day schedule and links only a
         ],
       });
     }
+    if (url.pathname.endsWith("/quote")) {
+      if (malformedQuote) return Response.json({});
+      return Response.json({
+        placeId: "place-a",
+        resourceId: "field-a",
+        startsAt,
+        endsAt: `${date}T10:00:00.000Z`,
+        durationMinutes: 60,
+        amountMinor: 35_000,
+        currency: "TND",
+        countryCode: "TN",
+        timeZone: "Africa/Tunis",
+      });
+    }
     return Response.json({});
   }) as typeof fetch;
 
@@ -110,7 +125,7 @@ test("customer calendar displays the complete live day schedule and links only a
   );
 
   try {
-    await view.findByRole("heading", { name: "Reserve a Pitch" });
+    await view.findByRole("region", { name: "Reserve a Pitch" });
     assert.ok(await view.findByText("Reserved"));
     assert.ok(await view.findByText("Times shown in venue time · Africa/Tunis"));
     assert.ok(await view.findByText(/Hourly rate:.*TND \/ hour/));
@@ -142,8 +157,27 @@ test("customer calendar displays the complete live day schedule and links only a
       false,
       "opening the card must not create a reservation",
     );
+    assert.ok(await view.findByText(/Total for 60 minutes:/));
     fireEvent.click(view.getByRole("button", { name: "Choose another time" }));
     assert.equal(view.queryByRole("dialog"), null);
+
+    malformedQuote = true;
+    fireEvent.click(await view.findByRole("button", { name: "SCORE UR SPOT →" }));
+    await waitFor(() =>
+      assert.match(
+        view.getByRole("alert").textContent ?? "",
+        /Unable to confirm the current price/,
+      ),
+    );
+    assert.ok(view.getByRole("dialog"));
+    assert.equal(view.queryByRole("button", { name: "Reserve with Cash" }), null);
+    assert.equal(view.queryByRole("button", { name: "Confirm free reservation" }), null);
+    fireEvent.click(view.getByRole("button", { name: "Choose another time" }));
+    assert.equal(view.queryByRole("dialog"), null);
+    assert.equal(
+      params.some((value) => value.endsWith("/bookings")),
+      false,
+    );
     assert.equal(
       params.some((value) => value.includes("/pitch/search")),
       false,

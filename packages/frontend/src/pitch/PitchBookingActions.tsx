@@ -1,3 +1,4 @@
+import { usePitchText } from "./use-pitch-text";
 import { useMemo, useState } from "react";
 import type { PitchBookingReadItem } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
@@ -7,9 +8,9 @@ import { pitchTelHref } from "./pitch-booking-labels";
 type Step = "cancel" | "noShow" | "withdraw" | null;
 
 const OWNER_CANCEL_REASONS = [
-  { value: "NO_PAYMENT", label: "No payment received" },
-  { value: "CUSTOMER_UNREACHABLE", label: "Could not reach the customer" },
-  { value: "OTHER", label: "Another reason" },
+  { value: "NO_PAYMENT", label: "noPaymentReceived" },
+  { value: "CUSTOMER_UNREACHABLE", label: "customerUnreachable" },
+  { value: "OTHER", label: "anotherReason" },
 ] as const;
 
 /**
@@ -24,6 +25,7 @@ export function PitchBookingActions({
   readonly booking: PitchBookingReadItem;
   readonly onChanged: () => void;
 }) {
+  const { t } = usePitchText();
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const [step, setStep] = useState<Step>(null);
@@ -57,7 +59,7 @@ export function PitchBookingActions({
     <div className="pitch-booking-actions">
       {callable ? (
         <a className="pitch-booking-actions__call" href={pitchTelHref(phone)}>
-          {owner ? "Call customer" : "Call venue"} · {phone}
+          {owner ? t("callCustomer") : t("callVenue")} · {phone}
         </a>
       ) : null}
       {step === null ? (
@@ -68,22 +70,22 @@ export function PitchBookingActions({
               disabled={submitting}
               onClick={() => void run(() => api.confirmBooking(booking.id), "Unable to confirm")}
             >
-              {submitting ? "Confirming…" : "Confirm reservation"}
+              {submitting ? t("confirmingReservation") : t("confirmReservation")}
             </button>
           ) : null}
           {canNoShow ? (
             <button type="button" onClick={() => setStep("noShow")}>
-              Record no-show
+              {t("recordNoShow")}
             </button>
           ) : null}
           {canWithdraw ? (
             <button type="button" onClick={() => setStep("withdraw")}>
-              Withdraw yellow card
+              {t("withdrawCard")}
             </button>
           ) : null}
           {canCancel ? (
             <button type="button" onClick={() => setStep("cancel")}>
-              Cancel reservation
+              {t("cancelReservation")}
             </button>
           ) : null}
         </div>
@@ -92,7 +94,7 @@ export function PitchBookingActions({
         <div
           className="pitch-booking-actions__confirm"
           role="group"
-          aria-label="Cancel reservation"
+          aria-label={t("cancelReservation")}
         >
           <p>
             {owner
@@ -101,11 +103,11 @@ export function PitchBookingActions({
           </p>
           {owner ? (
             <label>
-              Reason
+              {t("reasonLabel")}
               <select value={reason} onChange={(event) => setReason(event.target.value)}>
                 {OWNER_CANCEL_REASONS.map((choice) => (
                   <option key={choice.value} value={choice.value}>
-                    {choice.label}
+                    {t(choice.label)}
                   </option>
                 ))}
               </select>
@@ -122,16 +124,16 @@ export function PitchBookingActions({
                 )
               }
             >
-              {submitting ? "Cancelling…" : "Yes, cancel"}
+              {submitting ? t("savingPitch") : t("cancelYes")}
             </button>
             <button type="button" disabled={submitting} onClick={() => setStep(null)}>
-              Keep reservation
+              {t("keepReservation")}
             </button>
           </div>
         </div>
       ) : null}
       {step === "noShow" ? (
-        <div className="pitch-booking-actions__confirm" role="group" aria-label="Record no-show">
+        <div className="pitch-booking-actions__confirm" role="group" aria-label={t("recordNoShow")}>
           <p>
             The customer did not come. They get a private Previous No Show warning for 28 days. It
             never blocks them from booking and is not shown publicly.
@@ -144,20 +146,16 @@ export function PitchBookingActions({
                 void run(() => api.markNoShow(booking.id), "Unable to record the no-show")
               }
             >
-              {submitting ? "Recording…" : "Record no-show"}
+              {submitting ? t("savingPitch") : t("recordNoShow")}
             </button>
             <button type="button" disabled={submitting} onClick={() => setStep(null)}>
-              Not now
+              {t("notNow")}
             </button>
           </div>
         </div>
       ) : null}
       {step === "withdraw" ? (
-        <div
-          className="pitch-booking-actions__confirm"
-          role="group"
-          aria-label="Withdraw yellow card"
-        >
+        <div className="pitch-booking-actions__confirm" role="group" aria-label={t("withdrawCard")}>
           <p>
             The customer’s Previous No Show warning is removed. Use this if the no-show was recorded
             by mistake. It cannot be recorded again for this reservation.
@@ -170,10 +168,10 @@ export function PitchBookingActions({
                 void run(() => api.withdrawNoShow(booking.id), "Unable to withdraw the warning")
               }
             >
-              {submitting ? "Withdrawing…" : "Withdraw warning"}
+              {submitting ? t("savingPitch") : t("withdrawWarning")}
             </button>
             <button type="button" disabled={submitting} onClick={() => setStep(null)}>
-              Keep warning
+              {t("keepWarning")}
             </button>
           </div>
         </div>

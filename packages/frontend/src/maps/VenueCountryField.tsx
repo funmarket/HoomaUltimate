@@ -29,21 +29,21 @@ export function VenueCountryField({
 
   return (
     <>
-      <label className={className}>
+      <label className={className ?? "hooma-field"}>
         <span>
           {t("homeLocationSearchCountry", { defaultValue: english.homeLocationSearchCountry })}
         </span>
         <input
-          className="play-input"
+          className={className ? "play-input" : undefined}
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
       </label>
-      <label className={className}>
+      <label className={className ?? "hooma-field"}>
         <span>{t("homeLocationCountry", { defaultValue: english.homeLocationCountry })}</span>
         <select
-          className="play-input"
+          className={className ? "play-input" : undefined}
           name={name}
           value={value}
           onChange={(event) => {
