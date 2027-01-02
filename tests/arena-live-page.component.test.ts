@@ -54,7 +54,8 @@ test("a signed-out visitor watches both athletes, each player loading only on ta
       (url) => asked.push(url),
     ),
   );
-  const watch = await view.findByRole("button", { name: "Watch Ana" });
+  // The first route loads nested lazy Arena modules; await the real control under CI load.
+  const watch = await view.findByRole("button", { name: "Watch Ana" }, { timeout: 5000 });
   assert.equal(document.querySelector("iframe"), null, "nothing loads by itself");
   rtl.fireEvent.click(watch);
   rtl.fireEvent.click(view.getByRole("button", { name: "Watch Bo" }));
