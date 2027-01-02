@@ -1,6 +1,6 @@
 import { PLACE_VENUE_OWNER_IMAGE_LIMIT } from "@hooma/contracts/places";
 import { useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { CheckCircle, MapPin } from "lucide-react";
 import { useHoomaFrontend } from "../context";
 import { VenueGuide, VenueStep } from "../venues/VenueGuide";
@@ -20,7 +20,8 @@ export function VenuePlaceRegistrationPage() {
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPlacesApi(transport), [transport]);
   const navigate = useNavigate();
-  const leave = () => navigate("/places/mine");
+  const { state } = useLocation();
+  const leave = () => navigate("/places/mine", { replace: true, state });
   const writer = useVenuePlaceWriter();
   const { result, mediaPending } = writer;
   const [error, setError] = useState("");
@@ -157,7 +158,7 @@ export function VenuePlaceRegistrationPage() {
               </label>
             ) : null}
             {claimSent ? <p role="status">{placeText("claimSent")}</p> : null}
-            <Link to="/places/mine" className="venue-prototype-outline">
+            <Link to="/places/mine" replace state={state} className="venue-prototype-outline">
               {t("myPlaces")}
             </Link>
           </VenueStep>
