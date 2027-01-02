@@ -1,3 +1,4 @@
+import { usePitchText } from "./use-pitch-text";
 import { Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
@@ -31,8 +32,6 @@ const WEEKDAYS: readonly PitchWeekday[] = [
   "SATURDAY",
   "SUNDAY",
 ];
-
-const dayLabel = (day: PitchWeekday) => day[0] + day.slice(1).toLowerCase();
 
 function toDrafts(entries: readonly PitchResourceScheduleEntry[]): WindowDraft[] {
   return [...entries]
@@ -78,6 +77,11 @@ export function PitchOpeningHoursEditor({
   slotDurationMinutes,
   onSaved,
 }: Props) {
+  const { t, language } = usePitchText();
+  const dayLabel = (day: PitchWeekday) =>
+    new Intl.DateTimeFormat(language, { weekday: "long", timeZone: "UTC" }).format(
+      new Date(Date.UTC(2024, 0, 1 + WEEKDAYS.indexOf(day))),
+    );
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const [drafts, setDrafts] = useState<WindowDraft[]>([]);
@@ -152,7 +156,7 @@ export function PitchOpeningHoursEditor({
     try {
       const saved = await api.replaceSchedule(placeId, resourceId, parseDrafts(drafts));
       setDrafts(toDrafts(saved));
-      setStatus("Opening hours saved.");
+      setStatus(t("hoursSaved"));
       onSaved();
     } catch (reason) {
       if (reason instanceof HoomaApiError && reason.code === "PITCH_ACTIVE_BOOKING_CONFLICT") {
@@ -169,7 +173,7 @@ export function PitchOpeningHoursEditor({
     }
   }
 
-  if (loading) return <p className="status">Loading opening hours…</p>;
+  if (loading) return <p className="status">{t("hoursLoading")}</p>;
   if (!loaded) {
     // A failed read must never leave a writable empty schedule that could overwrite saved hours.
     return (
@@ -188,12 +192,9 @@ export function PitchOpeningHoursEditor({
 
   return (
     <form className="pitch-sheet-fields" onSubmit={(event) => void save(event)}>
-      <h3>Weekly opening hours</h3>
-      <p className="muted">
-        Times are in the venue time zone. Days without a window are closed. For hours past midnight,
-        add the part after midnight to the next day.
-      </p>
-      {readOnly ? <p className="muted">Opening hours are view only.</p> : null}
+      <h3>{t("weeklyHours")}</h3>
+      <p className="muted">{t("hoursVenueHint")}</p>
+      {readOnly ? <p className="muted">{t("hoursReadOnly")}</p> : null}
       {error ? (
         <p className="error" role="alert">
           {error}
@@ -205,15 +206,13 @@ export function PitchOpeningHoursEditor({
         </p>
       ) : null}
       <div className="pitch-sheet-fields">
-        {drafts.length === 0 ? (
-          <p className="muted">No opening hours yet: every day is closed.</p>
-        ) : null}
+        {drafts.length === 0 ? <p className="muted">{t("hoursEmpty")}</p> : null}
         {drafts.map((draft, index) => {
           const slots = slotCount(draft, slotDurationMinutes);
           return (
             <div className="pitch-row pitch-row--block" key={`${resourceId}-hours-${index}`}>
               <label>
-                Day
+                {t("dayLabel")}
                 <select
                   value={draft.weekday}
                   disabled={locked}
@@ -230,7 +229,7 @@ export function PitchOpeningHoursEditor({
               </label>
               <div className="pitch-pair">
                 <label>
-                  Opens
+                  {t("opens")}
                   <input
                     type="text"
                     inputMode="numeric"
@@ -241,7 +240,7 @@ export function PitchOpeningHoursEditor({
                   />
                 </label>
                 <label>
-                  Closes
+                  {t("closes")}
                   <input
                     type="text"
                     inputMode="numeric"
@@ -290,12 +289,12 @@ export function PitchOpeningHoursEditor({
                 ]);
               }}
             >
-              Add opening window
+              {t("addOpeningWindow")}
             </button>
           </div>
           <div className="pitch-sheet-fields">
             <label>
-              Copy hours from
+              {t("copyHoursFrom")}
               <select
                 value={copySource}
                 disabled={locked}
@@ -309,11 +308,11 @@ export function PitchOpeningHoursEditor({
               </select>
             </label>
             <button type="button" className="pitch-btn" disabled={locked} onClick={copyToAllDays}>
-              Copy to all days
+              {t("copyAllDays")}
             </button>
           </div>
           <button className="pitch-btn pitch-btn--primary" type="submit" disabled={saving}>
-            {saving ? "Saving…" : "Save opening hours"}
+            {saving ? t("savingPitch") : t("saveHours")}
           </button>
         </>
       ) : null}

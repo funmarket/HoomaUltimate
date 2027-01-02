@@ -66,6 +66,7 @@ async function setupCalendar(
   const month = pitchCalendarMonth(date);
   const startsAt = `${date}T09:00:00.000Z`;
   const bookingBodies: Record<string, unknown>[] = [];
+  const quoteDurations: number[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input)).pathname;
     if (path.endsWith("/calendar/month")) {
@@ -99,12 +100,14 @@ async function setupCalendar(
       });
     }
     if (path.endsWith("/quote")) {
+      const duration = JSON.parse(String(init?.body ?? "{}")).durationMinutes as number;
+      quoteDurations.push(duration);
       return Response.json({
         placeId: "place-a",
         resourceId: "field-a",
         startsAt,
-        endsAt: `${date}T10:00:00.000Z`,
-        durationMinutes: 60,
+        endsAt: new Date(new Date(startsAt).getTime() + duration * 60_000).toISOString(),
+        durationMinutes: duration,
         amountMinor: 0,
         currency: "TND",
         countryCode: "TN",
@@ -189,6 +192,7 @@ async function setupCalendar(
     view,
     date,
     bookingBodies,
+    quoteDurations,
     restore() {
       testing.cleanup();
       globalThis.fetch = originalFetch;
@@ -338,6 +342,30 @@ test("an active no-show warning is shown to the customer in the reservation card
     const { view, fireEvent, waitFor } = page;
     fireEvent.click(await view.findByRole("button", { name: "SCORE UR SPOT →" }));
     await waitFor(() => assert.ok(view.getByText("Previous No Show")));
+  } finally {
+    page.restore();
+  }
+});
+
+test("customer can quote two field slots and reserve the full server-priced duration", async () => {
+  const page = await setupCalendar("http://localhost/pitch/place-a", () =>
+    Response.json({ id: "booking-extended" }, { status: 201 }),
+  );
+  try {
+    const { view, fireEvent, waitFor } = page;
+    fireEvent.click(await view.findByRole("button", { name: "SCORE UR SPOT →" }));
+    await view.findByText(/Total for 60 minutes:/);
+    fireEvent.click(view.getByRole("button", { name: "Increase duration" }));
+    await view.findByText(/Total for 120 minutes:/);
+    assert.deepEqual(page.quoteDurations, [60, 120]);
+    fireEvent.change(view.getByLabelText("Your phone number"), {
+      target: { value: "+216 20 123 456" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Confirm free reservation" }));
+    await waitFor(() => assert.equal(page.bookingBodies[0]?.durationMinutes, 120));
+    await waitFor(() =>
+      assert.equal(view.getByTestId("where").textContent, "/pitch/bookings/booking-extended"),
+    );
   } finally {
     page.restore();
   }

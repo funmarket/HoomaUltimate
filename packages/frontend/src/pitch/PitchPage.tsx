@@ -49,7 +49,7 @@ export function PitchPage() {
   const locationAbort = useRef<AbortController | null>(null);
   function reservationContext(params: URLSearchParams): string {
     const query = serializePitchSearchFilters(parsePitchSearchFilters(params.toString(), today));
-    return `${pitchBookingInteractionContext(params, params.has("date"), query)}:nearby-${nearbyRevision}`;
+    return `${pitchBookingInteractionContext(params, params.has("date"), query)}:duration-${params.get("bookDuration") ?? ""}:nearby-${nearbyRevision}`;
   }
   const selectedBookingResourceId = searchParams.get("bookResource");
   const searchContext = reservationContext(searchParams);
@@ -351,6 +351,7 @@ export function PitchPage() {
             placePhone={reservationFlow.placePhone}
             paymentMethod={reservationFlow.paymentMethod}
             onPaymentMethodChange={reservationFlow.setPaymentMethod}
+            onDurationChange={reservationFlow.changeDuration}
             callbackPhone={reservationFlow.callbackPhone}
             onCallbackPhoneChange={reservationFlow.setCallbackPhone}
             noShowWarning={reservationFlow.noShowWarning}

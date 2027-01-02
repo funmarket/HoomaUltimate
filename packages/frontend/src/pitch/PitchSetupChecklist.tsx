@@ -104,7 +104,7 @@ export function PitchSetupChecklist({
     ? active.map((resource) => ({ resource, scheduleWindowCount: knownCounts[resource.id]! }))
     : null;
 
-  const rows: Row[] | null = fields ? buildRows(fields, countryCode, timeZone) : null;
+  const rows: Row[] | null = fields ? buildRows(fields, countryCode, timeZone, t) : null;
 
   return (
     <section className="pitch-sheet-fields">
@@ -113,7 +113,7 @@ export function PitchSetupChecklist({
           {error}
         </p>
       ) : null}
-      {!rows && !error ? <p className="status">Loading setup…</p> : null}
+      {!rows && !error ? <p className="status">{t("loadingSetup")}</p> : null}
       {rows ? (
         <ul>
           {rows.map((row) => {
@@ -161,6 +161,7 @@ function buildRows(
   fields: readonly FieldSetup[],
   countryCode: string | null,
   timeZone: string | null,
+  t: ReturnType<typeof usePitchText>["t"],
 ): Row[] {
   const location = pitchSetupMissing({
     countryCode,
@@ -189,21 +190,21 @@ function buildRows(
   return [
     {
       key: "location",
-      label: "Venue location details",
+      label: t("setupVenueLocation"),
       done: !locationPending,
       detail: locationPending ? "set automatically when you open this page" : "set",
       section: "location",
     },
     {
       key: "fields",
-      label: "Rentable fields",
+      label: t("manageRentableFields"),
       done: fields.length > 0,
       detail: fields.length ? `${fields.length} active` : "add a field",
       section: "fields",
     },
     {
       key: "pricing",
-      label: "Field pricing",
+      label: t("setupFieldPricing"),
       done: fields.length > 0 && unpriced.length === 0,
       detail: !fields.length
         ? "add a field first"
@@ -214,7 +215,7 @@ function buildRows(
     },
     {
       key: "hours",
-      label: "Weekly opening hours",
+      label: t("weeklyHours"),
       done: fields.length > 0 && noHours.length === 0,
       detail: !fields.length
         ? "add a field first"

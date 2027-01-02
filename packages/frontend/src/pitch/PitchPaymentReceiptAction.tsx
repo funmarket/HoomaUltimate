@@ -1,3 +1,4 @@
+import { usePitchText } from "./use-pitch-text";
 import { useState } from "react";
 import type { PitchBookingReadItem } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
@@ -9,6 +10,7 @@ type Props = {
 };
 
 export function PitchPaymentReceiptAction({ booking, onConfirmed }: Props) {
+  const { t } = usePitchText();
   const { transport, protectedError } = useHoomaFrontend();
   const api = createPitchApi(transport);
   const [submitting, setSubmitting] = useState(false);
@@ -36,7 +38,7 @@ export function PitchPaymentReceiptAction({ booking, onConfirmed }: Props) {
         disabled={submitting}
         onClick={() => void confirm()}
       >
-        {submitting ? "Confirming…" : "Confirm payment received"}
+        {submitting ? t("confirmingReservation") : t("confirmPaymentReceived")}
       </button>
       {error ? (
         <p className="error" role="alert">

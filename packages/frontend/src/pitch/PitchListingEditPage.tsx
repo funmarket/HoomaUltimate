@@ -65,7 +65,7 @@ export function PitchListingEditPage() {
     try {
       const updated = await placesApi.updatePitchListing(placeId, input);
       setEditorState((current) => (current ? { ...current, place: updated } : current));
-      setNotice("Pitch listing saved.");
+      setNotice(t("listingSaved"));
     } catch (reason) {
       setError(protectedError(reason, "Unable to save Pitch listing"));
     } finally {
@@ -99,7 +99,8 @@ export function PitchListingEditPage() {
       setEditorState((current) =>
         current ? { ...current, listingDetails: updated.listingDetails } : current,
       );
-      setSummaryNotice("Pitch overview saved.");
+      setSummaryNotice(t("overviewSaved"));
+      setStep("listing");
     } catch (reason) {
       setSummaryError(protectedError(reason, "Unable to save Pitch overview"));
     } finally {
@@ -194,11 +195,6 @@ export function PitchListingEditPage() {
             <button className="pitch-owner-primary" type="submit" disabled={summaryPending}>
               {summaryPending ? t("savingPitch") : t("savePitchOverview")}
             </button>
-            {summaryNotice ? (
-              <p className="success" role="status">
-                {summaryNotice}
-              </p>
-            ) : null}
             {summaryError ? (
               <p className="error" role="alert">
                 {summaryError}
@@ -211,7 +207,9 @@ export function PitchListingEditPage() {
           hidden={editorState?.role !== "PLATFORM_ADMIN" && step !== "listing"}
         >
           <PlaceForm
+            key={place.id}
             metadataOnly
+            autoFillGeography
             presentation="compact"
             showMenu={false}
             showCountry
@@ -232,6 +230,11 @@ export function PitchListingEditPage() {
             onSubmit={save}
           />
         </div>
+        {summaryNotice ? (
+          <p role="status" className="success">
+            {summaryNotice}
+          </p>
+        ) : null}
         {notice ? (
           <p className="success" role="status">
             {notice}

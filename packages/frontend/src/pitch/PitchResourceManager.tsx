@@ -109,9 +109,9 @@ export function PitchResourceManager({
           {(!editorOpen && error) || loadError}
         </p>
       ) : null}
-      {loading ? <p className="status">Loading fields…</p> : null}
+      {loading ? <p className="status">{t("loadingFields")}</p> : null}
       {sharedResources !== null && resources.length === 0 ? (
-        <p className="muted">No rentable fields have been added to this Pitch.</p>
+        <p className="muted">{t("emptyFields")}</p>
       ) : null}
       <div className="pitch-sheet-fields">
         {resources.map((resource) => (

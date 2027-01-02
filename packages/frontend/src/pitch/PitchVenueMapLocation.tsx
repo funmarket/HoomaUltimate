@@ -31,7 +31,7 @@ export function PitchVenueMapLocation({ place, onSaved }: Props) {
   const { transport, protectedError } = useHoomaFrontend();
   const placesApi = useMemo(() => createPlacesApi(transport), [transport]);
   const [draft, setDraft] = useState<PlaceLocationDraft>(() => draftOf(place));
-  const [countryCode, setCountryCode] = useState(place.countryCode);
+  const [countryCode, setCountryCode] = useState<string | null>(place.countryCode);
   const [city, setCity] = useState(place.city ?? "");
   const [houma, setHouma] = useState(place.houma ?? "");
   const [saving, setSaving] = useState(false);
@@ -95,6 +95,13 @@ export function PitchVenueMapLocation({ place, onSaved }: Props) {
         city={city}
         countryCode={countryCode}
         showCountry
+        autoFillGeography
+        preserveLabelOnMove={false}
+        onGeographyChange={(next) => {
+          setCity(next.city);
+          setCountryCode(next.countryCode);
+          setHouma(next.houma);
+        }}
         plain
         collapsedCoordinates={t("advancedCoordinates")}
         labels={{ houma: t("hoomaNeighborhood") }}
@@ -111,11 +118,11 @@ export function PitchVenueMapLocation({ place, onSaved }: Props) {
       ) : null}
       {saved ? (
         <p className="status" role="status">
-          Venue map location saved.
+          {t("mapLocationSaved")}
         </p>
       ) : null}
       <button type="submit" className="pitch-btn pitch-btn--primary" disabled={saving}>
-        {saving ? "Saving…" : "Save map location"}
+        {saving ? t("savingPitch") : t("saveMapLocation")}
       </button>
     </form>
   );

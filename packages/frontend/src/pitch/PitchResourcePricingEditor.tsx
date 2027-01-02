@@ -1,3 +1,4 @@
+import { usePitchText } from "./use-pitch-text";
 import { Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type {
@@ -40,6 +41,7 @@ function amountFromMinor(amountMinor: number | null, currency: PitchRentalCurren
 }
 
 export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSaved }: Props) {
+  const { t, language } = usePitchText();
   const { transport, protectedError } = useHoomaFrontend();
   const api = useMemo(() => createPitchApi(transport), [transport]);
   const [pricing, setPricing] = useState<PitchResourcePricingSummary | null>(null);
@@ -122,7 +124,7 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
     }
   }
 
-  if (loading) return <p className="status">Loading field rates…</p>;
+  if (loading) return <p className="status">{t("loadingRates")}</p>;
   if (!pricing)
     return error ? (
       <p className="error" role="alert">
@@ -132,8 +134,8 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
 
   return (
     <form className="pitch-sheet-fields" onSubmit={(event) => void save(event)}>
-      <h3>Hourly and peak rates</h3>
-      {readOnly ? <p className="muted">Rates are view only.</p> : null}
+      <h3>{t("hourlyPeakRates")}</h3>
+      {readOnly ? <p className="muted">{t("ratesReadOnly")}</p> : null}
       {error ? (
         <p className="error" role="alert">
           {error}
@@ -141,7 +143,7 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
       ) : null}
       <div className="pitch-sheet-fields">
         <label>
-          Base hourly rate
+          {t("baseHourlyRate")}
           <input
             type="number"
             min="0"
@@ -152,7 +154,7 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
           />
         </label>
         <label>
-          Currency
+          {t("currency")}
           <select
             value={currency}
             disabled={readOnly}
@@ -167,11 +169,11 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
         </label>
       </div>
       <div className="pitch-sheet-fields">
-        <h3>Peak-hour rules</h3>
+        <h3>{t("peakRules")}</h3>
         {rules.map((rule, index) => (
           <div className="pitch-row pitch-row--block" key={`${resourceId}-rate-${index}`}>
             <label>
-              Day
+              {t("dayLabel")}
               <select
                 value={rule.weekday}
                 disabled={readOnly}
@@ -187,13 +189,15 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
               >
                 {WEEKDAYS.map((day) => (
                   <option key={day} value={day}>
-                    {day[0] + day.slice(1).toLowerCase()}
+                    {new Intl.DateTimeFormat(language, { weekday: "long", timeZone: "UTC" }).format(
+                      new Date(Date.UTC(2024, 0, 1 + WEEKDAYS.indexOf(day))),
+                    )}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              From
+              {t("from")}
               <input
                 type="text"
                 inputMode="numeric"
@@ -210,7 +214,7 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
               />
             </label>
             <label>
-              To
+              {t("to")}
               <input
                 type="text"
                 inputMode="numeric"
@@ -227,7 +231,7 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
               />
             </label>
             <label>
-              Rate
+              {t("rateLabel")}
               <input
                 type="number"
                 min="0"
@@ -247,7 +251,7 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
               <button
                 type="button"
                 className="pitch-remove"
-                aria-label="Remove"
+                aria-label={t("removeImage")}
                 onClick={() =>
                   setRules((rows) => rows.filter((_row, rowIndex) => rowIndex !== index))
                 }
@@ -274,13 +278,13 @@ export function PitchResourcePricingEditor({ placeId, resourceId, readOnly, onSa
               ])
             }
           >
-            Add peak window
+            {t("addPeakWindow")}
           </button>
         ) : null}
       </div>
       {!readOnly ? (
         <button className="pitch-btn pitch-btn--primary" type="submit" disabled={saving}>
-          {saving ? "Saving…" : "Save rates"}
+          {saving ? t("savingPitch") : t("saveRates")}
         </button>
       ) : null}
     </form>

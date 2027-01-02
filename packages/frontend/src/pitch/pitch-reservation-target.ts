@@ -13,6 +13,7 @@ export interface PitchReservationTarget {
   readonly resourceName: string;
   readonly startsAt: string;
   readonly durationMinutes: number;
+  readonly slotDurationMinutes?: number;
   readonly localStart: string;
   readonly localEnd: string;
 }
@@ -29,6 +30,7 @@ export function pitchReservationTargetFromSlot(slot: PitchAvailableSlot): PitchR
     resourceName: slot.resourceName,
     startsAt: slot.startsAt,
     durationMinutes: slot.slotDurationMinutes,
+    slotDurationMinutes: slot.slotDurationMinutes,
     localStart: slot.localStart,
     localEnd: slot.localEnd,
   };
@@ -48,7 +50,20 @@ export function pitchReservationTargetFromCalendarSlot(
     ...resource,
     startsAt: slot.startsAt,
     durationMinutes: slot.durationMinutes,
+    slotDurationMinutes: slot.durationMinutes,
     localStart: slot.localStart,
     localEnd: slot.localEnd,
   };
+}
+
+/** Intent is advisory; the quote API rechecks the entire requested interval. */
+export function pitchReservationDuration(
+  target: PitchReservationTarget,
+  value: string | null,
+): number {
+  const step = target.slotDurationMinutes ?? target.durationMinutes;
+  const minutes = Number(value);
+  return Number.isInteger(minutes) && minutes >= step && minutes <= 1440 && minutes % step === 0
+    ? minutes
+    : step;
 }

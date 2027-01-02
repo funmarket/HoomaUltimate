@@ -1,3 +1,4 @@
+import { usePitchText } from "./use-pitch-text";
 import type { PitchBookingReadItem } from "@hooma/contracts/pitch";
 import { useHoomaFrontend } from "../context";
 import type { PitchApi } from "./api";
@@ -22,6 +23,7 @@ export function PitchBookingManagement({
   readonly refreshEpoch: number;
   readonly onChanged: () => void;
 }) {
+  const { t } = usePitchText();
   const { protectedError } = useHoomaFrontend();
   const lists = usePitchReservationLists(api, placeId, true, refreshEpoch, protectedError);
   const { loaded, error } = lists;
@@ -73,7 +75,7 @@ export function PitchBookingManagement({
         />
       ) : null}
       <a className="pitch-btn" href={`/pitch/bookings/${encodeURIComponent(booking.id)}`}>
-        View booking
+        {t("viewBooking")}
       </a>
       <PitchBookingActions booking={booking} onChanged={onChanged} />
       <PitchPaymentReceiptAction booking={booking} onConfirmed={onChanged} />
@@ -84,7 +86,7 @@ export function PitchBookingManagement({
     <section className="pitch-sheet-fields" aria-label="Reservations">
       {items.pending.length ? (
         <h3>
-          Needs action
+          {t("manageNeedsAction")}
           <span
             className="pitch-tag"
             aria-label={`${items.pending.length}${lists.awaitingHasMore ? "+" : ""} awaiting confirmation`}
@@ -100,9 +102,9 @@ export function PitchBookingManagement({
         </p>
       ) : null}
       {!loaded ? (
-        <p role="status">Loading reservations…</p>
+        <p role="status">{t("manageLoadingReservations")}</p>
       ) : items.pending.length + items.rest.length === 0 ? (
-        <p className="muted">No reservations yet.</p>
+        <p className="muted">{t("noReservations")}</p>
       ) : (
         <>
           {items.pending.length ? (
@@ -115,9 +117,9 @@ export function PitchBookingManagement({
               {more("awaiting", lists.awaitingHasMore)}
             </>
           ) : (
-            <p className="muted">Nothing is waiting for confirmation.</p>
+            <p className="muted">{t("manageNothingWaiting")}</p>
           )}
-          {items.rest.length ? <h4>All reservations</h4> : null}
+          {items.rest.length ? <h4>{t("allReservations")}</h4> : null}
           {items.rest.map(renderItem)}
           {more("other", lists.otherHasMore)}
         </>

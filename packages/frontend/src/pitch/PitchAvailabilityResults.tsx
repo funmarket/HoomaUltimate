@@ -1,5 +1,6 @@
 import { usePitchText } from "./use-pitch-text";
 import type { PitchAvailableSlot } from "@hooma/contracts/pitch";
+import { pitchReservationTimeLabel } from "./pitch-booking-labels";
 import { formatPitchHourlyRate } from "./pricing";
 
 function locationLabel(slot: PitchAvailableSlot): string {
@@ -19,7 +20,7 @@ export function PitchAvailabilityResults({
   readonly emptyMessage?: string;
   readonly pending?: string | null;
 }) {
-  const { t } = usePitchText();
+  const { t, language } = usePitchText();
   if (!slots.length) {
     return (
       <div className="panel pitch-availability-empty">
@@ -33,6 +34,12 @@ export function PitchAvailabilityResults({
     <div className="pitch-availability-list" aria-label={t("availableSlots")}>
       {slots.map((slot) => {
         const key = `${slot.resourceId}:${slot.startsAt}`;
+        const display = pitchReservationTimeLabel(
+          slot.startsAt,
+          slot.endsAt,
+          slot.timeZone,
+          language === "ar" ? "ar-TN-u-nu-latn" : language,
+        );
         const hasBookingIntent =
           bookingIntent?.resourceId === slot.resourceId && bookingIntent.startsAt === slot.startsAt;
         return (
@@ -52,7 +59,8 @@ export function PitchAvailabilityResults({
                 {slot.resourceName} · {locationLabel(slot)}
               </p>
               <p>
-                {slot.localStart}–{slot.localEnd} ({slot.timeZone}) ·{" "}
+                {display.device}
+                {display.venue ? ` · ${t("venueTime", { zone: display.venue })}` : ""} ·{" "}
                 {slot.format.replaceAll("_", " ")}
               </p>
             </div>

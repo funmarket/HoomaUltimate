@@ -62,7 +62,13 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
     setVerifiedOwner(false);
     setCanEditListing(false);
     setClaimOpen(false);
-    setSheet(null);
+    setSheet(
+      new URLSearchParams(window.location.search).has("bookResource") &&
+        new URLSearchParams(window.location.search).has("bookStartsAt")
+        ? "book"
+        : null,
+    );
+    setSelectedResourceId("");
     setClaimPending(false);
     setMessage("");
     setError("");
@@ -124,7 +130,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       });
       if (!isCurrentClaim()) return;
       setClaimOpen(false);
-      setMessage("Ownership claim submitted for App review.");
+      setMessage(t("claimSent"));
     } catch (reason) {
       if (isCurrentClaim()) {
         setError(protectedError(reason, "Unable to submit ownership claim"));
@@ -178,7 +184,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
     : hasFieldRates
       ? t("fieldRates")
       : t("ratesPending");
-  const description = place.description || currentItem.summary || t("rentThroughHooma");
+  const description = currentItem.summary || place.description || t("rentThroughHooma");
 
   const details = currentItem.listingDetails;
   const where = [place.houma, venueGeographyLabel(place.city, place.countryCode, language)]
@@ -208,7 +214,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
         <div className="pitch-detail-toolbar">
           <a className="hooma-back-link" href="/pitch" aria-label={t("back")}>
             <HoomaBackIcon />
-            Pitch
+            {t("pitchBack")}
           </a>
           <div>
             <button
@@ -322,6 +328,9 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
           <h2 id="pitch-about-heading">{t("aboutThisPitch")}</h2>
           <div className="pitch-detail-about__panel">
             <p dir="auto">{description}</p>
+            {place.description && place.description !== description ? (
+              <p dir="auto">{place.description}</p>
+            ) : null}
             {details?.facilities.length ? (
               <ul>
                 {details.facilities.map((facility) => (
@@ -374,12 +383,12 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
                 className="pitch-btn"
                 href={`/pitch/manage?placeId=${encodeURIComponent(place.id)}`}
               >
-                Manage pitch
+                {t("managePitchTitle")}
               </a>
             ) : null}
             {canEditListing ? (
               <a className="pitch-btn" href={`/pitch/edit?placeId=${encodeURIComponent(place.id)}`}>
-                Edit Pitch
+                {t("editPitchTitle")}
               </a>
             ) : null}
             {claimable ? (
@@ -391,7 +400,7 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
                   setClaimOpen(true);
                 }}
               >
-                Own this pitch?
+                {t("ownPitch")}
               </button>
             ) : null}
           </div>
@@ -401,15 +410,15 @@ export function PitchDetailPage({ placeId }: { readonly placeId: string }) {
       {claimOpen && claimable ? (
         <PitchDetailSheet title={place.name} onClose={() => setClaimOpen(false)}>
           <form className="pitch-sheet-fields" onSubmit={(event) => void claim(event)}>
-            <h3>CLAIM THIS PITCH</h3>
-            <p className="pitch-note">Tell the App Admin how you own or manage this venue.</p>
+            <h3>{t("claimPitch")}</h3>
+            <p className="pitch-note">{t("claimInfo")}</p>
             <label>
-              Ownership or management evidence
+              {t("claimEvidence")}
               <textarea name="evidence" minLength={10} required />
             </label>
             {currentError ? <p className="error">{currentError}</p> : null}
             <button className="pitch-btn pitch-btn--primary" type="submit" disabled={claimPending}>
-              {claimPending ? "Submitting…" : "Submit claim"}
+              {claimPending ? t("submittingPitch") : t("submitClaim")}
             </button>
           </form>
         </PitchDetailSheet>

@@ -139,10 +139,10 @@ export function PitchResourceEditor({
         ) : null}
         {editingId && confirmingArchive ? (
           <div className="pitch-sheet-fields" role="group" aria-label={t("archiveField")}>
-            <p className="pitch-note">Archive this field? Its rental history will remain.</p>
+            <p className="pitch-note">{t("archiveConfirm")}</p>
             <div className="pitch-pair">
               <button type="button" className="pitch-btn" disabled={saving} onClick={onArchive}>
-                Confirm archive
+                {t("confirmArchive")}
               </button>
               <button
                 type="button"
@@ -150,7 +150,7 @@ export function PitchResourceEditor({
                 disabled={saving}
                 onClick={() => setConfirmingArchive(false)}
               >
-                Keep field
+                {t("keepField")}
               </button>
             </div>
           </div>

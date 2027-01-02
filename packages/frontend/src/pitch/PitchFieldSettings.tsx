@@ -32,8 +32,8 @@ export function PitchFieldSettings({
         {loadError}
       </p>
     );
-  if (resources === null) return <p className="status">Loading fields…</p>;
-  if (!field) return <p className="muted">No rentable fields have been added to this Pitch.</p>;
+  if (resources === null) return <p className="status">{t("loadingFields")}</p>;
+  if (!field) return <p className="muted">{t("emptyFields")}</p>;
   return (
     <>
       <label className="pitch-label">

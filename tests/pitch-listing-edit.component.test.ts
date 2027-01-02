@@ -128,6 +128,10 @@ test("Pitch listing editor updates metadata without changing the Places-owned me
       await Promise.resolve();
     });
     await waitFor(() => assert.ok(view.getByText("Pitch overview saved.")));
+    assert.equal(
+      view.getByRole("button", { name: /Public listing/ }).getAttribute("aria-pressed"),
+      "true",
+    );
     const written = requests.find((request) => request.pathname.endsWith("/listing-summary"));
     assert.deepEqual((written?.body as { listingDetails?: unknown })?.listingDetails, {
       environment: "OUTDOOR",

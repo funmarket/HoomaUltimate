@@ -1,5 +1,5 @@
 import { usePitchText } from "./use-pitch-text";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type {
   PitchPublicCalendarDay,
@@ -59,7 +59,8 @@ export function PitchPlaceAvailability({
   const [windowStart, setWindowStart] = useState(date);
   const { t, language } = usePitchText();
   const [resourceId, setResourceId] = useState(
-    resources.find((resource) => resource.resourceId === returnedResourceId)?.resourceId ??
+    resources.find((resource) => resource.resourceId === requestedResourceId)?.resourceId ??
+      resources.find((resource) => resource.resourceId === returnedResourceId)?.resourceId ??
       resources[0]?.resourceId ??
       "",
   );
@@ -75,6 +76,7 @@ export function PitchPlaceAvailability({
         params.get("bookResource"),
         params.get("bookStartsAt"),
         params.get("bookPaymentMethod"),
+        params.get("bookDuration"),
       ]),
     extraIntentParams: () => ({ date }),
     loadStoredAttempts: false,
@@ -113,10 +115,6 @@ export function PitchPlaceAvailability({
       setResourceId(requestedResourceId);
     }
   }, [requestedResourceId, resources]);
-
-  useEffect(() => {
-    if (resourceId) onResourceChange?.(resourceId);
-  }, [onResourceChange, resourceId]);
 
   useEffect(() => {
     if (!resources.some((resource) => resource.resourceId === resourceId)) {
@@ -173,6 +171,47 @@ export function PitchPlaceAvailability({
     };
   }, [api, date, placeId, resourceId]);
 
+  // Reopen a signed-in returning customer's exact still-available start once.
+  const restoredIntent = useRef<string | null>(null);
+  const returnedStart = searchParams.get("bookStartsAt");
+  useEffect(() => {
+    if (
+      !returnedResourceId ||
+      !returnedStart ||
+      resourceId !== returnedResourceId ||
+      !visibleDayData
+    )
+      return;
+    const key = JSON.stringify([placeId, resourceId, returnedStart]);
+    if (restoredIntent.current === key) return;
+    const slot = visibleDayData.slots.find(
+      (candidate) => candidate.status === "AVAILABLE" && candidate.startsAt === returnedStart,
+    );
+    if (!slot || slot.status !== "AVAILABLE") return;
+    restoredIntent.current = key;
+    if (reservation) return;
+    const resource = resources.find((item) => item.resourceId === resourceId);
+    if (!resource) return;
+    void reservationFlow.open(
+      pitchReservationTargetFromCalendarSlot(
+        { placeId, placeName, ...(placePhone !== undefined ? { placePhone } : {}) },
+        { resourceId, resourceName: resource.name },
+        slot,
+      ),
+    );
+  }, [
+    returnedResourceId,
+    returnedStart,
+    resourceId,
+    visibleDayData,
+    placeId,
+    placeName,
+    placePhone,
+    resources,
+    reservation,
+    reservationFlow,
+  ]);
+
   function selectDate(nextDate: string) {
     setDate(nextDate);
     const windowEnd = shiftPitchCalendarDate(windowStart, PITCH_DATE_STRIP_DAYS - 1);
@@ -196,7 +235,10 @@ export function PitchPlaceAvailability({
             aria-label={t("selectField")}
             value={resourceId}
             disabled={resources.length === 1}
-            onChange={(event) => setResourceId(event.currentTarget.value)}
+            onChange={(event) => {
+              setResourceId(event.currentTarget.value);
+              onResourceChange?.(event.currentTarget.value);
+            }}
           >
             {resources.map((resource) => (
               <option key={resource.resourceId} value={resource.resourceId}>
@@ -253,6 +295,16 @@ export function PitchPlaceAvailability({
           />
         )}
       </section>
+      {returnedStart &&
+      returnedResourceId === resourceId &&
+      visibleDayData &&
+      !visibleDayData.slots.some(
+        (slot) => slot.status === "AVAILABLE" && slot.startsAt === returnedStart,
+      ) ? (
+        <p role="status" className="pitch-note">
+          {t("slotNoLonger")}
+        </p>
+      ) : null}
       <PitchAvailabilityWatchForm placeId={placeId} resources={resources} timeZone={timeZone} />
       {reservation ? (
         <PitchReservationSheet
@@ -261,6 +313,7 @@ export function PitchPlaceAvailability({
           placePhone={reservationFlow.placePhone}
           paymentMethod={reservationFlow.paymentMethod}
           onPaymentMethodChange={reservationFlow.setPaymentMethod}
+          onDurationChange={reservationFlow.changeDuration}
           callbackPhone={reservationFlow.callbackPhone}
           onCallbackPhoneChange={reservationFlow.setCallbackPhone}
           noShowWarning={reservationFlow.noShowWarning}

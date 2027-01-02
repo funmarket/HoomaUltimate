@@ -53,6 +53,7 @@ export type PlaceFormWording = {
 type PlaceFormProps = {
   readonly initialPlace?: PublicPlaceSummary | null;
   readonly showCountry?: boolean;
+  readonly autoFillGeography?: boolean;
   readonly presentation?: "compact";
   readonly submitLabel: string;
   readonly pending: boolean;
@@ -85,6 +86,11 @@ export function PlaceForm(props: PlaceFormProps) {
   const [imageFiles, setImageFiles] = useState<readonly File[]>([]);
   const [imageError, setImageError] = useState("");
   const [locationError, setLocationError] = useState("");
+  const [geography, setGeography] = useState({
+    city: initialPlace?.city ?? "",
+    countryCode: initialPlace?.countryCode ?? "",
+    houma: initialPlace?.houma ?? "",
+  });
   const [location, setLocation] = useState<PlaceLocationDraft>({
     address: initialPlace?.address ?? "",
     latitude: initialPlace?.latitude?.toString() ?? "",
@@ -280,10 +286,15 @@ export function PlaceForm(props: PlaceFormProps) {
           setLocationError("");
           setLocation(next);
         }}
-        city={initialPlace?.city ?? null}
-        countryCode={initialPlace?.countryCode ?? null}
+        city={props.autoFillGeography ? geography.city : (initialPlace?.city ?? null)}
+        countryCode={
+          props.autoFillGeography ? geography.countryCode : (initialPlace?.countryCode ?? null)
+        }
         showCountry={props.showCountry ?? false}
-        houma={initialPlace?.houma ?? null}
+        houma={props.autoFillGeography ? geography.houma : (initialPlace?.houma ?? null)}
+        {...(props.autoFillGeography
+          ? { autoFillGeography: true, preserveLabelOnMove: false, onGeographyChange: setGeography }
+          : {})}
         {...(wording
           ? {
               numbered: false,

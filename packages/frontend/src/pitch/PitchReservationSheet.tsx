@@ -9,17 +9,19 @@ import type { PitchReservationTarget } from "./pitch-reservation-target";
 import { formatPitchHourlyRate } from "./pricing";
 import { PitchYellowCardNotice } from "./PitchYellowCard";
 import { PitchSheet } from "./PitchSheet";
+import { usePitchText } from "./use-pitch-text";
+import { pitchReservationTimeLabel } from "./pitch-booking-labels";
 
 const PAYMENT_CHOICES: readonly {
   readonly method: PitchBookingPaymentMethod;
-  readonly label: string;
-  readonly hint: string;
+  readonly label: Parameters<ReturnType<typeof usePitchText>["t"]>[0];
+  readonly hint: Parameters<ReturnType<typeof usePitchText>["t"]>[0];
 }[] = [
-  { method: "CASH", label: "Cash", hint: "Pay the venue owner when you arrive." },
+  { method: "CASH", label: "cashPayment", hint: "cashPaymentHint" },
   {
     method: "PAY_BY_PHONE",
-    label: "Payment by phone",
-    hint: "Arrange payment with the venue by phone.",
+    label: "phonePayment",
+    hint: "phonePaymentHint",
   },
 ];
 
@@ -33,6 +35,7 @@ export function PitchReservationSheet({
   placePhone,
   paymentMethod,
   onPaymentMethodChange,
+  onDurationChange,
   callbackPhone,
   onCallbackPhoneChange,
   noShowWarning,
@@ -47,6 +50,7 @@ export function PitchReservationSheet({
   readonly quote: PitchRentalQuote | null;
   readonly placePhone: string | null;
   readonly paymentMethod: PitchBookingPaymentMethod;
+  readonly onDurationChange?: (minutes: number) => void;
   readonly onPaymentMethodChange: (paymentMethod: PitchBookingPaymentMethod) => void;
   readonly callbackPhone: string;
   readonly onCallbackPhoneChange: (phone: string) => void;
@@ -57,7 +61,17 @@ export function PitchReservationSheet({
   readonly error: string;
   readonly notice: string;
 }) {
+  const { t, language } = usePitchText();
   const phoneId = useId();
+  const slot = target.slotDurationMinutes ?? target.durationMinutes;
+  const time = quote
+    ? pitchReservationTimeLabel(
+        quote.startsAt,
+        quote.endsAt,
+        quote.timeZone,
+        language === "ar" ? "ar-TN-u-nu-latn" : language,
+      )
+    : null;
   const free = quote !== null && quote.amountMinor === 0;
   useDismissibleLayer(onClose);
 
@@ -70,21 +84,59 @@ export function PitchReservationSheet({
   }, []);
 
   return (
-    <PitchSheet title={target.placeName} onClose={onClose} closeLabel="Close reservation">
+    <PitchSheet title={target.placeName} onClose={onClose} closeLabel={t("closeSheet")}>
       <div className="pitch-sheet-fields pitch-reservation">
         <p className="pitch-noticebox">
-          {target.resourceName} · {target.localStart}–{target.localEnd}
-          {quote ? ` (${quote.timeZone})` : ""}
+          {target.resourceName}
+          {time ? (
+            <>
+              <br />
+              {time.device}
+              {time.venue ? (
+                <>
+                  <br />
+                  {t("venueTime", { zone: time.venue })}
+                </>
+              ) : null}
+            </>
+          ) : null}
           {quote ? (
             <strong>
-              Total for {quote.durationMinutes} minutes:{" "}
+              {t("reservationTotal", { minutes: quote.durationMinutes })}{" "}
               {free
-                ? "Free"
+                ? t("bookingFree")
                 : `${formatPitchHourlyRate(quote.amountMinor, quote.currency)} ${quote.currency}`}
             </strong>
           ) : null}
         </p>
 
+        {onDurationChange ? (
+          <fieldset className="pitch-slot-duration">
+            <legend>{t("reservationDuration")}</legend>
+            <div className="pitch-slot-duration__stepper">
+              <button
+                type="button"
+                aria-label={t("decreaseBookingDuration")}
+                disabled={confirming || target.durationMinutes <= slot}
+                onClick={() => onDurationChange(target.durationMinutes - slot)}
+              >
+                −
+              </button>
+              <output aria-live="polite">
+                {t("slotMinutes", { minutes: target.durationMinutes })}
+              </output>
+              <button
+                type="button"
+                aria-label={t("increaseBookingDuration")}
+                disabled={confirming || target.durationMinutes + slot > 1440}
+                onClick={() => onDurationChange(target.durationMinutes + slot)}
+              >
+                +
+              </button>
+            </div>
+            <p className="pitch-note">{t("bookingDurationStep", { minutes: slot })}</p>
+          </fieldset>
+        ) : null}
         {noShowWarning ? (
           <PitchYellowCardNotice expiresAt={noShowWarning.expiresAt} audience="CUSTOMER" />
         ) : null}
@@ -93,7 +145,7 @@ export function PitchReservationSheet({
           <>
             {!free ? (
               <fieldset className="pitch-sheet-fields">
-                <legend>Payment arrangement</legend>
+                <legend>{t("paymentArrangement")}</legend>
                 {PAYMENT_CHOICES.map((choice) => (
                   <label key={choice.method} className="pitch-row pitch-radio">
                     <input
@@ -104,47 +156,41 @@ export function PitchReservationSheet({
                       onChange={() => onPaymentMethodChange(choice.method)}
                     />
                     <span>
-                      <strong>{choice.label}</strong>
-                      <small>{choice.hint}</small>
+                      <strong>{t(choice.label)}</strong>
+                      <small>{t(choice.hint)}</small>
                     </span>
                   </label>
                 ))}
                 {paymentMethod === "PAY_BY_PHONE" && placePhone ? (
                   <a className="pitch-btn" href={`tel:${placePhone.replace(/[^+\d]/g, "")}`}>
-                    Call now · {placePhone}
+                    {t("call", { phone: placePhone })}
                   </a>
                 ) : null}
-                <p className="pitch-note">
-                  HOOMA does not process this payment. Your reservation shows as unpaid until the
-                  venue owner confirms it.
-                </p>
+                <p className="pitch-note">{t("bookingPaymentNotice")}</p>
               </fieldset>
             ) : null}
           </>
         ) : error ? null : (
           <p className="pitch-note" role="status">
-            Checking the current price…
+            {t("checkingCurrentPrice")}
           </p>
         )}
 
         {quote ? (
           <div className="pitch-sheet-fields">
-            <label htmlFor={phoneId}>Your phone number</label>
+            <label htmlFor={phoneId}>{t("yourPhone")}</label>
             <input
               id={phoneId}
               type="tel"
               inputMode="tel"
               autoComplete="tel"
-              placeholder="+216 20 123 456"
+              placeholder={t("phoneLabel")}
               value={callbackPhone}
               onChange={(event) => onCallbackPhoneChange(event.target.value)}
               aria-describedby={`${phoneId}-hint`}
               required
             />
-            <small id={`${phoneId}-hint`}>
-              The venue calls you on this number to confirm your reservation. It is shared only with
-              the venue.
-            </small>
+            <small id={`${phoneId}-hint`}>{t("bookingPhoneHint")}</small>
           </div>
         ) : null}
 
@@ -168,14 +214,14 @@ export function PitchReservationSheet({
               disabled={confirming}
             >
               {confirming
-                ? "Reserving…"
+                ? t("reservingPitch")
                 : free
-                  ? "Confirm free reservation"
-                  : `Reserve with ${paymentMethod === "CASH" ? "Cash" : "payment by phone"}`}
+                  ? t("confirmFreeReservation")
+                  : t(paymentMethod === "CASH" ? "reserveCash" : "reservePhone")}
             </button>
           ) : null}
           <button type="button" className="pitch-btn" onClick={onClose}>
-            Choose another time
+            {t("chooseAnotherTime")}
           </button>
         </div>
       </div>
