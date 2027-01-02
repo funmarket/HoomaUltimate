@@ -16,6 +16,12 @@ export interface VenuePlacesReader {
     draftOwnerId?: string,
   ): Promise<Map<string, VenuePlace>>;
   lock(tx: Prisma.TransactionClient, placeId: string): Promise<void>;
+  /** The caller holds the Place lock; repair only a submitter's own pending registration. */
+  initializeDraftTimezone(
+    tx: Prisma.TransactionClient,
+    placeId: string,
+    submitterId: string,
+  ): Promise<void>;
   publicationGalleryReady(tx: Prisma.TransactionClient, placeId: string): Promise<boolean>;
   activeOwnerIds(tx: Prisma.TransactionClient, placeId: string): Promise<string[]>;
 }

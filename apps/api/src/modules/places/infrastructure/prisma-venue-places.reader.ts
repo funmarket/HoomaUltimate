@@ -1,3 +1,4 @@
+import { resolveCountryTimeZone } from "@hooma/contracts/time/iana-time-zone";
 import { Prisma } from "@hooma/database";
 import type { VenuePlace } from "@hooma/contracts/venues";
 import {
@@ -100,6 +101,30 @@ export class PrismaVenuePlacesReader implements VenuePlacesReader {
 
   async lock(tx: Prisma.TransactionClient, placeId: string) {
     await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Place" WHERE "id" = ${placeId} FOR UPDATE`);
+  }
+
+  async initializeDraftTimezone(
+    tx: Prisma.TransactionClient,
+    placeId: string,
+    submitterId: string,
+  ) {
+    const where = {
+      id: placeId,
+      suggestedByUserId: submitterId,
+      venueRegistration: true,
+      submissionOrigin: "OWNER" as const,
+      moderationStatus: "PENDING" as const,
+      archivedAt: null,
+      timezone: null,
+    };
+    const place = await tx.place.findFirst({ where, select: { countryCode: true } });
+    if (!place?.countryCode) return;
+    const timezone = resolveCountryTimeZone(place.countryCode);
+    if (!timezone) return; // never guess an ambiguous country
+    await tx.place.updateMany({
+      where: { ...where, countryCode: place.countryCode },
+      data: { timezone },
+    });
   }
 
   async publicationGalleryReady(tx: Prisma.TransactionClient, placeId: string) {

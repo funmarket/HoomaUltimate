@@ -1,11 +1,18 @@
 import { useId, useMemo, useState, Suspense } from "react";
 import { useHoomaTranslation } from "@hooma/ui/i18n";
+import { countryTimeZones } from "@hooma/contracts/time/iana-time-zone";
+import { detectedVenueLocation } from "./venue-timezone";
 import { COUNTRY_CODES } from "@hooma/contracts/countries";
 import { geographyFromCandidate } from "../maps/venue-geography";
 import { PlaceMapPicker, type PlaceLocationDraft } from "./PlaceLocationFields";
 import { useVenuesText } from "../venues/use-venues-text";
 
-export type VenuePlaceGeography = { city: string; countryCode: string; houma: string };
+export type VenuePlaceGeography = {
+  city: string;
+  countryCode: string;
+  houma: string;
+  timezone?: string;
+};
 
 export function VenuePlaceLocationStep({
   active,
@@ -15,6 +22,7 @@ export function VenuePlaceLocationStep({
   onLocation,
   geography,
   onGeography,
+  confirmTimezone,
 }: {
   readonly active: boolean;
   readonly name: string;
@@ -23,6 +31,7 @@ export function VenuePlaceLocationStep({
   readonly onLocation: (value: PlaceLocationDraft) => void;
   readonly geography: VenuePlaceGeography;
   readonly onGeography: (value: VenuePlaceGeography) => void;
+  readonly confirmTimezone?: boolean;
 }) {
   const { t, language } = useVenuesText();
   const { t: playText } = useHoomaTranslation("play");
@@ -36,6 +45,13 @@ export function VenuePlaceLocationStep({
   }, [language]);
   const countryText =
     typedCountry ?? countries.find(({ code }) => code === geography.countryCode)?.label ?? "";
+  const zones = useMemo(() => countryTimeZones(geography.countryCode), [geography.countryCode]);
+  const showTimezone = Boolean(confirmTimezone && geography.countryCode && zones.length !== 1);
+  const zoneOptions = useMemo(
+    () => (zones.length ? zones : (Intl.supportedValuesOf?.("timeZone") ?? [])),
+    [zones],
+  );
+  const zone = detectedVenueLocation(geography.countryCode, geography.timezone)?.timezone ?? "";
   function editAddress(address: string) {
     // A retyped street drops the old map point; the city and country stay until they are changed.
     onLocation(
@@ -74,7 +90,7 @@ export function VenuePlaceLocationStep({
                   c.code.toLowerCase() === value.trim().toLowerCase(),
               );
               setTypedCountry(selected ? null : value);
-              onGeography({ ...geography, countryCode: selected?.code ?? "" });
+              onGeography({ ...geography, countryCode: selected?.code ?? "", timezone: "" });
             }}
           />
           <datalist id={listId}>
@@ -92,6 +108,23 @@ export function VenuePlaceLocationStep({
         value={geography.countryCode}
         onChange={() => undefined}
       />
+      {showTimezone ? (
+        <label className="venue-prototype-field">
+          <span>{t("timeZone")}</span>
+          <select
+            value={zone}
+            required={zones.length > 1}
+            onChange={(e) => onGeography({ ...geography, timezone: e.currentTarget.value })}
+          >
+            <option value="">{t("choose")}</option>
+            {zoneOptions.map((value) => (
+              <option key={value} value={value}>
+                {value.replaceAll("_", " ")}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <label className="venue-prototype-field">
         <span>{t("venueNeighborhood")}</span>
         <input

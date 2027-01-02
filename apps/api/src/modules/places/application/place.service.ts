@@ -1,3 +1,4 @@
+import { countryTimeZones, resolveCountryTimeZone } from "@hooma/contracts/time/iana-time-zone";
 import { isGeographicCoordinates } from "@hooma/contracts/geolocation/coordinates";
 import {
   withinRadiusNearestFirst,
@@ -85,10 +86,27 @@ export class PlaceService {
         "A venue submission requires a business phone and an ownership claim",
       );
     }
-    const resolvedInput = await resolvePlaceImageFields(
-      businessPhone?.success ? { ...input, phone: businessPhone.data } : input,
-      this.imageResolver,
-    );
+    let submission = businessPhone?.success ? { ...input, phone: businessPhone.data } : input;
+    if (submission.intent === "VENUES") {
+      const countryCode = submission.countryCode;
+      const supplied =
+        submission.venueLocation && submission.venueLocation.countryCode === countryCode
+          ? submission.venueLocation.timezone
+          : undefined;
+      const timezone = countryCode
+        ? (resolveCountryTimeZone(countryCode, supplied) ??
+          (!countryTimeZones(countryCode).length ? supplied : undefined))
+        : undefined;
+      if (!countryCode || !timezone) {
+        throw new AppError(
+          400,
+          "PLACE_VENUE_TIMEZONE_REQUIRED",
+          "Choose the venue's local time zone",
+        );
+      }
+      submission = { ...submission, venueLocation: { countryCode, timezone } };
+    }
+    const resolvedInput = await resolvePlaceImageFields(submission, this.imageResolver);
     return this.repository.suggest(userId, resolvedInput);
   }
 

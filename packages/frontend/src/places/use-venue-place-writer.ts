@@ -79,9 +79,14 @@ export function useVenuePlaceWriter() {
       }
       return completeGallery();
     }
-    const { gallery: photos, imageFiles: _imageFiles, ...metadata } = input;
+    const {
+      gallery: photos,
+      imageFiles: _imageFiles,
+      venueLocation: confirmedLocation,
+      ...metadata
+    } = input;
     void _imageFiles;
-    const venueLocation = detectedVenueLocation(metadata.countryCode);
+    const venueLocation = confirmedLocation ?? detectedVenueLocation(metadata.countryCode);
     const created = await api.suggest({
       ...metadata,
       submissionOrigin: "OWNER",

@@ -2,6 +2,8 @@ import { useState, type ReactNode } from "react";
 import { MapPin, Phone, Mail, Globe, Image as Photo } from "lucide-react";
 import { VenueStep } from "../venues/VenueGuide";
 import { GuidedPhoneField } from "../forms/GuidedPhoneField";
+import { countryTimeZones } from "@hooma/contracts/time/iana-time-zone";
+import { detectedVenueLocation } from "./venue-timezone";
 import { useVenuesText } from "../venues/use-venues-text";
 import { VenuePlaceLocationStep, type VenuePlaceGeography } from "./VenuePlaceLocationStep";
 import { VenuePlacePhotosStep, type VenuePlacePhoto } from "./VenuePlacePhotosStep";
@@ -77,6 +79,12 @@ export function useVenuePlaceQuestions(
     if (!initialPlace && photos.length < 3) {
       return { error: t("venuePhotoCount"), step: "photos" } as const;
     }
+    const venueLocation = !initialPlace
+      ? detectedVenueLocation(geography.countryCode, geography.timezone)
+      : null;
+    if (!initialPlace && countryTimeZones(geography.countryCode).length > 1 && !venueLocation) {
+      return { error: t("invalidTimeZone"), step: "location" } as const;
+    }
     const urls = photos.flatMap((photo) => (photo.kind === "link" ? [photo.url] : []));
     const files = photos.flatMap((photo) => (photo.kind === "file" ? [photo.file] : []));
     const value: VenuePlaceSubmission = {
@@ -95,6 +103,7 @@ export function useVenuePlaceQuestions(
       imageUrls: urls,
       imageFiles: files,
       gallery: photos,
+      ...(venueLocation ? { venueLocation } : {}),
     };
     return { value } as const;
   }
@@ -127,6 +136,7 @@ export function useVenuePlaceQuestions(
           onLocation={setLocation}
           geography={geography}
           onGeography={setGeography}
+          confirmTimezone={!initialPlace}
         />
       </VenueStep>
       <VenueStep

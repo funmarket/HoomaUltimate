@@ -69,7 +69,7 @@ test("new Place listing remains a private editable draft until approval and veri
       address: "Fixture street",
       city: "Tunis",
       countryCode: "TN",
-      timezone: "Africa/Tunis",
+      timezone: null,
       phone: "+21622123456",
       suggestedByUserId: owner.id,
       submissionOrigin: "OWNER",
@@ -121,9 +121,16 @@ test("new Place listing remains a private editable draft until approval and veri
         createVenueListing(tx, reader, notify, owner.id, { ...draft, published: true }, new Date()),
       ),
     );
+    // A stranger or an attempted public listing cannot repair the pending Place.
+    assert.equal((await db.place.findUniqueOrThrow({ where: { id: place.id } })).timezone, null);
     const listing = await db.$transaction((tx) =>
       createVenueListing(tx, reader, notify, owner.id, draft, new Date()),
     );
+    assert.equal(
+      (await db.place.findUniqueOrThrow({ where: { id: place.id } })).timezone,
+      "Africa/Tunis",
+    );
+    assert.equal(await db.placeImage.count({ where: { placeId: place.id } }), 3);
     assert.equal(listing.place?.id, place.id);
     assert.equal(listing.published, false);
     await assert.rejects(db.$transaction((tx) => getVenueListing(tx, reader, listing.id)));

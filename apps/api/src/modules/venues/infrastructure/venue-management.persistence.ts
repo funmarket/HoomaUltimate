@@ -222,6 +222,7 @@ async function ensurePublication(
 ): Promise<boolean> {
   validateVenueListing(input);
   if (input.placeId === null) return false;
+  if (!input.published) await places.initializeDraftTimezone(tx, input.placeId, userId);
   const eligible = await places.list(tx, {
     id: input.placeId,
     OR: [
